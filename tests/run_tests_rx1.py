@@ -107,8 +107,9 @@ def part_form(pw, w):
         ok &= click(page, "#bdPop [onclick=\"pb2Pick(0)\"]", "pick asset", J)[0]; ok &= click(page, "[data-pb2-dir=\"Sell\"]", "Sell", J)[0]
         h0 = txt(page, "[data-rx-wrap=sat] [data-rx-hint]") or ""
         page.locator("[data-pb2-in=\"entry\"]").fill("2643"); page.locator("[data-pb2-in=\"sl\"]").fill("2660"); page.wait_for_timeout(200)
+        page.locator("[data-pb2-in=\"tp\"]").fill(""); page.wait_for_timeout(200)   # MT1: the TP is prefilled with 2R; the user clears it → the tappable marks show
         h1 = txt(page, "[data-rx-wrap=sat] [data-rx-hint]") or ""
-        check(f"{tag} Sat form: no entry/stop → no hint; with 2643 / 2660 and TP empty → '2R 2,609 · 3R 2,592' inside the TP box", h0 == "" and re.sub(r"\s*·\s*", " ", h1) == "2R 2,609 3R 2,592", [h0, h1])
+        check(f"{tag} Sat form: no entry/stop → no hint; with 2643 / 2660 and TP cleared → '2R 2,609 · 3R 2,592' inside the TP box", h0 == "" and re.sub(r"\s*·\s*", " ", h1) == "2R 2,609 3R 2,592", [h0, h1])
         fit = js(page, "()=>{ const h=document.querySelector('[data-rx-wrap=sat] [data-rx-hint]'); const r=h.getBoundingClientRect(), i=h.parentElement.querySelector('input').getBoundingClientRect(); return h.scrollWidth <= h.clientWidth + 1 && r.top >= i.top - 1 && r.bottom <= i.bottom + 1 && r.right <= i.right + 1; }")
         check(f"{tag} the hint is not cut (no '…', nothing clipped in the TP box)", fit is True, fit)
         if SH and w == 1440: png(page, "rx1-form-tp-hint")
@@ -125,6 +126,7 @@ def part_form(pw, w):
         if not page.locator("#cnTp").count():
             ok = js(page, "()=>{ try{ switchTab('plan'); coreNewOpen(); }catch(e){} return !!coreEl('cnTp'); }"); page.wait_for_timeout(500)
         page.locator("#cnTicker").fill("BBB"); page.locator("#cnEntry").fill("60"); page.locator("#cnStop").fill("55"); page.wait_for_timeout(500)
+        js(page, "()=>{ mt1AddFixed(); }"); page.wait_for_timeout(300)   # MT1: Target 1 is behind '+ add a fixed target'
         mh = txt(page, "[data-rx-wrap=core] [data-rx-hint]") or ""
         check(f"{tag} Momentum form (Target 1): entry 60 / stop 55 → hint '3R 75 · 5R 85'", "3R 75" in mh and "5R 85" in mh, mh)
         bx = js(page, "()=>{ const h=document.querySelector('[data-rx-wrap=core] [data-rx-hint]'), i=document.getElementById('cnTp'); const vis=!h.hidden && h.getClientRects().length>0; const w=[...h.querySelectorAll('button')].reduce((a,b)=>a+b.getBoundingClientRect().width,0)+ (h.querySelectorAll('.rx-sep').length*8); return {hintVisible:vis, ph:i.getAttribute('placeholder'), boxW:i.getBoundingClientRect().width, hintW:h.scrollWidth, clip:h.scrollWidth>h.clientWidth+1, oneLine:h.getBoundingClientRect().height<=i.getBoundingClientRect().height+1}; }")

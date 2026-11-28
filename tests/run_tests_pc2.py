@@ -311,7 +311,7 @@ def exit_checks(pw, w, h):
         check(f"{tag} 2g after T1: '#9 left @ 100 … T1 done … trailing' + 'Suggested: stop to breakeven' · 'Move stop to 100'", a and "#9 left @ 100" in a["l2"] and "T1 done" in a["l2"] and "trailing" in a["l2"] and "Suggested: stop to breakeven" in a["nx"] and any(x["t"] == "Move stop to 100" for x in a["btn"]), a and [a["l2"], a["nx"]])
         # editor: single Exit row
         open_editor(page, "winner"); fill_ed(page, "ABCD", 100, 90)
-        js(page, "()=>{ const t = document.getElementById('cnTp'); }"); page.fill("#cnTp", "120"); js(page, "()=>coreNewIn()"); page.wait_for_timeout(400)
+        js(page, "()=>{ mt1AddFixed(); }"); page.fill("#cnTp", "120"); js(page, "()=>coreNewIn()"); page.wait_for_timeout(400)
         ed = js(page, "()=>{ const f = document.querySelector('[data-pc2-exit]'); const q = coreNew.re1Model && coreNew.re1Model.qty; return {vis: f.getClientRects().length > 0, txt:f.innerText.replace(/\\s+/g,' '), v:document.getElementById('cnT1v').value, hint:document.getElementById('cnT1hint').innerText, q, t2:document.getElementById('cnTp2').type, all:document.getElementById('cnWBox').innerText}; }")
         check(f"{tag} 2g Momentum editor: one Exit row 'Target 1 · Sell at T1 [50 %] · rest: trail stop', default 50%", ed["vis"] and ed["v"] == "50" and "Target 1" in ed["txt"] and "Sell at T1" in ed["txt"] and "Used for reward/R and the T1 sell. Rest exits by your trailing stop." in ed["txt"], ed)
         check(f"{tag} 2g hint '= #half of #total' and Target 2 / shares-at-T1 gone", re.search(r"= #%d of #%d" % (ed["q"] // 2, ed["q"]), ed["hint"]) and "Target 2" not in ed["all"] and "Shares at target 1" not in ed["all"] and "display only" not in ed["all"] and ed["t2"] == "hidden", ed)
