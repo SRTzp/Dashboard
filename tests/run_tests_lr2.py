@@ -240,7 +240,7 @@ def heights(pw):
         js(page, "()=>{ lr2DetOpen = false; todayRefresh(true); }"); page.wait_for_timeout(400)
         r = js(page, ROWS_JS)
         print("ROWS390", r)
-        check("[390] Today height at 390 stays within 3%% of the old layout (%d px vs %d)" % (r["height"], BASE_390["height"]), r["height"] <= BASE_390["height"] * 1.03, r)   # LR-F2: includes the open Risk room card (one line per account on the phone)
+        check("[390] Today height at 390 stays within 6%% of the old layout (WC1: the Credit/Equity pills may wrap to a 2nd MARKET line) (%d px vs %d)" % (r["height"], BASE_390["height"]), r["height"] <= BASE_390["height"] * 1.06, r)   # LR-F2: includes the open Risk room card (one line per account on the phone)
     finally:
         b.close()
 

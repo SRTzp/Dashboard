@@ -344,6 +344,19 @@ def load_universe(path):
     return out
 
 
+# WC1 — the sector ETFs the Watch list shows (same list as the app's WL2_SHORT): fetched like stocks so the app can compare a stock's fall from its high with its sector's (rs.offHi)
+SECTOR_ETFS = ['XLC', 'SMH', 'XLK', 'IGV', 'XLV', 'XLF', 'XLE', 'XLI', 'XLY', 'XLP', 'XLB', 'XLU', 'XLRE',
+               'ITA', 'PAVE', 'XHB', 'JETS', 'XBI', 'XRT', 'HACK', 'KRE', 'ARKX', 'ROBO']
+
+
+def with_sector_etfs(syms):
+    """WC1 — {ySym: ticker} + the sector ETFs (never overrides an entry that is already there)"""
+    out = dict(syms)
+    for e in SECTOR_ETFS:
+        out.setdefault(e, e)
+    return out
+
+
 def pick_rs_tickers(cards, watch):
     """Watchlist (รวม Candidates; ไม่รวม archived) + การ์ด Core plan/open → {ySym: ticker} (ตัดซ้ำ)"""
     seen = dict(pick_tickers(cards))
@@ -507,7 +520,7 @@ def main():
             data['at'] = firestore.SERVER_TIMESTAMP
             base.collection('market').document(doc_id).set(data)
 
-        run_rs(pick_rs_tickers(cards, watch), uni, _yf_fetch_many, write, now, _yf_sector, have, us_table, write_market)
+        run_rs(with_sector_etfs(pick_rs_tickers(cards, watch)), uni, _yf_fetch_many, write, now, _yf_sector, have, us_table, write_market)
     except Exception as ex:
         print('rs failed:', str(ex)[:200])
     try:        # RR4 — RRG daily bars for the Flow tails (own try: a failure keeps yesterday's rrg/bars and the app falls back to Twelve Data)
