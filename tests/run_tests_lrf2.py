@@ -89,8 +89,8 @@ def run(pw, w, h):
         else:
             ok = re.match(r"^[A-Z][a-z]{2} \d{1,2}( · US \d\d:\d\d)?$", hd["date"]) is not None and (w > 380 or not hd["us"])
             if w > 380: ok = ok and hd["us"]
-        check(f"{tag} 8 header = ONE row (Today · date · Daily/Weekend), date format for this width", ok and hd["oneRow"] and hd["vh"] <= 48 and not hd["over"] and "US market opens" in hd["tip"] and hd["tabs"] == "dw", hd)
-        check(f"{tag} 8 title and control share one baseline (±3px)", abs(hd["titleBottom"] - hd["swTextBottom"]) <= 3 and abs(hd["titleBottom"] - hd["dateBottom"]) <= 3, hd)
+        check(f"{tag} 8 header = ONE row (Today · date · Daily/Weekend); phone (MD1): Today · goal · switch, date under, date format for this width", ok and (hd["oneRow"] or w <= 600) and hd["vh"] <= (48 if w > 600 else 64) and not hd["over"] and "US market opens" in hd["tip"] and hd["tabs"] == "dw", hd)
+        check(f"{tag} 8 title and control share one baseline (±3px)", abs(hd["titleBottom"] - hd["swTextBottom"]) <= 3 and (w <= 600 or abs(hd["titleBottom"] - hd["dateBottom"]) <= 3), hd)
         ov = js(page, "()=>document.documentElement.scrollWidth - innerWidth")
         check(f"{tag} no overflow · no page errors", ov <= 0 and not pe, [ov, pe])
     finally:
