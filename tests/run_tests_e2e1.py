@@ -594,7 +594,25 @@ def j9(pw, w):
         b.close()
 
 
-JOURNEYS_FN = [("J1", j1), ("J2", j2), ("J3", j3), ("J6", j6), ("J7", j7), ("J4", j4), ("J5", j5), ("J5b", j5b), ("J8", j8), ("J9", j9), ("CRAWL", j_crawl), ("THAI", j_thai), ("BAR", j_bar), ("RRG", j_rrg)]
+def j10(pw, w):
+    """MT1 — Momentum holding past 3R on the daily close: Today › Manage amber row → Sell 1/3 › (real clicks) → Save → partial exit in the Journal data, stop to entry, row turns green; the Momentum form has no Target 1 field"""
+    import run_tests_mt1 as M
+    from re1d_common import launch
+    J = "J10"; b, page, ce, pe = launch(pw, w, 900 if w > 600 else 844, d=M.doc_mt(), c=M.cards_mt()); page.set_default_timeout(6000)
+    try:
+        js(page, INSTALL); M.today(page); M.setpx(page, "cB", 75.4)
+        r = M.row(page, "BBB")
+        step(J, w, "Momentum holding past 3R → amber Manage row with 'Sell 1/3 ›'", r.count() == 1 and "3R reached" in M.rtxt(page, "BBB") and r.locator('[data-mt1-btn="sell"]').count() == 1, M.rtxt(page, "BBB"))
+        ok = click(page, r.locator('[data-mt1-btn="sell"]'), "Sell 1/3 ›", J)[0]; page.wait_for_timeout(250)
+        ok &= click(page, "[data-mt1-save]", "Save", J)[0]; page.wait_for_timeout(700)
+        st = M.trade(page, "tB")
+        step(J, w, "Save → partial exit 12 on the original stop, #24 left, stop = entry 60 · row green 'Holding' with 'Move stop ›'", ok and len(st["legs"]) == 1 and st["legs"][0]["qty"] == 12 and st["legs"][0]["sl"] == 55 and st["qty"] == 24 and st["sl"] == 60 and "#24 left" in M.rtxt(page, "BBB") and M.row(page, "BBB").locator('[data-mt1-btn="stop"]').count() == 1, [st, M.rtxt(page, "BBB")])
+        step(J, w, "no console errors / page errors · strict mock saw no nested-array / undefined write", not ce and not pe and not strict(page), [(ce + pe)[:2], strict(page)])
+    finally:
+        b.close()
+
+
+JOURNEYS_FN = [("J1", j1), ("J2", j2), ("J3", j3), ("J6", j6), ("J7", j7), ("J4", j4), ("J5", j5), ("J5b", j5b), ("J8", j8), ("J9", j9), ("J10", j10), ("CRAWL", j_crawl), ("THAI", j_thai), ("BAR", j_bar), ("RRG", j_rrg)]
 
 if __name__ == "__main__":
     with sync_playwright() as pw:
