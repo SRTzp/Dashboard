@@ -73,15 +73,15 @@ def seed_rrg(page):
 def partA(page, tag, w):
     wide = w >= 900
     # mood — one rule on the shared regime result
-    for eq, cr, asof, want, st in (("green", "green", "fresh", "Risk-on", "green"), ("red", "green", "fresh", "Pullback", "amber"), ("green", "red", "fresh", "Pullback", "amber"),
+    for eq, cr, asof, want, st in (("green", "green", "fresh", "Normal", "grey"), ("red", "green", "fresh", "Pullback", "amber"), ("green", "red", "fresh", "Pullback", "amber"),
                                    ("red", "red", "fresh", "Pullback", "amber"), ("green", "green", "stale", "Unclear", "grey"), ("neutral", "green", "fresh", "Unclear", "grey")):
         set_regime(page, eq, cr, asof)
         got = js(page, "()=>{ const c = document.querySelector('[data-lr2-card=\"mood\"]'); return c ? [c.dataset.rgLabel, c.dataset.rgState] : null; }")
-        check(f"{tag} A: mood {eq}/{cr}/{asof} = {want} ({st})", got == [want, st], got)
+        check(f"{tag} A: mood {eq}/{cr}/{asof} = {want} ({st}) (MD1: green/green = Normal grey)", got == [want, st], got)
     set_regime(page, "red", "red", "fresh")
     pc = js(page, "()=>rm1Eff().pc")
     mt = sp(js(page, "()=>document.querySelector('[data-nt1b-row=mood]').innerText"))
-    check(f"{tag} A: HF7 both red → MOOD row reads Pullback · Compounder 75% · Momentum {pc}% (no Risk-off)", f"Momentum {pc}%" in mt and "Compounder 75%" in mt and "Pullback" in mt and "Risk-off" not in mt, mt)
+    check(f"{tag} A: HF7 both red → MOOD row reads Pullback · Compounder 75% · Momentum {pc}% (Risk-off only as Momentum's pill)", f"Momentum {pc}%" in mt and "Compounder 75%" in mt and "Pullback" in mt and mt.index("Risk-off") > mt.index("Compounder 75%") and mt.index("Risk-off") < mt.index("Momentum"), mt)
     set_regime(page, "red", "red", "stale")
     got = js(page, "()=>{ const c = document.querySelector('[data-lr2-card=\"mood\"]'); return c ? c.dataset.rgLabel : null; }")
     check(f"{tag} A: HF7 stale data still shows Unclear (never a pullback / Risk-off claim)", got == "Unclear", got)
@@ -105,7 +105,7 @@ def partA(page, tag, w):
         check(f"{tag} A: Leading chips sorted by strength", order == ["XLI", "XLC", "ITA"], order)
     else:
         order = js(page, "()=>[...document.querySelectorAll('[data-lr2-hot]')].map(c=>c.dataset.lr2Hot)")
-        check(f"{tag} A: phone status card HOT row = leading chips by strength (+N) · no overflow", order == ["XLI", "XLC", "ITA"] and ovf(page) <= 0, order)
+        check(f"{tag} A: phone status card HOT row = leading chips by strength, 2 on phone (+N, MD1) · no overflow", order == ["XLI", "XLC"] and ovf(page) <= 0, order)
     check(f"{tag} A: no event today → no TODAY row", not js(page, "()=>!!document.querySelector('[data-nt1b-row=today]')"))
     if wide:
         hs = js(page, "()=>[...document.querySelectorAll('.lr2-glance .lr2-c')].map(c=>Math.round(c.getBoundingClientRect().height))")
@@ -204,8 +204,8 @@ def partC(page, tag, w):
     if wide: check(f"{tag} C: no truncated risk lines · no tiles · no visible duplicated strip chips", not any(x["clip"] for x in rr["main"] + rr["fam"]) and rr["tiles"] == 0 and rr["strips"] == 0, rr)
     else: check(f"{tag} C: no tiles · no visible duplicated strip chips (lines may ellipsise on phone)", rr["tiles"] == 0 and rr["strips"] == 0, rr)
     js(page, "()=>{ lr2DetOpen = false; todayRefresh(true); }"); page.wait_for_timeout(200)
-    ct = js(page, "()=>{ const d = document.querySelector('[data-ln4-moredet]'); d.open = true; return ['[data-ln4-hot]'].map(s=>!!d.querySelector(s)).concat(['[data-ln4-macro]', '[data-ln4-goal]', '[data-ln4-wl]'].map(s=>!!document.querySelector('[data-nt1b-status] ' + s))); }")
-    check(f"{tag} C: NT1b: the ★ HOT line stays in Details · MACRO · GOAL · SIZE moved into the status card (hooks kept)", all(ct), ct)
+    ct = js(page, "()=>{ const d = document.querySelector('[data-ln4-moredet]'); d.open = true; return ['[data-ln4-hot]'].map(s=>!!d.querySelector(s)).concat(['[data-ln4-macro]', '[data-ln4-wl]'].map(s=>!!document.querySelector('[data-nt1b-status] ' + s))).concat([!!document.querySelector('.lr2-viewrow [data-ln4-goal]') || !acctList.length]); }")
+    check(f"{tag} C: NT1b: the ★ HOT line stays in Details · MACRO · SIZE in the status card, GOAL in the title line (hooks kept)", all(ct), ct)
     check(f"{tag} C: weekly news hook still rendered by ln4NewsLine", "data-td3-wnews" in js(page, "()=>ln4NewsLine.toString()"))
 
 
@@ -215,7 +215,7 @@ def partFix(page, tag, w):
     h = js(page, """()=>{ const v = document.querySelector('.lr2-viewrow'), st = document.querySelector('[data-ln4-status]'), g = document.querySelector('[data-lr2-glance]'), sw = document.querySelector('[data-td3-sw]'), t = document.querySelector('[data-lr2-title]'), d = document.querySelector('[data-lr2-date]');
       const rv = v.getBoundingClientRect(), rg = g.getBoundingClientRect(), rs = sw.getBoundingClientRect(), rt = t.getBoundingClientRect();
       return {title: t.innerText, date: d.innerText, hv: Math.round(rv.height), gap: Math.round(rg.top - rv.bottom), swInRow: rs.top >= rv.top - 1 && rs.bottom <= rv.bottom + 1, titleLeft: rt.left < rs.left, filled: rt.width > 20}; }""")
-    check(f"{tag} F2: Daily/Weekend sits in the page-header row with 'Today' + date (no empty band above the glance)", h["title"] == "Today" and re.match(r"^[A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2}( · US market opens \d\d:\d\d ICT)?$|^[A-Z][a-z]{2} \d{1,2}( · US \d\d:\d\d)?$", h["date"]) and h["swInRow"] and h["titleLeft"] and h["hv"] <= 48, h)
+    check(f"{tag} F2: Daily/Weekend sits in the page-header row with 'Today' + date (no empty band above the glance)", h["title"] == "Today" and re.match(r"^[A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2}( · US market opens \d\d:\d\d ICT)?$|^[A-Z][a-z]{2} \d{1,2}( · US \d\d:\d\d)?$", h["date"]) and h["swInRow"] and h["titleLeft"] and h["hv"] <= (48 if wide else 64), h)
     nm = js(page, "()=>RRG_SYMS.map(r=>[r.s, lr2SecShort(r.s)])")
     bad = [x for x in nm if not x[1] or len(x[1]) > 12 or x[1] == x[0] or re.search(r"\d", x[1])]
     check(f"{tag} F3: every RRG symbol has a short sector name (≤12 chars, not the ticker): {len(nm)} checked", not bad and len({x[1] for x in nm}) == len(nm), bad)

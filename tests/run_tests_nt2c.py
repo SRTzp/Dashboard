@@ -144,7 +144,7 @@ def part_split(pw):
         W = lambda: js(page, "()=>{ const s = document.querySelector('.lr2-side').getBoundingClientRect(), a = document.querySelector('.lr2-actcol').getBoundingClientRect(); return [Math.round(a.width), Math.round(s.width)]; }")
         h = js(page, """()=>{ const h = document.querySelector('[data-td-rz]'), r = h.getBoundingClientRect(); return {role:h.getAttribute('role'), o:h.getAttribute('aria-orientation'), min:h.getAttribute('aria-valuemin'), max:h.getAttribute('aria-valuemax'), now:h.getAttribute('aria-valuenow'), tab:h.tabIndex, w:Math.round(r.width), cur:getComputedStyle(h).cursor, op:getComputedStyle(h, '::after').opacity}; }""")
         w0 = W()
-        check(f"{tag} handle: role=separator · vertical · 8px · col-resize · tabindex 0 · aria 340–600 · default right column 440", h["role"] == "separator" and h["o"] == "vertical" and h["w"] == 8 and h["cur"] == "col-resize" and h["tab"] == 0 and h["min"] == "340" and h["now"] == "440" and w0[1] == 440, [h, w0])
+        check(f"{tag} handle: role=separator · vertical · 8px · col-resize · tabindex 0 · aria 340–600 · default right column 528", h["role"] == "separator" and h["o"] == "vertical" and h["w"] == 8 and h["cur"] == "col-resize" and h["tab"] == 0 and h["min"] == "340" and h["now"] == "528" and w0[1] == 528, [h, w0])
 
         def pos():
             return js(page, "()=>{ const r = document.querySelector('[data-td-rz]').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }")
@@ -152,13 +152,13 @@ def part_split(pw):
         def drag(dx):
             x, y = pos(); page.mouse.move(x, y); page.mouse.down(); page.mouse.move(x + dx, y, steps=6); page.mouse.up(); page.wait_for_timeout(200)
         drag(-60); w1 = W()
-        check(f"{tag} drag −60 → right column 500 · saved in localStorage `td.rightW`", w1[1] == 500 and js(page, "()=>localStorage.getItem('td.rightW')") == "500", [w1])
+        check(f"{tag} drag −60 → right column 588 · saved in localStorage `td.rightW`", w1[1] == 588 and js(page, "()=>localStorage.getItem('td.rightW')") == "588", [w1])
         shot(page, "today-resized")
         js(page, "()=>{ TD_SPLIT.val = null; document.documentElement.style.removeProperty('--td-right'); todayRefresh(true); }"); page.wait_for_timeout(200)
         w2 = W(); js(page, "()=>{ splitLoad(TD_SPLIT); todayRefresh(true); }"); page.wait_for_timeout(250); w3 = W()
-        check(f"{tag} after a reload (state wiped, `splitLoad` = the start-up read) the right column is 500 again", w2[1] == 440 and w3[1] == 500, [w2, w3])
+        check(f"{tag} after a reload (state wiped, `splitLoad` = the start-up read) the right column is 588 again", w2[1] == 528 and w3[1] == 588, [w2, w3])
         drag(-900); w4 = W()
-        check(f"{tag} clamp: far left → right column grows but the left column stays ≥ 640 (and ≤ 600)", w4[0] >= 640 and 500 < w4[1] <= 600, w4)
+        check(f"{tag} clamp: far left → right column grows but the left column stays ≥ 640 (and ≤ 600)", w4[0] >= 640 and 528 < w4[1] <= 600, w4)
         drag(+900); w5 = W()
         check(f"{tag} clamp: far right → right column stops at 340", w5[1] == 340, w5)
         page.focus("[data-td-rz]"); page.keyboard.press("ArrowLeft"); page.wait_for_timeout(100); k1 = W()[1]
@@ -168,7 +168,7 @@ def part_split(pw):
         check(f"{tag} keyboard: ← grows by 20, → shrinks by 20, End = widest, Home = 340", k1 == 360 and k2 == 340 and k3 > 340 and k4 == 340, [k1, k2, k3, k4])
         page.keyboard.press("Enter"); page.wait_for_timeout(100); e1 = W()[1]
         drag(-40); page.dblclick("[data-td-rz]"); page.wait_for_timeout(100); e2 = W()[1]
-        check(f"{tag} Enter and double-click both reset to 440 (and forget the saved width)", e1 == 440 and e2 == 440 and js(page, "()=>localStorage.getItem('td.rightW')") is None, [e1, e2])
+        check(f"{tag} Enter and double-click both reset to 528 (MD1 default, +20%) (and forget the saved width)", e1 == 528 and e2 == 528 and js(page, "()=>localStorage.getItem('td.rightW')") is None, [e1, e2])
         # NT2 split unchanged
         check(f"{tag} the NT2 My ideas splitter still uses the same helper (`nt.listW`, 380 default)", js(page, "()=>[SPLITS.nt.key, SPLITS.nt.def, SPLITS.td.key, typeof splitInit]") == ["nt.listW", 380, "td.rightW", "function"])
         page.set_viewport_size({"width": 1000, "height": 800}); page.wait_for_timeout(300)
