@@ -74,13 +74,17 @@ def partA(page, tag, w):
     wide = w >= 900
     # mood — one rule on the shared regime result
     for eq, cr, asof, want, st in (("green", "green", "fresh", "Risk-on", "green"), ("red", "green", "fresh", "Pullback", "amber"), ("green", "red", "fresh", "Pullback", "amber"),
-                                   ("red", "red", "fresh", "Risk-off", "amber"), ("green", "green", "stale", "Unclear", "grey"), ("neutral", "green", "fresh", "Unclear", "grey")):
+                                   ("red", "red", "fresh", "Pullback", "amber"), ("green", "green", "stale", "Unclear", "grey"), ("neutral", "green", "fresh", "Unclear", "grey")):
         set_regime(page, eq, cr, asof)
         got = js(page, "()=>{ const c = document.querySelector('[data-lr2-card=\"mood\"]'); return c ? [c.dataset.rgLabel, c.dataset.rgState] : null; }")
         check(f"{tag} A: mood {eq}/{cr}/{asof} = {want} ({st})", got == [want, st], got)
     set_regime(page, "red", "red", "fresh")
     pc = js(page, "()=>rm1Eff().pc")
-    check(f"{tag} A: MOOD row reads the effective size ({pc}%) from the same RM1 result", f"{pc}%" in sp(js(page, "()=>document.querySelector('[data-nt1b-row=mood]').innerText")) and "ntries" in sp(js(page, "()=>document.querySelector('[data-nt1b-row=mood]').innerText")))
+    mt = sp(js(page, "()=>document.querySelector('[data-nt1b-row=mood]').innerText"))
+    check(f"{tag} A: HF7 both red → MOOD row reads Pullback · Compounder 75% · Momentum {pc}% (no Risk-off)", f"Momentum {pc}%" in mt and "Compounder 75%" in mt and "Pullback" in mt and "Risk-off" not in mt, mt)
+    set_regime(page, "red", "red", "stale")
+    got = js(page, "()=>{ const c = document.querySelector('[data-lr2-card=\"mood\"]'); return c ? c.dataset.rgLabel : null; }")
+    check(f"{tag} A: HF7 stale data still shows Unclear (never a pullback / Risk-off claim)", got == "Unclear", got)
     check(f"{tag} A: old tdRegimeVerdict reads the same label (no second rule)", js(page, "()=>{ const d = document.createElement('div'); d.innerHTML = tdRegimeVerdict(); return d.firstChild.dataset.rgLabel === lr2Mood().label; }"))
     set_regime(page, "green", "green", "fresh")
     # empty states

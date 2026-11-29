@@ -7959,10 +7959,10 @@ html body .lr5 .cp1-use{font:inherit;text-decoration:underline;background:none;b
   function compFactor(regime, emergencyF) { return Math.min(num(regime.compFactor) ? regime.compFactor : regime.factor, num(emergencyF) ? emergencyF : 1); }   /* CP1 — Compounder: min(Compounder regime modifier, Emergency), never multiplied */
   function momFactor(regime, emergencyF) { return Math.min(regime.factor, num(emergencyF) ? emergencyF : 1); }   /* Momentum (RM1): min(Regime 100/80/60, Emergency) — unchanged by CP1 */
   /* CP1 — market state. m = {spy: offHi, set: offHi} (fractions, −0.09 = 9 % below the 52-week high; null / missing = unknown) · reds = how many regime signals are red (0..2).
-     Pullback = the stock's index >= MARKET_PULLBACK_PCT below its high, OR exactly one regime signal red. US stocks use SPY, Thai stocks use SET. */
+     Pullback = the stock's index >= MARKET_PULLBACK_PCT below its high, OR one or both regime signals red. US stocks use SPY, Thai stocks use SET. */
   function pullback(m, reds) { /* CP1 */
     var pct = function (v) { return num(v) ? Math.round(-v * 10000) / 100 : null; }; /* CP1 */
-    var spy = pct(m && m.spy), set = pct(m && m.set), one = reds === 1, thr = MARKET_PULLBACK_PCT; /* CP1 */
+    var spy = pct(m && m.spy), set = pct(m && m.set), one = reds >= 1, thr = MARKET_PULLBACK_PCT; /* CP1 */
     var us = (spy !== null && spy >= thr) || one, th = (set !== null && set >= thr) || one; /* CP1 */
     return { on: us || th, US: us, TH: th, spyPct: spy, setPct: set, oneRed: one, reds: reds, threshold: thr }; /* CP1 */
   } /* CP1 */
@@ -13270,7 +13270,7 @@ function ln4Fix(id, k, kind){
 /* ── To do ── */
 function ln4TodoItems(M){
   const out = [], rank = {r:0, a:1, g:2};
-  try{ ftList().forEach(x=>{ const c = x.over > 0 ? 'r' : x.left <= 1 ? 'a' : 'g'; out.push({c, g:'ft', gl:'homework', id:'ft:' + x.sym, t:`${x.sym} homework ${x.over > 0 ? 'overdue' : (x.left === 0 ? 'due today' : 'due in ' + x.left + 'd')}`, fn:`ftGo('${td3E(x.sym)}')`}); }); }catch(e){}
+  try{ const hwC = cp1HwList().map(it=>wlSymCmp(it.ticker)); ftList().filter(x=>hwC.indexOf(wlSymCmp(x.sym)) < 0).forEach(x=>{ const c = x.over > 0 ? 'r' : x.left <= 1 ? 'a' : 'g'; out.push({c, g:'ft', gl:'homework', id:'ft:' + x.sym, t:`${x.sym} homework ${x.over > 0 ? 'overdue' : (x.left === 0 ? 'due today' : 'due in ' + x.left + 'd')}`, fn:`ftGo('${td3E(x.sym)}')`}); }); }catch(e){}
   try{ wl1TodoItems().forEach(x=>out.push(x)); }catch(e){ console.warn('wl1 todo:', e); }   /* WL1 */
   try{ nt1TodoItems().forEach(x=>out.push(x)); }catch(e){ console.warn('nt1 todo:', e); }   /* NT1 — check-again date */
   try{ cp1TodoItems().forEach(x=>out.push(x)); }catch(e){ console.warn('cp1 todo:', e); }   /* CP1 — pullback nudge */
@@ -13472,7 +13472,7 @@ function nt1bGoal(M){
 }
 /* ═══ CP1 — Compounder first when the market pulls back (an opportunity, not a reason to fear) ═══
    Market doc users/{uid}/market/index = {SPY:{close,hi52,offHi,asOf}, SET:{…}} (written by the daily prices job). Per stock: prices/{ySym}.rs = {last, ma200, vsMa, hi52, offHi} (omitted when the history is too short → "—", never 0).
-   Pullback = RiskEngine.pullback (SPY for US stocks / SET for Thai stocks ≥ MARKET_PULLBACK_PCT below the 52-week high, or exactly one regime signal red). Compounder size = RiskEngine.compFactor (COMP_REGIME_FACTOR). Nothing here sizes an order. */
+   Pullback = RiskEngine.pullback (SPY for US stocks / SET for Thai stocks ≥ MARKET_PULLBACK_PCT below the 52-week high, or one or both regime signals red). Compounder size = RiskEngine.compFactor (COMP_REGIME_FACTOR). Nothing here sizes an order. */
 let cp1Mk = null, cp1MkUnsub = null, cp1MkUid = null, cp1Open = false, cp1All = false;
 function cp1MkStart(){
   if(!uid || typeof db === 'undefined' || !db) return;
@@ -13492,7 +13492,7 @@ function cp1Mkt(it){ return String((it && it.market) || '').toUpperCase() === 'T
 /* the one market state: engine pullback + the Compounder size the engine would use now */
 function cp1State(){
   let r = null, eF = 1; try{ r = rm1Regime(); eF = rm1EmergencyF(); }catch(e){}
-  const reds = r && !r.demo ? (r.equity === 'red' ? 1 : 0) + (r.credit === 'red' ? 1 : 0) : 0;
+  const reds = r && !r.demo && r.known && !r.stale ? (r.equity === 'red' ? 1 : 0) + (r.credit === 'red' ? 1 : 0) : 0;
   const pb = RiskEngine.pullback({spy:cp1Idx('SPY'), set:cp1Idx('SET')}, reds);
   let pc = 100; try{ if(r) pc = Math.round(RiskEngine.compFactor(r, eF) * 100); }catch(e){}
   return {pb, r, reds, pc, on:pb.on, both:reds === 2, spy:cp1Idx('SPY'), set:cp1Idx('SET')};
@@ -13573,23 +13573,26 @@ function cp1MoodRow(S, E, mood, wl, pc, moodAttrs, goal){
   const e = escHtml;
   if(!S.on) return `<div class="nt1b-sr" data-nt1b-row="mood"><span class="k">MOOD</span><span class="v"><button type="button" class="nt1b-mood" data-lr2-card="mood" ${moodAttrs} onclick="tdRegimeGo()"><span class="pill ${pc}">${e(mood.label)}</span></button><span class="num" data-ln4-wl>${mood.old ? `data ${E.r.ageDays}d old · ` : ''}new entries at <b>${E.pc}%</b> size${wl}</span>${goal}</span></div>`;
   const attrs = moodAttrs.replace(/data-rg-state="[^"]*"/, 'data-rg-state="amber"').replace(/data-rg-label="[^"]*"/, 'data-rg-label="Pullback"');
-  const txt = S.both ? `Compounder size <b>${S.pc}%</b> · buy in steps` : `good time for Compounder · Compounder size <b>${S.pc}%</b>`;
-  return `<div class="nt1b-sr" data-nt1b-row="mood" data-cp1-mood="pullback"><span class="k">MOOD</span><span class="v"><button type="button" class="nt1b-mood" data-lr2-card="mood" ${attrs} onclick="tdRegimeGo()"><span class="pill p-a">Pullback</span></button><span class="num" data-ln4-wl><span class="cp1-m">${txt}</span><span class="cp1-p">Compounder size <b>${S.pc}%</b>${S.both ? ' · in steps' : ''}</span>${wl}</span>${goal}</span></div>`;
+  const txt = `good time for Compounder · Compounder <b>${S.pc}%</b> · Momentum <b>${E.pc}%</b>`;
+  return `<div class="nt1b-sr" data-nt1b-row="mood" data-cp1-mood="pullback"><span class="k">MOOD</span><span class="v"><button type="button" class="nt1b-mood" data-lr2-card="mood" ${attrs} onclick="tdRegimeGo()"><span class="pill p-a">Pullback</span></button><span class="num" data-ln4-wl><span class="cp1-m">${txt}</span><span class="cp1-p">Compounder <b>${S.pc}%</b> · Momentum <b>${E.pc}%</b>${S.both ? ' · buy in steps' : ''}</span>${wl}</span>${goal}</span></div>`;
 }
 function cp1MarketRow(S){
   const T = S.pb.threshold, hot = v=>v != null && -v * 100 >= T - 1e-9;
-  const px = (lb, v, long)=>{ const t = v == null ? '—' : wl2Pct(v); return `${lb} ${hot(v) ? `<b class="cp1-am">${t}</b>` : t}${long ? ' from high' : ''}`; };
+  const px = (lb, v, long)=>{ if(v == null) return long ? `${lb} — (no data yet)` : `${lb} —`; const t = wl2Pct(v); return `${lb} ${hot(v) ? `<b class="cp1-am">${t}</b>` : t}${long ? ' from high' : ''}`; };
   const cr = S.r && !S.r.demo ? S.r.credit : 'unavailable', eq = S.r && !S.r.demo ? S.r.equity : 'unavailable';
   const sig = `HYG/IEI ${cr === 'green' || cr === 'red' ? cr : 'n/a'}${eq === 'red' ? ' · <b class="cp1-am">ACWI/BIL red</b>' : ''}`;
   const long = `${px('SPY', S.spy, true)} · ${px('SET', S.set, false)} · ${sig}${S.on ? '' : ' · normal'}`, short = `${px('SPY', S.spy, false)} · ${px('SET', S.set, false)}${S.on ? '' : ' · normal'}`;
   return `<div class="nt1b-sr" data-nt1b-row="market" data-cp1-market="${S.on ? 'pullback' : 'normal'}"><span class="k">MARKET</span><span class="v"><span class="num mut cp1-mk" data-cp1-mkt><span class="cp1-m">${long}</span><span class="cp1-p">${short}</span></span></span></div>`;
 }
 /* To do: one amber nudge while the market rests (opens Watch › Compounder, homework not done) */
+/* HF7 — Compounder homework not done = ONE row (names listed): pullback wording while the market rests, plain otherwise */
+function cp1HwList(){ try{ return (wlItems || []).filter(it=>it && it.archived !== true && wl1TrkOf(it) === 'ladder' && !wl1HwDone(it)); }catch(e){ return []; } }
 function cp1TodoItems(){
   const out = []; try{
-    const S = cp1State(); if(!S.on) return out;
-    const n = (wlItems || []).filter(it=>it && it.archived !== true && wl1TrkOf(it) === 'ladder' && !wl1HwDone(it)).length;
-    if(n > 0) out.push({c:'a', g:'cp1', id:'cp1:hw', t:`Market pullback · finish homework on ${n} Compounder stock${n === 1 ? '' : 's'}`, fn:'cp1HwGo()'});
+    const L = cp1HwList(), n = L.length; if(!n) return out;
+    let on = false; try{ on = cp1State().on; }catch(e){}
+    const names = L.map(it=>wl1Bare(it.ticker)).join(', ');
+    out.push({c:'a', g:'', id:'cp1:hw', t: on ? `Market pullback · finish homework on ${n} Compounder stock${n === 1 ? '' : 's'} (${names})` : `Compounder homework · ${n} stock${n === 1 ? '' : 's'} (${names})`, fn:'cp1HwGo()'});
   }catch(e){}
   return out;
 }
@@ -34643,7 +34646,7 @@ function wl1TodoItems(){
   (wlItems || []).forEach(it=>{
     if(it.archived === true) return;
     const st = wl1Status(it);
-    if((st.k === 'hold' || st.k === 'addon') && !wl1HwDone(it)) out.push({c:'a', id:'wl1hw:' + wl1KeyOf(it), wl1:'hw', sym:it.ticker, t:`📚 ${wl1Bare(it.ticker)} · Holding · homework not done · ${wl1TrkOf(it) === 'ladder' ? 'adds locked' : 'size 70%'}`, fn:`wl1Go('${q(it.ticker)}')`});
+    if((st.k === 'hold' || st.k === 'addon') && !wl1HwDone(it) && wl1TrkOf(it) !== 'ladder') out.push({c:'a', id:'wl1hw:' + wl1KeyOf(it), wl1:'hw', sym:it.ticker, t:`📚 ${wl1Bare(it.ticker)} · Holding · homework not done · ${wl1TrkOf(it) === 'ladder' ? 'adds locked' : 'size 70%'}`, fn:`wl1Go('${q(it.ticker)}')`});
   });
   return out;
 }

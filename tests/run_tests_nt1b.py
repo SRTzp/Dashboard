@@ -408,7 +408,7 @@ def part_layout(pw, w, h):
         labs = js(page, "()=>[...document.querySelectorAll('[data-nt1b-status] .k')].map(e=>[e.innerText, getComputedStyle(e).fontSize, getComputedStyle(e).textTransform, getComputedStyle(e).fontFamily.split(',')[0].replace(/\"/g,''), Math.round(e.getBoundingClientRect().width)])")
         if wide: check(f"{tag} L labels: 11px uppercase Inter (no serif), 62px column", all(x[1] == "11px" and x[2] == "uppercase" and "serif" not in x[3].lower() and x[4] <= 62 for x in labs) and len(labs) == 5, labs)
         mood = js(page, TXT, "[data-nt1b-row=mood]")
-        check(f"{tag} L MOOD: regime pill + `new entries at n% size` + goal on the same row", mood.startswith("MOOD Risk-off new entries at ") and "% size" in mood and ("Goal" in mood or "goal" in mood), mood)
+        check(f"{tag} L MOOD: HF7 both red: Pullback pill + Compounder 75% · Momentum 60% + goal on the same row", mood.startswith("MOOD Pullback") and "Compounder 75%" in mood and "Momentum 60%" in mood and "Risk-off" not in mood and ("Goal" in mood or "goal" in mood), mood)
         check(f"{tag} L MOOD pill colour: Risk-off amber", js(page, "()=>getComputedStyle(document.querySelector('.nt1b-mood .pill')).color") .startswith("rgb(169, 110, 6)"))
         L2.set_regime(page, "green", "green", "fresh")
         check(f"{tag} L Risk-on pill green · Unclear grey", js(page, "()=>getComputedStyle(document.querySelector('.nt1b-mood .pill')).color") != "rgb(169, 110, 6)" and js(page, "()=>document.querySelector('[data-lr2-card=mood]').dataset.rgState") == "green")
