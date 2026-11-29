@@ -610,10 +610,10 @@
   function compFactor(regime, emergencyF) { return Math.min(num(regime.compFactor) ? regime.compFactor : regime.factor, num(emergencyF) ? emergencyF : 1); }   /* CP1 — Compounder: min(Compounder regime modifier, Emergency), never multiplied */
   function momFactor(regime, emergencyF) { return Math.min(regime.factor, num(emergencyF) ? emergencyF : 1); }   /* Momentum (RM1): min(Regime 100/80/60, Emergency) — unchanged by CP1 */
   /* CP1 — market state. m = {spy: offHi, set: offHi} (fractions, −0.09 = 9 % below the 52-week high; null / missing = unknown) · reds = how many regime signals are red (0..2).
-     Pullback = the stock's index >= MARKET_PULLBACK_PCT below its high, OR exactly one regime signal red. US stocks use SPY, Thai stocks use SET. */
+     Pullback = the stock's index >= MARKET_PULLBACK_PCT below its high, OR one or both regime signals red. US stocks use SPY, Thai stocks use SET. */
   function pullback(m, reds) { /* CP1 */
     var pct = function (v) { return num(v) ? Math.round(-v * 10000) / 100 : null; }; /* CP1 */
-    var spy = pct(m && m.spy), set = pct(m && m.set), one = reds === 1, thr = MARKET_PULLBACK_PCT; /* CP1 */
+    var spy = pct(m && m.spy), set = pct(m && m.set), one = reds >= 1, thr = MARKET_PULLBACK_PCT; /* CP1 */
     var us = (spy !== null && spy >= thr) || one, th = (set !== null && set >= thr) || one; /* CP1 */
     return { on: us || th, US: us, TH: th, spyPct: spy, setPct: set, oneRed: one, reds: reds, threshold: thr }; /* CP1 */
   } /* CP1 */

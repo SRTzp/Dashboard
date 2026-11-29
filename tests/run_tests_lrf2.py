@@ -30,10 +30,11 @@ def run(pw, w, h):
         # 2 emoji
         e = js(page, "()=>[lr2NoEmoji('🔥 NVDA homework'), lr2NoEmoji('⚠️ Playbook missing'), lr2NoEmoji('👨‍👩‍👧 x'), lr2NoEmoji('Plain text'), lr2NoEmoji('3 items')]")
         check(f"{tag} 2 leading emoji stripped from stored text (plain text and digits untouched)", e == ["NVDA homework", "Playbook missing", "x", "Plain text", "3 items"], e)
-        js(page, "()=>{ const o = ln4TodoItems; window.__o = o; ln4TodoItems = function(M){ const L = o.call(this, M); L.push({c:'g', g:'', id:'t:e', t:'🔥 emoji item', fn:'void 0'}); return L.map(x=>x); }; todayRefresh(true); }"); page.wait_for_timeout(300)
+        # inject through a real To do source (cp1TodoItems) so the item goes through ln4TodoItems' own emoji strip (HF7: the wrapper used to add it after the strip, and it only passed because the row sat behind +N)
+        js(page, "()=>{ const o = cp1TodoItems; window.__o = o; cp1TodoItems = function(){ return o().concat([{c:'a', g:'', id:'t:e', t:'🔥 emoji item', fn:'void 0'}]); }; todayRefresh(true); }"); page.wait_for_timeout(300)
         em = js(page, "()=>[...document.querySelectorAll('[data-ln4-todo] .t')].map(x=>x.innerText)")
-        check(f"{tag} 2 To do rows show no leading emoji", not any(re.match(r"^\s*[\U0001F300-\U0001FAFF\u2600-\u27BF]", x) for x in em), em)
-        js(page, "()=>{ ln4TodoItems = window.__o; todayRefresh(true); }")
+        check(f"{tag} 2 To do rows show no leading emoji", any("emoji item" in x for x in em) and not any(re.match(r"^\s*[\U0001F300-\U0001FAFF\u2600-\u27BF]", x) for x in em), em)
+        js(page, "()=>{ cp1TodoItems = window.__o; todayRefresh(true); }")
         # 3 Family
         fam = js(page, "()=>[...document.querySelectorAll('.re2-row')].filter(r=>r.dataset.lr2Acct === 'fam').map(r=>({sym:r.dataset.re2Row, btn:((r.querySelector('[data-re2-btn=\"place\"] .m')||{}).innerText||''), same:(r.querySelector('[data-lrf-same]')||{}).innerText||'', sameShown: !!(r.querySelector('[data-lrf-same]')||{getClientRects:()=>[]}).getClientRects().length}))")
         xau = next((x for x in fam if x["sym"] == "XAU"), None)

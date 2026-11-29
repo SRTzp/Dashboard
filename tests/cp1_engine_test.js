@@ -37,13 +37,16 @@ ok('factor = min(regime, emergency): emergency 50% + both green → 0.25%', near
 const Lr = withFF(STATES['both red']); Lr.eF = 0.5;
 ok('emergency 50% + both red (75%) → 50% (not 37.5%)', near(pil(Lr).effPct, 0.25));
 ok('stale / unknown data keeps a cap (never 100%)', R.regimeFromFundflow(null, NOW).compFactor === 0.75);
-/* pullback(): SPY / SET >= 7% below the 52-week high, or exactly one red */
+/* pullback(): SPY / SET >= 7% below the 52-week high, or one or both red (HF7) */
 const pb = (spy, set, reds) => R.pullback({ spy: spy, set: set }, reds);
 ok('SPY −6.9% → no pullback', pb(-0.069, -0.01, 0).on === false);
 ok('SPY −7.0% → pullback (US)', pb(-0.07, -0.01, 0).on === true && pb(-0.07, -0.01, 0).US === true && pb(-0.07, -0.01, 0).TH === false);
 ok('SET only −8% → Thai stocks only', pb(-0.01, -0.08, 0).TH === true && pb(-0.01, -0.08, 0).US === false && pb(-0.01, -0.08, 0).on === true);
 ok('exactly one red signal → pullback for both', pb(-0.01, -0.01, 1).US && pb(-0.01, -0.01, 1).TH);
-ok('both red is NOT the "one red" trigger on its own (index test decides)', pb(-0.01, -0.01, 2).on === false && pb(-0.09, -0.01, 2).US === true);
+ok('HF7 both red → pullback (both indexes), Compounder 75%', pb(-0.01, -0.01, 2).on && pb(-0.01, -0.01, 2).US && pb(-0.01, -0.01, 2).TH && near(eff['both red'].cf, 0.75));
+ok('HF7 one red → pullback, Compounder 100%', pb(null, null, 1).on && near(eff['one red'].cf, 1));
+ok('HF7 none red + SPY −6.9% → normal', pb(-0.069, -0.01, 0).on === false);
+ok('HF7 missing market doc → regime alone decides', pb(null, null, 2).on === true && pb(null, null, 0).on === false);
 ok('missing index numbers → unknown, not a pullback', pb(null, undefined, 0).on === false && pb(null, undefined, 0).spyPct === null);
 ok('percent values are returned positive for the line', pb(-0.0912, -0.0555, 0).spyPct === 9.12 && pb(-0.0912, -0.0555, 0).setPct === 5.55);
 console.log((fail ? 'FAIL ' : 'PASS ') + pass + '/' + (pass + fail) + ' CP1 engine assertions');
