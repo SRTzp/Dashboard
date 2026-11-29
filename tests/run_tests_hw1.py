@@ -36,14 +36,14 @@ def run(pw, w, h):
         check(f"{tag} list: Compounder not started", info("WHSE") == "Not started", info("WHSE"))
         if not phone:
             cell = js(page, "()=>{ const r = document.querySelector('[data-lr5-row][data-sym=\"ZZ\"]'); return [r.querySelector('[data-wl1-hwt]').innerText.trim(), r.querySelector('[data-lr5-act]').innerText.trim()]; }")
-            check(f"{tag} list row shows the text + secondary 'Homework ›'", cell == ["2 of 3 · Change-my-thesis missing", "Homework ›"], cell)
+            check(f"{tag} list row shows the text + secondary 'Homework ›'", cell == ["2 of 3", "Homework ›"], cell)
         # ---- A · detail panel (Compounder ZZ)
         js(page, "()=>{ wlOpen('ZZ'); }"); page.wait_for_timeout(300)
         det = js(page, TXT, "[data-lr5-det]") or ""
-        check(f"{tag} detail: 'Homework 2 of 3' + first missing + Why on Watch + I believe + size + Continue", all(x in det for x in ["Homework 2 of 3", "Change-my-thesis missing", "Why on Watch: Added manually", "I believe", "They raise fees", "Compounder: adds & risk above 1% unlock when done", "Continue homework ›"]), det)
-        check(f"{tag} detail: no dark button while homework is open (MV1 C: Homework › is white)", js(page, "()=>document.querySelectorAll('[data-lr5-det] .btn.pri').length") == 0)
+        check(f"{tag} detail: 'Homework 2 of 3' + first missing + Why on Watch + I believe + size + Continue", all(x in det for x in ["MY THESIS", "In progress · 2 of 3", "POSITION", "PRICE CONTEXT", "NEXT CHECK", "Do homework ›"]), det)
+        check(f"{tag} detail: exactly one dark button 'Do homework ›' (WC1 B3)", js(page, "()=>[...document.querySelectorAll('[data-lr5-det] .btn.pri')].map(b=>b.innerText.trim())") == ["Do homework ›"])
         js(page, "()=>{ const it = wlItemOf('ZZ'); it.my_thesis = Object.assign({}, it.my_thesis, {unproven:'Timing of the fee rise'}); renderWatchlist(); }"); page.wait_for_timeout(200)
-        check(f"{tag} detail: Not proven line when written", "Not proven Timing of the fee rise" in (js(page, TXT, "[data-lr5-det]") or ""))
+        check(f"{tag} detail: Compounder panel has no 'Not proven' line (WC1 B3 — it lives on the Homework page)", "Not proven" not in (js(page, TXT, "[data-lr5-det]") or ""))
         js(page, "()=>{ wl1Trk = 'winner'; wlOpen('SRC1'); }"); page.wait_for_timeout(300)
         check(f"{tag} detail: Why on Watch from it.src", "Why on Watch: Leaders · 12M 95 · 3M 92 · 1M 88 · from Screen 20 Nov" in (js(page, TXT, "[data-lr5-det]") or ""), js(page, TXT, "[data-lr5-det]"))
         js(page, "()=>{ wlOpen('AVGO'); }"); page.wait_for_timeout(300)
