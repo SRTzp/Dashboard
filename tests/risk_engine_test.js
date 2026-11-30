@@ -489,6 +489,22 @@ const costsOf = () => C;
   R.applyRisk(null); near(P.mom.rptPct, 0.40, 'RK1 Reset → defaults'); near(P.sat.stepRpt[0], 0.20, 'RK1 Reset Sat'); near(P.comp.totalCapPct, 1.0, 'RK1 Reset total'); near(P.comp.pilotPct, 0.5, 'RK1 Reset first'); near(P.mom.weeklyPct, 1.6, 'RK1 Reset weekly');
 }
 
+// ═══ RK2 — risk per idea per account: policyFor(acct), no shared mutable POLICY ═══
+{
+  R.setRiskSets({ main: { compTotal: 1, compFirst: 0.5, mom: 0.4, sat: 0.25 }, fam: { compTotal: 1.2, compFirst: 0.6, mom: 0.5, sat: 0.40 }, bad: { mom: 9 } });
+  const pm = R.policyFor('main'), pf = R.policyFor('fam'), pb = R.policyFor('bad'), pn = R.policyFor('nobody');
+  near(pm.sat.stepRpt[0], 0.25, 'RK2 Main Sat 0.25'); near(pf.sat.stepRpt[0], 0.40, 'RK2 FAM Sat 0.40'); near(pm.sat.weeklyPct, 1.0, 'RK2 Main Sat week max = 4 x 0.25'); near(pf.sat.weeklyPct, 1.6, 'RK2 FAM Sat week max = 4 x 0.40');
+  near(pm.sat.monthlyPct, 4.0, 'RK2 Main Sat month = 16 x 0.25'); near(pf.sat.monthlyPct, 6.4, 'RK2 FAM Sat month = 16 x 0.40');
+  near(pf.mom.rptPct, 0.5, 'RK2 FAM Momentum 0.50'); near(pm.mom.rptPct, 0.4, 'RK2 Main Momentum 0.40'); near(pf.comp.totalCapPct, 1.2, 'RK2 FAM Compounder total'); near(pm.comp.pilotPct, 0.5, 'RK2 Main Compounder first');
+  near(pb.mom.rptPct, 0.40, 'RK2 invalid set -> defaults'); near(pn.sat.stepRpt[0], 0.20, 'RK2 unknown account -> defaults');
+  pf.mom.rptPct = 9; near(R.policyFor('fam').mom.rptPct, 0.5, 'RK2 policyFor returns a copy (mutating it changes nothing)'); near(R.POLICY.mom.rptPct, 0.40, 'RK2 global POLICY untouched by setRiskSets');
+  const bs = { ok: true, weekEquity: 1000000, monthEquity: 1000000, currentEquity: 1000000, weekFx: 1, monthFx: 1, flags: [], reasons: [] };
+  near(R.satBudgetCheck({ basis: bs, now: NOW, account: 'fam', ideas: [], candidateRisk: 0, cfg: R.policyFor('fam') }).weekCap, 16000, 'RK2 FAM Sat week cap = 1.6% of its base');
+  near(R.satBudgetCheck({ basis: bs, now: NOW, account: 'main', ideas: [], candidateRisk: 0, cfg: R.policyFor('main') }).weekCap, 10000, 'RK2 Main Sat week cap = 1.0% of its base');
+  near(R.satStepState([], NOW, R.policyFor('fam')).baseRptPct, 0.40, 'RK2 satStepState with FAM cfg'); near(R.satStepState([], NOW, R.policyFor('main')).baseRptPct, 0.25, 'RK2 satStepState with Main cfg');
+  R.setRiskSets({});
+}
+
 // ═══ HF5 — Sat queue: a new setup needs every live Sat setup's risk cut >= 50% and fewer than 3 live ═══
 {
   const sat = (id, side, entry, ini, stop, o = {}) => idea(Object.assign({ id, strategy: 'sat', side, entry, initialStop: ini, stop, qty: 1 }, o));

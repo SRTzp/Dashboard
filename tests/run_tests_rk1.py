@@ -21,7 +21,7 @@ def open_settings(page):
 
 
 def vals(page):
-    return js(page, "()=>['rkComp','rkCompFirst','rkMom','rkSat'].map(i=>document.getElementById(i).value)")
+    return js(page, "()=>['compTotal','compFirst','mom','sat'].map(k=>document.getElementById('rk2_main_'+k).value)")   # RK2: MAIN column
 
 
 def errs(page):
@@ -33,8 +33,8 @@ def save_off(page):
 
 
 def fill(page, comp, first, mom, sat):
-    for i, v in (("rkComp", comp), ("rkCompFirst", first), ("rkMom", mom), ("rkSat", sat)):
-        page.fill("#" + i, v)
+    for i, v in (("compTotal", comp), ("compFirst", first), ("mom", mom), ("sat", sat)):
+        page.fill("#rk2_main_" + i, v)   # RK2: MAIN column
     page.wait_for_timeout(120)
 
 
@@ -63,12 +63,12 @@ def settings(pw, w, h):
         check(f"{tag} 1 'Risk per idea' is the first block of Portfolio & Risk · header + Reset · old 'come from the engine' line gone", sec["first"] and sec["head"].startswith("Risk per idea") and sec["head"].endswith("Reset") and not sec["oldNote"], sec)
         check(f"{tag} 1 defaults 1.00 / 0.50 / 0.40 / 0.20 (2 decimals)", vals(page) == ["1.00", "0.50", "0.40", "0.20"], vals(page))
         der = js(page, "()=>document.querySelector('[data-rk1-der]').innerText")
-        check(f"{tag} 1 derived box: weekly Momentum 1.60 · Sat 0.80 · applies to new plans · engine modifiers", "Momentum 1.60 %" in der and "Sat 0.80 %" in der and "Applies to new plans" in der and "regime 100 / 80 / 60" in der and "−10" in der and "−20" in der, der)
+        check(f"{tag} 1 derived box: saved plans keep their risk · homework · engine modifiers (RK2: the weekly-limit line moved to 'week max' under the Sat boxes)", "keep their own risk" in der and "regime 100 / 80 / 60" in der and "−10" in der and "−20" in der, der)
         if SHOT: page.screenshot(path=os.path.join(SHOTS, "settings-%d.png" % w), full_page=False)
         # bounds
-        for (c, f, m, s, key, msg) in (("1.00", "0.50", "0.19", "0.20", "rkMom", "Use 0.20%–0.60%"), ("1.00", "0.50", "0.61", "0.20", "rkMom", "Use 0.20%–0.60%"), ("1.00", "0.50", "0.40", "0.09", "rkSat", "Use 0.10%–0.40%"),
-                                       ("1.00", "0.50", "0.40", "0.41", "rkSat", "Use 0.10%–0.40%"), ("0.49", "0.40", "0.40", "0.20", "rkComp", "Use 0.50%–1.50%"), ("1.51", "0.50", "0.40", "0.20", "rkComp", "Use 0.50%–1.50%"),
-                                       ("0.80", "0.90", "0.40", "0.20", "rkCompFirst", "First entry can’t be above the total")):
+        for (c, f, m, s, key, msg) in (("1.00", "0.50", "0.19", "0.20", "rk2_main_mom", "Use 0.20%–0.60%"), ("1.00", "0.50", "0.61", "0.20", "rk2_main_mom", "Use 0.20%–0.60%"), ("1.00", "0.50", "0.40", "0.09", "rk2_main_sat", "Use 0.10%–0.40%"),
+                                       ("1.00", "0.50", "0.40", "0.41", "rk2_main_sat", "Use 0.10%–0.40%"), ("0.49", "0.40", "0.40", "0.20", "rk2_main_compTotal", "Use 0.50%–1.50%"), ("1.51", "0.50", "0.40", "0.20", "rk2_main_compTotal", "Use 0.50%–1.50%"),
+                                       ("0.80", "0.90", "0.40", "0.20", "rk2_main_compFirst", "First entry can’t be above the total")):
             fill(page, c, f, m, s)
             e = errs(page)
             check(f"{tag} 2 out of bounds ({c}/{f}/{m}/{s}) → '{msg}' · Save off", e == [msg] and save_off(page), [e, save_off(page)])
@@ -77,21 +77,23 @@ def settings(pw, w, h):
         fill(page, "1.50", "1.50", "0.60", "0.40"); check(f"{tag} 2 upper bounds accepted", errs(page) == [] and not save_off(page))
         # out of bounds is never saved
         fill(page, "1.00", "0.50", "0.90", "0.20"); js(page, "()=>{ try{ saveSettings(); }catch(e){} }"); page.wait_for_timeout(200)
-        check(f"{tag} 2 out-of-bounds value never reaches the shared settings / engine", js(page, "()=>[sh().riskPerIdea || null, RiskEngine.POLICY.mom.rptPct]") == [None, 0.4], js(page, "()=>[sh().riskPerIdea || null, RiskEngine.POLICY.mom.rptPct]"))
+        check(f"{tag} 2 out-of-bounds value never reaches the shared settings / engine", js(page, "()=>[sh().riskPerIdea || null, RiskEngine.policyFor('main').mom.rptPct]") == [None, 0.4], js(page, "()=>[sh().riskPerIdea || null, RiskEngine.policyFor('main').mom.rptPct]"))
         # Reset
         fill(page, "1.20", "0.60", "0.50", "0.25"); page.click("[data-rk1-reset]"); page.wait_for_timeout(150)
         check(f"{tag} 3 Reset → 1.00 / 0.50 / 0.40 / 0.20", vals(page) == ["1.00", "0.50", "0.40", "0.20"] and errs(page) == [], vals(page))
-        # derived follows the inputs
+        # derived follows the inputs (RK2: the line under the Sat box shows the week max = 4 x Sat %)
         fill(page, "1.20", "0.60", "0.50", "0.25")
-        check(f"{tag} 3 derived box follows the inputs (Momentum 2.00 · Sat 1.00)", "Momentum 2.00 %" in js(page, "()=>document.querySelector('[data-rk1-der]').innerText") and "Sat 1.00 %" in js(page, "()=>document.querySelector('[data-rk1-der]').innerText"))
+        wk = js(page, "()=>document.querySelector('[data-rk2-mon=\"main|sat\"]').textContent")
+        check(f"{tag} 3 'week max' under the Sat box follows the input (0.25 -> 1.0%)", "week max 1.0%" in wk, wk)
         # overflow
         check(f"{tag} 4 Settings no horizontal overflow", over(page) <= 0, over(page))
-        row = js(page, "()=>{ const r = document.querySelector('[data-rk1] .rk1-r:not(.rk1-c)'); const x = [...r.children].map(e=>e.getBoundingClientRect()); return {h: r.getBoundingClientRect().height, inside: x.every(q=>q.right <= innerWidth + 0.5)}; }")
-        check(f"{tag} 4 one line per row (inputs inside the viewport)", row["inside"] and row["h"] < 60, row)
+        row = js(page, "()=>{ const r = document.querySelector('[data-rk1] [data-rk2-row=mom]'); const x = [...r.querySelectorAll('input')].map(e=>e.getBoundingClientRect()); return {inside: x.every(q=>q.right <= innerWidth + 0.5 && q.left >= 0)}; }")
+        check(f"{tag} 4 inputs inside the viewport", row["inside"], row)
         # save → shared + engine + reload-safe
         page.click("#setSaveBtn"); page.wait_for_timeout(500)
-        st = js(page, "()=>({sh: sh().riskPerIdea, pol: [RiskEngine.POLICY.comp.totalCapPct, RiskEngine.POLICY.comp.pilotPct, RiskEngine.POLICY.mom.rptPct, RiskEngine.POLICY.sat.stepRpt, RiskEngine.POLICY.mom.weeklyPct, RiskEngine.POLICY.sat.weeklyPct], perAcct: Object.keys(state.settings).indexOf('riskPerIdea')})")
-        check(f"{tag} 5 Save → shared settings {{compTotal, compFirst, mom, sat}} (one set, no per-account copy) + engine POLICY", st["sh"] == {"compTotal": 1.2, "compFirst": 0.6, "mom": 0.5, "sat": 0.25} and st["pol"][0] == 1.2 and st["pol"][1] == 0.6 and st["pol"][2] == 0.5 and st["pol"][3] == [0.25] * 4 and near(st["pol"][4], 2.0) and near(st["pol"][5], 1.0) and st["perAcct"] < 0, st)
+        st = js(page, "()=>{ const P = RiskEngine.policyFor('main'); return {sh: sh().riskPerIdea, pol: [P.comp.totalCapPct, P.comp.pilotPct, P.mom.rptPct, P.sat.stepRpt, P.mom.weeklyPct, P.sat.weeklyPct], fam: RiskEngine.policyFor('fam').mom.rptPct}; }")
+        by = (st["sh"] or {}).get("byAcct") or {}
+        check(f"{tag} 5 Save -> shared settings byAcct (RK2: one set per account) + engine policy of MAIN; FAM untouched", by.get("main") == {"compTotal": 1.2, "compFirst": 0.6, "mom": 0.5, "sat": 0.25} and by.get("fam", {}).get("mom") == 0.4 and st["pol"][0] == 1.2 and st["pol"][1] == 0.6 and st["pol"][2] == 0.5 and st["pol"][3] == [0.25] * 4 and near(st["pol"][4], 2.0) and near(st["pol"][5], 1.0) and st["fam"] == 0.4, st)
         s = js(page, SIZE); rf = s["rf"]
         check(f"{tag} 6 plan sizing follows the settings: Momentum {0.5}×regime · Compounder first {0.6}×regime · total {1.2}×regime · Sat 0.25", near(s["mom"], 0.5 * rf) and near(s["pil"], 0.6 * rf, 1e-6) and near(s["tot"], 1.2 * rf) and near(s["sat"], 0.25), s)
         check(f"{tag} 6 Sat formula is just the value (no 'Step n')", not re.search(r"step", s["satF"] or "", re.I) and (s["satF"] or "").startswith("0.25%"), s["satF"])
@@ -121,7 +123,7 @@ def hidden(pw, w, h):
         keep = js(page, """()=>{ const B = getBook(tdHome()); B.settings.routine = {slots:[{id:'z', start:'09:00', end:'10:00', name:'Z', link:'none'}], satDaily:['XAUUSD']}; B.settings.dailyExtra = [{id:'e1', name:'Extra'}]; B.settings.weekTasks = [{id:'w1', name:'W', auto:null, on:true}];
           B.settings.newsEvents = [{date:'2026-10-07', kind:'CPI', time:'19:30'}]; B.settings.subGoals = {main:{Winner:{cur:'USD', start:1, target:2, deadline:'2027-01-01', startDate:'2026-01-01'}}}; return JSON.stringify([B.settings.routine, B.settings.dailyExtra, B.settings.weekTasks, B.settings.newsEvents, B.settings.subGoals]); }""")
         js(page, "()=>{ openSettings(); }"); page.wait_for_timeout(300); open_settings(page)
-        page.fill("#rkMom", "0.45"); page.click("#setSaveBtn"); page.wait_for_timeout(400)
+        page.fill("#rk2_main_mom", "0.45"); page.click("#setSaveBtn"); page.wait_for_timeout(400)
         after = js(page, "()=>{ const B = getBook(tdHome()); return JSON.stringify([B.settings.routine, B.settings.dailyExtra, B.settings.weekTasks, B.settings.newsEvents, B.settings.subGoals]); }")
         check(f"{tag} 8 saving Settings keeps the hidden settings' stored data byte for byte", keep == after, [keep, after])
         js(page, "()=>{ openSystemSettings(); document.querySelectorAll('details.setsec').forEach(d=>{ d.open = true; }); }"); page.wait_for_timeout(300)
@@ -215,7 +217,7 @@ def labels(pw, w, h):
         check(f"{tag} 13 no 0.45% / 'Step N ·' / 'SAT step' ladder labels in Today · Plan board · Port · Settings", all(not v for v in seen.values()), seen)
         js(page, "()=>{ document.getElementById('setOverlay').classList.remove('show'); switchTab('today'); todayRefresh(true); }"); page.wait_for_timeout(400)
         sat = js(page, "()=>[...document.querySelectorAll('[data-lr2-rl=\"sat\"] .rw')].map(e=>e.textContent.trim())")
-        check(f"{tag} 13 Today SAT line starts with the value (0.2%), not 'step n'", sat and all(re.match(r"^0\.2(0)?%", x) for x in sat), sat)
+        check(f"{tag} 13 Today SAT line starts with the value (MAIN 0.2% · FAM 0.4% after the RK2 seed), not 'step n'", sat and re.match(r"^0\.2(0)?%", sat[0]) and all(re.match(r"^0\.[24](0)?%", x) for x in sat), sat)   # RK2: FAM Sat seeded 0.40
         js(page, "()=>{ document.getElementById('setOverlay').classList.remove('show'); }")
         # a changed value shows up everywhere without a hard-coded leftover
         js(page, "()=>{ sh().riskPerIdea = {compTotal:1.3, compFirst:0.7, mom:0.55, sat:0.35}; rk1Sync(); re1Cache = {}; switchTab('today'); todayRefresh(true); }"); page.wait_for_timeout(500)

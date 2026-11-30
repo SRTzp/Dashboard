@@ -62,6 +62,21 @@
     POLICY.sat.stepRpt = [r6(x.sat), r6(x.sat), r6(x.sat), r6(x.sat)]; POLICY.sat.weeklyPct = r6(4 * x.sat); POLICY.sat.monthlyPct = r6(16 * x.sat);
     return v;
   }
+  /* RK2 — risk per idea PER ACCOUNT. setRiskSets({acctId: {compTotal, compFirst, mom, sat}}) stores each account's validated set (invalid / missing -> defaults);
+     policyFor(acct) = a fresh copy of POLICY with THAT account's set applied (never shared between accounts). Sat weekly / monthly = 4x / 16x of the account's Sat %. */
+  var RISK_SETS = {};
+  function setRiskSets(m) {
+    RISK_SETS = {}; m = m || {};
+    Object.keys(m).forEach(function (k) { var v = riskValidate(m[k]); RISK_SETS[k] = v.ok ? v.values : merge(RISK_DEFAULTS, {}); });
+  }
+  function riskFor(acct) { return RISK_SETS[acct] ? merge(RISK_SETS[acct], {}) : merge(RISK_DEFAULTS, {}); }
+  function policyFor(acct) {
+    var P = JSON.parse(JSON.stringify(POLICY)), x = riskFor(acct);
+    P.comp.totalCapPct = r6(x.compTotal); P.comp.pilotPct = r6(x.compFirst); P.comp.addonPct = r6(x.compFirst);
+    P.mom.rptPct = r6(x.mom); P.mom.weeklyPct = r6(4 * x.mom); P.mom.monthlyPct = r6(16 * x.mom);
+    P.sat.stepRpt = [r6(x.sat), r6(x.sat), r6(x.sat), r6(x.sat)]; P.sat.weeklyPct = r6(4 * x.sat); P.sat.monthlyPct = r6(16 * x.sat);
+    return P;
+  }
   function riskDerived() { return { momWeekly: POLICY.mom.weeklyPct, momMonthly: POLICY.mom.monthlyPct, satWeekly: POLICY.sat.weeklyPct, satMonthly: POLICY.sat.monthlyPct }; }
   var STRATS = { winner: 'winner', mom: 'winner', momentum: 'winner', sat: 'sat', satellite: 'sat', ladder: 'ladder', comp: 'ladder', compounder: 'ladder' };
 
@@ -755,7 +770,7 @@
   }
 
   return {
-    POLICY: POLICY, RISK_DEFAULTS: RISK_DEFAULTS, RISK_BOUNDS: RISK_BOUNDS, riskValidate: riskValidate, applyRisk: applyRisk, riskDerived: riskDerived, REASONS: REASONS, EPS: EPS,
+    POLICY: POLICY, RISK_DEFAULTS: RISK_DEFAULTS, RISK_BOUNDS: RISK_BOUNDS, riskValidate: riskValidate, applyRisk: applyRisk, setRiskSets: setRiskSets, riskFor: riskFor, policyFor: policyFor, riskDerived: riskDerived, REASONS: REASONS, EPS: EPS,
     bkk: bkk, outcome: outcome,
     resolveCosts: resolveCosts, exitCost: exitCost,
     ideaResult: ideaResult, ideaRealizedNet: ideaRealizedNet, realizedEvents: realizedEvents, netBreakevenStop: netBreakevenStop, ammoReleased: ammoReleased, rMultiple: rMultiple,
