@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>WC2 · Watch › Compounder layout</title>
+<style>
+:root{--bg:#eef0f4;--card:#fff;--ink:#16181d;--mut:#6b7280;--line:#e6e8ee;--amb:#9a5b00;--ambBg:#fdf1dc;--grn:#0f7a4d;--grnBg:#e3f4ec;--red:#c0362c;--blu:#2557b8;--bluBg:#e6eefb;--gry:#eceef2}
+*{box-sizing:border-box}body{margin:0;font-family:Inter,system-ui,-apple-system,sans-serif;background:#d9dce3;color:var(--ink);font-variant-numeric:tabular-nums}
+h1{font-size:20px;margin:24px 24px 6px}h2{font-size:15px;margin:22px 24px 8px;color:#333}
+.note{margin:0 24px 10px;font-size:13px;color:#444;max-width:1100px}
+.frame{background:var(--bg);margin:0 24px 8px;border-radius:10px;overflow:hidden;box-shadow:0 1px 4px #0002}
+.d{width:1440px;height:900px;padding:22px 64px}
+.p{width:390px;height:844px;overflow:hidden;position:relative}
+img.orig{width:1440px;display:block}
+/* top bar */
+.top{display:flex;align-items:center;gap:14px;height:52px}
+.logo{width:24px;height:24px;border-radius:7px;background:#111}.brand{font-weight:700;font-size:17px}
+.tabs{display:flex;background:#e4e6ec;border-radius:12px;padding:3px}.tabs span{padding:7px 12px;font-size:14px;color:#555;border-radius:9px}.tabs .on{background:#fff;color:#111;font-weight:600}
+.sp{flex:1}.btnD{background:#16181d;color:#fff;border-radius:10px;padding:9px 16px;font-weight:600;font-size:14px;border:0}
+.btnO{background:#fff;border:1px solid var(--line);border-radius:10px;padding:8px 12px;font-size:14px;font-weight:600;color:#111}
+.wh{display:flex;align-items:center;gap:12px;margin:14px 0 14px}.wh b{font-size:28px}
+.meta{font-size:14px;color:var(--mut)}.meta i{font-style:normal;color:var(--amb);font-weight:600}
+.find{border:1px solid var(--line);background:#fff;border-radius:10px;padding:8px 12px;width:180px;color:#9aa0aa;font-size:14px}
+/* body grid */
+.grid{display:grid;grid-template-columns:1fr 370px;gap:16px;height:744px}
+.card{background:var(--card);border-radius:16px;border:1px solid var(--line)}
+.list{display:flex;flex-direction:column;overflow:hidden}
+.row{display:grid;grid-template-columns:66px 124px 70px 60px 80px 1fr 106px 158px;align-items:center;gap:10px;padding:0 16px;min-height:58px;border-bottom:1px solid var(--line);font-size:15px}
+.hd{min-height:44px;white-space:nowrap;font-size:11.5px;letter-spacing:.06em;color:var(--mut);font-weight:600;text-transform:uppercase}
+.grp{padding:14px 20px 4px;font-size:11.5px;letter-spacing:.06em;color:var(--mut);font-weight:600}
+.sel{background:#f6f7f9;box-shadow:inset 3px 0 0 #111}
+.tk{font-weight:700;font-size:16px}.row>span{white-space:nowrap}
+.pill{display:inline-block;border-radius:999px;padding:3px 10px;font-size:13px;font-weight:600;white-space:nowrap}
+.pg{background:var(--grnBg);color:var(--grn)}.pa{background:var(--ambBg);color:var(--amb)}.pn{background:var(--gry);color:#555}.pb{background:var(--bluBg);color:var(--blu)}
+.a{color:var(--amb);font-weight:600}.r{color:var(--red)}.g{color:var(--grn)}.m{color:var(--mut)}
+.up{color:var(--grn)}.dn{color:var(--red)}
+.foot{margin-top:auto;padding:12px 20px;font-size:13px;color:var(--mut);display:flex;gap:18px;border-top:1px solid var(--line)}
+.i{display:inline-flex;width:15px;height:15px;border-radius:50%;border:1px solid #aab;font-size:10px;align-items:center;justify-content:center;color:#778;margin-left:4px;text-transform:none}
+/* panel */
+.pan{padding:20px 22px;display:flex;flex-direction:column}
+.ph{display:flex;align-items:center;gap:10px}.ph b{font-size:22px}.dots{margin-left:auto;border:1px solid var(--line);border-radius:10px;width:40px;height:36px;display:flex;align-items:center;justify-content:center}
+.sub{font-size:13.5px;color:var(--mut);margin:4px 0 12px}
+.idea{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:14px}
+.idea .t{flex:1;min-width:0;overflow-wrap:anywhere}.sm{font-size:13px;padding:5px 10px;border-radius:8px}
+.sec{border-top:1px solid var(--line);margin-top:12px;padding-top:10px}
+.cap{font-size:11.5px;letter-spacing:.06em;color:var(--mut);font-weight:600;margin-bottom:4px}
+.kv{display:grid;grid-template-columns:96px 1fr;font-size:14.5px;row-gap:5px}.kv>span:nth-child(odd){color:var(--mut)}
+.kv>span{overflow-wrap:anywhere}
+.lnk{color:var(--amb);font-weight:600}
+.ew{background:var(--ambBg);color:var(--amb);border-radius:10px;padding:9px 12px;font-size:14px;margin:0 0 10px;overflow-wrap:anywhere}.ew.bl{background:var(--bluBg);color:var(--blu)}
+.cta{margin-top:auto;width:100%;padding:13px;font-size:15px}
+/* phone */
+.pt{display:flex;align-items:center;gap:8px;padding:10px 14px;height:52px}
+.pt .brand{font-size:16px}
+.chips{display:flex;gap:6px;overflow:auto;padding:0 14px 10px;white-space:nowrap}
+.chips span{padding:8px 12px;border-radius:999px;background:#fff;border:1px solid var(--line);font-size:13.5px}.chips .on{background:#111;color:#fff;border-color:#111}
+.pm{padding:0 14px 8px;font-size:13.5px;color:var(--mut)}
+.pl{margin:0 10px;background:#fff;border-radius:14px;border:1px solid var(--line)}
+.pr{padding:11px 14px;border-bottom:1px solid var(--line)}
+.pr .l1{display:flex;align-items:center;gap:8px}.pr .l1 .tk{font-size:16px}.pr .l1 .hw{margin-left:auto}
+.pr .l2{font-size:13.5px;margin-top:5px;color:#333;line-height:1.45}
+.sheet{position:absolute;inset:0;background:#fff;padding:14px 16px 0;display:flex;flex-direction:column}
+.sheet .x{margin-left:auto;font-size:20px;width:44px;height:44px;display:flex;align-items:center;justify-content:center}
+.sheet .kv{grid-template-columns:1fr}.sheet .kv>span:nth-child(odd){font-size:11px;letter-spacing:.06em;text-transform:uppercase;font-weight:600;margin-top:4px}
+.sticky{position:sticky;bottom:0;background:#fff;padding:10px 0 14px;margin-top:auto}
+.cmp{margin:0 24px 30px;border-collapse:collapse;background:#fff;font-size:13.5px;max-width:1200px}
+.cmp td,.cmp th{border:1px solid var(--line);padding:8px 10px;vertical-align:top;text-align:left}.cmp th{background:#f4f5f8}
+.flex{display:flex;gap:24px;align-items:flex-start;margin:0 24px}.flex .frame{margin:0}
+</style></head><body>
+
+<h1>WC2 · Watch › Compounder — layout clean-up</h1>
+<p class="note">Same data, same columns logic. Fixes: left list leaves a wide empty strip on the right and the per-row <b>Homework ›</b> buttons make 3 extra buttons (rule 6); right panel text wraps into 2–3 lines (header, idea row, Room) and shows two idea rows + the status twice (rule 4).</p>
+
+<h2>A · Original (1440, your screenshot)</h2>
+<div class="frame" style="width:1440px"><img class="orig" src="wc2-original.png" alt="original"></div>
+
+<h2>B · Proposed — desktop 1440 × 900 (no page scroll)</h2>
+<div class="frame d" id="desk">
+  <div class="top"><div class="logo"></div><span class="brand">Trading</span>
+    <div class="tabs"><span>Today</span><span>Plan</span><span>Flow</span><span class="on">Watch 2</span><span>Journal</span><span>Port</span></div>
+    <div class="tabs"><span class="on">● MAIN</span><span>FAM 1</span></div><div class="sp"></div><button class="btnD">+ New plan</button><button class="btnO">⋯</button></div>
+  <div class="wh"><b>Watch</b>
+    <div class="tabs"><span>Ideas</span><span>Momentum 2</span><span class="on">Compounder 3</span><span>Screen</span></div>
+    <span class="meta">3 stocks · <i>3 need homework</i></span><div class="sp"></div>
+    <button class="btnO">Sort ▾</button><button class="btnO">Filter ▾</button><button class="btnO">Clean up</button><span class="find">⌕ Find ticker</span><button class="btnO">+ Add stock</button></div>
+  <div class="grid">
+    <div class="card list">
+      <div class="row hd"><span>Stock</span><span>Status</span><span>40-wk<span class="i">i</span></span><span>High</span><span>Sector</span><span>My position</span><span>Buy zone</span><span>Homework</span></div>
+      <div class="grp">HOLDING · 2</div>
+      <div class="row"><span class="tk">GOOGL</span><span><span class="pill pg">Holding</span></span><span class="a">−18%</span><span class="a">−32%</span><span>Comm <span class="up">↗</span></span><span>#8 · <span class="r">−6.1% · −$140</span></span><span class="m">not set · <span class="lnk">Set ›</span></span><span><span class="pill pa">0 / 3 ›</span></span></div>
+      <div class="row sel"><span class="tk">NVDA</span><span><span class="pill pg">Add-on planned</span></span><span class="a">−26%</span><span class="a">−37%</span><span>Semis <span class="dn">↘</span></span><span>#11 · <span class="r">−4.8% · −$83</span></span><span class="m">not set · <span class="lnk">Set ›</span></span><span><span class="pill pa">0 / 3 · earnings 9 d ›</span></span></div>
+      <div class="grp">WATCHING · 1</div>
+      <div class="row"><span class="tk">SCC</span><span><span class="pill pn">No plan</span></span><span>−3%</span><span>−18%</span><span>Indust <span class="up">↗</span></span><span class="m">not held</span><span class="m">not set · <span class="lnk">Set ›</span></span><span><span class="pill pa">0 / 3 ›</span></span></div>
+      <div class="foot"><span>Archived (0) ›</span><span style="margin-left:auto">↑↓ move · Enter = homework</span></div>
+    </div>
+    <div class="card pan">
+      <div class="ph"><b>NVDA</b><span class="pill pg">Add-on planned</span><span class="dots">⋯</span></div>
+      <div class="sub">Compounder · hold 6 m – 3 y</div>
+      <div class="ew">⚠ <b>Earnings 9 d</b> · Tue 9 Dec · homework first</div>
+      <div class="idea"><span class="t"><b>Idea</b> · Key Zone · Bull · 30 Nov ›</span><button class="btnO sm">+ Idea</button></div>
+      <div class="sec"><div class="cap">POSITION</div><div class="kv">
+        <span>Held</span><span><b>#11 @ 158 avg</b></span>
+        <span>Now</span><span>150.49 · <span class="r">−4.8% · −$83</span></span>
+        <span>Stop</span><span>110 · if stopped <span class="r">−$528</span></span>
+        <span>Room</span><span>Pilot 0.5% used</span></div></div>
+      <div class="sec"><div class="cap">PRICE CONTEXT</div><div class="kv">
+        <span>40-wk avg</span><span>202.43 · now <span class="a">−26%</span></span>
+        <span>52-wk high</span><span>239.24 · <span class="a">−37%</span></span>
+        <span>Buy zone</span><span>not set · <span class="lnk">Use 40-wk ±3% ›</span></span>
+        <span>Sector</span><span>Semis <span class="dn">↘</span> vs SPY · fell with sector</span></div></div>
+      <div class="sec"><div class="cap">MY THESIS · NEXT CHECK</div><div class="kv">
+        <span>Thesis</span><span><span class="pill pa">Not written · 0 of 3</span></span>
+        <span>Sources</span><span class="m">AI thesis none · Fact Sheet 17 Nov</span>
+        <span>Next check</span><span class="m">no date · <span class="lnk">Set ›</span></span></div></div>
+      <button class="btnD cta">Do homework ›</button>
+    </div>
+  </div>
+</div>
+
+<h2>C · Proposed — iPhone 390 × 844 (list · tap a row → full-screen sheet)</h2>
+<div class="flex">
+<div class="frame p" id="ph1">
+  <div class="pt"><div class="logo"></div><span class="brand">Watch</span><div class="sp"></div><span class="m" style="font-size:13px">MAIN</span><button class="btnO" style="width:44px;height:44px">⋯</button></div>
+  <div class="chips"><span>Ideas</span><span>Momentum 2</span><span class="on">Compounder 3</span><span>Screen</span><span>⇅</span><span>⚲</span><span>＋</span></div>
+  <div class="pm">3 stocks · <span class="a">3 need homework</span></div>
+  <div class="pl">
+    <div class="grp" style="padding:10px 14px 2px">HOLDING · 2</div>
+    <div class="pr"><div class="l1"><span class="tk">GOOGL</span><span class="pill pg">Holding</span><span class="pill pa hw">HW 0/3 ›</span></div>
+      <div class="l2"><span class="a">−18%</span> 40-wk · <span class="a">−32%</span> high · Comm <span class="up">↗</span><br>#8 · <span class="r">−6.1% · −$140</span> · buy zone <span class="lnk">Set ›</span></div></div>
+    <div class="pr"><div class="l1"><span class="tk">NVDA</span><span class="pill pg">Add-on planned</span><span class="pill pa hw">HW 0/3 · earn 9 d ›</span></div>
+      <div class="l2"><span class="a">−26%</span> 40-wk · <span class="a">−37%</span> high · Semis <span class="dn">↘</span><br>#11 · <span class="r">−4.8% · −$83</span> · buy zone <span class="lnk">Set ›</span></div></div>
+    <div class="grp" style="padding:10px 14px 2px">WATCHING · 1</div>
+    <div class="pr" style="border:0"><div class="l1"><span class="tk">SCC</span><span class="pill pn">No plan</span><span class="pill pa hw">HW 0/3 ›</span></div>
+      <div class="l2">−3% 40-wk · −18% high · Indust <span class="up">↗</span><br>not held · buy zone <span class="lnk">Set ›</span></div></div>
+  </div>
+  <div class="pm" style="padding-top:10px">Archived (0) ›</div>
+</div>
+<div class="frame p" id="ph2">
+  <div class="sheet">
+    <div class="ph"><b>NVDA</b><span class="pill pg">Add-on planned</span><span class="x">✕</span></div>
+    <div class="sub" style="margin:0 0 8px">Compounder · hold 6 m – 3 y</div>
+    <div class="ew">⚠ <b>Earnings 9 d</b> · Tue 9 Dec · homework first</div>
+    <div class="idea"><span class="t"><b>Idea</b> · Key Zone · Bull · 30 Nov ›</span><button class="btnO sm">+ Idea</button></div>
+    <div class="sec"><div class="kv">
+      <span>Held</span><span><b>#11 @ 158 avg</b> · now 150.49 · <span class="r">−4.8% · −$83</span></span>
+      <span>Stop</span><span>110 · if stopped <span class="r">−$528</span> · Pilot 0.5% used</span>
+      <span>Price</span><span>40-wk 202.43 · <span class="a">−26%</span> · high 239.24 · <span class="a">−37%</span></span>
+      <span>Buy zone</span><span>not set · <span class="lnk">Use 40-wk ±3% ›</span></span>
+      <span>Sector</span><span>Semis <span class="dn">↘</span> vs SPY · fell with sector</span>
+      <span>My thesis</span><span><span class="pill pa">Not written · 0 of 3</span> <span class="m">· Fact Sheet 17 Nov</span></span>
+      <span>Next check</span><span class="m">no date · <span class="lnk">Set ›</span></span></div></div>
+    <div class="sticky"><button class="btnD cta">Do homework ›</button></div>
+  </div>
+</div>
+</div>
+
+<h2>E · Earnings warning (new, SRTp 30 Nov) — rules</h2>
+<p class="note">Window: from <b>14 days</b> before the next earnings date up to the day itself (<code>EARN_WARN_DAYS = 14</code>). Date source = existing <code>hw2EarnOf</code> (Screen data job → Fact Sheet catalyst); no date known = nothing shown. After the date passes it disappears.<br>
+<b>List:</b> folded into the Homework pill (no new column): <span class="pill pa">0 / 3 · earnings 9 d ›</span> · homework done → blue <span class="pill pb">✓ · earnings 9 d</span> · day 0 → <span class="pill pa">0 / 3 · earnings today ›</span>. Phone: same text in the HW pill (<span class="pill pa">HW 0/3 · earn 9 d ›</span>).<br>
+<b>Right panel / phone sheet:</b> one strip under the hold line — amber when homework is not done: <span class="ew" style="display:inline-block;margin:4px 0">⚠ <b>Earnings 9 d</b> · Tue 9 Dec · homework first</span> · blue when done: <span class="ew bl" style="display:inline-block;margin:4px 0"><b>Earnings 9 d</b> · Tue 9 Dec · re-check after</span>. No extra button — the dark <b>Do homework ›</b> is the action.<br>
+Watch tab badge / Today To do: unchanged (not asked).</p>
+<h2>D · Original vs Proposed</h2>
+<table class="cmp">
+<tr><th>Area</th><th>Original</th><th>Proposed</th><th>Pros / cons</th></tr>
+<tr><td>List width</td><td>Columns end at ~60%; empty strip right of the buttons; header "VS 40-WK · HIGH" wraps</td><td>Columns spread to the card edge; 40-wk and High split into 2 columns; new <b>My position</b> column (#n · % · $) for holdings</td><td>+ no empty area, position visible without clicking · − one more column (moved from panel, not new data)</td></tr>
+<tr><td>Homework</td><td>"0 of 3" + outline <b>Homework ›</b> button on every row</td><td>One amber pill <b>0 / 3 ›</b> (tap = homework); only dark button = panel's Do homework</td><td>+ rule 4 + 6 · − pill smaller tap target on desktop (fine with mouse; phone 44px)</td></tr>
+<tr><td>Buy zone</td><td>"— set ›" grey</td><td>"not set · Set ›" amber link</td><td>+ rule 7 (to do = amber)</td></tr>
+<tr><td>Legend rows</td><td>2 legend lines (−6/−21/−42% · ▲▼?) under the list</td><td>Behind ⓘ on "From 40-wk"; footer = Archived + keys hint</td><td>+ less noise · − legend one tap away</td></tr>
+<tr><td>Left vs right height</td><td>List short, panel tall → ragged bottom; panel starts lower than list</td><td>Both cards same top + same height (fills to 900, no page scroll); Archived pinned at card bottom</td><td>+ clean frame · − empty white inside the list when few stocks (accepted)</td></tr>
+<tr><td>Panel header</td><td>"Compounder · hold 6 m – 3 y" squeezed into 3 lines beside the pill</td><td>Own line under the ticker</td><td>+ no wrap</td></tr>
+<tr><td>Idea rows</td><td>2 rows: "NVDA Key Zone 30 Nov Ideas 1 + Idea" and "Ideas · NVDA · Bull ›"</td><td>1 row: IDEA · NVDA Key Zone · Bull · 30 Nov › [+ Idea]</td><td>+ rule 4 · if 2+ ideas: "Key Zone · Bull +1 ›"</td></tr>
+<tr><td>Room</td><td>"Pilot 0.5% used · add-on planned" (2 lines, repeats the pill)</td><td>"Pilot 0.5% used"</td><td>+ rule 4</td></tr>
+<tr><td>Money colours</td><td>−$83, −$528 plain</td><td>red (money lost)</td><td>+ rule 7</td></tr>
+<tr><td>Thesis + Next check</td><td>2 sections, plain amber text</td><td>1 section, amber filled pill, "no date · Set ›"</td><td>+ shorter, fits 900 · + rule 7 pill + rule 9 fix link</td></tr>
+<tr><td>Earnings</td><td>none (EARNINGS column removed in WC1)</td><td>≤ 14 d: inside Homework pill + one strip in the panel</td><td>+ ties earnings to homework, no new column · − stocks without a known date show nothing</td></tr>
+<tr><td>Phone</td><td>(table squeezed)</td><td>2-line row cards, chips row scrolls with icon actions, tap → full-screen sheet, sticky Do homework</td><td>+ rule 11</td></tr>
+</table>
+</body></html>
