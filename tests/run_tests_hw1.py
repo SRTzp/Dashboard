@@ -35,12 +35,12 @@ def run(pw, w, h):
         check(f"{tag} list: Compounder 2 of 3 · Change-my-thesis missing", info("ZZ") == "2 of 3 · Change-my-thesis missing", info("ZZ"))
         check(f"{tag} list: Compounder not started", info("WHSE") == "Not started", info("WHSE"))
         if not phone:
-            cell = js(page, "()=>{ const r = document.querySelector('[data-lr5-row][data-sym=\"ZZ\"]'); return [r.querySelector('[data-wl1-hwt]').innerText.trim(), r.querySelector('[data-lr5-act]').innerText.trim()]; }")
-            check(f"{tag} list row shows the text + secondary 'Homework ›'", cell == ["2 of 3", "Homework ›"], cell)
+            cell = js(page, "()=>{ const r = document.querySelector('[data-lr5-row][data-sym=\"ZZ\"]'); return [r.querySelector('[data-wl1-hwt]').innerText.trim(), !!r.querySelector('[data-lr5-act]')]; }")
+            check(f"{tag} list row shows the pill '2 / 3 ›' and no per-row 'Homework ›' button (WC2)", cell == ["2 / 3 ›", False], cell)
         # ---- A · detail panel (Compounder ZZ)
         js(page, "()=>{ wlOpen('ZZ'); }"); page.wait_for_timeout(300)
         det = js(page, TXT, "[data-lr5-det]") or ""
-        check(f"{tag} detail: 'Homework 2 of 3' + first missing + Why on Watch + I believe + size + Continue", all(x in det for x in ["MY THESIS", "In progress · 2 of 3", "POSITION", "PRICE CONTEXT", "NEXT CHECK", "Do homework ›"]), det)
+        check(f"{tag} detail: 'Homework 2 of 3' + first missing + Why on Watch + I believe + size + Continue", all(x in det.upper() for x in ["MY THESIS", "IN PROGRESS · 2 OF 3", "NEXT CHECK", "DO HOMEWORK ›"]) and (phone or all(x in det for x in ["POSITION", "PRICE CONTEXT"])), det)
         check(f"{tag} detail: exactly one dark button 'Do homework ›' (WC1 B3)", js(page, "()=>[...document.querySelectorAll('[data-lr5-det] .btn.pri')].map(b=>b.innerText.trim())") == ["Do homework ›"])
         js(page, "()=>{ const it = wlItemOf('ZZ'); it.my_thesis = Object.assign({}, it.my_thesis, {unproven:'Timing of the fee rise'}); renderWatchlist(); }"); page.wait_for_timeout(200)
         check(f"{tag} detail: Compounder panel has no 'Not proven' line (WC1 B3 — it lives on the Homework page)", "Not proven" not in (js(page, TXT, "[data-lr5-det]") or ""))
@@ -199,7 +199,7 @@ def run(pw, w, h):
             check(f"{tag} desktop: button label 'Save · mark done'", (js(page, TXT, "[data-hw1-done]") or "") == "Save · mark done")
         # back
         js(page, "()=>{ cl2Ask = (o)=>{ if(o.onOk) o.onOk(); }; hwBack(); }"); page.wait_for_timeout(250)
-        check(f"{tag} homework cell has a title tooltip with the full text", js(page, "()=>{ wlBack(); const r = [...document.querySelectorAll('[data-wl1-hwt]')]; return r.length > 0 && r.every(x=>x.title && x.title === x.innerText.trim()); }"))
+        check(f"{tag} homework cell has a title tooltip with the full text", js(page, "()=>{ wlBack(); const r = [...document.querySelectorAll('[data-wl1-hwt]')]; return r.length > 0 && r.every(x=>{ const p = x.querySelector('.wc2-hw'); return p ? /^Homework \\d+ of \\d+/.test(p.getAttribute('aria-label') || '') : (x.title && x.title === x.innerText.trim()); }); }"))
         check(f"{tag} ‹ Watch brings the list back (visible)", js(page, "()=>{ const l = document.querySelector('.lr5-list'); const r = l.getBoundingClientRect(); return getComputedStyle(l).display !== 'none' && r.width > 0 && r.height > 0; }"))
         check(f"{tag} ‹ Watch returns to the list", js(page, "()=>!document.querySelector('[data-hw1-page]') && !!document.querySelector('[data-lr5-row]')"))
         check(f"{tag} no console / page errors", not pe, pe)

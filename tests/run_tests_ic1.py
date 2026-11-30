@@ -166,8 +166,10 @@ def run(pw, w):
             for sym, trk in (("AAPL", "winner"), ("COST", "ladder")):
                 js(page, "([s,t])=>{ switchTab('watch'); wlSetView('wl'); wl1TrkSet(t); wlSel=s; renderWatchlist(); }", [sym, trk]); page.wait_for_timeout(500)
                 ln = js(page, TX, "[data-lr5-det] [data-ic1-sl]")
-                check(f"{tag} D {sym} Watch right panel ({trk}): 'Ideas · Opportunity to Buy Gold · Bull · confirm 0/2 ›'", ln == "Ideas · Opportunity to Buy Gold · Bull · confirm 0/2 ›", ln)
+                want = "Ideas · Opportunity to Buy Gold · Bull · confirm 0/2 ›" if trk == "winner" else "Idea · Opportunity to Buy Gold · Bull · 6 Dec ›"   # WC2 B: Compounder panel = one idea row
+                check(f"{tag} D {sym} Watch right panel ({trk}): '{want}'", ln == want, ln)
             js(page, "()=>{ const m=myList.find(x=>x.id==='g1'); const c=m.criteria.slice(); c[0]=Object.assign({}, c[0], {tickedAt:'2026-11-18T05:00:00.000Z'}); c[2]=Object.assign({}, c[2], {tickedAt:'2026-11-19T05:00:00.000Z'}); nt1bPatchMy(m, {criteria:c}); nt1Refresh(); }"); page.wait_for_timeout(500)
+            js(page, "()=>{ wl1TrkSet('winner'); wlSel='AAPL'; renderWatchlist(); }"); page.wait_for_timeout(400)   # WC2: the confirm / invalidate counts stay on the Momentum panel
             ln = js(page, TX, "[data-lr5-det] [data-ic1-sl]")
             check(f"{tag} D line shows 'confirm 1/2' and amber 'invalidate 1' while pending", ln == "Ideas · Opportunity to Buy Gold · Bull · confirm 1/2 invalidate 1 ›", ln)
             if w == 1440: shot(page, "panel-1440")

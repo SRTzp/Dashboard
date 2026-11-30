@@ -137,17 +137,17 @@ def run(pw, w):
         # ───── D · Watch columns
         js(page, "()=>{ switchTab('watch'); wl1SegGo('ladder'); renderWatchlist(); }"); page.wait_for_timeout(600)
         hd = js(page, "()=>[...document.querySelectorAll('.wl5-th .lbl')].map(e=>e.innerText.trim().toUpperCase())")
-        check(f"{tag} D Watch › Compounder header has 'VS 40-WK' + 'BUY ZONE'" if not ph else f"{tag} D phone: header hidden (line 2 carries the numbers)", ph or ("VS 40-WK · HIGH" in hd and "BUY ZONE" in hd), hd)
+        check(f"{tag} D Watch › Compounder header has 'VS 40-WK' + 'BUY ZONE'" if not ph else f"{tag} D phone: header hidden (line 2 carries the numbers)", ph or ([x.replace("Ⓘ", "").replace("ⓘ", "").strip() for x in hd] == ["STOCK", "STATUS", "40-WK", "HIGH", "SECTOR", "MY POSITION", "BUY ZONE", "HOMEWORK"]), hd)
         rows = js(page, "()=>Object.fromEntries([...document.querySelectorAll('[data-wl1-row]')].map(r=>[r.dataset.sym, {vs:(r.querySelector('[data-wc1-vs]')||{}).innerText||'', bz:(r.querySelector('[data-wc1-bz]')||{}).innerText||'', z:(r.querySelector('[data-wc1-bz]')||{}).dataset?.wc1Bz||'', l2:(r.querySelector('.l2')||{}).innerText||''}]))")
         if not ph:
-            check(f"{tag} D COST: vs 40-wk −1% · 'in 880–920' (green pill)", rows["COST"]["vs"].replace(" ", "") == "−1%·−10%" and rows["COST"]["bz"] == "in 880–920" and rows["COST"]["z"] == "in" and rows["ADV.BK"]["bz"] == "200–220", rows["COST"])
-            check(f"{tag} D V: +12% · 'above 250–265' (grey) · MSFT '—' · NODATA '—' '—'", rows["V"]["bz"] == "250–265" and rows["V"]["vs"].replace(" ", "").startswith("12%") and rows["MSFT"]["bz"].startswith("— set") and rows["NODATA"]["vs"].replace(" ", "") == "—·—" and rows["NODATA"]["bz"].startswith("— set"), rows)
+            check(f"{tag} D COST: vs 40-wk −1% · 'in 880–920' (green pill)", rows["COST"]["vs"].replace(" ", "") == "−1%" and rows["COST"]["bz"] == "in 880–920" and rows["COST"]["z"] == "in" and rows["ADV.BK"]["bz"] == "200–220", rows["COST"])
+            check(f"{tag} D V: +12% · 'above 250–265' (grey) · MSFT '—' · NODATA '—' '—'", rows["V"]["bz"] == "250–265" and rows["V"]["vs"].replace(" ", "").startswith("12%") and rows["MSFT"]["bz"].startswith("not set") and rows["NODATA"]["vs"].replace(" ", "") == "—" and rows["NODATA"]["bz"].startswith("not set"), rows)
             col = js(page, "()=>{ const g=document.querySelector('[data-sym=\"COST\"] .cp1-bz'), a=document.querySelector('[data-sym=\"V\"] [data-wc1-bz]'); return [getComputedStyle(g).backgroundColor, getComputedStyle(a).backgroundColor]; }")
             check(f"{tag} D zone pill: green pill when inside · plain otherwise (WC1)", col[0] == "rgb(230, 244, 238)" and col[1] == "rgba(0, 0, 0, 0)", col)
             check(f"{tag} D Momentum list has no new columns", (js(page, "()=>{ wl1SegGo('winner'); renderWatchlist(); return document.querySelectorAll('.wl5-th.cp1c, [data-cp1-vs]').length; }") == 0))
             js(page, "()=>{ wl1SegGo('ladder'); renderWatchlist(); }")
         else:
-            check(f"{tag} D phone line 2: '−1% · −10% · in 880–920' (COST) · V line starts with its vs value (WC1)", "−1% · −10% · in 880–920" in " ".join(rows["COST"]["l2"].split()) and " ".join(rows["V"]["l2"].split()).startswith("1"), rows)
+            check(f"{tag} D phone line 2: '−1% · −10% · in 880–920' (COST) · V line starts with its vs value (WC1)", "−1% 40-wk · −10% high" in " ".join(rows["COST"]["l2"].split()) and "in 880–920" in " ".join(rows["COST"]["l2"].split()) and " ".join(rows["V"]["l2"].split()).startswith("1"), rows)
         page.wait_for_timeout(300); shot(page, "watch-comp", w)
         # ───── D · Homework page: buy zone
         js(page, "()=>hwGo('MSFT')"); page.wait_for_timeout(700)
