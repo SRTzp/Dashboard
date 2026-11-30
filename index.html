@@ -6250,6 +6250,25 @@ html body .lr5 .cp1-use{font:inherit;text-decoration:underline;background:none;b
   html body .lr2-act .cp1-row .re2-btns{justify-content:stretch}
   html body .lr2-act .cp1-row .re2-btns .btn{width:100%;height:44px}
 }
+/* ══ WC3 — Momentum earnings warning: pill in NEXT CHECK (amber held · blue not held) + one strip in the panel / sheet + header count ══ */
+html body .lr5 .wc3-pill{display:inline-block;border-radius:999px;padding:3px 6px;font-size:11.5px;font-weight:600;line-height:1.3;white-space:nowrap;vertical-align:middle}
+html body .lr5 .wc3-pill.pa{color:#9A5B00;background:#FFF4E0}html body .lr5 .wc3-pill.pb{color:#2557B8;background:#E6EEFB}
+html body .lr5 .lr5-sum .wc3-sum{color:#9A5B00;font-weight:600}
+html body .lr5 .wc3-ew{margin:0}
+html body .lr5 .lr5-id>.wc3-pill{display:none}
+html body .lr5 .wc3-pill .sm{display:none}
+html body .lr5 .lr5-hd:has(.wc3-sum){flex-wrap:wrap}
+html body .lr5 .lr5-hd>.lr5-sum:has(.wc3-sum){order:9;flex:1 1 100%;white-space:normal;overflow:visible;text-overflow:clip;line-height:1.3}
+@media (min-width:1024px){
+  html body .lr5 .lr5r.wl1-row:not(.cp1c),html body .lr5 .lr5r.wl5-th:not(.cp1c){grid-template-columns:72px 110px minmax(0,1fr) 112px minmax(0,1.25fr) 98px 106px 34px}
+  html body .lr5 .lr5r.wl1-row:not(.cp1c) .c-nx{overflow:visible;text-overflow:clip}
+}
+@media (max-width:1023px){
+  html body .lr5 .lr5-id>.wc3-pill{display:inline-block;margin-left:auto;flex:none;font-size:11.5px}
+  html body .lr5 .wc3-pill .lg{display:none}html body .lr5 .wc3-pill .sm{display:inline}
+  html body .lr5 .lr5-hd .lr5-sum:has(.wc3-sum){order:7;flex:1 1 100%;white-space:normal;overflow:visible;text-overflow:clip}
+  html body .lr5 .wc3-ew{white-space:normal}
+}
 /* ══ WC2 — Watch › Compounder: 8-column list that fills its card, one idea row + earnings strip in the panel, phone cards + full-screen sheet (docs/briefs/WC2-brief.md · docs/mockups/wc2-mockup.html) ══ */
 html body .wc2-r{color:#C0362C;font-weight:600}html body .wc2-g{color:#0F7A4D;font-weight:600}
 html body .lr5 .wc2-lnk,html body .wc2-lnk{color:var(--lr-warn,#9A5B00);font-weight:600}
@@ -32346,10 +32365,10 @@ function wl5RowHtml(r){
   const tk = `<button type="button" class="wl-tk${sel ? ' on' : ''}" role="checkbox" aria-checked="${sel}" data-wl-tk aria-label="Select ${e(wl1Bare(it.ticker))}" onclick="event.stopPropagation();ux3ClTog(this.closest('[data-sym]').dataset.sym)"></button>`;
   const cpc = wl1TrkOf(it) === 'ladder';   /* CP1 — Compounder list: vs 40-wk + Buy zone */
   return `<div class="wlR wl1-row lr5r${wlSel === r.sym ? ' on' : ''}${cl ? ' cl' : ''}${sel ? ' sel' : ''}${cpc ? ' cp1c' : ''}" data-sym="${e(r.sym)}" data-wl1-row data-wl1-status="${st.k}" data-wl1-key="${e(wl1KeyOf(it))}" data-lr5-row onclick="${cl ? 'ux3ClTog(this.dataset.sym)' : 'wlOpen(this.dataset.sym)'}">
-    <div class="lr5-id"><span class="c-stock"><b class="wlRn">${e(wl1Bare(r.sym))}</b>${ex ? '' : wl1ExSelHtml(it)}</span><span class="c-st"><span class="l1"><span class="st ${st.cls} wl1-st" data-wl1-chip title="${e(st.tip)}">${e(st.label)}</span>${st.k === 'none' && !cl ? wl5FocusBtn(it) : ''}</span>${ll ? '<span class="lr5-ll" data-wl-ll title="Below the Screen › Leaders rule (RS or distance from the high)">left Leaders</span>' : ''}</span></div>
+    <div class="lr5-id"><span class="c-stock"><b class="wlRn">${e(wl1Bare(r.sym))}</b>${ex ? '' : wl1ExSelHtml(it)}</span><span class="c-st"><span class="l1"><span class="st ${st.cls} wl1-st" data-wl1-chip title="${e(st.tip)}">${e(st.label)}</span>${st.k === 'none' && !cl ? wl5FocusBtn(it) : ''}</span>${ll ? '<span class="lr5-ll" data-wl-ll title="Below the Screen › Leaders rule (RS or distance from the high)">left Leaders</span>' : ''}</span>${cpc ? '' : wc3Pill(it)}</div>
     ${cpc ? wc1RowCells(it) : `<span class="c-sec">${wl5SecCell(it)}</span><span class="c-rs">${wl5RsCell(it)}</span>
     <span class="c-hw wl1-hwt hw${hw.done ? ' ok' : ' no'}" data-wl1-hwt title="${e(hw.txt)}">${e(hw.txt)}</span>
-    <span class="c-nx num" data-lr5-next>${nx ? e(wl1ArchDate(nx)) : '—'}</span>`}
+    <span class="c-nx num" data-lr5-next>${wc3NextHtml(it, nx)}</span>`}
     ${cpc ? `<span class="c-rm c-end">${cl ? tk : (watch ? `<button type="button" class="lr5-rm" data-wl-rm aria-label="Remove ${e(wl1Bare(it.ticker))}" title="Remove (moves to Archived)" onclick="event.stopPropagation();ux3RemoveAsk([this.closest('[data-sym]').dataset.sym])">✕</button>` : '')}</span>` : `${cl ? tk : `<button type="button" class="btn lr5-act${act.pri ? ' pri' : ''}" data-wl1-act data-lr5-act onclick="event.stopPropagation();${act.fn}">${act.t}</button>`}
     <span class="c-rm">${watch && !ux3ClOn() ? `<button type="button" class="lr5-rm" data-wl-rm aria-label="Remove ${e(wl1Bare(it.ticker))}" title="Remove (moves to Archived)" onclick="event.stopPropagation();ux3RemoveAsk([this.closest('[data-sym]').dataset.sym])">✕</button>` : ''}</span>`}
     <div class="l2">${cpc ? wc1PhoneLine(it) : `<span class="t${hw.done ? '' : ' hw'}" title="${e(phone)}">${e(phone)}</span>${wl5RsPhone(it)}`}</div></div>`;
@@ -32573,6 +32592,21 @@ function wc2EarnStrip(it, done){   /* WC2 C — one strip under the hold line (p
   const w = en.d === 0 ? 'Earnings today' : 'Earnings ' + en.d + ' d';
   return done ? `<div class="wc2-ew bl" data-wc2-ew="done"><b>${w}</b> · ${escHtml(en.day)} · re-check after</div>` : `<div class="wc2-ew" data-wc2-ew="todo">⚠ <b>${w}</b> · ${escHtml(en.day)} · homework first</div>`;
 }
+/* ── WC3 · Momentum earnings warning (docs/briefs/WC3-brief.md · docs/mockups/wc3-mockup.html) — same constant + helper as WC2 · holding = amber (check stop) · not held = blue (gap risk) ── */
+function wc3Held(it){ const k = wl1Status(it).k; return k === 'hold' || k === 'addon'; }
+function wc3Earn(it){ if(!it || wl1TrkOf(it) === 'ladder') return null; const en = wc2Earn(it); return en ? Object.assign({held:wc3Held(it)}, en) : null; }
+function wc3Pill(it){   /* filled pill at the start of NEXT CHECK (list) / right end of line 1 (phone) */
+  const en = wc3Earn(it); if(!en) return '';
+  return `<span class="wc3-pill ${en.held ? 'pa' : 'pb'}" data-wc3-pill="${en.held ? 'held' : 'free'}" data-wc3-earn="${en.d}" aria-label="${en.held ? 'Holding, ' : ''}${en.txt}"><span class="lg">${en.txt}</span><span class="sm">${en.d === 0 ? 'earn today' : en.txt}</span></span>`;
+}
+function wc3NextHtml(it, nx){   /* NEXT CHECK cell: the earnings pill ALONE while it shows (the next-check date stays on the Homework page) · else the date */
+  return wc3Pill(it) || (nx ? escHtml(wl1ArchDate(nx)) : '—');
+}
+function wc3Strip(it){   /* one line under the panel / sheet header */
+  const en = wc3Earn(it); if(!en) return '';
+  const w = en.d === 0 ? 'Earnings today' : 'Earnings ' + en.d + ' d';
+  return en.held ? `<div class="wc2-ew wc3-ew" data-wc3-ew="held">⚠ <b>${w}</b> · ${escHtml(en.day)} · check stop</div>` : `<div class="wc2-ew bl wc3-ew" data-wc3-ew="free"><b>${w}</b> · ${escHtml(en.day)} · gap risk</div>`;
+}
 function wc2NextSet(sym){   /* "Set ›" opens the existing next-check date picker (Homework page › Next check) */
   hw2NoFocus = true; setTimeout(()=>{ hw2NoFocus = false; }, 900); hwGo(sym);   /* no auto-focus on the first missing field — the date picker takes it */
   const go = ()=>{ try{ const el = document.querySelector('[data-hw1-page] [data-wl-nc-date]') || document.querySelector('[data-wl-nc-date]'); if(el){ const d = el.closest('details'); if(d) d.open = true; el.scrollIntoView({block:'center'}); el.focus({preventScroll:true}); } }catch(x){} };   /* the date lives in the closed 'optional' fold of the Homework page */
@@ -32681,11 +32715,12 @@ function wl5Header(mode, nMatch){
   let nI = 0; try{ nI = (ideaList || []).length + (tradeList || []).length; }catch(e){}
   const trkRows = live.filter(r=>wl1TrkOf(r.item) === wl1Trk), need = trkRows.filter(r=>!wl1HwDone(r.item)).length;
   const on = mode === 'wl', scr = mode === 'screen';
+  let nEarn = 0; if(on && wl1Trk === 'winner'){ try{ nEarn = trkRows.filter(r=>{ const en = wc3Earn(r.item); return en && en.held; }).length; }catch(x){} }
   const seg = (k, n)=>`<button type="button" role="tab" class="${on && wl1Trk === k ? 'on' : ''}" aria-selected="${on && wl1Trk === k}" data-wl1-seg="${k}" data-wl-view="wl" aria-pressed="${on && wl1Trk === k}" onclick="wlSetView('wl');wl1TrkSet('${k}')"><span class="f">${WL1_TRK_L[k]}</span><span class="sh">${k === 'winner' ? 'Mom' : 'Comp'}</span> <span>${n}</span></button>`;
   const ideas = `<button type="button" role="tab" class="${mode === 'idea' ? 'on' : ''}" aria-selected="${mode === 'idea'}" data-wl1-ideas data-wl-view="idea" aria-pressed="${mode === 'idea'}" onclick="wlSetView('idea')">Ideas</button>`;
   const screen = `<button type="button" role="tab" class="${scr ? 'on' : ''}" aria-selected="${scr}" data-rs2-tab data-wl-view="screen" aria-pressed="${scr}" onclick="wlSetView('screen')">Screen</button>`;
   const nAll = rs2.meta && rs2.meta.n ? rs2.meta.n : (rs2.rows || []).length;
-  const sum = on ? `<span class="lr5-sum" data-wl1-sum>${trkRows.length} stock${trkRows.length === 1 ? '' : 's'}${need ? ` · <b>${need} need${need === 1 ? 's' : ''} homework</b>` : ''}<span class="lr5-i" data-wl-shared tabindex="0" role="img" aria-label="Shared by Main and Family" title="Shared by Main and Family">ⓘ</span></span>`
+  const sum = on ? `<span class="lr5-sum" data-wl1-sum>${trkRows.length} stock${trkRows.length === 1 ? '' : 's'}${need ? ` · <b>${need} need${need === 1 ? 's' : ''} homework</b>` : ''}${nEarn ? ` · <b class="wc3-sum" data-wc3-sum>${nEarn} earnings within 14 d with a position</b>` : ''}<span class="lr5-i" data-wl-shared tabindex="0" role="img" aria-label="Shared by Main and Family" title="Shared by Main and Family">ⓘ</span></span>`
     : scr && rs2.view === 'ind' && (rs2.rows || []).length ? `<span class="lr5-sum" data-rs2-sum><span class="lg">${nAll.toLocaleString('en-US')} liquid US stocks · <b>${(nMatch || 0).toLocaleString('en-US')} match</b> in ${rs2.indK || 0} ${rs2.indK === 1 ? 'industry' : 'industries'} · as of ${escHtml(rs2Dat())} close${ux3Stale() ? ' · <b class="ux3-st" data-rs2-stale>stale</b>' : ''}</span><span class="sm"><b>${(nMatch || 0).toLocaleString('en-US')}</b> in ${rs2.indK || 0} ${rs2.indK === 1 ? 'industry' : 'industries'} · ${escHtml(rs2Dat())}${ux3Stale() ? ' · <b class="ux3-st">stale</b>' : ''}</span></span>`
     : scr ? ((rs2.rows || []).length ? `<span class="lr5-sum" data-rs2-sum><span class="lg">${nAll.toLocaleString('en-US')} liquid US stocks · <b>${(nMatch || 0).toLocaleString('en-US')} match</b> · as of ${escHtml(rs2Dat())} close${ux3Stale() ? ' · <b class="ux3-st" data-rs2-stale>stale</b>' : ''}</span><span class="sm"><b>${(nMatch || 0).toLocaleString('en-US')}</b> of ${nAll.toLocaleString('en-US')} · ${escHtml(rs2Dat())}${ux3Stale() ? ' · <b class="ux3-st">stale</b>' : ''}</span></span>` : '<span class="lr5-sum" data-rs2-sum>US stocks ranked by RS</span>')
     : `<span class="lr5-sum" data-wl1-sum>${nI} idea${nI === 1 ? '' : 's'}<span class="lr5-shared"> · shared by Main and Family</span></span>`;
@@ -35511,7 +35546,7 @@ function wl5DetHtml(r){   /* HW1 — A: header · context · Why on Watch · Hom
   const mainBtn = act.hw ? `<button type="button" class="btn lr5-main" data-lr5-main data-sym="${e(it.ticker)}" onclick="hwGo(this.dataset.sym)">Continue homework ›</button>`
     : `<button type="button" class="btn${act.pri ? ' pri' : ''} lr5-main" data-lr5-main data-c-open-plan data-sym="${e(it.ticker)}" onclick="${act.fn}">${act.txt || act.t}</button>`;
   return `<div class="panel lr5-dp" data-lr5-det="${e(r.sym)}"><div class="lr5-dh"><b class="tk">${e(wl1Bare(r.sym))}</b><span class="st ${st.cls}" data-lr5-det-chip>${e(st.label)}</span><span class="lr5-dx">${[ex, wl1TrkOf(it) === 'ladder' ? 'Compounder' : 'Momentum'].filter(Boolean).map(e).join(' · ')}</span><span class="lr5-sp"></span>${wl5Menu(r)}<button type="button" class="btn lr5-close" data-lr5-close aria-label="Close" onclick="wlBack()">×</button></div>
-    ${nt1CtxHtml('stock', it.ticker)}${ic1StockLines(it.ticker)}<div class="lr5-ctx num" data-lr5-ctx>${ctx}</div><div class="lr5-why" data-lr5-why>Why on Watch: ${e(hw1WhyLine(it))}</div>
+    ${wc3Strip(it)}${nt1CtxHtml('stock', it.ticker)}${ic1StockLines(it.ticker)}<div class="lr5-ctx num" data-lr5-ctx>${ctx}</div><div class="lr5-why" data-lr5-why>Why on Watch: ${e(hw1WhyLine(it))}</div>
     <div class="lr5-rscard" data-lr5-f="rs"><span class="lbl">RS · from high</span>${wl5RsBlock(it)}</div>
     <div class="lr5-hwp" data-lr5-hwp><div class="r"><b>Homework ${n} of ${req.length}</b><span class="${done ? 'ok' : 'amb'}">${done ? 'Done' + (dd ? ' ' + e(dd) : '') : e(miss.length ? miss[0].h + ' missing' : 'not marked done')}</span></div><div class="bar"><i style="width:${Math.round(100 * n / req.length)}%"></i></div></div>
     <div class="lr5-fl">${l2}</div>
