@@ -8348,7 +8348,7 @@ html body .lr5 .cp1-use{font:inherit;text-decoration:underline;background:none;b
       // working orders
       var wo = [], placedAt = null;
       if (G.idea) {   // Sat: idea.ln4.placedAt = Ordered
-        var pl = G.idea.ln4 && G.idea.ln4.placedAt; if (pl) placedAt = pl;
+        var pl = G.idea.ln4 && G.idea.ln4.placedAt; if (pl && !(typeof hf8Ordered === 'function' && !hf8Ordered(G.idea))) placedAt = pl;
       }
       var status = anyOpen ? 'holding' : (tranches.length && !anyPlan ? 'closed' : (anyPlan ? (placedAt ? 'ordered' : 'planned') : 'planned'));
       if (G.idea && anyPlan && placedAt) rows.forEach(function (t) {
@@ -8394,7 +8394,7 @@ html body .lr5 .cp1-use{font:inherit;text-decoration:underline;background:none;b
     });
     // Sat ideas of this account with no trade yet (drafts / planned)
     ideasDocs.forEach(function (i) {
-      var sl = i && ((i.accts && i.accts[acc.id]) || (i.pb_acct === acc.id && i.ln4 && i.ln4.placedAt ? {} : null)); if (!i || !sl || sl.skip) return;   /* HF5 — a Place-order plan (pb_acct, no account slot until Filled) is a live working order */
+      var sl = i && ((i.accts && i.accts[acc.id]) || (i.pb_acct === acc.id && i.ln4 && i.ln4.placedAt && !(typeof hf8Ordered === 'function' && !hf8Ordered(i)) ? {} : null)); if (!i || !sl || sl.skip) return;   /* HF5 — a Place-order plan (pb_acct, no account slot until Filled) is a live working order */
       var has = Object.keys(info).some(function (k) { return info[k].satIdea === i.id; });
       if (has || i.status === 'closed' || i.status === 'cancelled') return;
       var placed = i.ln4 && i.ln4.placedAt, id = 's:' + i.id;
@@ -10084,6 +10084,58 @@ function hf6RepairSlots(){
     });
   });
 }
+/* ═══ HF8 — a Sat plan whose trade exists (open / closed / cancelled) is never "Ordered" · books not loaded = no Ordered row · fill clears the order flag · no duplicate trade on a second Filled ═══ */
+function hf8BooksReady(){ return !!state && acctList.length > 0; }
+function hf8Linked(i){   /* linked trades in ANY account of acctList (not only the satB ports) */
+  const out = [];
+  acctList.forEach(a=>{ const s = i && i.accts && i.accts[a.id]; if(!s || !s.trade_id) return; const bk = getBookSafe(a.id), t = bk && Array.isArray(bk.trades) ? bk.trades.find(x=>x && x.id === s.trade_id) : null; if(t) out.push({accId:a.id, trade:t}); });
+  return out;
+}
+function hf8Ordered(i){
+  if(!(i && i.ln4 && i.ln4.placedAt) || !hf8BooksReady()) return false;
+  return !hf8Linked(i).some(x=>x.trade.status === 'open' || x.trade.status === 'closed' || x.trade.status === 'cancelled');
+}
+function hf8TradeMs(t){ const m = /^t(\d{10,})/.exec(String(t && t.id || '')); return m ? +m[1] : null; }
+/* a trade in any book that came from this plan's order and is not claimed by another plan · idea id first, then the order snapshot time, then asset+side+planned entry made after the order */
+function hf8FindTrade(i){
+  if(!i || !hf8BooksReady()) return null;
+  const sn = i.ln4 && i.ln4.snap && i.ln4.snap['0'], pAt = i.ln4 && i.ln4.placedAt ? Date.parse(i.ln4.placedAt) : null;
+  const claimed = new Set(); (satIdeasList || []).forEach(x=>{ if(x && x.id !== i.id) Object.keys(x.accts || {}).forEach(a=>{ const sl = x.accts[a]; if(sl && sl.trade_id) claimed.add(sl.trade_id); }); });
+  const ref = sn && +sn.entry > 0 ? +sn.entry : +i.entry; let best = null, bestR = 9;
+  acctList.forEach(a=>{
+    const bk = getBookSafe(a.id); if(!bk || !Array.isArray(bk.trades)) return;
+    bk.trades.forEach(t=>{
+      if(!t || claimed.has(t.id) || t.sym !== i.asset || (t.status !== 'plan' && t.status !== 'open' && t.status !== 'closed')) return;
+      let r = 9;
+      if(t.satIdea === i.id) r = 0;
+      else if(sn && t.orderSnap && t.orderSnap.t && t.orderSnap.t === sn.t) r = 1;
+      else if(t.bias === i.bias && ref > 0 && +t.entry > 0 && Math.abs(+t.entry - ref) / ref < 0.0005 && pAt != null){ const ms = hf8TradeMs(t); if(ms != null && ms >= pAt - 1000) r = 2; }
+      if(r < bestR){ best = {accId:a.id, trade:t}; bestR = r; }
+    });
+  });
+  return best;
+}
+/* record that the order is done: flag off locally + in Firestore (plan stays; the link, if given, is saved with it) */
+function hf8Settle(i, accId, tid){
+  const patch = {ln4:{placedAt:null, snap:null}};
+  if(accId && tid){ patch.accts = {[accId]: {trade_id: tid}}; i.accts = Object.assign({}, i.accts || {}, {[accId]: Object.assign({}, (i.accts || {})[accId] || {}, {trade_id: tid})}); }
+  i.ln4 = Object.assign({}, i.ln4 || {}, {placedAt:null, snap:null});
+  return sat7dWrite('satIdeas', i.id, patch);
+}
+let hf8Done = new Set();
+/* once on load (both orders: ideas first or books first): plans still flagged as an order whose trade exists get the link + the flag cleared · idempotent */
+function hf8Repair(){
+  try{
+    if(!hf8BooksReady() || !stateFromServer || cl2aGateOn || acctCtx !== null || !serverConfirmed) return;
+    (satIdeasList || []).forEach(i=>{
+      if(!i || !i.v3 || !i.ln4 || !i.ln4.placedAt || hf8Done.has(i.id)) return;
+      const lk = hf8Linked(i).filter(x=>x.trade.status === 'open' || x.trade.status === 'closed' || x.trade.status === 'cancelled')[0];
+      if(lk){ hf8Done.add(i.id); console.info('HF8 repair · order flag cleared', i.id, lk.accId, lk.trade.status); hf8Settle(i, null, null); return; }
+      const m = hf8FindTrade(i);
+      if(m && (m.trade.status === 'open' || m.trade.status === 'closed')){ hf8Done.add(i.id); console.info('HF8 repair · relinked + order flag cleared', i.id, m.accId, m.trade.id, m.trade.status); hf8Settle(i, m.accId, m.trade.id); }
+    });
+  }catch(e){ console.warn('hf8 repair', e); }
+}
 function hf6BookHasTrade(accId, tid){ try{ return !!getBook(accId).trades.some(t=>t && t.id === tid); }catch(e){ return true; } }
 function saveBook(id){
   if(acctCtx !== null) throw new Error('saveBook ห้ามเรียกใน withAccount — เขียนต้องทำนอก withAccount');
@@ -10740,6 +10792,7 @@ function startListening(){
     let rrSig = null; try{ rrSig = JSON.stringify(snap.exists ? (snap.data()||{}) : {}) + '|' + acctActive; }catch(e){}
     if(rrSig!==null && rrSig===mainRenderSig && persistTimer===null){ autoFetchFxOnce(); return; }
     mainRenderSig = rrSig;
+    if(!snap.metadata.fromCache) hf8Repair();   /* HF8 */
     render();
     autoFetchFxOnce();
   }, err=>{
@@ -13299,7 +13352,7 @@ function ln4SatRows(){
       row.det = det;
       try{ row.counter = satV2Sleeve(i) !== 'tactical' && (i.counter_trend === true || ln4VerifyOf(i).counter); row.macro = ln4MacroWarn(i); }catch(e){}
       if(rs === 'open'){ row.state = 'open'; row.status = 'Open'; }
-      else if(i.ln4 && i.ln4.placedAt){ row.state = 'working'; row.status = 'Order working'; row.btn = {t:'Filled ✓', fn:`ln4RecordFill('${i.id}')`}; }
+      else if(hf8Ordered(i)){ row.state = 'working'; row.status = 'Order working'; row.btn = {t:'Filled ✓', fn:`ln4RecordFill('${i.id}')`}; }
       else {
         row.state = 'draft'; row.status = 'Draft';
         if(r.k === 'pending') row.bad = r.st.verify ? {why:(r.st.list || [])[0] || 'Needs EMA50 + Structure', btn:'Complete ›', k:'verify'} : /^Needs /.test((r.st.list || [])[0] || '') ? {why:(r.st.list || [])[0], btn:'Verify ›', k:'verify'} : {why:`Setup ${ln4SetupN(i)}/3`, btn:'Setup ›', k:'setup'};
@@ -16268,7 +16321,9 @@ function cl2FillSave(){
   const F = cl2Fill, price = coreNum(coreEl('cl2FillPx').value), B = getBook(F.accId), t = B.trades.find(x=>x.id === F.tid);
   if(!t){ coreSheetClose(); ln4Toast('Cannot mark filled — the order record is missing'); return; }
   t.entry = price; t.status = 'open'; t.openedAt = thaiToday();
-  cl2Fill = null; coreSheetClose(); saveBook(F.accId); render();
+  cl2Fill = null; coreSheetClose(); saveBook(F.accId);
+  try{ const si = sat7dIdea(F.id); if(si){ t.satIdea = si.id; hf8Settle(si, F.accId, t.id); } }catch(e){ console.warn('hf8 settle', e); }   /* HF8 — the order is filled → the order flag + snapshot go (same as a Core fill) */
+  render();
 }
 /* TIER2 · มุมของการ์ด: tier B = null · A มี tierLens = ตามนั้น · A เก่าไม่มี tierLens = 'fortress' (legacy · เกณฑ์ Tier A เดิม = Fortress) */
 function coreLensOf(c){
@@ -23590,6 +23645,7 @@ function sat7dStart(){
     satUnsubs.push(c1.onSnapshot(snap=>{
       satIdeasList = snap.docs.map(d=>({...(d.data()||{}), id:d.id}));
       try{ hf6RepairSlots(); }catch(e){ console.warn('hf6 repair', e); }
+      hf8Repair();
       satErr = null; sat7dRefresh();
       try{ renderJournalCond(); }catch(e){ console.warn('journal cond:', e); }   /* 7F — พาเนลCancelled conditions (อ่านอย่างเดียว) */
     }, err=>{ console.warn('satIdeas listener:', err); satErr = sat7dErrText(err); sat7dRefresh(); }));
@@ -24855,7 +24911,7 @@ function satV3SaveOffplanAccount(ideaId, accId){
 /* ── ★ CRITICAL FIX (25 ก.ย.): plan/open row อ่านจากไม้ในสมุดจริงของแต่ละบัญชี (status plan/open ผูก port satB)
    ไม่ใช่จาก idea.status — ไอเดียปิดเองเมื่อทุกบัญชีข้าม หรือไม้ที่ผูกไว้ทุกไม้ปิด/ยกเลิกแล้วเท่านั้น ── */
 function satV3EffectiveTrades(idea){
-  return sat7dAccts().map(a=>{
+  return acctList.map(a=>{   /* HF8 — any account that carries the link (not only the satB ports) */
     const s = (idea.accts||{})[a.id]; if(!s || !s.trade_id) return null;
     const t = getBook(a.id).trades.find(x=>x.id===s.trade_id);
     return t ? {accId:a.id, trade:t} : null;
@@ -28798,7 +28854,8 @@ function bdItems(){
     try{
       const r = satRows[id], i = r.idea; if(!i || bdMissed(id)) return;
       const rs = satV3PlanRowState(i); if(rs === 'closed') return;
-      const hold = rs === 'open', ord = !hold && !!(i.ln4 && i.ln4.placedAt);
+      if(i.ln4 && i.ln4.placedAt && !hf8BooksReady()) return;   /* HF8 — books not loaded yet: nothing for this plan until they are */
+      const hold = rs === 'open', ord = !hold && hf8Ordered(i);
       let acct = ''; try{ const k = Object.keys(i.accts || {}).filter(a=>i.accts[a] && (i.accts[a].trade_id || i.accts[a].skip === false)); acct = k[0] || ''; }catch(e){}
       if(!acct && i.pb_acct) acct = i.pb_acct;   /* PB1b — account chosen in the popup form */
       const it = {id, kind:'sat', tag:'SAT', sym:r.sym, acct, fam:acct ? bdFam(acct) : false, row:r, ref:i, status:hold ? 'hold' : ord ? 'ord' : 'plan', entry:+i.entry, sl:+i.sl, tp:+i.tp, px:null, pct:null, R:null, inc:null, flags:{}, log:Array.isArray(i.log) ? i.log : []};
@@ -31434,12 +31491,20 @@ function pb2Filled(id){
     const ns = Object.assign({}, slot); delete ns.trade_id; slot = ns;
     i.accts = Object.assign({}, i.accts || {}, {[acc]: ns});
   }
-  if(!slot.trade_id){
+  if(!slot.trade_id){   /* HF8 — a trade of this plan's order already exists in some book → re-link it, never make a second one */
+    const ex = hf8FindTrade(i);
+    if(ex){
+      console.info('HF8 relink', id, ex.accId, ex.trade.id, ex.trade.status);
+      i.accts = Object.assign({}, i.accts || {}, {[ex.accId]: Object.assign({}, (i.accts || {})[ex.accId] || {}, {trade_id: ex.trade.id})});
+      if(ex.trade.status === 'plan'){ sat7dWrite('satIdeas', id, {accts:{[ex.accId]: {trade_id: ex.trade.id}}}); sat7dMarkOpen(id, ex.accId); }
+      else{ hf8Settle(i, ex.accId, ex.trade.id); try{ ln4Toast('Already recorded — ' + (ex.trade.status === 'open' ? 'open' : 'closed') + ' in ' + ((acctList.find(a=>a.id === ex.accId) || {}).name || ex.accId)); }catch(e){} try{ render(); }catch(e){} }
+      return;
+    }
     const B = getBook(acc), n0 = B.trades.length;
     try{ satV3SaveSlot(id, acc); }catch(e){ console.warn('pb2 slot:', e); }
     const t = B.trades.length > n0 ? B.trades[B.trades.length - 1] : null;
     if(!t){ let why = ''; try{ const c = satV2PlanCalc(i, acc); why = (c.warns && c.warns[0]) || c.lotMsg || ''; }catch(e){} try{ ln4Toast('Cannot record the fill' + (why ? ' — ' + why : '')); }catch(e){} pb2OpenEdit(id, '', true); return; }
-    try{ const sn = i.ln4 && i.ln4.snap && i.ln4.snap['0']; if(sn) t.orderSnap = sn; }catch(e){}
+    try{ const sn = i.ln4 && i.ln4.snap && i.ln4.snap['0']; if(sn) t.orderSnap = sn; t.satIdea = id; }catch(e){}
     i.accts = Object.assign({}, i.accts || {}, {[acc]:Object.assign({}, slot, {trade_id:t.id})});
   }
   sat7dMarkOpen(id, acc);

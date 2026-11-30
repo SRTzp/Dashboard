@@ -193,7 +193,9 @@
         }
         const L = {kind:'doc', path, cb, err};
         listeners.push(L);
-        setTimeout(()=>{ try{ cb(makeDocSnap(path)); }catch(e){ console.error(e); } }, 0);
+        /* HF8 — opt-in: window.__delayUsersDoc = ms holds the FIRST delivery of the users/<uid> doc (books) so other listeners (ideas) arrive first, like a slow real load */
+        const dl = (path.length === 2 && window.__delayUsersDoc) ? window.__delayUsersDoc : 0;
+        setTimeout(()=>{ try{ cb(makeDocSnap(path)); }catch(e){ console.error(e); } }, dl);
         return ()=>{ const i = listeners.indexOf(L); if (i>=0) listeners.splice(i,1); };
       }
     };
