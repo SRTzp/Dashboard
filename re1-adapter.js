@@ -122,7 +122,7 @@
       // working orders
       var wo = [], placedAt = null;
       if (G.idea) {   // Sat: idea.ln4.placedAt = Ordered
-        var pl = G.idea.ln4 && G.idea.ln4.placedAt; if (pl) placedAt = pl;
+        var pl = G.idea.ln4 && G.idea.ln4.placedAt; if (pl && !(typeof hf8Ordered === 'function' && !hf8Ordered(G.idea))) placedAt = pl;
       }
       var status = anyOpen ? 'holding' : (tranches.length && !anyPlan ? 'closed' : (anyPlan ? (placedAt ? 'ordered' : 'planned') : 'planned'));
       if (G.idea && anyPlan && placedAt) rows.forEach(function (t) {
@@ -168,7 +168,7 @@
     });
     // Sat ideas of this account with no trade yet (drafts / planned)
     ideasDocs.forEach(function (i) {
-      var sl = i && ((i.accts && i.accts[acc.id]) || (i.pb_acct === acc.id && i.ln4 && i.ln4.placedAt ? {} : null)); if (!i || !sl || sl.skip) return;   /* HF5 — a Place-order plan (pb_acct, no account slot until Filled) is a live working order */
+      var sl = i && ((i.accts && i.accts[acc.id]) || (i.pb_acct === acc.id && i.ln4 && i.ln4.placedAt && !(typeof hf8Ordered === 'function' && !hf8Ordered(i)) ? {} : null)); if (!i || !sl || sl.skip) return;   /* HF5 — a Place-order plan (pb_acct, no account slot until Filled) is a live working order */
       var has = Object.keys(info).some(function (k) { return info[k].satIdea === i.id; });
       if (has || i.status === 'closed' || i.status === 'cancelled') return;
       var placed = i.ln4 && i.ln4.placedAt, id = 's:' + i.id;
