@@ -205,22 +205,22 @@
     var efx = t0 ? t0.fx : (i.workingOrders[0] ? i.workingOrders[0].fx : (meta.cur === 'USD' ? ctx.fx : 1));
     var lotStep = spec ? spec.lotStep : null, minLot = spec ? spec.minLot : null;
     if (i.strategy !== 'sat') { var mk = i.market; if (mk === 'TH') { lotStep = 100; minLot = 100; } else if (mk === 'US') { lotStep = 1; minLot = 1; } else { lotStep = null; } }
-    var base = i.strategy === 'winner' ? R.POLICY.mom.rptPct : i.strategy === 'ladder' ? R.POLICY.comp.pilotPct : null;
+    var base = i.strategy === 'winner' ? ctx.P.mom.rptPct : i.strategy === 'ladder' ? ctx.P.comp.pilotPct : null;
     var hw = ctx.homework[symKey(i.sym)], frac = 1, notes = out.notes, factor = 1, factors = out.factors = [];
     if (i.strategy === 'winner') {
-      factors.push('BASE_' + R.POLICY.mom.rptPct);
-      if (hw === undefined) notes.push('homework state unknown — shown at 100%'); else if (hw === false) { frac = R.POLICY.hwFactor.mom; notes.push('homework not done → ' + Math.round(frac * 100) + '%'); factors.push('HOMEWORK_' + Math.round(frac * 100)); }
+      factors.push('BASE_' + ctx.P.mom.rptPct);
+      if (hw === undefined) notes.push('homework state unknown — shown at 100%'); else if (hw === false) { frac = ctx.P.hwFactor.mom; notes.push('homework not done → ' + Math.round(frac * 100) + '%'); factors.push('HOMEWORK_' + Math.round(frac * 100)); }
       if (ctx.regime) { factor = R.momFactor(ctx.regime, ctx.emergencyFactor); var mp = Math.round(factor * 100); if (mp < 100) factors.push((ctx.emergencyFactor && ctx.emergencyFactor < ctx.regime.factor ? 'EMERGENCY_' : 'REGIME_') + mp); }   /* RM1: Momentum also takes min(Regime, Emergency) */
       else if (ctx.emergencyFactor && ctx.emergencyFactor < 1) { factor *= ctx.emergencyFactor; factors.push('EMERGENCY_50'); }
     } else if (i.strategy === 'ladder') {
       /* Compounder: the Pilot (0.50% of the 1% plan) IS the 50% homework phase — the homework cap is a phase cap, never a second multiplier (RE-C1 §0).
          Regime factor applies to NEW entries: min(Regime, Emergency). Starter ¼ (Training ON) = half of the Pilot. */
-      factors.push('PILOT_' + R.POLICY.comp.pilotPct);
+      factors.push('PILOT_' + ctx.P.comp.pilotPct);
       if (hw === false) notes.push('thesis not done → Pilot only (no further cut)');
       if (ctx.regime) { factor = R.compFactor(ctx.regime, ctx.emergencyFactor); var pc = Math.round(factor * 100); if (pc < 100) factors.push((ctx.emergencyFactor && ctx.emergencyFactor < R.compFactor(ctx.regime, 1) ? 'EMERGENCY_' : 'REGIME_') + pc); if (ctx.regime.stale) factors.push('REGIME_STALE'); }
-      if (ctx.starterOn === true) { frac = R.POLICY.comp.starter * 2; factors.push('STARTER_25'); }
+      if (ctx.starterOn === true) { frac = ctx.P.comp.starter * 2; factors.push('STARTER_25'); }
     }
-    var rpts = base !== null ? [base] : [R.POLICY.sat.stepRpt[ctx.satStepIndex], R.POLICY.sat.stepRpt[ctx.satStepIndex] * R.POLICY.sat.condReduced];
+    var rpts = base !== null ? [base] : [ctx.P.sat.stepRpt[ctx.satStepIndex], ctx.P.sat.stepRpt[ctx.satStepIndex] * ctx.P.sat.condReduced];
     if (i.strategy === 'sat') notes.push('Satellite: Condition unknown in history → shown at 100% and 65% of the current step (' + (ctx.satStepIndex + 1) + ')');
     var msPct = ctx.minStopPct(i);
     var minDist = pos(msPct) && pos(avg) ? avg * msPct / 100 : null;
@@ -254,7 +254,7 @@
     if (ff.demo) report.notes.push('fundflow.json not loaded (demo data) — regime result is not usable');
 
     (src.accounts || []).forEach(function (acc) {
-      var M = new Missing(), A = buildAccount(src, acc, M), S = A.S || {};
+      var M = new Missing(), A = buildAccount(src, acc, M), S = A.S || {}, PB = R.policyFor(acc.id);
       var out = { id: acc.id, name: acc.name, ports: acc.ports || null };
       // equity basis: engine needs confirmed snapshots; none exist → entered-capital PROXY (flagged everywhere)
       var cap = S.capital || {}, pc = src.portCur || { core: 'THB', satB: 'USD' }, ports = acc.ports || ['core', 'satB'];
@@ -273,21 +273,21 @@
       // Satellite state from history
       var satI = ideas.filter(function (i) { return i.strategy === 'sat'; });
       var attempts = satI.filter(function (i) { return i.status === 'closed' && num(i.closedAt) && i.closedAt > 0; }).map(function (i) { return { id: i.id, closeAt: i.closedAt, net: R.ideaRealizedNet(i) }; });
-      var step = R.satStepState(attempts, now);
+      var step = R.satStepState(attempts, now, PB);
       var dayAtt = satI.filter(function (i) { return i.tranches.length || i.status === 'ordered'; }).map(function (i) {
         var t0 = i.tranches[0]; var start = t0 && isoMs(t0.openedAt) !== null ? isoMs(t0.openedAt) : (t0 && R.bkk.noonOf(t0.openedAt)); if (start == null) start = i.workingOrders[0] && i.workingOrders[0].at || null;
         return { id: i.id, product: i.product, startAt: start, status: i.status === 'closed' ? 'closed' : i.status === 'ordered' ? 'working' : 'open', net: i.status === 'closed' ? R.ideaRealizedNet(i) : null, exitReason: i.exits[0] && i.exits[0].reason || null };
       }).filter(function (a) { return num(a.startAt); });
       var queue = satI.filter(function (i) { return i.status === 'ordered' || i.status === 'holding'; });
-      var satBud = R.satBudgetCheck({ basis: basis, now: now, account: acc.id, ideas: ideas, costsFor: costsFor, candidateRisk: 0 });
+      var satBud = R.satBudgetCheck({ basis: basis, now: now, account: acc.id, ideas: ideas, costsFor: costsFor, candidateRisk: 0, cfg: PB });
       out.satellite = { step: step.step, locked: step.locked, weeklyNet: step.weeklyNet, baseRptPct: step.baseRptPct, resetAt: step.resetAt, attemptsThisWeek: step.trace.length, trace: step.trace,
         queue: queue.map(function (i) { return { id: i.id, sym: i.sym, status: i.status }; }), activeSetups: queue.length, queueNote: queue.length > 1 ? 'more than one active setup (legacy) — nothing is cancelled' : '',
         todayAttempts: dayAtt.filter(function (a) { return R.bkk.dayKey(a.startAt) === R.bkk.dayKey(now); }).map(function (a) { return { id: a.id, product: a.product, status: a.status, net: a.net }; }),
         budget: pickBudget(satBud, 'sat'), staleOrders: R.satStaleOrders(ideas, now) };
 
       // Momentum
-      var mom = R.momentumState({ now: now, account: acc.id, ideas: ideas, costsFor: costsFor, cfg: null });
-      var momChk = R.momentumCheck({ now: now, account: acc.id, basis: basis, ideas: ideas, costsFor: costsFor, candidate: { ideaId: '__none__', isAddition: true, riskMoney: 0 } });
+      var mom = R.momentumState({ now: now, account: acc.id, ideas: ideas, costsFor: costsFor, cfg: PB });
+      var momChk = R.momentumCheck({ now: now, account: acc.id, basis: basis, ideas: ideas, costsFor: costsFor, candidate: { ideaId: '__none__', isAddition: true, riskMoney: 0 }, cfg: PB });
       out.momentum = { completedLossesThisWeek: mom.completedLosses, reservedIdeas: mom.reservedIdeas.length, reservedIds: mom.reservedIdeas, ammoUsed: mom.ammoUsed, ammoMax: R.POLICY.mom.ammo,
         weekGrossLoss: mom.weekGross, monthGrossLoss: mom.monthGross, openExposure: mom.open, reservedOrderRisk: mom.reserved, money: momChk.money || null, unknownCostIdeas: mom.unknown.length, reasonsIfNewOrder: momChk.reasons, flags: momChk.flags,
         note: 'costs not recorded: no reservation can be released (Option C needs a known net-breakeven)' };
@@ -311,7 +311,7 @@
       out.emergency = realSnaps && realSnaps.length ? (function () { var last = realSnaps[realSnaps.length - 1]; var e = R.emergencyStep(null, last, basis.ok ? { equity: basis.monthEquity, at: basis.monthAt } : null, S.cashFlows || []); return { state: e.active ? 'ACTIVE' : 'off', declinePct: e.declinePct, factor: e.factor }; })() : { state: 'n/a', reason: 'no confirmed equity snapshots — Emergency cannot be evaluated; shown as off (factor 1)', factor: 1 };
 
       // Positions & working orders: old vs engine
-      var ctx = { weekEquity: basis.ok ? basis.weekEquity : null, fx: A.fx, homework: src.homework || {}, satStepIndex: step.stepIndex, regime: regime, emergencyFactor: 1, starterOn: false,
+      var ctx = { P: PB, weekEquity: basis.ok ? basis.weekEquity : null, fx: A.fx, homework: src.homework || {}, satStepIndex: step.stepIndex, regime: regime, emergencyFactor: 1, starterOn: false,
         spec: function (i) { return (src.specs && src.specs[symKey(i.sym)]) || null; },
         minStopPct: function (i) { var ms = S.psRisk && S.psRisk.minStop; var v = ms && (ms[i.sym] != null ? ms[i.sym] : ms[symKey(i.sym)]); return pos(n(v)) ? n(v) : null; } };
       var rowsOut = [];
@@ -349,13 +349,13 @@
         var risk = w.length ? sumBy(w, function (x) { return pos(x.qty) && pos(x.entry) && pos(x.stop) ? x.qty * Math.abs(x.entry - x.stop) * (x.mult > 0 ? x.mult : 1) * (x.fx > 0 ? x.fx : 1) : 0; }) : (plan.levels && pos(s0) ? sumBy(plan.levels, function (l) { return pos(l.qty) && pos(l.px) ? l.qty * Math.abs(l.px - s0) : 0; }) : null);
         var r = [], f = [];
         if (!basis.ok) r = r.concat(basis.reasons);
-        else if (i.strategy === 'winner') { var c = R.momentumCheck({ now: now, account: acc.id, basis: basis, ideas: others, costsFor: costsFor, candidate: { ideaId: i.id, isAddition: false, riskMoney: risk === null ? null : risk } }); r = c.reasons; f = c.flags; }
+        else if (i.strategy === 'winner') { var c = R.momentumCheck({ now: now, account: acc.id, basis: basis, ideas: others, costsFor: costsFor, candidate: { ideaId: i.id, isAddition: false, riskMoney: risk === null ? null : risk }, cfg: PB }); r = c.reasons; f = c.flags; }
         else if (i.strategy === 'sat') {
           if (step.locked) r.push('SAT_LOCKED');
           r = r.concat(R.satQueueCheck(others, acc.id, i.id).reasons);
           if (plan.tp != null || w.length) { var ord = R.satEntryOrder({ side: i.side, entry: e0, stop: s0, tp: plan.tp }); if (plan.tp != null) r = r.concat(ord.reasons); }
           r = r.concat(R.satDailyCheck({ now: now, product: i.product, attempts: dayAtt.filter(function (a) { return a.id !== i.id; }), reentry: {} }).reasons);
-          var sb = R.satBudgetCheck({ basis: basis, now: now, account: acc.id, ideas: others, costsFor: costsFor, candidateRisk: risk }); r = r.concat(sb.reasons); f = f.concat(sb.flags);
+          var sb = R.satBudgetCheck({ basis: basis, now: now, account: acc.id, ideas: others, costsFor: costsFor, candidateRisk: risk, cfg: PB }); r = r.concat(sb.reasons); f = f.concat(sb.flags);
         } else {
           if (streak.locked) r.push('COMP_LOCKED');
           var h2 = R.compHeat(fxIdeas(others, A.fx, basis.weekFx), acc.id, costsFor, basis.weekEquity, basis.currentEquity); if (risk !== null && h2.money + risk > basis.weekEquity * R.POLICY.comp.heatCapPct / 100 + 1e-7) r.push('COMP_HEAT');
@@ -502,7 +502,7 @@
   /* The whole live state of ONE account (accounts never mix: only this account's book, trades, cards and ideas are read). */
   function live(src, acctId) {
     var now = src.now, acc = ((src.accounts || []).filter(function (a) { return a.id === acctId; })[0]) || { id: acctId }, miss = new Missing();
-    var A = buildAccount(src, acc, miss), S = A.S || {}, ideas = A.ideas, fx = A.fx;
+    var A = buildAccount(src, acc, miss), S = A.S || {}, ideas = A.ideas, fx = A.fx, PA = R.policyFor(acctId);   /* RK2 — this account's policy (own risk % set) */
     var cap = S.capital || {}, pc = src.portCur || { core: 'THB', satB: 'USD' }, ports = acc.ports || ['core', 'satB'];
     var coreV = ports.indexOf('core') >= 0 && n(cap.core) !== null ? n(cap.core) * (pc.core === 'USD' ? (fx || 0) : 1) : 0, satV = ports.indexOf('satB') >= 0 && n(cap.satB) !== null ? n(cap.satB) * (pc.satB === 'USD' ? (fx || 0) : 1) : 0;
     var basis = liveBasis(S, now, coreV + satV), flows = Array.isArray(S.cashFlows) ? S.cashFlows : [];
@@ -530,10 +530,10 @@
     });
     var ff = src.ff || {};
     var regime = R.regimeFromFundflow(ff.demo ? null : ff, now), signals = regime.signals;   /* RM1: same shared reader as build() and every view */
-    var momState = basis.ok ? R.momentumState({ now: now, account: acctId, ideas: ideas, costsFor: costsFor }) : null;
+    var momState = basis.ok ? R.momentumState({ now: now, account: acctId, ideas: ideas, costsFor: costsFor, cfg: PA }) : null;
     var satI = ideas.filter(function (i) { return i.strategy === 'sat'; });
     var attempts = satI.filter(function (i) { return i.status === 'closed' && num(i.closedAt) && i.closedAt > 0; }).map(function (i) { return { id: i.id, closeAt: i.closedAt, net: R.ideaRealizedNet(i) }; });
-    var step = R.satStepState(attempts, now);
+    var step = R.satStepState(attempts, now, PA);
     var dayAtt = satI.filter(function (i) { return i.tranches.length || i.status === 'ordered'; }).map(function (i) {
       var t0 = i.tranches[0], start = t0 ? (isoMs(t0.openedAt) !== null ? isoMs(t0.openedAt) : R.bkk.noonOf(t0.openedAt)) : null; if (start == null && i.workingOrders[0]) start = i.workingOrders[0].at || null;
       var ex = i.exits[i.exits.length - 1] || null;
@@ -545,11 +545,11 @@
     var streak = R.compStreak(cycles, unlocks);
     var ideasW = basis.ok ? fxIdeas(ideas, fx, basis.weekFx) : ideas;
     var heat = basis.ok ? R.compHeat(ideasW, acctId, costsFor, basis.weekEquity, basis.currentEquity) : null;   /* TS1 — week-snapshot FX */
-    var ideasM = basis.ok ? fxIdeas(ideas, fx, basis.monthFx) : ideas, Lx = { now: now, acct: acctId, basis: basis, costsFor: costsFor, ideasW: ideasW, ideasM: ideasM };
+    var ideasM = basis.ok ? fxIdeas(ideas, fx, basis.monthFx) : ideas, Lx = { now: now, acct: acctId, basis: basis, costsFor: costsFor, ideasW: ideasW, ideasM: ideasM, P: PA };
     var satBud = basis.ok ? satBudL(Lx, 0) : null;
     var momChk = basis.ok ? momCheckL(Lx, { ideaId: '__none__', isAddition: true, riskMoney: 0 }) : null;
     var active = basis.ok ? R.activeSummary({ basis: basis, mom: { usageWeek: momChk.usageWeek, usageMonth: momChk.usageMonth }, sat: { usageWeek: satBud.usageWeek, usageMonth: satBud.usageMonth }, candidateRisk: 0 }) : null;
-    return { acct: acctId, costsOn: costsOn, name: acc.name || acctId, now: now, fx: fx, S: S, ideas: ideas, info: A.info, basis: basis, emergency: emergency, eF: eF, costsFor: costsFor, regime: regime, signals: signals,
+    return { acct: acctId, P: PA, costsOn: costsOn, name: acc.name || acctId, now: now, fx: fx, S: S, ideas: ideas, info: A.info, basis: basis, emergency: emergency, eF: eF, costsFor: costsFor, regime: regime, signals: signals,
       mom: { state: momState, chk: momChk }, sat: { step: step, attempts: attempts, dayAtt: dayAtt, budget: satBud, stale: R.satStaleOrders(ideas, now) }, comp: { streak: streak, cycles: cycles, unlocks: unlocks, heat: heat }, active: active, rowsById: rowsById, ideasW: ideasW, ideasM: ideasM };
   }
   /* ── reason text (engine text + the concrete numbers) ── */
@@ -596,11 +596,11 @@
   }
   /* Momentum / Satellite budget check with week usage at the week-snapshot FX and month usage at the month-snapshot FX (identical to a single run when both equal the current rate) */
   function momCheckL(L, cand, exceptId) {
-    var f = function (ideas) { return R.momentumCheck({ now: L.now, account: L.acct, basis: L.basis, ideas: exceptId === undefined ? ideas : otherIds(ideas, exceptId), costsFor: L.costsFor, candidate: cand }); };
+    var f = function (ideas) { return R.momentumCheck({ now: L.now, account: L.acct, basis: L.basis, ideas: exceptId === undefined ? ideas : otherIds(ideas, exceptId), costsFor: L.costsFor, candidate: cand, cfg: L.P }); };
     return mergeDual(f(L.ideasW), f(L.ideasM), 'mom');
   }
   function satBudL(L, candRisk, exceptId) {
-    var f = function (ideas) { return R.satBudgetCheck({ basis: L.basis, now: L.now, account: L.acct, ideas: exceptId === undefined ? ideas : otherIds(ideas, exceptId), costsFor: L.costsFor, candidateRisk: candRisk }); };
+    var f = function (ideas) { return R.satBudgetCheck({ basis: L.basis, now: L.now, account: L.acct, ideas: exceptId === undefined ? ideas : otherIds(ideas, exceptId), costsFor: L.costsFor, candidateRisk: candRisk, cfg: L.P }); };
     return mergeDual(f(L.ideasW), f(L.ideasM), 'sat');
   }
   function baseModel(L, strat) { return { ddStop: !!(L.emergency && L.emergency.stopped), strategy: strat, acct: L.acct, ok: false, blocked: true, reasons: [], reasonTexts: [], flags: [], formula: '', effPct: null, qty: 0, money: null, roomLine: '', allowedQty: 0, chip: null, factors: [] }; }
@@ -633,9 +633,9 @@
     var m = baseModel(L, 'winner'); m.chip = L.emergency.active ? { t: 'Emergency 50%', c: 'r' } : null;   /* the 'Homework not done' state is shown once, by the WL1 cap box under the result */
     if (!L.basis.ok) { m.reasons = L.basis.reasons.slice(); return finish(m); }
     var fr = R.entryFraction({ homeworkDone: f.homeworkDone === true || f.topUp === true, starterOn: f.starterOn === true, isFirstEntry: f.isFirstEntry !== false, usedFraction: f.usedFraction || 0 });   /* PC2 2f: a top-up is sized against the FULL budget */
-    var base = RP.mom.rptPct, rg = L.regime, ef = R.momFactor(rg, L.eF), emOnly = L.eF < rg.factor, z = sizeCommon(L, f, base, ef, fr.fraction); m.sizing = z; if (z.levels) m.levels = z.levels; m.factors = ['BASE_' + base];   /* RM1: effective modifier = min(regime, emergency), applied once to the base budget */
+    var base = L.P.mom.rptPct, rg = L.regime, ef = R.momFactor(rg, L.eF), emOnly = L.eF < rg.factor, z = sizeCommon(L, f, base, ef, fr.fraction); m.sizing = z; if (z.levels) m.levels = z.levels; m.factors = ['BASE_' + base];   /* RM1: effective modifier = min(regime, emergency), applied once to the base budget */
     var parts = [f2(base, 2) + '%'], eff = base * ef * fr.fraction;
-    if (f.homeworkDone !== true) { var hwp = Math.round(RP.hwFactor.mom * 100); parts.push('homework ' + hwp + '%'); m.factors.push('HOMEWORK_' + hwp); }
+    if (f.homeworkDone !== true) { var hwp = Math.round(L.P.hwFactor.mom * 100); parts.push('homework ' + hwp + '%'); m.factors.push('HOMEWORK_' + hwp); }
     if (f.starterOn === true && f.isFirstEntry !== false) { parts.push('starter 25%'); m.factors.push('STARTER_25'); }
     if (ef < 1) { var mpc = Math.round(ef * 100); parts.push((emOnly ? 'emergency ' : 'regime ') + mpc + '%'); m.factors.push((emOnly ? 'EMERGENCY_' : 'REGIME_') + mpc); m.limit = { code: emOnly ? 'emergency' : 'regime', text: 'limited by ' + (emOnly ? 'emergency brake ' : 'regime ') + mpc + '%' }; }
     m.regime = { factor: ef, base: rg.factor, emergency: L.eF, fallback: rg.fallback, equity: rg.equity, credit: rg.credit };
@@ -647,7 +647,7 @@
     m.fit = null;
     if (heldQ > 0 && (f.isAddition === true || f.planned === true || f.topUp === true) && z.actualDistance > 0) {
       var prM = R.ideaResult(meM, L.costsFor(meM)), existM = prM.exposure === null ? prM.principalRisk : prM.exposure, eqM = L.basis.weekEquity;
-      var budPct = base * ef * (f.topUp === true || f.homeworkDone === true ? 1 : RP.hwFactor.mom), budMoney = eqM * budPct / 100, newRisk = z.actualRisk || 0;
+      var budPct = base * ef * (f.topUp === true || f.homeworkDone === true ? 1 : L.P.hwFactor.mom), budMoney = eqM * budPct / 100, newRisk = z.actualRisk || 0;
       if (f.isAddition === true && f.topUp !== true && f.homeworkDone !== true) extra.push('ADDON_THESIS');
       var roomQ = R.floorLot(Math.max(0, budMoney - existM) / (z.actualDistance * uvM), f.lotStep);
       if (roomQ < (z.qty || 0)) {
@@ -656,7 +656,7 @@
         m.limit = { code: 'total_risk', text: 'limited by total risk ' + f2(budPct, 2) + '%' };
       }
       m.fit = { totalPct: (existM + newRisk) / eqM * 100, capPct: budPct, usedPct: existM / eqM * 100, held: heldQ, existing: existM, budgetMoney: budMoney, newRisk: newRisk, avg: ideaAvg(meM), uv: uvM };
-      var regL = rg.fallback ? 'fallback ' + Math.round(ef * 100) + '%' : (ef < 1 ? (emOnly ? 'emergency ' : 'risk-off ') + Math.round(ef * 100) + '%' : 'risk-on 100%'), hwM = f.topUp === true || f.homeworkDone === true ? 1 : RP.hwFactor.mom;
+      var regL = rg.fallback ? 'fallback ' + Math.round(ef * 100) + '%' : (ef < 1 ? (emOnly ? 'emergency ' : 'risk-off ') + Math.round(ef * 100) + '%' : 'risk-on 100%'), hwM = f.topUp === true || f.homeworkDone === true ? 1 : L.P.hwFactor.mom;
       m.budget = { planPct: base, hw: hwM, reg: ef, regLabel: regL, capPct: budPct, text: f2(base, 2) + '% × homework ' + Math.round(hwM * 100) + '% × ' + regL };
     }
     var chk = momCheckL(L, { ideaId: f.ideaId || '__new__', isAddition: f.isAddition === true, riskMoney: z.actualRisk }, f.ideaId);
@@ -685,7 +685,7 @@
     var others = L.sat.dayAtt.filter(function (a) { return a.id !== f.ideaId; }), dc = R.satDailyCheck({ now: L.now, product: f.product, attempts: others, reentry: f.reentry || {} });
     rs = rs.concat(dc.reasons); m.flags = m.flags.concat(dc.flags, cond.flags); m.reentry = dc.reentry === true; m.reentryNeedsConfirm = dc.reasons.indexOf('SAT_REENTRY_COND') >= 0;
     var todayN = others.filter(function (a) { return a.product === f.product && R.bkk.dayKey(a.startAt) === R.bkk.dayKey(L.now) && a.status !== 'cancelled'; }).length;
-    var cf = cond.factor == null ? 0 : cond.factor, base = RP.sat.stepRpt[st.stepIndex], ef = L.eF;
+    var cf = cond.factor == null ? 0 : cond.factor, base = L.P.sat.stepRpt[st.stepIndex], ef = L.eF;
     /* EF1 — news window: size cut = min(condition factor, news factor), never multiplied */
     var nf = (f.newsPct > 0 && f.newsPct < 100) ? f.newsPct / 100 : null, newsCut = false;
     if (nf != null && cf > 0 && nf < cf) { cf = nf; newsCut = true; } else if (nf != null && cf > 0 && nf === cf) { newsCut = true; }
@@ -722,13 +722,13 @@
     if (!L.basis.ok) { m.reasons = L.basis.reasons.slice(); return finish(m); }
     var me = L.ideas.filter(function (i) { return i.id === f.ideaId; })[0] || null, rg = L.regime, fac = R.compFactor(rg, L.eF), thesis = f.thesisDone === true, emOnly = L.eF < R.compFactor(rg, 1);
     /* PC2 — new path (f.riskPct given): 'plan' = first build (rows in the plan before the first fill; no thesis) · 'addon' = rows added after it (thesis + total-risk rule). Budget = the plan's risk % (default Settings Compounder total) x homework factor (Compounder 100 %) x regime. */
-    var np = f.riskPct > 0, planPct = np ? f.riskPct : RP.comp.totalCapPct, isPlan = kind === 'plan';
-    var multi = !!(f.levels && f.levels.length > 1), planCap = (thesis || isPlan) ? planPct : RP.comp.pilotPct;   /* RM1: whole-plan budget = Settings total (RK1 default 1.00 %) with thesis */
-    var base = multi ? planCap : (isPlan || (np && kind === 'addon') ? planPct : (kind === 'pilot' ? RP.comp.pilotPct : RP.comp.addonPct));
-    var fraction = (kind === 'pilot' && f.starterOn === true && !multi) ? RP.comp.starter * 2 : (isPlan && f.starterOn === true && !multi ? RP.comp.starter : 1);
+    var np = f.riskPct > 0, planPct = np ? f.riskPct : L.P.comp.totalCapPct, isPlan = kind === 'plan';
+    var multi = !!(f.levels && f.levels.length > 1), planCap = (thesis || isPlan) ? planPct : L.P.comp.pilotPct;   /* RM1: whole-plan budget = Settings total (RK1 default 1.00 %) with thesis */
+    var base = multi ? planCap : (isPlan || (np && kind === 'addon') ? planPct : (kind === 'pilot' ? L.P.comp.pilotPct : L.P.comp.addonPct));
+    var fraction = (kind === 'pilot' && f.starterOn === true && !multi) ? L.P.comp.starter * 2 : (isPlan && f.starterOn === true && !multi ? L.P.comp.starter : 1);
     var label = multi || isPlan ? 'Plan ' : kind === 'pilot' ? 'Pilot ' : 'Add-on ';
     m.factors = [(multi || isPlan ? 'PLAN_' : kind === 'pilot' ? 'PILOT_' : 'ADDON_') + base]; var parts = [label + f2(base, 2) + '%'];
-    var hwC = RP.hwFactor.comp; if (isPlan && hwC < 1) { parts.push('homework ' + Math.round(hwC * 100) + '%'); }
+    var hwC = L.P.hwFactor.comp; if (isPlan && hwC < 1) { parts.push('homework ' + Math.round(hwC * 100) + '%'); }
     var regLimit = null;
     if (fac < 1) { var pc = Math.round(fac * 100); parts.push((emOnly ? 'emergency ' : 'regime ') + pc + '%'); m.factors.push((emOnly ? 'EMERGENCY_' : 'REGIME_') + pc); regLimit = { code: emOnly ? 'emergency' : 'regime', text: 'limited by ' + (emOnly ? 'emergency brake ' : 'regime ') + pc + '%' }; }
     if (fraction < 1) { parts.push('starter 25%'); m.factors.push('STARTER_25'); }
@@ -744,11 +744,11 @@
     }
     /* RM1 — final qty = the smallest of: risk qty (budget x modifier) · total-risk room qty · value-cap room qty. Always from the base budget (never a reduced number again). */
     var riskQty = z.qty, avgPx = z.avgEntry || f.entry, dist = z.actualDistance, lotStep = f.lotStep, usedMoney = existing + working;
-    var capTotalPct = (kind === 'pilot' && !multi) ? (f.starterOn === true ? RP.comp.pilotPct * RP.comp.starter * 2 : RP.comp.pilotPct) : (thesis ? planPct * fac : RP.comp.pilotPct);
-    if (multi) capTotalPct = thesis ? planPct * fac : RP.comp.pilotPct * fac;
-    if (isPlan) capTotalPct = planPct * hwC * fac * (f.starterOn === true ? RP.comp.starter : 1);
-    if (np && kind === 'addon') capTotalPct = thesis ? planPct * fac : RP.comp.pilotPct;
-    var totalRoomMoney = eq * capTotalPct / 100 - usedMoney, valueCapPct = pos(f.valueCapPct) ? f.valueCapPct : RP.comp.valueCapPct, valueRoomMoney = eq * valueCapPct / 100 - heldValue;
+    var capTotalPct = (kind === 'pilot' && !multi) ? (f.starterOn === true ? L.P.comp.pilotPct * L.P.comp.starter * 2 : L.P.comp.pilotPct) : (thesis ? planPct * fac : L.P.comp.pilotPct);
+    if (multi) capTotalPct = thesis ? planPct * fac : L.P.comp.pilotPct * fac;
+    if (isPlan) capTotalPct = planPct * hwC * fac * (f.starterOn === true ? L.P.comp.starter : 1);
+    if (np && kind === 'addon') capTotalPct = thesis ? planPct * fac : L.P.comp.pilotPct;
+    var totalRoomMoney = eq * capTotalPct / 100 - usedMoney, valueCapPct = pos(f.valueCapPct) ? f.valueCapPct : L.P.comp.valueCapPct, valueRoomMoney = eq * valueCapPct / 100 - heldValue;
     var totalQty = (dist > 0 && uvv > 0) ? R.floorLot(Math.max(0, totalRoomMoney) / (dist * uvv), lotStep) : 0, valueQty = (avgPx > 0 && uvv > 0) ? R.floorLot(Math.max(0, valueRoomMoney) / (avgPx * uvv), lotStep) : 0;
     var finalQty = Math.min(riskQty, totalQty, valueQty), minLot = f.minLot || 0, limit = regLimit, valueBlocked = false;
     if (finalQty < riskQty) {
@@ -769,14 +769,14 @@
     var usedPct = (existing + working) / eq * 100, firstPct = multi ? m.effPct * ((f.levels[0].splitPct || 0) / 100) : (m.money / eq * 100);
     var chkKind = multi ? 'pilot' : kind, reqPct = multi ? firstPct : (m.money / eq * 100);
     var entry = { kind: chkKind, starterOn: f.starterOn === true, thesisDone: thesis, legacy: f.legacy === true, side: f.side, entryPx: f.entry, avgEntry: avg, requestedPct: reqPct, usedPct: multi ? 0 : usedPct, factor: fac, planPct: np ? planPct : undefined, noAlone: np };
-    var cc = R.compCheck({ basis: L.basis, now: L.now, account: L.acct, ideas: ideaOthers({ ideas: L.ideasW || L.ideas }, f.ideaId), costsFor: L.costsFor, cycles: L.comp.cycles, unlocks: L.comp.unlocks, regime: L.regime, signals: L.signals, emergencyFactor: L.eF, entry: entry, candidateRisk: m.money });
+    var cc = R.compCheck({ basis: L.basis, now: L.now, account: L.acct, ideas: ideaOthers({ ideas: L.ideasW || L.ideas }, f.ideaId), costsFor: L.costsFor, cycles: L.comp.cycles, unlocks: L.comp.unlocks, regime: L.regime, signals: L.signals, emergencyFactor: L.eF, entry: entry, candidateRisk: m.money, cfg: L.P });
     m.reasons = cc.reasons.slice(); m.flags = cc.flags.slice(); m.lock = cc.lock; m.heat = cc.heat; m.entry = cc.entry; m.usedPct = usedPct;
     if (valueBlocked) m.reasons.push('COMP_VALUE_CAP');
-    var hRoom = Math.max(0, eq * RP.comp.heatCapPct / 100 - cc.heat.money), totRoom = Math.max(0, totalRoomMoney), room = Math.min(hRoom, totRoom);
-    m.room = { heatPct: cc.heat.pct, heatCapPct: RP.comp.heatCapPct, roomPct: hRoom / eq * 100, tickerUsedPct: usedPct, tickerCapPct: capTotalPct };
+    var hRoom = Math.max(0, eq * L.P.comp.heatCapPct / 100 - cc.heat.money), totRoom = Math.max(0, totalRoomMoney), room = Math.min(hRoom, totRoom);
+    m.room = { heatPct: cc.heat.pct, heatCapPct: L.P.comp.heatCapPct, roomPct: hRoom / eq * 100, tickerUsedPct: usedPct, tickerCapPct: capTotalPct };
     var uv = f.mult * f.fx, hard = m.reasons.some(function (c) { return /^(COMP_LOCKED|ADDON_THESIS|COMP_VALUE_CAP)$/.test(c); });
     m.allowedQty = hard ? 0 : allowedQty(multi ? hRoom : room, z.actualDistance * uv, f.lotStep, f.minLot, m.qty);
-    m.roomLine = 'Heat ' + f2(cc.heat.pct, 1) + '% of ' + RP.comp.heatCapPct + '% · room ' + f2(m.room.roomPct, 1) + '%' + (me ? ' · ticker ' + f2(usedPct, 2) + '% of ' + f2(capTotalPct, 2) + '%' : '');
+    m.roomLine = 'Heat ' + f2(cc.heat.pct, 1) + '% of ' + L.P.comp.heatCapPct + '% · room ' + f2(m.room.roomPct, 1) + '%' + (me ? ' · ticker ' + f2(usedPct, 2) + '% of ' + f2(capTotalPct, 2) + '%' : '');
     var miss = []; if (!thesis) miss.push('thesis done');
     m.addon = { locked: miss.length > 0, missing: miss, totalRoomPct: Math.max(0, capTotalPct - usedPct) };
     /* PC2 §1 — the limit in plain numbers: total risk (held at their current stop + this row) vs today's budget, and the formula behind it */

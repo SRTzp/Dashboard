@@ -59,8 +59,8 @@ def run(pw):
     row = js(page, "(id)=>{ const it=bdById(id); const pv=posView(it); return pvRowsFor(it,pv).filter(r=>r[0]==='Budget') }", "t1")
     check("Plan card Budget row = ฿48,000", row and "฿48,000" in row[0][1], row)
     js(page, "()=>{ openSettings(); }"); page.wait_for_timeout(500)
-    hint = js(page, "()=>{ const e=document.querySelector('[data-rk1-der]'); return e ? e.innerText : '' }")
-    check("Settings hint (active owner FAM) Sat = ฿48,000", "Sat ฿48,000" in hint and "฿12,000,000" in hint, hint[:200])
+    hint = js(page, "()=>({sat:(document.querySelector('[data-rk2-mon=\"fam|sat\"]')||{}).textContent, base:(document.querySelector('[data-rk2-base=\"fam\"]')||{}).textContent})")   # RK2: the budget line moved under every box (per account)
+    check("Settings line (FAM column) Sat = ฿48,000 · base ฿12.0M", "฿48,000" in (hint["sat"] or "") and "12.0M" in (hint["base"] or ""), hint)
     js(page, "()=>{ switchTab('today'); }")
     # 5 · saved plans unchanged when the base moves
     snap = "()=>JSON.stringify({ideas:(satIdeasList||[]).map(i=>[i.id,i.entry,i.sl,i.tp,i.accts]), cards:(coreCardsList||[]).map(c=>[c.id,c.plan,c.lots]), trades:Object.keys(acctBooks||{}).map(k=>[k,(acctBooks[k].trades||[]).map(t=>[t.id,t.qty,t.entry,t.sl])])})"
