@@ -9177,6 +9177,15 @@ function re1Accts(){ return (acctList || []).map(a=>a.id); }
 function re1Name(id){ const a = (acctList || []).find(x=>x.id === id); try{ return a ? td3AcctName(a) : id; }catch(e){ return a ? a.name : id; } }
 function re1K(v){ v = +v; if(!isFinite(v)) return '—'; const a = Math.abs(v); return a >= 1e6 ? (v/1e6).toFixed(2).replace(/\.?0+$/, '') + 'M' : a >= 1e3 ? (v/1e3).toFixed(1).replace(/\.0$/, '') + 'k' : String(Math.round(v)); }
 function re1Pct(v, d){ return v == null || !isFinite(v) ? '—' : (+v).toFixed(d == null ? 2 : d).replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '') + '%'; }
+/* HF9 — ONE risk base: the owner's week-start equity (L.basis.weekEquity, Main / FAM never mixed). Every budget = Risk % (Settings, via POLICY) × that base. Pools / Split % never enter a risk budget. */
+function hf9Budget(acct){
+  try{
+    const L = re1L(acct); if(!L || !L.basis || !L.basis.ok || !(L.basis.weekEquity > 0)) return null;
+    const P = RiskEngine.POLICY, E = L.basis.weekEquity, st = L.sat && L.sat.step, sp = P.sat.stepRpt[st && st.stepIndex != null ? st.stepIndex : 0];
+    const b = p=>E * p / 100;
+    return {base: E, mom: {pct: P.mom.rptPct, money: b(P.mom.rptPct)}, sat: {pct: sp, money: b(sp)}, comp: {pct: P.comp.totalCapPct, money: b(P.comp.totalCapPct), firstPct: P.comp.pilotPct, firstMoney: b(P.comp.pilotPct)}};
+  }catch(e){ return null; }
+}
 function re1Money(v, cur){ return (cur === 'USD' ? '$' : '฿') + Number(Math.round(v)).toLocaleString('en-US'); }
 function re1DayTxt(iso){ const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso || ''); const M = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec']; return m ? `${+m[3]} ${M[+m[2]-1]}` : '—'; }
 /* stock spec for Core (Momentum / Compounder): TH lot 100 (THB) · US 1 share (USD → account FX) */
@@ -9435,13 +9444,14 @@ function re1PortBlock(id){
   const m = L.mom.chk, sb = L.sat.budget, ms = L.mom.state, st = L.sat.step, hh = L.comp.heat, rg = L.regime, ac = L.active;
   const mU = pc(m.usageWeek), sU = pc(sb.usageWeek), mCap = P.mom.weeklyPct, sCap = P.sat.weeklyPct, cap6 = P.comp.heatCapPct;
   const q = RiskEngine.satQueueCheck(L.ideas, id, null).reasons.length;   /* HF5 — queue busy = a new Sat setup would be blocked */
+  const hb9 = hf9Budget(id);
   const row = (nm, line, u, cap, room, cls)=>`<div class="re1-pr" data-re1-row="${e(nm)}"><b>${e(nm)}</b><div><small>${line}</small>${bar(u, cap)}</div><span class="re1-chip ${cls || ''}">${room}</span></div>`;
   const rm = (cap, u)=>'room ' + re1Pct(Math.max(0, cap - (u || 0)), cap >= 6 ? 1 : 2);
   const dec = L.emergency.declinePct, mDec = b.monthEquity > 0 && b.currentEquity ? (b.monthEquity - b.currentEquity) / b.monthEquity * 100 : null, shown = dec != null ? dec : mDec;
   return `<div class="re1-pc" data-re1-port="${e(id)}">${head}
-    ${row('Momentum', `week ${re1Pct(mU)} of ${re1Pct(mCap)} · ideas ${ms.ammoUsed} of ${P.mom.ammo} used`, mU, mCap, rm(mCap, mU))}
-    ${row('Satellite', `week ${re1Pct(sU)} of ${re1Pct(sCap)} · ${re1Pct(RiskEngine.POLICY.sat.stepRpt[st.stepIndex], 2)}${st.locked ? ' · LOCKED' : ''} · ${q ? 'queue busy' : 'queue free'}`, sU, sCap, st.locked ? 'locked' : rm(sCap, sU), st.locked ? 'r' : '')}
-    ${row('Compounder', `heat ${re1Pct(hh.pct, 1)} of ${cap6}% · regime ${Math.round(rg.factor * 100)}%${rg.stale ? ' (stale)' : ''} · streak ${L.comp.streak.streak} of ${P.comp.lockLosses}${L.comp.streak.locked ? ' · LOCKED' : ''}`, hh.pct, cap6, L.comp.streak.locked ? 'locked' : rm(cap6, hh.pct), L.comp.streak.locked ? 'r' : '')}
+    ${row('Momentum', `week ${re1Pct(mU)} of ${re1Pct(mCap)} · ideas ${ms.ammoUsed} of ${P.mom.ammo} used${hb9 ? ` · budget ${re1Money(hb9.mom.money)} per idea` : ''}`, mU, mCap, rm(mCap, mU))}
+    ${row('Satellite', `week ${re1Pct(sU)} of ${re1Pct(sCap)} · ${re1Pct(RiskEngine.POLICY.sat.stepRpt[st.stepIndex], 2)}${hb9 ? ` = ${re1Money(hb9.sat.money)}` : ''}${st.locked ? ' · LOCKED' : ''} · ${q ? 'queue busy' : 'queue free'}`, sU, sCap, st.locked ? 'locked' : rm(sCap, sU), st.locked ? 'r' : '')}
+    ${row('Compounder', `${hb9 ? `budget ${re1Money(hb9.comp.money)} per idea · ` : ''}heat ${re1Pct(hh.pct, 1)} of ${cap6}% · regime ${Math.round(rg.factor * 100)}%${rg.stale ? ' (stale)' : ''} · streak ${L.comp.streak.streak} of ${P.comp.lockLosses}${L.comp.streak.locked ? ' · LOCKED' : ''}`, hh.pct, cap6, L.comp.streak.locked ? 'locked' : rm(cap6, hh.pct), L.comp.streak.locked ? 'r' : '')}
     <div class="re1-pr" data-re1-row="Active total"><b>Active total</b><div><small>week ${re1Pct(pc(ac.weekUsed))} of ${P.active.weeklyPct}% · month ${re1Pct(b.monthEquity > 0 ? (ac.monthUsed / b.monthEquity * 100) : null, 1)} of ${P.active.monthlyPct}%</small></div><span class="re1-chip n">summary</span></div>
     <div class="re1-pr" data-re1-row="Emergency"><b>Emergency</b><div><small>${shown != null ? (shown > 0 ? '−' : '+') + Math.abs(shown).toFixed(1) + '% from month start' : 'no snapshot comparison yet'} · half size at −${P.emergency.triggerPct}%</small></div><span class="re1-chip ${L.emergency.active ? 'r' : ''}">${L.emergency.active ? 'ON' : 'off'}</span></div>
     ${L.comp.streak.locked ? `<div class="re1-row" data-re1-unlock><span class="re1-nm"><b>Compounder unlock</b><small>7 days after the sixth loss · both signals green · fresh data · review note · confirm</small></span><span class="re1-ctl"><input type="text" id="re1UnN_${e(id)}" placeholder="Review note" style="width:170px"><label style="font-size:12px"><input type="checkbox" id="re1UnC_${e(id)}"> confirm</label><button type="button" class="re1-btn" onclick="re1Unlock('${e(id)}')">Unlock</button></span><div class="re1-err" id="re1UnE_${e(id)}" style="display:none"></div></div>` : ''}</div>`;
@@ -9508,7 +9518,8 @@ function re1BoxHtml(m, o){
   if(!m) return ''; o = o || {}; const e = escHtml, unit = o.unit || '#', fxd = o.fxd > 0 ? o.fxd : 1, cur = o.cur || 'THB';
   const q = v=>unit === 'lot' ? (+(+v).toFixed(2)) + ' lot' : '#' + Math.round(v), mon = v=>(cur === 'USD' ? '$' : '฿') + (cur === 'USD' ? Math.round(v) : re1K(v));
   const chip = m.chip ? `<span class="re1-chip ${m.chip.c}" data-re1-chip>${e(m.chip.t)}</span>` : '';
-  const formula = m.formula && m.effPct != null ? `<div class="re1-f" data-re1-formula>${e(m.formula)}<b>${re1Pct(m.effPct, 3)}</b></div>` : '';
+  const hb = (()=>{ try{ return m.acct ? hf9Budget(m.acct) : null; }catch(x){ return null; } })();   /* HF9 — show the money: effective % × week-start equity */
+  const formula = m.formula && m.effPct != null ? `<div class="re1-f" data-re1-formula>${e(m.formula)}<b>${re1Pct(m.effPct, 3)}</b>${hb ? ` of ${re1Money(hb.base)} = <b data-hf9-budget>${re1Money(hb.base * m.effPct / 100)}</b>` : ''}</div>` : '';
   const why = (m.reasonTexts || []).map(t=>e(t)).join(' · ');
   if(m.blocked){
     const RE1_SIZE_BLOCK = ['MONEY_WEEK', 'MONEY_MONTH', 'ACTIVE_WEEK', 'ACTIVE_MONTH', 'COMP_HEAT', 'COMP_PHASE_CAP', 'ADDON_TOTAL_RISK', 'LOT_BELOW_MIN'];   /* RE-D §1.3 — 'allowed now' only when size / room is a blocking reason (not R:R, TP, queue, trend …) */
@@ -15912,7 +15923,8 @@ function rk1FormErrs(){
 function rk1Derived(){
   const el = document.querySelector('[data-rk1-der]'); if(!el) return;
   const r = RiskEngine.riskValidate(rk1FormRead()), v = r.ok ? r.values : rk1Vals(), f = x=>(4 * x).toFixed(2);
-  el.innerHTML = `Weekly loss limit: Momentum <b>${f(v.mom)} %</b> · Sat <b>${f(v.sat)} %</b> (4 losing ideas)<br>Homework not done: <b>Momentum ${Math.round(RiskEngine.POLICY.hwFactor.mom * 100)}%</b> · <b>Compounder ${Math.round(RiskEngine.POLICY.hwFactor.comp * 100)}%</b> (adds locked)<br>Applies to new plans · saved plans and holdings keep their size<br>Still applied by the engine: regime 100 / 80 / 60 % · half size from −10 % · stop new entries at −20 %`;
+  let bud = ''; try{ const hb = hf9Budget(acctActive); bud = hb ? `Budget per idea (${re1Pct(v.mom)}/${re1Pct(v.sat)}/${re1Pct(v.compTotal)} of ${re1Money(hb.base)} week-start equity): Momentum <b data-hf9-b="mom">${re1Money(hb.base * v.mom / 100)}</b> · Sat <b data-hf9-b="sat">${re1Money(hb.base * v.sat / 100)}</b> · Compounder <b data-hf9-b="comp">${re1Money(hb.base * v.compTotal / 100)}</b><br>` : ''; }catch(x){}
+  el.innerHTML = `${bud}Weekly loss limit: Momentum <b>${f(v.mom)} %</b> · Sat <b>${f(v.sat)} %</b> (4 losing ideas)<br>Homework not done: <b>Momentum ${Math.round(RiskEngine.POLICY.hwFactor.mom * 100)}%</b> · <b>Compounder ${Math.round(RiskEngine.POLICY.hwFactor.comp * 100)}%</b> (adds locked)<br>Applies to new plans · saved plans and holdings keep their size<br>Still applied by the engine: regime 100 / 80 / 60 % · half size from −10 % · stop new entries at −20 %`;
 }
 function rk1Reset(){ rk1FormFill(RK1_DEF); try{ crOnInput(); }catch(e){} }
 /* Save: write shared.riskPerIdea only when a field changed (an untouched save keeps the stored value, or leaves it absent) */
@@ -25311,11 +25323,11 @@ function satV2SizeLine(model, a){
   const vfTxt = (c.verify && c.verify.fac<1 && c.verify.ok) ? ` <span class="ui-hint" data-ps1-unclear>Size 60% (Unclear Trend)</span>` : '';
   const psTxt = c.ps1 ? `<div class="ui-hint" data-ps1-satline>Risk ${c.ps1.def}% of portfolio · Sat balance $${fmt0(c.ps1.margin)} (margin is not risk)</div>` : '';
   if(c.ps1){   /* PS1b — 3 lines max · no RPT / value-cap / "% of Main" lines for new orders */
-    const effPct = c.ps1.E > 0 ? v.riskTHB / c.ps1.E * 100 : null, sPool = satV2Money(a.id).satTHB;
-    const pp = Ps1.portPct(v.dealTHB, sPool), ps = ps1PointSize(idea.asset);
+    const effPct = c.ps1.E > 0 ? v.riskTHB / c.ps1.E * 100 : null;   /* HF9 — one base: no second "% of Sat pool" figure */
+    const ps = ps1PointSize(idea.asset);
     const mults = [c.factor<1 ? `× ${c.factor}` : '', (c.ps1.loss && c.ps1.loss.mult<1) ? `× ${c.ps1.loss.mult} half size` : '', (c.verify && c.verify.fac<1) ? '× 0.6 unclear trend' : ''].filter(Boolean).join(' ');
     const rows3 = [
-      `Risk ${effPct==null ? '—' : (+effPct.toFixed(3))}% of portfolio${pp==null ? '' : ` (= ${(+pp.toFixed(2))}% of Sat)`} = ${satV2Money2(v.riskTHB / k, cur)}${mults ? ' ' + mults : ''}`,
+      `Risk ${effPct==null ? '—' : (+effPct.toFixed(3))}% of portfolio${c.ps1.E > 0 ? ` × ${re1Money(c.ps1.E)}` : ''} = ${satV2Money2(v.riskTHB / k, cur)}${mults ? ' ' + mults : ''}`,
       `Stop ${fmt2(v.dist / ps)} pts × ${cc.contract} multiplier → ${satV2Lot(v.rawRisk)} ${unit}`,
       `Used ${satV2Lot(v.lotDeal)} ${unit} (rounded) · Risk ${satV2Money2(v.dealTHB / k, cur)}`];
     const hedge = v.limit==='hedge' ? `<div class="ui-cond-warn" data-v2-limit="hedge">Hedge limited to the Main size</div>` : '';
@@ -29781,6 +29793,11 @@ function pvRowsFor(it, pv){
     r.push(['Open risk', pv.openRisk != null ? m(pv.openRisk) + (pv.openRiskPct != null ? ' · ' + ps1R2(pv.openRiskPct) + '% of account' : '') + ' (loss at stop on held shares)' : na('openRisk')]);
   }
   r.push([it.status === 'hold' ? 'Whole plan' : 'Plan', pv.plannedQty != null ? q(pv.plannedQty) + (pv.plannedRisk != null ? ' · risk ' + m(pv.plannedRisk) + (pv.plannedRiskPct != null ? ' · ' + ps1R2(pv.plannedRiskPct) + '% of account' : '') + ' if all rows fill and stop out' : ' · risk: ' + na('plannedRisk')) : 'not sized' + (pv.planMsg ? ' — ' + pv.planMsg : '')]);
+  try{   /* HF9 — the budget this plan is sized against: Risk % × the owner's week-start equity (one base for all three strategies) */
+    const hb = hf9Budget(it.kind === 'sat' ? pb2AcctOf(it.ref) : (it.acct || (it.ref && it.ref.acct) || tdHome()));
+    const k = it.kind === 'sat' ? 'sat' : (it.ref && it.ref.strategy === 'L' ? 'comp' : 'mom');
+    if(hb) r.push(['Budget', re1Money(hb[k].money) + ' = ' + re1Pct(hb[k].pct, 2) + ' × ' + re1Money(hb.base)]);
+  }catch(x){}
   return r;
 }
 function pvDrawerHtml(it){
@@ -30304,7 +30321,7 @@ function re2StripHtml(acct, label){
   let h = `<div class="h re2-strip${S.c === 'g' && !(()=>{ try{ return re4Due(acct); }catch(x){ return false; } })() ? ' lr2-calm' : ''}" data-re2-strip="${e(acct)}"><b>${label ? e(label) + ' · ' : ''}Act</b><span class="dot ${S.c}"></span><b class="nm re2-st ${S.c}" data-re2-state${aw1SnapAttr(S)}>${e(S.t)}</b>`;
   if(R){
     if((()=>{ try{ return lrPortOn(acct, 'MMT'); }catch(x){ return true; } })()) h += chip('mmt', `MMT <b>${R.mom.left}</b> idea${R.mom.left === 1 ? '' : 's'} · ${re1Pct(R.mom.room)}`);
-    h += chip('sat', `SAT <b>${re1Pct(R.sat.rpt, 2)}</b>${R.sat.locked ? ' · locked' : ''}`);
+    h += chip('sat', `SAT <b>${re1Pct(R.sat.rpt, 2)}</b>${R.sat.locked ? ' · locked' : ''}`).replace('<span class="rk', `<span title="${(()=>{ try{ const hb = hf9Budget(acct); return hb ? 'Budget per idea ' + re1Money(hb.sat.money) : ''; }catch(x){ return ''; } })()}" class="rk`);
     h += `<button type="button" class="rk${ab.comp ? ' ' + ab.comp + ' ab' : ' m'} re2-comp" data-re2-chip="comp" data-tw1-status title="Regime details" aria-label="COMP — open Regime details in Flow" onclick="tw1RegimeGo()">${ab.comp === 'r' ? 'COMP locked' : `COMP <b>${re1Pct(R.comp.room, 1)}</b>`}</button>`;
   }
   try{ if(re4Due(acct)) h += `<button type="button" class="rk r ab" data-re2-chip="exec" data-re4-chip title="Execution review due" onclick="re4ReviewOpen('${e(acct)}')">${re4Counted(acct).length} not taken</button>`; }catch(x){}
@@ -31532,8 +31549,8 @@ function efSheetWarns(i, c){   /* amber lines inside the confirm sheet: news win
 }
 function efRepNext(){ if(!pb2 || !pb2.repC) return; pb2.repI = (pb2.repI + 1) % pb2.repC.length; pb2Render(); }
 function efSheetMore(i, c){   /* size working lives under More */
-  const e = bdE; let f = ''; try{ const m = c.model || (c.c && c.c.re1); f = m && m.formula ? m.formula : ''; }catch(x){}
-  return `<details class="pb2-more" data-ef-more><summary>More · size working, FX, limits</summary><div class="bd-m">Size = risk ÷ (entry − stop) × FX${f ? '<br>' + e(f) : ''}${(c.c && c.c.carried) ? '<br>Carried from last week' : ''}</div></details>`;
+  const e = bdE; let f = '', hbT = ''; try{ const m = c.model || (c.c && c.c.re1); f = m && m.formula ? m.formula : ''; const hb = m && m.acct ? hf9Budget(m.acct) : null; if(hb && m.effPct != null) hbT = `<br>Budget <b data-hf9-budget>${re1Money(hb.base * m.effPct / 100)}</b> = ${re1Pct(m.effPct, 3)} × ${re1Money(hb.base)} week-start equity`; }catch(x){}
+  return `<details class="pb2-more" data-ef-more><summary>More · size working, FX, limits</summary><div class="bd-m">Size = risk ÷ (entry − stop) × FX${f ? '<br>' + e(f) : ''}${hbT}${(c.c && c.c.carried) ? '<br>Carried from last week' : ''}</div></details>`;
 }
 function pb2PlaceNo(){ re1ReTap = null; bdPopClose(); }
 function re1ReentryTap(id, on){ re1ReTap = on ? id : null; const b = document.querySelector('[data-pb2-yes]'); if(b) b.disabled = !on; if(on && pb2 && pb2.blk && pb2.blk.kind === 'reentry'){ pb2.blk = null; const x = document.querySelector('[data-hf3-block]'); if(x) x.remove(); } }
