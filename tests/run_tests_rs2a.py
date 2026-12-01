@@ -97,7 +97,7 @@ def run(pw, w, h):
         sm = js(page, "()=>document.querySelector('[data-rs2-sum]').innerText.replace(/\\s+/g,' ').trim()")
         check(f"{tag} P: header count follows the preset (10 match)", "10" in sm, sm)
         note = js(page, "()=>document.querySelector('[data-rs2-note]').innerText")
-        check(f"{tag} P: note names the preset rule", note.startswith("Emerging = 3M ≥ 90 and 1M ≥ 90 · 12M under 85"), note)
+        check(f"{tag} P: note names the preset rule", note.startswith("3M ≥ 90 and 1M ≥ 90 · 12M < 85"), note)
         if desk:
             hdr = js(page, "()=>[...document.querySelectorAll('.rs2-th .lbl')].map(x=>x.innerText.trim().toLowerCase())")
             check(f"{tag} P: Emerging adds the '3M · 1M' column after RS · from high", hdr == ["ticker", "sector vs spy", "rs · from high", "3m · 1m", "m.cap", "avg $vol", "earnings", ""][:len(hdr)] and "3m · 1m" in hdr, hdr)

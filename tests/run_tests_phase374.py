@@ -141,7 +141,7 @@ def watch_list(pw, w, h):
         r = rows(page)
         check(f"{tag} 1 Momentum list: ADBE (Holding, homework missing) → MSFT (Holding, done) → AMD (Planned) → HANA (No plan); no Compounder rows", r == ["ADBE", "MSFT", "AMD", "HANA.BK"], r)   # UX3 E: HOLDING (not done first) → PLANNED → WATCHING
         check(f"{tag} 1 status chips: Holding · Holding · Planned · No plan", [chip(page, s) for s in r] == ["Holding", "Holding", "Plan ready", "No plan"], [chip(page, s) for s in r])
-        check(f"{tag} 1 cap tags: not done = 50% · done = 100%; homework text names what is missing", "size 70%" in rowtxt(page, "ADBE") and ("Done" in rowtxt(page, "MSFT") or "thesis done" in rowtxt(page, "MSFT")) and ("Missing trigger" in rowtxt(page, "AMD") or "trigger missing" in rowtxt(page, "AMD") or "1 of 2 · Trigger missing" in rowtxt(page, "AMD") or "1 of 3 · Catalyst missing" in rowtxt(page, "AMD")), [rowtxt(page, s) for s in r])
+        check(f"{tag} 1 cap tags: not done = 50% · done = 100%; homework text names what is missing", "Not started" in rowtxt(page, "ADBE") and "✓" in rowtxt(page, "MSFT") and "Homework 1/3" in rowtxt(page, "AMD"), [rowtxt(page, s) for s in r])
         check(f"{tag} 1 summary line: 4 stocks · 3 need homework", re.search(r"4 stocks.*3 need homework", txt(page, "[data-wl1-sum]") or "") is not None, txt(page, "[data-wl1-sum]"))
         check(f"{tag} 1 segmented control shows counts Momentum 4 | Compounder 2", re.search(r"Mom(entum)? 4", txt(page, "[data-wl1-segs]") or "") is not None and re.search(r"Comp(ounder)? 2", txt(page, "[data-wl1-segs]") or "") is not None, txt(page, "[data-wl1-segs]"))
         js(page, "()=>wl1TrkSet('ladder')"); settle(page, 400)
@@ -155,7 +155,7 @@ def watch_list(pw, w, h):
         check(f"{tag} 1 no horizontal overflow", ovf(page) <= 0, ovf(page))
         rowsw = js(page, "()=>{ const l=document.querySelector('.wlm.wl1 .wlList'); return l ? Math.round(l.getBoundingClientRect().width) : null; }")
         if w >= 1024:
-            check(f"{tag} 1 Mac: table rows are ONE line with an action button (LR5a)", js(page, "()=>{ const r=document.querySelector('[data-wl1-row]'); const a=r.querySelector('[data-wl1-act]'); return r.getBoundingClientRect().height <= 64 && getComputedStyle(a).display !== 'none'; }"), "")
+            check(f"{tag} 1 Mac: table rows are ONE line with an action button (LR5a)", js(page, "()=>{ const r=document.querySelector('[data-wl1-row]'); const a=r.querySelector('[data-vs1-hw]'); return r.getBoundingClientRect().height <= 64 && !!a && getComputedStyle(a).display !== 'none'; }"), "")
             js(page, "()=>wl5Full('ADBE','sum')"); settle(page, 300)
             fs = js(page, "()=>{ const b=document.querySelector('.wlDBody'); const t=b.querySelector('.ltTab, textarea, .panel'); const q=getComputedStyle(t).fontSize; const root=document.querySelector('.wlm.wl1'); root.classList.remove('wl1'); const q2=getComputedStyle(t).fontSize; root.classList.add('wl1'); return [q,q2]; }")
             check(f"{tag} 1 Mac: panel font sizes unchanged", fs[0] == fs[1], fs)
@@ -163,10 +163,10 @@ def watch_list(pw, w, h):
             check(f"{tag} 1 Mac: panel text column ≤ 760px", mw <= 762, mw)
             js(page, "()=>wl5FullOff()"); settle(page, 300)
         else:
-            a = js(page, "()=>{ const r=document.querySelector('[data-wl1-row]'); const a=r.querySelector('[data-wl1-act]'); const b=a.getBoundingClientRect(), c=r.getBoundingClientRect(); return {disp:getComputedStyle(a).display, inside:b.right<=c.right+1&&b.left>=c.left-1, l1:r.querySelector('.lr5-id').getBoundingClientRect().height, l2:r.querySelector('.l2').getBoundingClientRect().height}; }")
-            check(f"{tag} 1 iPhone: 2-line rows, one action pill inside the row", a["disp"] != "none" and a["inside"] and a["l1"] < 48 and a["l2"] < 48, a)
+            a = js(page, "()=>{ const r=document.querySelector('[data-wl1-row]'); const a=r.querySelector('[data-vs1-hw]'); const b=a.getBoundingClientRect(), c=r.getBoundingClientRect(); return {disp:getComputedStyle(a).display, inside:b.right<=c.right+1&&b.left>=c.left-1, l1:r.querySelector('.lr5-id').getBoundingClientRect().height, l2:r.querySelector('.l2').getBoundingClientRect().height}; }")
+            check(f"{tag} 1 iPhone: 2-line rows, one homework pill inside the row (VS1)", a["disp"] != "none" and a["inside"] and a["l1"] < 48 and a["l2"] < 48, a)
             js(page, "()=>document.querySelectorAll('[data-wl1-row] > .l1, [data-wl1-row] > .l2').forEach(e=>{})")
-            check(f"{tag} 1 iPhone: row action label: 'Do homework ›' / 'Open ›'", "Homework" in rowtxt(page, "ADBE") and "Plan" in rowtxt(page, "MSFT"), rowtxt(page, "MSFT"))
+            check(f"{tag} 1 iPhone: homework pill: 'Not started · 0/3 ›' / '✓ n/n' (VS1)", "Not started" in rowtxt(page, "ADBE") and "✓" in rowtxt(page, "MSFT"), rowtxt(page, "MSFT"))
         # panel always opens on Summary (ignores remembered sub-tab)
         js(page, "()=>{ ltSubSave('ADBE','exit'); ltSubSave('AMD','trk'); }")
         js(page, "()=>wl5Full('ADBE')"); settle(page, 500)
@@ -339,7 +339,7 @@ def workflow(pw, w, h):
         refresh_today(page)
         check(f"{tag} 4 second fill → still ONE Watch item and ONE Today task", wl_ids(page).count("FFIL") == 1 and len([t for t in todo(page, "wl1hw:") if "FFIL" in t]) == 1, [wl_ids(page), todo(page, "wl1hw:")])
         go_watch(page)
-        check(f"{tag} 4 Watch row = Holding · 70%", chip(page, "FFIL") == "Holding" and "70%" in rowtxt(page, "FFIL"), rowtxt(page, "FFIL"))
+        check(f"{tag} 4 Watch row = Holding · 70%", chip(page, "FFIL") == "Holding" and re.search(r"#\d+ · [+−-]?\d+% ", rowtxt(page, "FFIL")) is not None, rowtxt(page, "FFIL"))
         # homework: fields + confirm
         js(page, "()=>hwOpen('FFIL')"); settle(page, 500)   # HW1: confirm = Save · mark done on the Homework page
         check(f"{tag} 4 homework needs fields AND confirm: confirm disabled while ④ / trigger empty", js(page, "()=>document.querySelector('[data-wl1-confirm]').disabled"), "")

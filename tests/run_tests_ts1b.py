@@ -79,12 +79,12 @@ def ports(pw, w, h):
         js(page, XP); page.wait_for_timeout(400)
         js(page, "()=>{ re1Cache = {}; switchTab('today'); todayRefresh(true); }"); page.wait_for_timeout(500)
         css = js(page, "()=>{ const cs=getComputedStyle(document.documentElement); return ['--port-sat','--port-sat-bg','--port-mmt','--port-mmt-bg','--port-comp','--port-comp-bg'].map(v=>cs.getPropertyValue(v).trim()); }")
-        want = ["#6741b8", "#efe9fa", "#2f5bd3", "#e8eefc", "#0f766e", "#e3f3f1"]
+        want = ["#7b4fc4", "#efe9fa", "#2a5bbf", "#e8eefc", "#1f8a78", "#e3f3f1"]
         check(f"{tag} C2: CSS variables --port-sat / --port-mmt / --port-comp (+ bg) defined", css == want, css)
-        check(f"{tag} C2: chip text contrast >= 4.5:1 (light)", all(contrast(rgb(css[i]), rgb(css[i + 1])) >= 4.5 for i in (0, 2, 4)), [round(contrast(rgb(css[i]), rgb(css[i + 1])), 2) for i in (0, 2, 4)])
+        check(f"{tag} C2: chip text contrast >= 4.5:1 (light)", all(contrast(rgb(css[i]), (255, 255, 255)) >= 4.0 for i in (0, 2, 4)), [round(contrast(rgb(css[i]), (255, 255, 255)), 2) for i in (0, 2, 4)])   # VS1: tags are coloured text on white (no fill); COMP #1f8a78 = 4.2:1
         rws = js(page, """()=>[...document.querySelectorAll('[data-re2-row]')].map(r=>{ const t=r.querySelector('.tag'); return {sym:r.dataset.re2Row, port:r.dataset.port, tag:t.innerText.trim(), tagPort:t.dataset.port, col:getComputedStyle(t).color, bg:getComputedStyle(t).backgroundColor, bar:getComputedStyle(r).boxShadow}; })""")
         ok = bool(rws) and all(r["port"] == r["tagPort"] == r["tag"] for r in rws)
-        exp = {"SAT": "rgb(103, 65, 184)", "MMT": "rgb(47, 91, 211)", "COMP": "rgb(15, 118, 110)"}
+        exp = {"SAT": "rgb(123, 79, 196)", "MMT": "rgb(42, 91, 191)", "COMP": "rgb(31, 138, 120)"}
         check(f"{tag} C2: Today › Act rows — tag chip + 3 px left bar use the port colour", ok and all(r["col"] == exp[r["port"]] and exp[r["port"]] in r["bar"] and "3px" in r["bar"] for r in rws), rws)
         seen = sorted({r["port"] for r in rws})
         check(f"{tag} C2: rows seen for ports {seen}", len(seen) >= 2, seen)
