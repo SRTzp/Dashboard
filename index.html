@@ -6363,6 +6363,51 @@ html body .lr5 .wc2m>.wlDet.lr5-det{margin:0}
   html body .lr5 .wc2-ph .wc2-setb,html body .lr5 .wc2-ph .wc1-use{min-height:44px;min-width:44px;display:inline-flex;align-items:center;margin:-12px 0}
   html body .lr5 .wc2-cta{padding:10px 0 4px}
 }
+
+/* ═══ HF10 — ONE header rule for every full-screen / bottom sheet on the phone (< 600px). Line 1 = title (wraps, never under a button) + ✕ pinned top-right (44×44);
+   line 2 = meta left + actions (Edit · ⋯) right. The header is sticky inside the sheet, never scrolls away; full-screen sheets add the iPhone safe-area to the top padding.
+   Desktop / tablet: the wrappers are display:contents, so the header is exactly what it was. ═══ */
+:root{--sat:env(safe-area-inset-top,0px)}
+.sh-l1,.sh-l2,.sh-m,.sh-a{display:contents}
+.nt1-dh .nt1-sj,.nt1-dh .ntyp{order:-1}
+@media (max-width:600px){
+  html body .sh-hd.sh-hd{position:sticky;top:0;z-index:9;background:#fff;box-sizing:border-box;display:flex;flex-direction:column;align-items:stretch;flex-wrap:nowrap;gap:6px;margin:0 calc(-1 * var(--sh-px,16px)) 6px;padding:var(--sh-pt,12px) var(--sh-px,16px) 8px}
+  html body .sh-hd .sh-l1{display:flex;align-items:center;justify-content:flex-start;gap:8px;min-width:0;min-height:44px;padding-right:52px;box-sizing:border-box}
+  html body .sh-hd .sh-l1 .tk,html body .sh-hd .sh-l1 .nt1-dt{min-width:0;overflow-wrap:anywhere;white-space:normal}
+  html body .sh-hd .sh-l2{display:flex;align-items:center;gap:8px;min-width:0}
+  html body .sh-hd .sh-m{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;flex:1 1 0;min-width:0}
+  html body .sh-hd .sh-a{display:flex;align-items:center;justify-content:flex-end;gap:6px;flex:none;margin-left:auto;max-width:100%}
+  html body .sh-hd .sh-a .nsp,html body .sh-hd .sh-l2>.nsp{display:none}
+  html body .sh-hd .lr5-dx{flex:1 1 0;min-width:0}
+  html body .sh-hd .sh-l2>.lr5-sp{flex:1 1 0;order:0}
+  html body .sh-hd .lr5-close,html body .sh-hd .ideaX{position:absolute;top:var(--sh-pt,12px);right:calc(var(--sh-px,16px) - 8px);width:44px;height:44px;min-width:44px;min-height:44px;margin:0;padding:0;font-size:22px;z-index:2;display:inline-flex;align-items:center;justify-content:center}
+  html body .sh-hd .btn,html body .sh-hd .lr5-more{min-height:44px;height:44px}
+  html body .sh-hd .lr5-more,html body .sh-hd .ltMenuWrap>.btn{min-width:44px;width:44px;padding:0}
+  html body .sh-hd .sh-a .btn{padding:0 14px}html body .sh-hd .sh-a .ltMenuWrap>.btn{padding:0}
+  /* the sheets that carry it: no top padding of their own (the header supplies it) */
+  html body .lr5.open .wlDet.lr5-det .lr5-dp.panel{padding-top:0}
+  html body .lr5.open .wc2m .lr5-dp.wc2-dp{padding-top:0;--sh-pt:max(12px,var(--sat))}   /* Compounder sheet is full-screen → below the status bar */
+  html body .lr5 .nt1-dp.panel,html body .lr5.open .wlDet.lr5-det.ideaAside .wlDPanel.ideaP.nt1-dp{padding-top:0;--sh-px:18px}
+  html body .lr5.open .wlDet.lr5-det.ideaAside .wlDPanel.ideaP.nt1-dp{--sh-px:16px}
+  html body .lr5 .nt1-dp .nt1-dh.sh-hd{position:sticky}
+  html body .lr5 .nt1-dp .nt1-dh.sh-hd .ideaX{position:absolute;top:var(--sh-pt,12px);right:calc(var(--sh-px,16px) - 8px);margin:0}
+  html body .lr5 .nt1-dp .nt1-dh .nt1-dt{padding-right:0}
+  /* AI idea sheet (ideaSticky): ✕ pinned right on line 1, nothing else may sit under it */
+  html body .lr5.open .wlDet.lr5-det.ideaAside .ideaHd1{position:relative;padding-right:52px;min-height:44px;box-sizing:border-box}
+  html body .lr5.open .wlDet.lr5-det.ideaAside .ideaHd1 .ideaX{position:absolute;top:0;right:-8px;margin:0}
+  html body .lr5.open .wlDet.lr5-det.ideaAside .ideaSticky{z-index:9}
+  html body .lr5.open .wlDet.lr5-det.ideaAside .ideaHd2{flex-wrap:wrap;row-gap:6px}
+  html body .lr5.open .wlDet.lr5-det.ideaAside .ideaHd2 .wlActs{margin-left:auto}
+  /* ⋯ menus: opening inward, ≥44px items, above the content (the JS clamps to 8px from the screen edge) */
+  html body .ltMenu:not(.mv1-menu){z-index:60;max-width:calc(100vw - 16px)}
+  html body .ltMenu button,html body .ltMenu .mv1-it{min-height:44px}
+  /* rs2 (Screen) phone sheet: its ✕ stays reachable while the sheet scrolls */
+  html body .lr5 .rs2-sheetx{position:sticky;top:0;float:right;margin:-6px -8px -38px 8px;z-index:10;background:#fff;border-radius:50%}
+  html body .lr5 .rs2-sheetb .lr5-dh{padding-right:48px}
+}
+@media (max-width:1023px){
+  html body .lr5.hw .hw1-top{padding-top:max(12px,var(--sat))}   /* Homework page is full-screen → below the status bar */
+}
 </style>
 </head>
 <body>
@@ -32662,7 +32707,7 @@ function wc1PanelHtml(r){
     ['My thesis', `${thPill} <span class="mut">· ${e(srcTxt)}</span>`],
     ['Next check', nxt.replace('data-wc2-next-set', 'data-wc2-next-set-ph')]
   ].filter(Boolean).map(x=>`<span>${x[0]}</span><span>${x[1]}</span>`).join('');
-  return `<div class="panel lr5-dp wc1-dp wc2-dp" data-lr5-det="${e(r.sym)}" data-wc1-panel><div class="lr5-dh"><b class="tk">${e(wl1Bare(r.sym))}</b><span class="st ${st.cls}" data-lr5-det-chip>${e(st.label)}</span><span class="lr5-sp"></span>${wl5Menu(r)}<button type="button" class="btn lr5-close" data-lr5-close aria-label="Close" onclick="wlBack()">×</button></div>
+  return `<div class="panel lr5-dp wc1-dp wc2-dp" data-lr5-det="${e(r.sym)}" data-wc1-panel><div class="lr5-dh sh-hd" data-sh-hd><span class="sh-l1"><b class="tk">${e(wl1Bare(r.sym))}</b></span><span class="sh-l2"><span class="st ${st.cls}" data-lr5-det-chip>${e(st.label)}</span><span class="lr5-sp"></span>${wl5Menu(r)}</span><button type="button" class="btn lr5-close" data-lr5-close aria-label="Close" onclick="wlBack()">×</button></div>
     <div class="wc2-sub lr5-dx" data-wc2-sub>Compounder · hold 6 m – 3 y</div>
     ${wc2EarnStrip(it, hw.done)}${wc2IdeaRow(it)}
     <div class="wc2-dsk">
@@ -33048,7 +33093,7 @@ function nt1MyDetailHtml(m){
   if(!m) return '<div class="panel nt1-dp"><div class="empty" data-nt1-nodet>Pick an idea from the list</div></div>';
   const x = wlNarrow() ? '<button class="btn lr5-close ideaX wlBackBtn" type="button" data-nt1-close aria-label="Close" onclick="wlBack()">✕</button>' : '';
   const menuHtml = m.old ? '' : `<span class="ltMenuWrap" data-nt1-menuwrap><button class="btn" type="button" data-nt1-menu aria-haspopup="true" aria-expanded="${myMenu === m.id}" aria-label="More actions" onclick="event.stopPropagation();nt1MenuToggle('${e(m.id)}')">⋯</button>${myMenu === m.id ? `<div class="ltMenu" role="menu"><button type="button" role="menuitem" data-nt1-copy onclick="nt1Copy('${e(m.id)}')">Copy text</button><button type="button" role="menuitem" data-nt1-builton onclick="nt1BuiltOpen('${e(m.id)}')">Built on…</button><button type="button" role="menuitem" class="danger" data-nt1-del onclick="nt1Del('${e(m.id)}')">Delete</button></div>` : ''}</span>`;
-  const head = `<div class="nt1-dh"><span class="nt1-sj" data-nt1-d-subj>${e(nt1SubjTx(m.subject))}</span><b class="nt1-dt" data-nt1-d-title>${e(m.title)}</b>${nt1ViewChip(m.view)}${ic1Pending(m) ? '<span class="nt1-pl pa ic1-tp" data-ic1-title-pill>invalidate ticked · review</span>' : ''}<span class="nmu nt1-dd">${e(nt1DateTx(nt1DayOf(m), true))}</span><span class="nsp"></span><button type="button" class="btn" data-nt1-edit onclick="nt1SheetOpen({id:'${e(m.id)}'})">Edit</button>${menuHtml}${x}</div>`;
+  const head = `<div class="nt1-dh sh-hd" data-sh-hd><span class="sh-l1"><b class="nt1-dt" data-nt1-d-title>${e(m.title)}</b></span><span class="sh-l2"><span class="sh-m"><span class="nt1-sj" data-nt1-d-subj>${e(nt1SubjTx(m.subject))}</span>${nt1ViewChip(m.view)}${ic1Pending(m) ? '<span class="nt1-pl pa ic1-tp" data-ic1-title-pill>invalidate ticked · review</span>' : ''}<span class="nmu nt1-dd">${e(nt1DateTx(nt1DayOf(m), true))}</span></span><span class="sh-a"><span class="nsp"></span><button type="button" class="btn" data-nt1-edit onclick="nt1SheetOpen({id:'${e(m.id)}'})">Edit</button>${menuHtml}</span></span>${x}</div>`;   /* HF10 — one sheet-header rule: line 1 = title + ✕ · line 2 = meta left + actions right (wrappers are display:contents on desktop) */
   if(m.old) return `<div class="panel nt1-dp" data-nt1-detail="${e(m.id)}">${head}<div class="nt1-old" data-nt1-oldtext>${e(m.text)}</div><div class="nmu nt1-oldn">Old note${m.when ? ' · date ' + e(nt1DateTx(m.when, true)) : ''} · read-only — Edit turns it into a real idea (the original note stays on the stock).</div></div>`;
   const c = nt1Chart(m.chart), img = !!(c && c.kind === 'img');
   const chart = !c ? '' : img
@@ -33081,6 +33126,45 @@ function nt1ZoomClose(quiet){
 document.addEventListener('keydown', ev=>{ if(ev.key === 'Escape' && document.querySelector('[data-nt1-zm]')){ ev.stopPropagation(); nt1ZoomClose(); } }, true);
 function nt1MenuToggle(id){ myMenu = myMenu === id ? '' : id; renderWatchlist(); }
 document.addEventListener('click', ev=>{ if(myMenu && !(ev.target && ev.target.closest && ev.target.closest('[data-nt1-menuwrap]'))){ myMenu = ''; try{ renderWatchlist(); }catch(e){} } });
+
+/* ═══ HF10 — sheets on the phone: ⋯ menus stay inside the screen · swipe-down on the sheet header closes it (same gesture as the Plan drawer) ═══ */
+function hf10MenuFit(menu){
+  try{
+    menu.style.transform = ''; menu.style.left = ''; menu.style.right = '';
+    if(document.documentElement.clientWidth > 600 || getComputedStyle(menu).position === 'fixed') return;   /* MV1's ⋯ menu is already a full-width bottom sheet */
+    const wrap = menu.closest('.ltMenuWrap') || menu.parentElement; if(!wrap) return;
+    const vw = document.documentElement.clientWidth, wr = wrap.getBoundingClientRect();
+    if(wr.left + wr.width / 2 > vw / 2){ menu.style.left = 'auto'; menu.style.right = '0'; } else { menu.style.left = '0'; menu.style.right = 'auto'; }
+    const r = menu.getBoundingClientRect();
+    let dx = 0; if(r.left < 8) dx = 8 - r.left; else if(r.right > vw - 8) dx = (vw - 8) - r.right;
+    if(r.left + dx < 8) dx = 8 - r.left;
+    if(dx) menu.style.transform = 'translateX(' + Math.round(dx) + 'px)';
+  }catch(e){}
+}
+(function(){
+  try{
+    new MutationObserver(ms=>{
+      for(const m of ms) for(const n of m.addedNodes){
+        if(n.nodeType !== 1) continue;
+        if(n.matches && n.matches('.ltMenu')) hf10MenuFit(n);
+        else if(n.querySelectorAll) n.querySelectorAll('.ltMenu').forEach(hf10MenuFit);
+      }
+    }).observe(document.body, {childList:true, subtree:true});
+    window.addEventListener('resize', ()=>document.querySelectorAll('.ltMenu').forEach(hf10MenuFit));
+  }catch(e){}
+  let y0 = null, x0 = 0, t0 = 0, hd = null;
+  document.addEventListener('touchstart', e=>{
+    const t = e.touches[0]; hd = null; y0 = null;
+    if(!t || e.touches.length > 1 || document.documentElement.clientWidth > 600) return;
+    const h = e.target && e.target.closest ? e.target.closest('[data-sh-hd], .ideaSticky') : null;
+    if(!h || e.target.closest('button, a, input, select, textarea, [role=tab], .ltTabs')) return;
+    hd = h; y0 = t.clientY; x0 = t.clientX; t0 = Date.now();
+  }, {passive:true});
+  document.addEventListener('touchend', e=>{
+    if(y0 == null || !hd) return; const t = e.changedTouches[0], dy = t ? t.clientY - y0 : 0, dx = t ? Math.abs(t.clientX - x0) : 0, h = hd; y0 = null; hd = null;
+    if(dy > 80 && dy > 2 * dx && Date.now() - t0 < 800){ const x = h.querySelector('.lr5-close, .ideaX, [data-lr5-close]'); if(x) x.click(); }
+  }, {passive:true});
+})();
 function nt1Payload(m){
   return {subject:m.subject, title:m.title, view:m.view || null, chart:m.chart || null, ang:m.ang, plan:m.plan || '', checkOn:m.checkOn || null, builtOn:m.builtOn || null, review:m.review || null,
     created_at:m.created_at, updated_at:m.updated_at, next:m.next || null, level:m.level > 0 ? m.level : null, snoozeTo:m.snoozeTo || null, planId:m.planId || null, dropped:m.dropped === true, levelDir:m.levelDir || null, invLevel:m.invLevel > 0 ? m.invLevel : null, invDir:m.invDir || null, invHitAt:m.invHitAt || null, invAckAt:m.invAckAt || null, lastPx:m.lastPx || null, tvAlert:m.tvAlert === true, hitAt:m.hitAt || null,
@@ -33942,7 +34026,7 @@ function ideaDetailHtml(v){
     const act = draft ? ['Finish draft ›', `ideaCopyScan('${vid}')`] : v.status === 'need_evidence' || v.status === 'exploring' ? ['Add evidence ›', "ideaSetTab('evd')"] : v.status === 'ready' ? ['Hand off ›', "ideaSetTab('co')"] : v.status === 'parked' ? ['Resume ›', `ideaSetStatus('${vid}','exploring')`] : null;
     const closeX = wlNarrow() ? '<button class="btn lr5-close ideaX wlBackBtn" type="button" data-idea-close aria-label="Close" onclick="wlBack()">✕</button>' : '';
     const nBuilt = nt1ForBuilt(v.id).length;
-    const head = `<div class="nt1-dh"><span class="ntyp" data-nt1-type="theme">THEME</span><b class="nt1-dt ideaTtl" data-idea-title>${e(v.name)}</b>${nt1StatusBtn(v, st)}${nBuilt ? `<button type="button" class="nt1-cln" data-nt1-built-n onclick="nt1OpenBuilt('${vid}')">My ideas ${nBuilt} ›</button>` : ''}<span class="nsp"></span><button type="button" class="btn" data-nt1-myidea onclick="nt1SheetOpen({builtOn:'${vid}'})">+ My idea on this</button>${act ? `<button type="button" class="btn pri ideaMain" data-idea-main onclick="${act[1]}">${act[0]}</button>` : ''}${more}${closeX}</div>`;
+    const head = `<div class="nt1-dh sh-hd" data-sh-hd><span class="sh-l1"><b class="nt1-dt ideaTtl" data-idea-title>${e(v.name)}</b></span><span class="sh-l2"><span class="sh-m"><span class="ntyp" data-nt1-type="theme">THEME</span>${nt1StatusBtn(v, st)}${nBuilt ? `<button type="button" class="nt1-cln" data-nt1-built-n onclick="nt1OpenBuilt('${vid}')">My ideas ${nBuilt} ›</button>` : ''}</span><span class="sh-a"><span class="nsp"></span><button type="button" class="btn" data-nt1-myidea onclick="nt1SheetOpen({builtOn:'${vid}'})">+ My idea on this</button>${act ? `<button type="button" class="btn pri ideaMain" data-idea-main onclick="${act[1]}">${act[0]}</button>` : ''}${more}</span></span>${closeX}</div>`;
     if(draft){
       return `<div class="panel wlDPanel ideaP nt1-dp" data-idea-panel>${head}<div class="nt1-dbody">${ideaDraftBody(v)}${ideaFoot(v)}</div></div>`;
     }
@@ -33981,7 +34065,7 @@ function nt1TrdDetail(v){
   const e = escHtml, st = nt1AiState(v), vid = e(v.id), ev = nt1TrdEv(v), ok = trdPlanOk(v), planned = v.status === 'planned';
   const closeX = wlNarrow() ? '<button class="btn lr5-close ideaX wlBackBtn" type="button" data-idea-close aria-label="Close" onclick="wlBack()">✕</button>' : '';
   const nBuilt = nt1ForBuilt(v.id).length;
-  const head = `<div class="nt1-dh"><span class="ntyp" data-nt1-type="trade">TRADE</span><b class="nt1-dt" data-idea-title data-trade-title>${e(v.title)}</b><span class="nst ${st.cls}" data-trade-status="${e(v.status)}">${e(st.tx.replace(/ · .*/, ''))}</span>${nBuilt ? `<button type="button" class="nt1-cln" data-nt1-built-n onclick="nt1OpenBuilt('${vid}')">My ideas ${nBuilt} ›</button>` : ''}<span class="nsp"></span><button type="button" class="btn" data-nt1-myidea onclick="nt1SheetOpen({builtOn:'${vid}'})">+ My idea on this</button><button type="button" class="btn pri ideaMain" data-idea-main onclick="ideaSetTab('vs')">Add evidence ›</button>${trdMoreHtml(v)}${closeX}</div>`;
+  const head = `<div class="nt1-dh sh-hd" data-sh-hd><span class="sh-l1"><b class="nt1-dt" data-idea-title data-trade-title>${e(v.title)}</b></span><span class="sh-l2"><span class="sh-m"><span class="ntyp" data-nt1-type="trade">TRADE</span><span class="nst ${st.cls}" data-trade-status="${e(v.status)}">${e(st.tx.replace(/ · .*/, ''))}</span>${nBuilt ? `<button type="button" class="nt1-cln" data-nt1-built-n onclick="nt1OpenBuilt('${vid}')">My ideas ${nBuilt} ›</button>` : ''}</span><span class="sh-a"><span class="nsp"></span><button type="button" class="btn" data-nt1-myidea onclick="nt1SheetOpen({builtOn:'${vid}'})">+ My idea on this</button><button type="button" class="btn pri ideaMain" data-idea-main onclick="ideaSetTab('vs')">Add evidence ›</button>${trdMoreHtml(v)}</span></span>${closeX}</div>`;
   const pct = Math.round(100 * ev.n / ev.tot);
   const prog = `<div class="nprog" data-idea-ready><span>Evidence <b>${ev.n} of ${ev.tot}</b></span><span class="nbar"><i style="width:${pct}%"></i></span><span class="nmu" data-trade-chips>${e([trdDirTx(v.dir), v.horizon || v.tf, v.exp ? 'expires ' + wlThDate(v.exp) : '', v.mac.txt].filter(Boolean).join(' · '))}</span></div>`;
   const chain = ltArr(v.me.chain).length ? ltArr(v.me.chain) : ltArr(v.ai.chain), ch = chain.map(c=>e(ideaS(c && (c.step != null ? c.step : c)))).join(' → ');
@@ -34833,7 +34917,7 @@ function wl5DetLegacyHtml(r){   /* HW1 — the old detail panel (Why · Trigger 
   const sec = s ? `${e(s.name)} (${e(s.etf)}) ${q ? `<span class="${q[1]}">${q[0]} ${q[2]}${s.days != null ? ' · ' + s.days + 'd' : ''}</span>` : '<span class="mut">no RRG data</span>'}${s.etf !== 'TH' && etfHoldingsUrl(s.etf) ? ` · <a data-wl2-holdings href="${etfHoldingsUrl(s.etf)}" target="_blank" rel="noopener">Holdings ↗</a>` : ''}` : '<span class="mut">No sector set — Edit › Sector</span>';
   const mainBtn = act.hw ? `<button type="button" class="btn lr5-main" data-lr5-main data-sym="${e(it.ticker)}" onclick="wl5Hw(this.dataset.sym)">Do homework ›</button>`
     : `<button type="button" class="btn${act.pri ? ' pri' : ''} lr5-main" data-lr5-main data-c-open-plan data-sym="${e(it.ticker)}" onclick="${act.fn}">${act.txt || act.t}</button>`;
-  return `<div class="panel lr5-dp" data-lr5-det="${e(r.sym)}"><div class="lr5-dh"><b class="tk">${e(wl1Bare(r.sym))}</b><span class="st ${st.cls}" data-lr5-det-chip>${e(st.label)}</span><span class="lr5-dx">${[ex, s ? s.name : ''].filter(Boolean).map(e).join(' · ')}</span><span class="lr5-sp"></span>${wl5Menu(r)}<button type="button" class="btn lr5-close" data-lr5-close aria-label="Close" onclick="wlBack()">×</button></div>
+  return `<div class="panel lr5-dp" data-lr5-det="${e(r.sym)}"><div class="lr5-dh sh-hd" data-sh-hd><span class="sh-l1"><b class="tk">${e(wl1Bare(r.sym))}</b></span><span class="sh-l2"><span class="st ${st.cls}" data-lr5-det-chip>${e(st.label)}</span><span class="lr5-dx">${[ex, s ? s.name : ''].filter(Boolean).map(e).join(' · ')}</span><span class="lr5-sp"></span>${wl5Menu(r)}</span><button type="button" class="btn lr5-close" data-lr5-close aria-label="Close" onclick="wlBack()">×</button></div>
     <div class="lr5-rscard" data-lr5-f="rs"><span class="lbl">RS · from high</span>${wl5RsBlock(it)}</div>
     <div class="lr5-fl">${wlThesisOf(it) ? '<div class="lr5-from" data-wl2-from><span class="lbl">From living thesis</span></div>' : ''}${fld('why', x.why, true)}${fld('trigger', x.trigger)}${fld('exit', x.exit)}<div data-lr5-f="sector"><span class="lbl">Sector vs SPY</span><div class="v num">${sec}</div></div></div>
     ${wl2CanUse(it) ? `<button data-enter-primary type="button" class="btn lr5-use" data-wl2-use data-sym="${e(it.ticker)}" onclick="wl2UseThesis(this.dataset.sym)">Use this thesis ✓</button>` : ''}${mainBtn}<span class="lr5-hint">${wl2CanUse(it) ? '“Use this thesis” copies Exit and Trigger into your homework and confirms it. You can edit them after.' : 'Full thesis, news and archive are in ⋯'}</span></div>`;
@@ -35545,7 +35629,7 @@ function wl5DetHtml(r){   /* HW1 — A: header · context · Why on Watch · Hom
   const dd = done ? hw1DateOf(hw.doneAt) : '';
   const mainBtn = act.hw ? `<button type="button" class="btn lr5-main" data-lr5-main data-sym="${e(it.ticker)}" onclick="hwGo(this.dataset.sym)">Continue homework ›</button>`
     : `<button type="button" class="btn${act.pri ? ' pri' : ''} lr5-main" data-lr5-main data-c-open-plan data-sym="${e(it.ticker)}" onclick="${act.fn}">${act.txt || act.t}</button>`;
-  return `<div class="panel lr5-dp" data-lr5-det="${e(r.sym)}"><div class="lr5-dh"><b class="tk">${e(wl1Bare(r.sym))}</b><span class="st ${st.cls}" data-lr5-det-chip>${e(st.label)}</span><span class="lr5-dx">${[ex, wl1TrkOf(it) === 'ladder' ? 'Compounder' : 'Momentum'].filter(Boolean).map(e).join(' · ')}</span><span class="lr5-sp"></span>${wl5Menu(r)}<button type="button" class="btn lr5-close" data-lr5-close aria-label="Close" onclick="wlBack()">×</button></div>
+  return `<div class="panel lr5-dp" data-lr5-det="${e(r.sym)}"><div class="lr5-dh sh-hd" data-sh-hd><span class="sh-l1"><b class="tk">${e(wl1Bare(r.sym))}</b></span><span class="sh-l2"><span class="st ${st.cls}" data-lr5-det-chip>${e(st.label)}</span><span class="lr5-dx">${[ex, wl1TrkOf(it) === 'ladder' ? 'Compounder' : 'Momentum'].filter(Boolean).map(e).join(' · ')}</span><span class="lr5-sp"></span>${wl5Menu(r)}</span><button type="button" class="btn lr5-close" data-lr5-close aria-label="Close" onclick="wlBack()">×</button></div>
     ${wc3Strip(it)}${nt1CtxHtml('stock', it.ticker)}${ic1StockLines(it.ticker)}<div class="lr5-ctx num" data-lr5-ctx>${ctx}</div><div class="lr5-why" data-lr5-why>Why on Watch: ${e(hw1WhyLine(it))}</div>
     <div class="lr5-rscard" data-lr5-f="rs"><span class="lbl">RS · from high</span>${wl5RsBlock(it)}</div>
     <div class="lr5-hwp" data-lr5-hwp><div class="r"><b>Homework ${n} of ${req.length}</b><span class="${done ? 'ok' : 'amb'}">${done ? 'Done' + (dd ? ' ' + e(dd) : '') : e(miss.length ? miss[0].h + ' missing' : 'not marked done')}</span></div><div class="bar"><i style="width:${Math.round(100 * n / req.length)}%"></i></div></div>
