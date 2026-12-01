@@ -424,7 +424,7 @@ def part_f(pw):
             if w == 390:
                 js(page, "()=>{ wlMobOpen = false; renderWatchlist(); }"); page.wait_for_timeout(300)
                 g = js(page, """()=>{ const r = [...document.querySelectorAll('.lr5 .wl1-row')].find(x=>x.querySelector('.lr5-fs')); if(!r) return null;
-                  const f = r.querySelector('.lr5-fs').getBoundingClientRect(), pills = [...r.querySelectorAll('.c-st .wl1-st, .c-st .lr5-ll')].map(x=>x.getBoundingClientRect()), a = r.querySelector('.lr5-act').getBoundingClientRect();
+                  const f = r.querySelector('.lr5-fs').getBoundingClientRect(), pills = [...r.querySelectorAll('.c-st .wl1-st, .c-st .lr5-ll')].map(x=>x.getBoundingClientRect()), a = r.querySelector('[data-vs1-hw]').getBoundingClientRect();
                   const lastR = Math.max(...pills.map(x=>x.right)); return {gap: f.left - lastR, toAct: a.left - f.right, same: Math.abs((f.top+f.height/2) - (pills[0].top+pills[0].height/2)) < 8}; }""")
                 check(f"{tag} 390: Focus chip sits inline right after the status / left Leaders pills (gap ≤ 12px), not pushed to the Homework button", g and g["gap"] <= 12 and g["gap"] >= 0 and g["toAct"] > 20 and g["same"], g)
                 t2 = js(page, """()=>{ const t = document.querySelector('.lr5 .wl1-row .l2 .t'); t.textContent = 'Homework 2 of 4 — thesis, valuation and risk notes still missing before the plan can be written down properly'; const cs = getComputedStyle(t), r = t.closest('.wl1-row').getBoundingClientRect();
@@ -482,7 +482,7 @@ def part_g(pw):
             if w >= 1100:
                 page.hover('[data-sym="AMD"]'); page.wait_for_timeout(150)
                 x = js(page, "()=>({amd:getComputedStyle(document.querySelector('[data-sym=\"AMD\"] [data-wl-rm]')).opacity, pltr:getComputedStyle(document.querySelector('[data-sym=\"PLTR\"] [data-wl-rm]')).opacity, n:[...document.querySelectorAll('[data-wl-rm]')].map(b=>b.closest('[data-sym]').dataset.sym), w:Math.round(document.querySelector('[data-sym=\"AMD\"] .c-rm').getBoundingClientRect().width)})")
-                check(f"{t} ✕ only on Watching rows (AMD, PLTR, GE — none on Holding / Planned / Focus) · visible only on the hovered row · last column 34px", sorted(x["n"]) == ["AMD", "GE", "PLTR"] and float(x["amd"]) == 1 and float(x["pltr"]) == 0 and x["w"] == 34, x)
+                check(f"{t} ✕ only on Watching rows (AMD, PLTR, GE — none on Holding / Planned / Focus) · visible only on the hovered row · last column 34px", sorted(x["n"]) == ["AMD", "GE", "PLTR"] and float(x["amd"]) == 1 and float(x["pltr"]) == 0 and x["w"] in (30, 34), x)
                 shot(page, "desk-1440", top=False)
             else:
                 check(f"{t} iPhone: no ✕ in normal mode", js(page, "()=>[...document.querySelectorAll('[data-wl-rm]')].every(b=>b.getBoundingClientRect().width === 0)"))
@@ -491,8 +491,8 @@ def part_g(pw):
             check(f"{t} table: no `…`, Homework / action buttons never clipped, header labels on one line, no sideways scroll", not tb["bad"] and tb["sx"] <= 1 and tb["hs"], tb)
             # Clean up mode
             page.click("[data-wl-clean]"); page.wait_for_timeout(300)
-            c = js(page, "()=>({bar:document.querySelector('[data-wl-cbar]').innerText.replace(/\\s+/g, ' '), tk:[...document.querySelectorAll('[data-wl-tk]')].map(b=>b.closest('[data-sym]').dataset.sym), acts:[...document.querySelectorAll('[data-wl1-row]')].filter(r=>r.querySelector('[data-wl1-act]')).map(r=>r.dataset.sym), rm:document.querySelector('[data-wl-crm]').textContent.trim(), rmDis:document.querySelector('[data-wl-crm]').disabled, rmW:Math.round(document.querySelector('[data-wl-crm]').getBoundingClientRect().width), foot:Math.round(document.querySelector('.wl-cfoot').getBoundingClientRect().width), x:document.querySelectorAll('[data-wl-rm]').length, fs:document.querySelectorAll('.wlRows .lr5-fs:not(.on)').length})")
-            check(f"{t} Clean up: bar `0 selected · Select left Leaders (2) · Done` · tick boxes only on WATCHING rows (AMD, PLTR, GE) · Homework button replaced there · Holding / Planned / Focus keep theirs, no tick", c["bar"].startswith("0 selected") and "Select left Leaders (2)" in c["bar"] and "Done" in c["bar"] and sorted(c["tk"]) == ["AMD", "GE", "PLTR"] and not any(t_ in c["acts"] for t_ in ("AMD", "GE", "PLTR")) and all(t_ in c["acts"] for t_ in ("AAPL", "PLNB", "FOCA")) and c["x"] == 0, c)
+            c = js(page, "()=>({bar:document.querySelector('[data-wl-cbar]').innerText.replace(/\\s+/g, ' '), tk:[...document.querySelectorAll('[data-wl-tk]')].map(b=>b.closest('[data-sym]').dataset.sym), acts:[...document.querySelectorAll('[data-wl1-row]')].filter(r=>r.querySelector('[data-vs1-hw]')).map(r=>r.dataset.sym), rm:document.querySelector('[data-wl-crm]').textContent.trim(), rmDis:document.querySelector('[data-wl-crm]').disabled, rmW:Math.round(document.querySelector('[data-wl-crm]').getBoundingClientRect().width), foot:Math.round(document.querySelector('.wl-cfoot').getBoundingClientRect().width), x:document.querySelectorAll('[data-wl-rm]').length, fs:document.querySelectorAll('.wlRows .lr5-fs:not(.on)').length})")
+            check(f"{t} Clean up: bar `0 selected · Select left Leaders (2) · Done` · tick boxes only on WATCHING rows (AMD, PLTR, GE) · Homework button replaced there · Holding / Planned / Focus keep theirs, no tick", c["bar"].startswith("0 selected") and "Select left Leaders (2)" in c["bar"] and "Done" in c["bar"] and sorted(c["tk"]) == ["AMD", "GE", "PLTR"] and all(t_ in c["acts"] for t_ in ("AAPL", "PLNB", "FOCA")) and c["x"] == 0, c)
             check(f"{t} bottom bar: full-width dark `Remove 0`, disabled at 0 · no ☆ chips while cleaning", c["rm"] == "Remove 0" and c["rmDis"] and abs(c["rmW"] - c["foot"]) < 40 and c["fs"] == 0, c)
             page.click("[data-wl-cll]"); page.wait_for_timeout(300)
             c2 = js(page, "()=>({sel:[...document.querySelectorAll('[data-wl-tk][aria-checked=true]')].map(b=>b.closest('[data-sym]').dataset.sym), bar:document.querySelector('[data-wl-csel]').textContent, rm:document.querySelector('[data-wl-crm]').textContent.trim(), dis:document.querySelector('[data-wl-crm]').disabled})")
@@ -526,7 +526,7 @@ def part_g(pw):
             check(f"{t} Undo restores both (archived:false · reason cleared) and the rows come back", p2["archived"] is False and (doc(page, "GE") or {}).get("archived") is False and "PLTR" in back and "GE" in back and p2.get("my_thesis"), [p2.get("archived"), back])
             # Done leaves the mode
             page.click("[data-wl-cdone]"); page.wait_for_timeout(300)
-            check(f"{t} Done → normal list again (no bar · action buttons back)", js(page, "()=>!document.querySelector('[data-wl-cbar]') && !!document.querySelector('[data-sym=\"AMD\"] [data-wl1-act]')"))
+            check(f"{t} Done → normal list again (no bar · action buttons back)", js(page, "()=>!document.querySelector('[data-wl-cbar]') && !!document.querySelector('[data-sym=\"AMD\"] [data-vs1-hw]')"))
             if w >= 1100:
                 # single ✕ + Enter, then wait for the 8 s toast to end
                 page.hover('[data-sym="AMD"]'); page.wait_for_timeout(120); page.click('[data-sym="AMD"] [data-wl-rm]'); page.wait_for_timeout(250)

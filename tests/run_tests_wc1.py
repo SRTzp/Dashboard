@@ -123,7 +123,7 @@ def run(pw, w):
             # Momentum list unchanged
             js(page, "()=>{ wl1TrkSet('winner'); }"); page.wait_for_timeout(300)
             hm = js(page, "()=>[...document.querySelectorAll('.lr5-th .lbl')].map(e=>e.innerText.trim().toUpperCase())")
-            check(f"{tag} B2 Momentum headers unchanged (keeps RS · from high · Next check)", hm == ["STOCK", "STATUS", "SECTOR VS SPY", "RS · FROM HIGH", "THESIS · HOMEWORK", "NEXT CHECK"], hm)
+            check(f"{tag} B2 Momentum headers unchanged (keeps RS · from high · Next check)", hm == ["STOCK", "STATUS", "SECTOR VS SPY", "RS · HIGH Ⓘ", "TO ENTRY", "THESIS · HOMEWORK", "NEXT CHECK"], hm)
             # ───────── B1 · keys
             for trk, first in (("winner", None), ("ladder", None)):
                 js(page, "(t)=>{ wl1TrkSet(t); }", trk); page.wait_for_timeout(300)

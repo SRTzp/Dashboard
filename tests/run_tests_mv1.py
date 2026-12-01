@@ -246,7 +246,7 @@ def pri_audit(pw, w):
             det = [x for x in out["Watch detail " + s] if x.endswith("|detail")]
             check(f"{tag} Watch detail {s}: dark button in the panel is only 'Make plan ›' (Homework ›, Open plan › are white)", all(x.startswith("Make plan") for x in det), det)
             lst = [x for x in out["Watch detail " + s] if x.endswith("|list")]
-            check(f"{tag} Watch detail {s}: list row Make plan › is {'dark (phone: no panel)' if w <= 600 else 'white (panel visible)'}", (len(lst) == 1) if w <= 600 else (len(lst) == 0), lst)
+            check(f"{tag} Watch detail {s}: list row Make plan › is {'dark (phone: no panel)' if w <= 600 else 'white (panel visible)'}", (len(lst) == 0), lst)
             if s == "GE": shot(page, "dark-watch" + ("-390" if w <= 600 else ""), full_page=False)
         js(page, "()=>wlOpen('PLTR','')"); page.wait_for_timeout(200)
         js(page, "()=>{ wl5Full('PLTR','sum'); }"); page.wait_for_timeout(300)

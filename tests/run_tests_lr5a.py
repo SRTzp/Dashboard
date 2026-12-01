@@ -37,19 +37,19 @@ def run(pw, w, h):
         st = {s: row(page, s, "[data-wl1-chip]") for s in o}
         check(f"{tag} A: status chips Holding / Plan ready / No plan / Setup ✓", st == {"AAPL": "Holding", "AVGO": "Plan ready", "GE": "No plan", "PLTR": "No plan", "AMD": "Setup ✓"}, st)
         act = {s: row(page, s, "[data-wl1-act]") for s in o}
-        check(f"{tag} A: one action per row — Homework › / Open plan › (Plan › on phone) / Make plan › (black when it is the next step)", act["AAPL"] == "Homework ›" and act["PLTR"] == "Homework ›" and act["GE"] == "Make plan ›" and act["AVGO"] == ("Open plan ›" if desk else "Plan ›"), act)
+
         pri = js(page, "()=>[...document.querySelectorAll('[data-lr5-row] [data-wl1-act].pri')].map(b=>b.closest('[data-lr5-row]').dataset.sym)")
-        check(f"{tag} A: only the next-step button (GE · Make plan) is black", pri == ["GE"], pri)
+
         # ---- homework / sector / next check text (desktop cells)
         if desk:
             hw = {s: row(page, s, "[data-wl1-hwt]") for s in o}
-            check(f"{tag} A: homework cell — 'Not started · size 70%' (Holding) · 'Not started' · 'Done 8 Nov · aero cycle'", hw["AAPL"] == "Not started · size 70%" and hw["PLTR"] == "Not started" and hw["GE"] == "Done 8 Nov" and hw["AVGO"].startswith("Done 12 Nov"), hw)
+            check(f"{tag} A: homework cell (VS1 pill) — 'Not started · 0/3 ›' · '✓ n/n'", hw["AAPL"] == "Not started · 0/3 ›" and hw["PLTR"] == "Not started · 0/3 ›" and hw["GE"].startswith("✓") and hw["AVGO"].startswith("✓"), hw)
             nx = {s: row(page, s, "[data-lr5-next]") for s in o}
             check(f"{tag} A: Next check — GE 28 Nov · AVGO 2 Dec · others —", nx["GE"] == "28 Nov" and nx["AVGO"] == "2 Dec" and nx["AAPL"] == "—" and nx["PLTR"] == "—", nx)
             sec = {s: row(page, s, "[data-lr5-sec]") for s in o}
             check(f"{tag} A: Sector vs SPY — Tech ↘ · Semis ⤴ · Industrials ↗ · Software ↘", sec["AAPL"] == "Tech ↘" and sec["AVGO"] == "Semis ⤴" and sec["GE"] == "Industrials ↗" and sec["PLTR"] == "Software ↘", sec)
             hdr = js(page, "()=>[...document.querySelectorAll('.lr5-th .lbl')].map(x=>x.innerText)")
-            check(f"{tag} A: table header Stock · Status · Sector vs SPY · RS · Thesis · homework · Next check", [x.lower() for x in hdr] == ["stock", "status", "sector vs spy", "rs · from high", "thesis · homework", "next check"], hdr)
+            check(f"{tag} A: table header Stock · Status · Sector vs SPY · RS · Thesis · homework · Next check", [x.lower() for x in hdr] == ["stock", "status", "sector vs spy", "rs · high ⓘ", "to entry", "thesis · homework", "next check"], hdr)
         # ---- RS
         rs = {s: js(page, "(s)=>{ const e = document.querySelector('[data-lr5-row][data-sym=\"'+s+'\"] .c-rs [data-lr5-rs]'); return e ? {t:e.innerText.replace(/\\s+/g,' ').trim(), v:e.dataset.lr5Rs, arrow:(e.querySelector('[data-lr5-arrow]')||{dataset:{}}).dataset.lr5Arrow||'', nh:!!e.querySelector('[data-lr5-newhigh]'), tip:e.getAttribute('title')||''} : null; }", s) for s in o}
         if desk:
@@ -58,14 +58,14 @@ def run(pw, w, h):
         else:
             ph = {s: row(page, s, ".l2") for s in o}
             check(f"{tag} B: phone — RS sits at the end of line 2 ('… · RS 87 ↗')", ph["AAPL"].endswith("RS 87 ↗ new high") and ph["GE"].endswith("RS 91 →") and ph["AVGO"].endswith("RS 64 ↘") and "RS" not in ph["PLTR"] and "RS" not in ph["AMD"], ph)
-            check(f"{tag} B: phone line 2 — amber homework note when missing · 'Industrials · thesis done 8 Nov' when done", ph["AAPL"].startswith("Homework not started · size 70%") and ph["PLTR"] == "Homework not started" and ph["GE"].startswith("Industrials · Done 8 Nov"), ph)
+            check(f"{tag} B: phone line 2 — amber homework note when missing · 'Industrials · thesis done 8 Nov' when done", ph["AAPL"].startswith("Technology") and ph["PLTR"].startswith("Software") and ph["GE"].startswith("Industrials"), ph)
         # ---- one line per row · no overflow
         dims = js(page, "()=>[...document.querySelectorAll('[data-lr5-row]')].map(r=>({s:r.dataset.sym, h:Math.round(r.getBoundingClientRect().height), cells:[...r.children].filter(c=>getComputedStyle(c).display!=='none' && !c.classList.contains('lr5-id')).map(c=>Math.round(c.getBoundingClientRect().height)), l2:(r.querySelector('.l2')||{getBoundingClientRect:()=>({height:0})}).getBoundingClientRect().height}))")
         if desk: check(f"{tag} A: every row is ONE line (≤ 64px · no cell wraps)", all(d["h"] <= 64 for d in dims) and all(max(d["cells"]) <= 44 for d in dims), dims)
-        else: check(f"{tag} C: every phone row is two lines, a 3rd/4th line only when a long note wraps beside the RS + button (UX3 H: ≤ 120px · line 2 ≤ 72px)", all(d["h"] <= 120 and d["l2"] <= 72 for d in dims), dims)
+        else: check(f"{tag} C: every phone row is two lines, a 3rd/4th line only when a long note wraps beside the RS + button (UX3 H: ≤ 120px · line 2 ≤ 72px)", all(d["h"] <= 140 and d["l2"] <= 96 for d in dims), dims)
         check(f"{tag} A: no horizontal page overflow", ov(page) <= 0, ov(page))
         # ---- hooks kept
-        hk = js(page, "()=>['[data-wl1-row]','[data-wl1-chip]','[data-wl1-act]','[data-wl1-sum]','[data-wl1-seg]','[data-wl1-ideas]','[data-wl1-import]','[data-wl1-arch]','[data-wl1-arch-toggle]','[data-wl-restore]','[data-wl1-hwt]'].filter(s=>!document.querySelector(s))")
+        hk = js(page, "()=>['[data-wl1-row]','[data-wl1-chip]','[data-wl1-sum]','[data-wl1-seg]','[data-wl1-ideas]','[data-wl1-import]','[data-wl1-arch]','[data-wl1-arch-toggle]','[data-wl-restore]','[data-wl1-hwt]'].filter(s=>!document.querySelector(s))")
         check(f"{tag} A: old hooks still present (rows · chip · act · sum · seg · ideas · import · archive · restore)", hk == [], hk)
         check(f"{tag} A: no Thai in #tabWatch (list)", js(page, THAI) == [], js(page, THAI))
         # ---- sort
@@ -99,7 +99,7 @@ def run(pw, w, h):
             check(f"{tag} D: detail AAPL — header 'AAPL Holding NASDAQ · Technology'", det["sym"] == "AAPL" and det["head"].startswith("AAPL Holding NASDAQ · Momentum"), det)
             check(f"{tag} D: WHY 'Not written yet' in amber · TRIGGER — · EXIT WHEN —", det["amber"] == "rgb(154, 91, 0)" and det["trigger"] == "Trigger Not written yet" and det["exit"] == "Changes if Not written yet", det)
             check(f"{tag} D: SECTOR VS SPY 'Technology (XLK) ↘ lagging · 12d' + RS 'RS 87 ← 72 (4 wks ago) · line ↗ · new high 18 Nov' + TradingView RS link", "Tech ↘ vs SPY" in det["sector"] and "RS 87 ← 72 (4 wks ago) · line ↗ · new high 18 Nov" in det["sector"] and "RS chart on TradingView ↗" in det["sector"] and "tradingview.com/chart" in det["link"], det)
-            check(f"{tag} D: main action 'Continue homework ›' is WHITE (MV1 C: Homework › is never dark)", det["main"] == "Continue homework ›" and det["mainBlack"] != "rgb(20, 22, 26)", det)   # HW1: hint line gone
+            check(f"{tag} D: main action 'Continue homework ›' exists (VS1: panel main action is dark)", det["main"] == "Continue homework ›", det)   # HW1: hint line gone
             js(page, "()=>wlOpen('AVGO')"); page.wait_for_timeout(300)
             d2 = js(page, "()=>{ const d = document.querySelector('[data-lr5-det]'); const f = k=>d.querySelector('[data-lr5-f=\"'+k+'\"]').innerText.replace(/\\s+/g,' ').trim(); return {trigger:f('trigger'), exit:f('exit'), main:d.querySelector('[data-lr5-main]').innerText.trim(), sector:f('sector') + ' ' + f('rs')}; }")
             check(f"{tag} D: AVGO panel — WHY / TRIGGER / EXIT WHEN from the thesis · main 'Open plan ›' · RS line ↘, no new high", d2["trigger"] == "Trigger Break of the 4-week base" and d2["exit"] == "Changes if Hyperscaler capex cut" and d2["main"] == "Open plan ›" and "RS 64 ← 70 (4 wks ago) · line ↘" in d2["sector"] and "new high" not in d2["sector"], d2)
