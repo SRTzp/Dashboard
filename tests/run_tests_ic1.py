@@ -58,7 +58,7 @@ def run(pw, w):
         # ───────── old idea unchanged
         open_idea(page, "g2")
         check(f"{tag} B idea without the new fields: no criteria box, no Stocks line, no pill", js(page, "()=>!document.querySelector('[data-ic1-box],[data-ic1-stocks],[data-ic1-title-pill],[data-ic1-pill]')"))
-        same = js(page, "()=>{ const m=myList.find(x=>x.id==='g2'); const h=document.querySelector('[data-nt1b-block]'); return !!h && h.outerHTML===document.createRange().createContextualFragment(nt1bDetailBlock(m)).firstElementChild.outerHTML; }")
+        same = js(page, "()=>{ const m=myList.find(x=>x.id==='g2'); const h=document.querySelector('[data-nt1b-block]'); const N = t=>t.replace(/ data-h44=\"1\"/g, '').replace(/ ?h44[abr]\\b/g, '').replace(/class=\" \"/g, ''); return !!h && N(h.outerHTML)===N(document.createRange().createContextualFragment(nt1bDetailBlock(m)).firstElementChild.outerHTML); }   /* IPH1: ignore the phone hit-area markers (h44a/h44b/h44r · data-h44) */")
         check(f"{tag} B scenarios panel + ruler = nt1bDetailBlock unchanged", same)
         before = get(page, "g2")
         js(page, "()=>nt1SheetOpen({id:'g2'})"); page.wait_for_timeout(300)

@@ -6535,6 +6535,25 @@ html body .td6b-sec .lab+.td6b-it.td6b-rich{border-top:0!important}
 html body .td6b-it.td6b-rich .re2-row{border:0!important;box-shadow:none!important;background:none!important;border-radius:0}
 html body .td6b-sec .lab .m{font:inherit;letter-spacing:inherit;text-transform:inherit}
 html body .td6b-it .btn:not(.pri),html body .td6b-it .btn:not(.pri) span{color:var(--lr-ink,#17191e)!important}
+.lr5-empty .lr5-mj{all:unset;cursor:pointer;color:var(--lr-link,#2a5bbf);font:inherit;min-height:44px;display:inline-flex;align-items:center;padding:0 4px}
+.lr5-empty[data-iph1-empty]{color:var(--lr-muted,#6b7280)}
+
+/* IPH1 — hit areas (see iph1Hit) · text links never narrower than their text */
+@media (max-width:600px){
+  html body .h44r{position:relative!important}
+  .h44a::after,.h44b::before{content:'';position:absolute;left:50%;top:50%;width:max(100%,44px);height:max(100%,44px);transform:translate(-50%,-50%);z-index:1}
+}
+@media (max-width:600px){html body .td3-lk{min-width:max-content}}
+@media (max-width:600px){
+  html body .ffRegLbl,html body summary small,html body td,html body .re1-pr b,html body .it .m,html body .td6b-l1 .t{white-space:normal!important;text-overflow:clip!important;overflow:visible!important;overflow-wrap:anywhere;min-width:0}
+}
+@media (max-width:600px){
+  html body :is(input:not([type=checkbox]):not([type=radio]):not([type=hidden]):not([type=range]),select,textarea){min-height:44px}
+  html body :is(.lr5-seg,.wl1-seg) button{min-height:44px;height:44px}
+}
+@media (max-width:600px){
+  html body :is(.lr5-seg,.wl1-seg) button,html body .brandSync,html body details.bd-wait>summary{min-height:44px!important}
+}
 </style>
 </head>
 <body>
@@ -14439,6 +14458,31 @@ function td6bDoNowHtml(doNow){
   const e = td6bE;
   return `<section class="td6b-bar td6b-do" data-td6b-do><div class="row"><span class="lab">Do now</span>${doNow.map((x, i)=>`<span class="td6b-di" data-td6b-di="${e(x.key)}"><span class="pill pn">${td6bWhen(x)}</span><span class="pc ${x.port}"><b>${e(x.sym)}</b> <span class="m">${td6bLine2(x)}</span></span>${td6bAct(x, i === 0)}</span>`).join('')}</div></section>`;
 }
+/* ═══ IPH1 — phone hit areas: every small control gets a 44×44 touch area drawn by ::before/::after (no layout change). Phone only; skips elements that clip (overflow:hidden) or already use both pseudo-elements. ═══ */
+const IPH1_SEL = 'button, a[href], summary, [role=button], select, input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([type=range]), textarea, [onclick]';
+let iph1Timer = 0;
+function iph1Hit(){
+  try{
+    if(!window.matchMedia('(max-width:600px)').matches) return;
+    const root = document.body, all = [...root.querySelectorAll(IPH1_SEL)].map(x=>({x, r:x.getBoundingClientRect()})).filter(o=>o.r.width && o.r.height);
+    const clash = (e, r)=>{   /* the 44×44 area must not cover the centre of another control (neighbours stay tappable) */
+      const L = r.left + r.width / 2 - Math.max(r.width, 44) / 2, R = L + Math.max(r.width, 44), T = r.top + r.height / 2 - Math.max(r.height, 44) / 2, B = T + Math.max(r.height, 44);
+      return all.some(o=>{ if(o.x === e || o.x.contains(e) || e.contains(o.x)) return false; const cx = o.r.left + o.r.width / 2, cy = o.r.top + o.r.height / 2; return cx > L && cx < R && cy > T && cy < B; });
+    };
+    all.forEach(({x:e, r})=>{
+      if(e.dataset.h44 === '1' || e.disabled) return;
+      if(r.width >= 43.5 && r.height >= 43.5) return;
+      if(e.querySelector('button, a[href], select, input, textarea, summary')) return;
+      const c = getComputedStyle(e); if(/(hidden|clip|auto|scroll)/.test(c.overflowX + c.overflowY)) return;
+      const a = getComputedStyle(e, '::after').content, b = getComputedStyle(e, '::before').content;
+      const k = a === 'none' || a === 'normal' ? 'a' : (b === 'none' || b === 'normal' ? 'b' : '');
+      if(!k || clash(e, r)) return;
+      e.dataset.h44 = '1'; e.classList.add(k === 'a' ? 'h44a' : 'h44b'); if(c.position === 'static') e.classList.add('h44r');
+    });
+  }catch(er){}
+}
+function iph1Soon(){ clearTimeout(iph1Timer); iph1Timer = setTimeout(iph1Hit, 250); }
+try{ new MutationObserver(iph1Soon).observe(document.body, {childList:true, subtree:true}); window.addEventListener('resize', iph1Soon); setTimeout(iph1Hit, 600); }catch(er){}
 function td6bDailyHtml(M){
   re2SameMap = null;
   const accts = td6bAccts(), items = td6bItems(), doNow = td6bDoNow(items), doKeys = new Set(doNow.map(x=>x.key));
@@ -18113,7 +18157,7 @@ function lrSwitchHtml(tab, cls){
 }
 
 function lr5Phone(){ try{ return window.matchMedia('(max-width:560px)').matches; }catch(e){ return false; } }
-const LR5 = {per:'month', port:'all', sel:null, draft:null, ntOpen:false};
+const LR5 = {per:'month', port:'all', sel:null, draft:null, ntOpen:false, ym:''};   /* ym = a past month picked from the empty-month line (IPH1); cleared by any period button */
 const LR5_MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 const LR5_PER = [['week', 'Week'], ['month', 'Month'], ['quarter', 'Quarter'], ['all', 'All']];
 const LR5_PORT = [['all', 'All'], ['MMT', 'MMT'], ['COMP', 'COMP'], ['SAT', 'SAT']];
@@ -18133,12 +18177,12 @@ function lr5Utc(s){ return Date.UTC(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice
 function lr5InPeriod(iso, per){
   per = per || LR5.per; if(per === 'all') return true;
   const d = String(iso || '').slice(0, 10), t = thaiToday(); if(!/^\d{4}-\d{2}-\d{2}$/.test(d)) return false;
-  if(per === 'month') return d.slice(0, 7) === t.slice(0, 7);
+  if(per === 'month') return d.slice(0, 7) === (LR5.ym || t.slice(0, 7));
   if(per === 'quarter') return d.slice(0, 4) === t.slice(0, 4) && Math.floor((+d.slice(5, 7) - 1) / 3) === Math.floor((+t.slice(5, 7) - 1) / 3);
   const wd = (new Date(lr5Utc(t)).getUTCDay() + 6) % 7, mon = lr5Utc(t) - wd * 86400000, x = lr5Utc(d);   /* week = Mon–Sun, Bangkok today */
   return x >= mon && x < mon + 7 * 86400000;
 }
-function lr5PerLabel(){ const t = thaiToday(); return LR5.per === 'month' ? ['January','February','March','April','May','June','July','August','September','October','November','December'][+t.slice(5, 7) - 1] : LR5.per === 'quarter' ? 'Q' + (Math.floor((+t.slice(5, 7) - 1) / 3) + 1) : LR5.per === 'week' ? 'This week' : 'All time'; }
+function lr5PerLabel(){ const t = LR5.per === 'month' && LR5.ym ? LR5.ym + '-01' : thaiToday(); return LR5.per === 'month' ? ['January','February','March','April','May','June','July','August','September','October','November','December'][+t.slice(5, 7) - 1] : LR5.per === 'quarter' ? 'Q' + (Math.floor((+t.slice(5, 7) - 1) / 3) + 1) : LR5.per === 'week' ? 'This week' : 'All time'; }
 function lr5Money(v, sym){ const a = Math.abs(v), s = v < 0 ? '−' : '+'; const n = a >= 1000 ? (Math.round(a / 100) / 10).toFixed(1) + 'k' : String(Math.round(a)); return `${s}${sym}${n}`; }
 function lr5Rtxt(r){ return r === null ? '—' : (r < 0 ? '−' : '+') + Math.abs(Math.round(r * 10) / 10).toFixed(1) + 'R'; }
 /* R on the ORIGINAL planned stop. Stored original stop (sl0 / first stopHistory) or nothing → null (shown "—") */
@@ -18290,7 +18334,22 @@ function lr5NtSheet(){
   document.body.insertAdjacentHTML('beforeend', UI.sheet(`<div class="lr5-rv" data-lr5-ntsheet><div class="lr5-rvh"><b>Not taken · ${nt.length}</b><span class="sp"></span><button type="button" class="lr5-x" data-lr5-close aria-label="Close" onclick="lr5SheetClose()">×</button></div><div class="lr5-m">Why didn't I enter?</div>${lr5NtListHtml(nt)}</div>`).replace('ui-sheet-backdrop', 'ui-sheet-backdrop lr5-sheet'));
   const el = document.body.lastElementChild; if(el) el.addEventListener('click', ev=>{ if(ev.target === el) el.remove(); });
 }
-function lr5Set(k, v){ LR5[k] = v; LR5.sel = null; lr5Render(); }
+function lr5Set(k, v){ LR5[k] = v; if(k === 'per') LR5.ym = ''; LR5.sel = null; lr5Render(); }
+/* IPH1 — empty month: ONE line instead of an empty table. `No trades in Dec yet · Nov (8) ›` (latest other month with trades, same port/account filter) · nothing at all → `No closed trades yet` */
+function lr5MonthJump(ym){ LR5.per = 'month'; LR5.ym = ym; LR5.sel = null; lr5Render(); }
+function lr5EmptyHtml(){
+  const plain = '<div class="lr5-empty" data-lr5-empty>No closed trades in this period. Closed trades show up here once a position is closed.</div>';
+  if(LR5.per !== 'month') return plain;
+  const per = LR5.per, ym0 = LR5.ym; let all = [];
+  try{ LR5.per = 'all'; LR5.ym = ''; all = lr5Collect(); }catch(e){} finally{ LR5.per = per; LR5.ym = ym0; }
+  const cur = ym0 || thaiToday().slice(0, 7), cnt = {};
+  all.forEach(x=>{ const m = String(x.lead.exitDate || x.lead.date || '').slice(0, 7); if(/^\d{4}-\d{2}$/.test(m) && m !== cur) cnt[m] = (cnt[m] || 0) + 1; });
+  const ms = Object.keys(cnt).sort(), name = LR5_MON[+cur.slice(5, 7) - 1] || '';
+  if(!all.length) return '<div class="lr5-empty" data-lr5-empty data-iph1-empty="none">No closed trades yet</div>';
+  const last = ms[ms.length - 1];
+  if(!last) return `<div class="lr5-empty" data-lr5-empty data-iph1-empty="month">No trades in ${name} yet</div>`;
+  return `<div class="lr5-empty" data-lr5-empty data-iph1-empty="month">No trades in ${name} yet · <button type="button" class="lr5-mj" data-iph1-jump="${last}" onclick="lr5MonthJump('${last}')">${LR5_MON[+last.slice(5, 7) - 1]} (${cnt[last]}) ›</button></div>`;
+}
 LR_SW_CB.journal = function(){ LR5.sel = null; try{ renderJournal(); }catch(e){ console.warn('journal:', e); } };
 function lr5Render(){
   const host = document.getElementById('lr5Host'); if(!host || !state) return;
@@ -18304,7 +18363,7 @@ function lr5Render(){
   const per = `<div class="lr-seg lr5-per" role="group" aria-label="Period" data-lr5-per>${LR5_PER.map(([k, l])=>`<button type="button" class="${LR5.per === k ? 'on' : ''}" data-lr5-per-v="${k}" aria-pressed="${LR5.per === k}" onclick="lr5Set('per','${k}')">${l}</button>`).join('')}</div>`;
   const chips = `<div class="lr5-ports" role="group" aria-label="Port" data-lr5-ports>${LR5_PORT.map(([k, l])=>`<button type="button" class="${LR5.port === k ? 'on' : ''}" data-lr5-port-v="${k}" aria-pressed="${LR5.port === k}" onclick="lr5Set('port','${k}')">${l}</button>`).join('')}</div>`;
   const ntLink = `<div class="lr5-ntl" data-lr5-ntl>Not taken (${nt.length}) · why didn't I enter? ›</div>`;
-  const empty = '<div class="lr5-empty" data-lr5-empty>No closed trades in this period. Closed trades show up here once a position is closed.</div>';
+  const empty = rows.length ? '' : lr5EmptyHtml();
   const cur = LR5.sel && lr5Find(LR5.sel);
   let h;
   if(phone){
