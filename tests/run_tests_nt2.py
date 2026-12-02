@@ -2,6 +2,8 @@
 """NT2 — My ideas: Scenarios (Pullback zone / Breakout level) · reasons visible · In plan · flexible width (docs/briefs/NT2-brief.md).
 1 migration · 2 trigger logic · 3 page layout · 4 card · 5 sheet · 6 TradingView copy · 7 Today + Make plan · 8 drag-to-resize.
 Run: python3 tests/run_tests_nt2.py   (NT2_SHOTS=1 writes docs/screenshots/nt2-*.png)"""
+import lib_phase39 as _P39
+if __name__ == "__main__": _P39.TD6B_LEGACY = True   # TD6c: this suite checks the pre-TD6 Daily layout (dev hook dash.td6bLegacy) — see tests/TD6_retired.md
 import sys, os, re, base64, json
 from playwright.sync_api import sync_playwright
 import net_stub

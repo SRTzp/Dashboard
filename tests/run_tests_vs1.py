@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """phaseVS1 — calmer look (A) · Watch › Momentum list (B: TO ENTRY column, homework pill, ⓘ legend, no row buttons) · Watch › Screen rule row (C). docs/briefs/VS1-brief.md
 Run: python3 tests/run_tests_vs1.py   (VS1_SHOTS=1 writes docs/screenshots/vs1-*.png)"""
+import lib_phase39 as _P39
+if __name__ == "__main__": _P39.TD6B_LEGACY = True   # TD6c: this suite checks the pre-TD6 Daily layout (dev hook dash.td6bLegacy) — see tests/TD6_retired.md
 import sys, os, re
 from playwright.sync_api import sync_playwright
 from re1d_common import js, check, results

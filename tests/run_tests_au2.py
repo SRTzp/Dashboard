@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
 """AU2 A+B — Today execution chip (counts · colours · phone nowrap · tap target · no taller) and the Journal card. DD_STOP chip text. Run: python3 tests/run_tests_au2.py"""
+import lib_phase39 as _P39
+if __name__ == "__main__": _P39.TD6B_LEGACY = True   # TD6c: this suite checks the pre-TD6 Daily layout (dev hook dash.td6bLegacy) — see tests/TD6_retired.md
 import sys
 from playwright.sync_api import sync_playwright
 from re1d_common import js, launch, check, results

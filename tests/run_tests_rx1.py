@@ -3,6 +3,8 @@
 A  one constant R_MARKS · plan card / Today Enter row / Manage row / plan form · values Long + Short per strategy · constant change flows everywhere · no extra line (card heights unchanged) · ✓ when the typed price passes
 B  (see part_b) Sat TP1 reminder · Exit 50% sheet · Runner row · TP2 close-the-rest
 Run: python3 tests/run_tests_rx1.py   (RX1_SHOTS=1 writes docs/screenshots/rx1-*.png · docs/briefs/RX1-brief.md)"""
+import lib_phase39 as _P39
+if __name__ == "__main__": _P39.TD6B_LEGACY = True   # TD6c: this suite checks the pre-TD6 Daily layout (dev hook dash.td6bLegacy) — see tests/TD6_retired.md
 import sys, os, re
 from playwright.sync_api import sync_playwright
 from e2e1_common import *

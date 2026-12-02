@@ -2,6 +2,8 @@
 """LR-F2 — Today: MANAGE line 2 (Held · Stop · If stopped · Next) · no leading emoji in To do · 2-account fixture (Place · F, same idea, F futures) ·
 Risk room = own card (side column under To do / phone after To do) · Weekly News = a To do row · header = ONE row on every width.
 Run: python3 tests/run_tests_lrf2.py   (screens: python3 tests/lrf_side.py → tests/screenshots/lrf/today-*-side.png)"""
+import lib_phase39 as _P39
+if __name__ == "__main__": _P39.TD6B_LEGACY = True   # TD6c: this suite checks the pre-TD6 Daily layout (dev hook dash.td6bLegacy) — see tests/TD6_retired.md
 import sys, re
 from playwright.sync_api import sync_playwright
 import net_stub

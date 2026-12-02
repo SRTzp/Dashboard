@@ -7,6 +7,8 @@ Fixture: Main week-start equity 5,000,000 · FAM 15,000,000.
 (4) saved plans identical before/after · sizing rounds down, risk <= budget
 (5) Settings card at 1440 + 390: no overflow, no ellipsis, tap >= 44 px; screenshots tests/screenshots/rk2-settings-{1440,390}.png
 Run: python3 tests/run_tests_rk2.py"""
+import lib_phase39 as _P39
+if __name__ == "__main__": _P39.TD6B_LEGACY = True   # TD6c: this suite checks the pre-TD6 Daily layout (dev hook dash.td6bLegacy) — see tests/TD6_retired.md
 import sys, os, json
 from playwright.sync_api import sync_playwright
 from re1d_common import js, launch, check, results

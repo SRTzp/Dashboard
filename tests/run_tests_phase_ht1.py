@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """HT1 — one tight HOT rule (Today · Watch groups · TV export). Fixture = live distribution:
 lead 5 · lead+fresh 10 · imp+fresh 1 · lag 1 · lag+fresh 5 · flat+fresh 1."""
+import lib_phase39 as _P39
+if __name__ == "__main__": _P39.TD6B_LEGACY = True   # TD6c: this suite checks the pre-TD6 Daily layout (dev hook dash.td6bLegacy) — see tests/TD6_retired.md
 import json, sys
 from playwright.sync_api import sync_playwright
 import net_stub  # TS1: no real network in tests

@@ -3,6 +3,8 @@
 A  the audit (tests/iph1_audit.py) runs on the fixtures + the long-text fixture at 390x844 and 375x667: checks 1-5 = 0 findings, or each remaining one is listed in PROPOSED with a reason; checks 6-8 are reported, not asserted
 J  Journal empty month: `No trades in Dec yet · Nov (n) ›` (tap = Nov) on desktop and phone · no trades at all → `No closed trades yet` · a month with trades shows no line
 Run: python3 tests/run_tests_phaseIPH1.py   (IPH1_SHOTS=1 writes docs/screenshots/iph1-{today,plan,watch-mom,watch-comp,journal-empty}-390.png)"""
+import lib_phase39 as _P39
+if __name__ == "__main__": _P39.TD6B_LEGACY = True   # TD6c: this suite checks the pre-TD6 Daily layout (dev hook dash.td6bLegacy) — see tests/TD6_retired.md
 import sys, os, re, json
 from playwright.sync_api import sync_playwright
 import e2e1_common

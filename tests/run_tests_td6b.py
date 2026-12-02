@@ -46,8 +46,8 @@ def structure(pw):
         # numbers: risk room in each header = re2Room
         rm = js(page, "()=>{ const f = v=>(Math.round(v * 100) / 100).toString(); const a = td6bAccts(), out = {}; ['comp','mom','sat'].forEach(p=>{ const want = a.map(x=>{ const R = re2Room(x); return R ? f(R[p].room) + '/' + f(R[p].cap) + '%' : null; }).filter(Boolean); out[p] = [document.querySelector('[data-td6b-card='+p+'] [data-td6b-room]').textContent, want]; }); return out; }")
         check(f"{t} each card header shows that port's risk room (same numbers as re2Room)", all(all(w in v[0] for w in v[1]) and v[1] for v in rm.values()), rm)
-        check(f"{t} old Risk room (visible card) + Details (folded) are still there", js(page, "()=>!!document.querySelector('[data-lr2-risk]')"))
-        check(f"{t} To do line is still there", js(page, "()=>!!document.querySelector('[data-td6b-foot] [data-ln4-todo], [data-td6b-foot] .lr2-todo')"))
+        check(f"{t} TD6c: Risk room card + Details fold are gone (risk room lives in each card header)", js(page, "()=>!document.querySelector('[data-lr2-risk], [data-td6b-details]')"))
+        check(f"{t} TD6c: To do is ONE line under the cards", js(page, "()=>{ const e = document.querySelector('[data-td6c-todo]'); const c = document.querySelector('[data-td6b-cards]'); return !!e && !!c && e.getBoundingClientRect().top >= c.getBoundingClientRect().bottom - 1 && e.querySelector('.td6c-tl').getBoundingClientRect().height < 60; }"))
         # no scroll
         sh = js(page, "()=>[document.documentElement.scrollHeight, innerHeight]")
         check(f"{t} 1440x900: page stays within 2 screens with the fixtures (cards keep the full Act rows; was: no scroll)", sh[0] <= sh[1] * 2, sh)
@@ -61,20 +61,20 @@ def donow(pw):
     b, page, pe = boot(pw, 1440)
     t = "[1440 do-now]"
     try:
-        js(page, """()=>{ const mk = (key, port, sec, lvl, dist, btn)=>({port, sec, it:{id:key, kind:'core', ref:{}, sym:key.toUpperCase(), status:sec, entry:10, sl:9, pct:dist, R:null, acct:tdHome()}, o:btn ? {btn, fn:'void 0', warn:lvl === 1, chip:lvl === 2 ? 'Ready' : ''} : null, lvl, dist, sym:key.toUpperCase(), key:'b:' + key});
-          window.__items = [mk('opp', 'mom', 'plan', 3, 9, 'Place'), mk('stp', 'comp', 'hold', 1, 99, 'Move stop ›'), mk('near', 'mom', 'plan', 2, 1.5, 'Place'), mk('far', 'comp', 'plan', 3, 12, 'Place'), mk('prep', 'comp', 'ideas', 4, 5, null), mk('sathold', 'sat', 'hold', 1, 99, 'Manage ›')];
-          window.__items[4].it = null; window.__items[4].w = {ticker:'PREP', sector_etf:''};
+        js(page, """()=>{ const mk = (key, port, sec, dn, dist, label, extra)=>({port, sec, it:sec === 'ideas' ? null : {id:key, kind:'core', ref:{}, sym:key.toUpperCase(), status:sec, entry:10, sl:9, pct:dist, R:null, acct:tdHome()}, w:sec === 'ideas' ? {ticker:key.toUpperCase(), sector_etf:''} : undefined, o:null, dist, sym:key.toUpperCase(), key:'b:' + key,
+            _a:Object.assign({label:label || 'Open ›', tone:dn != null && dn < 40 ? 'a' : 'g', fn:'void 0', l2:'x', detail:'detail text', dn}, extra || {})});
+          window.__items = [mk('opp', 'mom', 'plan', 32, 9, 'Place ›'), mk('stp', 'comp', 'hold', 12, 99, 'Move stop ›'), mk('near', 'mom', 'plan', 30, 1.5, 'Place ›', {ready:true}), mk('far', 'comp', 'plan', 32, 12, 'Place ›'), mk('prep', 'comp', 'ideas', 50, 5, 'Plan ›'), mk('sathold', 'sat', 'hold', 11, 99, 'Exit 50% ›')];
           td6bItems = ()=>window.__items; todayRefresh(true); }""")
         order = js(page, "()=>[...document.querySelectorAll('[data-td6b-di]')].map(e=>e.dataset.td6bDi)")
-        check(f"{t} Do now = top 3 by level then distance: protect (stop, Sat hold) first, then time (near entry)", order == ["b:sathold", "b:stp", "b:near"] or order == ["b:stp", "b:sathold", "b:near"], order)
+        check(f"{t} Do now = top 3 by priority: holding actions first (Sat TP1, move stop), then the unplaced Planned nearest entry", order == ["b:sathold", "b:stp", "b:near"], order)
         chips = js(page, "()=>[...document.querySelectorAll('[data-td6b-di] .pill')].map(e=>e.textContent)")
         check(f"{t} time chips: now · now · before <US open>", chips[0] == "now" and chips[1] == "now" and chips[2].startswith("before "), chips)
         dark = js(page, "()=>[...document.querySelectorAll('.td6b-do .btn.pri, [data-td6b-do] .btn.pri')].length")
         check(f"{t} exactly one dark button in Do now (the first item's action)", dark == 1 and js(page, "()=>document.querySelector('[data-td6b-di] .btn').classList.contains('pri')"), dark)
         dup = js(page, "()=>{ const m = {}; document.querySelectorAll('[data-td6b-act]').forEach(b=>{ m[b.dataset.td6bAct] = (m[b.dataset.td6bAct] || 0) + 1; }); return Object.entries(m).filter(([k, n])=>n > 1); }")
-        check(f"{t} no item has two action buttons on the page", dup == [], dup)
-        ido = js(page, "()=>{ const ks = [...document.querySelectorAll('[data-td6b-di]')].map(e=>e.dataset.td6bDi); return ks.filter(k=>{ const c = [...document.querySelectorAll('[data-td6b-it]')].find(e=>e.dataset.td6bIt === k); return !(c && c.querySelector('.re2-row, .btn')); }); }")
-        check(f"{t} every Do now item also keeps its full row (numbers · why · buttons) in its card — the old Act row is not cut down", ido == [], ido)
+        check(f"{t} no item has two action links inside the cards (the same action may also sit in Do now)", dup == [], dup)
+        ido = js(page, "()=>{ const ks = [...document.querySelectorAll('[data-td6b-di]')].map(e=>e.dataset.td6bDi); return ks.filter(k=>{ const c = [...document.querySelectorAll('[data-td6b-it]')].find(e=>e.dataset.td6bIt === k); return !(c && c.querySelector('[data-td6b-act]')); }); }")
+        check(f"{t} every Do now item also has its text link in its card row (the same action, no dark button there)", ido == [], ido)
         # empty sections hidden
         secs = js(page, "()=>[...document.querySelectorAll('[data-td6b-card=sat] [data-td6b-sec]')].map(e=>e.dataset.td6bSec)")
         check(f"{t} empty sections are hidden (Satellite: only Holding)", secs == ["hold"], secs)
@@ -140,7 +140,7 @@ def plan_states(pw):
         w = js(page, "()=>{ const o = td3NewsModel; td3NewsModel = ()=>({hasDocs:true, now:Date.now(), list:[{id:'n1', ts:Date.now() + 5 * 3600000, e:{name:'CPI'}}, {id:'n2', ts:Date.now() + 30 * 3600000, e:{name:'NFP'}}]}); const r = td6bNewsWarn(); td3NewsModel = o; return r; }")
         check(f"{t} news warning = first key event within 24 h ('CPI <day> <time>'; a 30 h one is ignored)", w.startswith("CPI ") and "NFP" not in w, w)
         js(page, "()=>{ td6bNewsWarn = ()=>'CPI Wed 20:30'; todayRefresh(true); }")
-        check(f"{t} amber '⚠ CPI …' sits in the Satellite title and the Market line", "⚠ CPI Wed 20:30" in js(page, "()=>document.querySelector('[data-td6b-card=sat] .td6b-nm').innerText") and "⚠ CPI" in js(page, "()=>document.querySelector('[data-td6b-market]').innerText"), "")
+        check(f"{t} amber '⚠ CPI …' sits in the Satellite card title (TD6c: not repeated in the Market line)", "⚠ CPI Wed 20:30" in js(page, "()=>document.querySelector('[data-td6b-card=sat] .td6b-nm').innerText") and "⚠ CPI" not in js(page, "()=>document.querySelector('[data-td6b-market]').innerText"), "")
         # ✎ edits the weekend data
         js(page, "()=>document.querySelector('[data-td6b-edit=comp]').click()"); page.wait_for_timeout(300)
         check(f"{t} ✎ opens the small sheet with the same editor", js(page, "()=>!!document.querySelector('#ltModal [data-td6-ed]')"), "")

@@ -3,6 +3,8 @@
 Plan filters on one row · RRG tile name tooltip (hover / long-press) · Candidate leftovers gone from Today · เทส 375
 Chromium · 390 (+360) + 1280 + 1440 · นาฬิกาปลอม พฤ. 1 ต.ค. 2026 12:00 ICT · SAMPLE data only
 รัน: python3 run_tests_phase375.py → tests/screenshots/tw1-*.png"""
+import lib_phase39 as _P39
+if __name__ == "__main__": _P39.TD6B_LEGACY = True   # TD6c: this suite checks the pre-TD6 Daily layout (dev hook dash.td6bLegacy) — see tests/TD6_retired.md
 import os, json, re, sys, copy
 from playwright.sync_api import sync_playwright
 import net_stub  # TS1: no real network in tests

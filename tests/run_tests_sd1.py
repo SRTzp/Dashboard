@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """SD1 — wrong-side guard: Sat form (inline 'Switch to X ›', Save off) · Blocked rows (Today Act, Plan board, drawer, Place sheet) with a one-tap fix ·
 stored plans never change without the tap · Core form still blocks Entry <= SL.  Run: python3 tests/run_tests_sd1.py"""
+import lib_phase39 as _P39
+if __name__ == "__main__": _P39.TD6B_LEGACY = True   # TD6c: this suite checks the pre-TD6 Daily layout (dev hook dash.td6bLegacy) — see tests/TD6_retired.md
 import sys
 from playwright.sync_api import sync_playwright
 from re1d_common import js, launch, check, results

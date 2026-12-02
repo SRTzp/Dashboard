@@ -23,3 +23,10 @@ Policy: engine / number / button checks were kept. The Today Daily page is now D
 **Suites that check the pre-TD6 Daily layout** (they set `lib_phase39.TD6B_LEGACY = True`, i.e. the dev hook `localStorage dash.td6bLegacy`, same pattern as TD3's `dash.td3OtherDev`): md1, lr2, nt1b, nt2c, ef1b, hf5, mt1, phase370, phase372, ts1b, lrf, re1c2, re1d, cp1. Reason: they assert the old Act groups (Enter cap "+N ›", group header counts, "needs nothing" footer, Mood card position, right side column 528 px, summary line at the bottom of Act). The new layout has no such elements; its structure is covered by run_tests_td6b (79 checks) and its rows by the suites listed above. All engine/number checks in these suites still run, on the legacy renderer.
 
 **Retired outright:** none.
+
+## TD6c — Today fix-up (Act row, To do line, Do now grid, card sections)
+TD6c removes the Act row, Ideas / To do / Risk room cards and `▸ Details` from Daily Today. These suites assert the pre-TD6 Daily layout, so they opt in to the existing `dash.td6bLegacy` dev hook (`_P39.TD6B_LEGACY = True` under `__main__`, same as TD6b). No assertion was weakened; the old layout stays reachable through the hook.
+
+au2 · aw1 · clean1 · cl2 · e2e1 · hf1 · hf9 · ic1 · lrf2 · nt1 · nt1c · nt2 · ph1 · phase366 · phase375 · phase_ht1 · phaseIPH1 · pv1 · re1c · rk1 · rk2 · rs2a3 · rs2d · rx1 · sd1 · td5 · vs1
+
+`run_tests_td6b.py` expectations were updated for the new layout (79 checks); the new layout is covered by `run_tests_td6c.py` (79 checks).

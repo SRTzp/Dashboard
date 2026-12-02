@@ -2,6 +2,8 @@
 """WK1 — Weekend = one list in routine order (SAT · CORE · OVERVIEW) · ⑤ New ideas · ⑥ Raise stops · ⑦ change_if · Copy prompt/Paste JSON when data missing
 · news read per item (✓ toggle · Unread|All · Mark all read) · Today Daily news line = one button · เทส 366 · Chromium · 390 + 1440 · SAMPLE data only
 นาฬิกาปลอม พฤ. 1 ต.ค. 2026 12:00 ICT (สัปดาห์ 28 ก.ย. – 4 ต.ค.) · รัน: python3 run_tests_phase366.py"""
+import lib_phase39 as _P39
+if __name__ == "__main__": _P39.TD6B_LEGACY = True   # TD6c: this suite checks the pre-TD6 Daily layout (dev hook dash.td6bLegacy) — see tests/TD6_retired.md
 import json, sys
 from playwright.sync_api import sync_playwright
 import net_stub  # TS1: no real network in tests

@@ -2,6 +2,8 @@
 """TD5 (delta) — my own to-dos in Today › To do: "+" in the header opens the input as the first row (hint · closes after save/Esc · N still opens New plan · disabled at 30) · Enter trim · 120 limit · empty ignored
 · own rows reuse the tag slot (round tick, no MINE tag, × 28px) · 2-line textarea while editing · tick → done + Undo · × → delete + Undo · order (after red) · same cap (4/3) + "+N more" fold · card height unchanged when not adding
 · empty card = header only · persists (settings doc, no new collection) · shortcuts silent while typing · 360/390/1440 no overflow.   Run: python3 tests/run_tests_td5.py"""
+import lib_phase39 as _P39
+if __name__ == "__main__": _P39.TD6B_LEGACY = True   # TD6c: this suite checks the pre-TD6 Daily layout (dev hook dash.td6bLegacy) — see tests/TD6_retired.md
 import sys
 from playwright.sync_api import sync_playwright
 from re1d_common import js, launch, check, results

@@ -2,6 +2,8 @@
 """CLEAN1 — (1) Journal review: Planned entry shows size like Actual ('#0.21 @ 2,642') · (2) Today Blocked row line 2 = 'Blocked · <short reason> · allowed #n' (n = engine allowedQty, omitted when null/0)
 · (3) desktop Risk room SAT line not truncated · (4) screenshot scripts hide #tabsMain only at <=600px.
 Run: python3 tests/run_tests_clean1.py"""
+import lib_phase39 as _P39
+if __name__ == "__main__": _P39.TD6B_LEGACY = True   # TD6c: this suite checks the pre-TD6 Daily layout (dev hook dash.td6bLegacy) — see tests/TD6_retired.md
 import sys, os, re
 from playwright.sync_api import sync_playwright
 from re1d_common import js, launch, check, results

@@ -2,6 +2,8 @@
 """E2E1 — the whole trade loop with REAL clicks (Plan form → Today → Place → Filled → Manage → Close → Journal), at 1440 and 390, plus the permanent 'no dead button' guard.
 Every click goes through e2e1_common.click(): it must change the DOM / open-close a sheet / show a message within 1.5 s and raise no console.error / console.warn / page error.
 Run: python3 tests/run_tests_e2e1.py   (E2E1_SHOTS=1 writes docs/screenshots/e2e1-*.png · E2E1_ONLY=J1,J2 to pick journeys · docs/briefs/E2E1-brief.md)"""
+import lib_phase39 as _P39
+if __name__ == "__main__": _P39.TD6B_LEGACY = True   # TD6c: this suite checks the pre-TD6 Daily layout (dev hook dash.td6bLegacy) — see tests/TD6_retired.md
 import sys, os, re
 from playwright.sync_api import sync_playwright
 from e2e1_common import *

@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """HF1 — Today › Act rows on <=760: the action sits INSIDE the card on its own bottom line (hairline above, right-aligned); no overlap between cards / labels; To do + Ideas rows checked too. Desktop unchanged.
 Run: python3 tests/run_tests_hf1.py   (HF1_SHOTS=1 writes docs/screenshots/hf1-today-act-390.png)"""
+import lib_phase39 as _P39
+if __name__ == "__main__": _P39.TD6B_LEGACY = True   # TD6c: this suite checks the pre-TD6 Daily layout (dev hook dash.td6bLegacy) — see tests/TD6_retired.md
 import sys, os
 from playwright.sync_api import sync_playwright
 import net_stub
