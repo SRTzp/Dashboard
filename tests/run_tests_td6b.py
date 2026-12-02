@@ -1,0 +1,209 @@
+#!/usr/bin/env python3
+"""TD6b — Today Daily = Do now · Market · 3 port cards (heads from the Weekend plan). Fixtures: pullback week with full plan · no plan · regime changed · Sat with / without Big move · empty ports · 8+ items in a section.
+Run: python3 tests/run_tests_td6b.py   (TD6_SHOTS=1 writes docs/screenshots/td6-{today-1440,today-390,noplan-1440,weekend-1440,weekend-390}.png)"""
+import sys, os
+from playwright.sync_api import sync_playwright
+from re1d_common import js, check, results
+import vs1_common as V
+
+SHOT = os.environ.get("TD6_SHOTS")
+STANCES = [("comp", "pullback", "riskon"), ("comp", "riskon", "riskon"), ("mom", "riskoff", "riskoff"), ("mom", "riskon", "riskon")]
+
+
+def shot(page, name):
+    if SHOT:
+        page.screenshot(path=os.path.join(V.SHOTS, name + ".png"), full_page=True)
+
+
+def boot(pw, w, h=None):
+    b, page, pe = V.today(pw, w, h or (900 if w > 600 else 844))
+    js(page, "()=>{ serverConfirmed = true; stateFromServer = true; td3SetMode('d'); }")
+    return b, page, pe
+
+
+def setplan(page, comp="pullback", mom="riskoff", sat=(("XAUUSD", "up"), ("BTCUSD", "down")), big=None, notes=("", "", ""), reg=None):
+    js(page, """([comp, mom, sat, big, notes, reg])=>{ td6Draft = null;
+      td6PortsWrite(wpWeekKey(), c=>{ c.comp = {stance:comp, note:notes[0]}; c.mom = {stance:mom, sectors:['XLP','XLRE','XLC'], note:notes[1]}; c.sat = {assets:sat.map(a=>({k:a[0], dir:a[1]})), big:big, note:notes[2]}; c.saved = true;
+        c.regime = reg || {comp:td6DefStance('comp'), mom:td6DefStance('mom')}; });
+      todayRefresh(true); }""", [comp, mom, [list(a) for a in sat], big, list(notes), reg])
+    page.wait_for_timeout(300)
+
+
+def l1(page, port):
+    return js(page, "(p)=>{ const h = document.querySelector('[data-td6b-card='+p+'] [data-td6b-l1]'); if(!h) return null; const t = h.querySelector('.t'); const lh = parseFloat(getComputedStyle(t).lineHeight) || 18; return {txt:t.textContent, full:h.dataset.full, short:h.dataset.short, h:h.getBoundingClientRect().height, lh, fits:h.scrollWidth <= h.clientWidth + 1, ws:getComputedStyle(h).whiteSpace}; }", port)
+
+
+def structure(pw):
+    b, page, pe = boot(pw, 1440)
+    t = "[1440]"
+    try:
+        order = js(page, "()=>[...document.querySelectorAll('[data-td6b-do],[data-td6b-market],[data-td6b-cards]')].map(e=>e.hasAttribute('data-td6b-do') ? 'do' : e.hasAttribute('data-td6b-market') ? 'market' : 'cards')")
+        check(f"{t} order: Do now · Market · 3 port cards", order == ["do", "market", "cards"], order)
+        cards = js(page, "()=>[...document.querySelectorAll('[data-td6b-card]')].map(e=>e.dataset.td6bCard)")
+        check(f"{t} cards: Compounder · Momentum · Satellite side by side", cards == ["comp", "mom", "sat"] and js(page, "()=>{ const r=[...document.querySelectorAll('[data-td6b-card]')].map(e=>e.getBoundingClientRect()); return r[0].top === r[1].top && r[1].top === r[2].top && r[0].right <= r[1].left + 1 && r[1].right <= r[2].left + 1; }"), cards)
+        bars = js(page, "()=>[...document.querySelectorAll('[data-td6b-card]')].map(e=>getComputedStyle(e).borderTopColor + '|' + getComputedStyle(e).borderTopWidth)")
+        check(f"{t} 3px top bar in the port colours (teal #187566 · blue #2a5bbf · purple #7b4fc4)", bars == ["rgb(24, 117, 102)|3px", "rgb(42, 91, 191)|3px", "rgb(123, 79, 196)|3px"], bars)
+        # numbers: risk room in each header = re2Room
+        rm = js(page, "()=>{ const f = v=>(Math.round(v * 100) / 100).toString(); const a = td6bAccts(), out = {}; ['comp','mom','sat'].forEach(p=>{ const want = a.map(x=>{ const R = re2Room(x); return R ? f(R[p].room) + '/' + f(R[p].cap) + '%' : null; }).filter(Boolean); out[p] = [document.querySelector('[data-td6b-card='+p+'] [data-td6b-room]').textContent, want]; }); return out; }")
+        check(f"{t} each card header shows that port's risk room (same numbers as re2Room)", all(all(w in v[0] for w in v[1]) and v[1] for v in rm.values()), rm)
+        check(f"{t} old Risk room + Details are still reachable (folded, not deleted)", js(page, "()=>!!document.querySelector('[data-td6b-details] [data-lr2-risk]')"))
+        check(f"{t} To do line is still there", js(page, "()=>!!document.querySelector('[data-td6b-foot] [data-ln4-todo], [data-td6b-foot] .lr2-todo')"))
+        # no scroll
+        sh = js(page, "()=>[document.documentElement.scrollHeight, innerHeight]")
+        check(f"{t} 1440x900: no page scroll with the fixtures", sh[0] <= sh[1] + 1, sh)
+        shot(page, "td6-noplan-1440")
+        check(f"{t} no page errors", not pe, pe[:3])
+    finally:
+        b.close()
+
+
+def donow(pw):
+    b, page, pe = boot(pw, 1440)
+    t = "[1440 do-now]"
+    try:
+        js(page, """()=>{ const mk = (key, port, sec, lvl, dist, btn)=>({port, sec, it:{id:key, kind:'core', ref:{}, sym:key.toUpperCase(), status:sec, entry:10, sl:9, pct:dist, R:null, acct:tdHome()}, o:btn ? {btn, fn:'void 0', warn:lvl === 1, chip:lvl === 2 ? 'Ready' : ''} : null, lvl, dist, sym:key.toUpperCase(), key:'b:' + key});
+          window.__items = [mk('opp', 'mom', 'plan', 3, 9, 'Place'), mk('stp', 'comp', 'hold', 1, 99, 'Move stop ›'), mk('near', 'mom', 'plan', 2, 1.5, 'Place'), mk('far', 'comp', 'plan', 3, 12, 'Place'), mk('prep', 'comp', 'ideas', 4, 5, null), mk('sathold', 'sat', 'hold', 1, 99, 'Manage ›')];
+          window.__items[4].it = null; window.__items[4].w = {ticker:'PREP', sector_etf:''};
+          td6bItems = ()=>window.__items; todayRefresh(true); }""")
+        order = js(page, "()=>[...document.querySelectorAll('[data-td6b-di]')].map(e=>e.dataset.td6bDi)")
+        check(f"{t} Do now = top 3 by level then distance: protect (stop, Sat hold) first, then time (near entry)", order == ["b:sathold", "b:stp", "b:near"] or order == ["b:stp", "b:sathold", "b:near"], order)
+        chips = js(page, "()=>[...document.querySelectorAll('[data-td6b-di] .pill')].map(e=>e.textContent)")
+        check(f"{t} time chips: now · now · before <US open>", chips[0] == "now" and chips[1] == "now" and chips[2].startswith("before "), chips)
+        dark = js(page, "()=>[...document.querySelectorAll('.td6b-do .btn.pri, [data-td6b-do] .btn.pri')].length")
+        check(f"{t} exactly one dark button in Do now (the first item's action)", dark == 1 and js(page, "()=>document.querySelector('[data-td6b-di] .btn').classList.contains('pri')"), dark)
+        dup = js(page, "()=>{ const m = {}; document.querySelectorAll('[data-td6b-act]').forEach(b=>{ m[b.dataset.td6bAct] = (m[b.dataset.td6bAct] || 0) + 1; }); return Object.entries(m).filter(([k, n])=>n > 1); }")
+        check(f"{t} no item has two action buttons on the page", dup == [], dup)
+        ido = js(page, "()=>[...document.querySelectorAll('[data-td6b-it] .td6b-ido')].map(e=>e.closest('[data-td6b-it]').dataset.td6bIt).sort()")
+        check(f"{t} an item already in Do now shows 'in Do now ↑' in its card (no second button)", ido == sorted(["b:stp", "b:near", "b:sathold"]), ido)
+        # empty sections hidden
+        secs = js(page, "()=>[...document.querySelectorAll('[data-td6b-card=sat] [data-td6b-sec]')].map(e=>e.dataset.td6bSec)")
+        check(f"{t} empty sections are hidden (Satellite: only Holding)", secs == ["hold"], secs)
+        # no actions at all → empty Do now
+        js(page, "()=>{ td6bItems = ()=>[]; todayRefresh(true); }")
+        check(f"{t} nothing to do → 'Nothing to do now'", "Nothing to do now" in js(page, "()=>document.querySelector('[data-td6b-do]').innerText") and js(page, "()=>document.querySelectorAll('[data-td6b-card=comp] [data-td6b-sec]').length") == 0, "")
+        check(f"{t} empty port card shows 'Nothing here'", "Nothing here" in js(page, "()=>document.querySelector('[data-td6b-card=comp]').innerText"))
+        # 8+ items
+        js(page, """()=>{ window.__many = Array.from({length:9}, (_, i)=>({port:'mom', sec:'plan', it:{id:'m' + i, kind:'core', ref:{}, sym:'M' + i, status:'plan', entry:10, sl:9, pct:i + 1, R:null, acct:tdHome()}, o:null, lvl:4, dist:i + 1, sym:'M' + i, key:'b:m' + i})); td6bItems = ()=>window.__many; td6bSecAll = {}; todayRefresh(true); }""")
+        n = js(page, "()=>[document.querySelectorAll('[data-td6b-card=mom] [data-td6b-sec=plan] [data-td6b-it]').length, (document.querySelector('[data-td6b-more]') || {}).textContent]")
+        check(f"{t} 8+ items: max 3 shown + '+6 ›'", n[0] == 3 and n[1] == "+6 ›", n)
+        js(page, "()=>document.querySelector('[data-td6b-more]').click()"); page.wait_for_timeout(200)
+        check(f"{t} '+n ›' expands the section", js(page, "()=>document.querySelectorAll('[data-td6b-card=mom] [data-td6b-sec=plan] [data-td6b-it]').length") == 9)
+        check(f"{t} no page errors", not pe, pe[:3])
+    finally:
+        b.close()
+
+
+def heads(pw, w):
+    b, page, pe = boot(pw, w)
+    t = "[%d heads]" % w
+    try:
+        txt = {}
+        for port, stance, _ in STANCES:
+            comp, mom = ("pullback", "riskoff")
+            if port == "comp": comp = stance
+            else: mom = stance
+            setplan(page, comp=comp, mom=mom, notes=("", "", ""))
+            r = l1(page, port); txt[(port, stance)] = r
+            check(f"{t} {port} · {stance}: line 1 is ONE line (never wraps, never cut)", r and r["h"] <= r["lh"] * 1.6 + 14 and r["fits"] and r["ws"] == "nowrap", r)
+        want = {("comp", "pullback"): ("Pullback 75% — buy quality near 40-wk", "Buy first · near 40-wk"), ("comp", "riskon"): ("Uptrend 100% — add at 10-wk, or hold & run", "Add-on / Run · 10-wk"),
+                ("mom", "riskoff"): ("Risk-off 60% — only strongest RS", "Selective · strongest RS"), ("mom", "riskon"): ("Risk-on 100% — leaders of top sectors", "Bullish · sector leaders")}
+        check(f"{t} fixed default sentences (full + short forms) per stance", all((txt[k]["full"], txt[k]["short"]) == v for k, v in want.items()), {str(k): (txt[k]["full"], txt[k]["short"]) for k in txt})
+        used = {str(k): ("short" if txt[k]["txt"] == txt[k]["short"] else "full") for k in txt}
+        if w >= 1280: check(f"{t} desktop uses the full form where it fits (Comp pullback)", used[str(("comp", "pullback"))] == "full", used)
+        setplan(page, big=None)
+        r = l1(page, "sat"); check(f"{t} Satellite line 1 'Focus · XAU ↑ · BTC ↓ · TP 2–3R' (or the short Swing form) on one line", r and r["fits"] and ("XAUUSD ↑" in r["txt"] or "XAU" in r["txt"]) and "2–3R" in r["txt"] and r["h"] <= r["lh"] * 1.6 + 14, r)
+        check(f"{t} no page errors", not pe, pe[:3])
+    finally:
+        b.close()
+
+
+def plan_states(pw):
+    b, page, pe = boot(pw, 1440)
+    t = "[1440 plan]"
+    try:
+        check(f"{t} no weekend plan → amber 'Weekend plan not set · Plan ›' on every card", js(page, "()=>document.querySelectorAll('[data-td6b-noplan]').length") == 3, "")
+        check(f"{t} no plan → regime default stance still shown (never blank)", js(page, "()=>!!document.querySelector('[data-td6b-card=comp] [data-td6b-l1] .t').textContent"), "")
+        js(page, "()=>{ document.querySelector('[data-td6b-noplan] .td6b-lk').click(); }"); page.wait_for_timeout(300)
+        check(f"{t} 'Plan ›' opens the Weekend view", js(page, "()=>td3Mode") == "w", js(page, "()=>td3Mode"))
+        js(page, "()=>td3SetMode('d')")
+        setplan(page, notes=("Add only after homework", "", ""))
+        check(f"{t} plan saved → no 'not set' warning", js(page, "()=>document.querySelectorAll('[data-td6b-noplan]').length") == 0, "")
+        nt = js(page, "()=>[...document.querySelectorAll('[data-td6b-note]')].map(e=>[e.closest('[data-td6b-card]').dataset.td6bCard, e.textContent, getComputedStyle(e).fontStyle])")
+        check(f"{t} My note: only where written · in quotes · italic", nt == [["comp", "“Add only after homework”", "italic"]], nt)
+        setplan(page, reg={"comp": "riskon" if js(page, "()=>td6DefStance('comp')") == "pullback" else "pullback", "mom": js(page, "()=>td6DefStance('mom')")})
+        check(f"{t} regime changed since the plan → amber 'regime changed · review ›' (plan is never overwritten)", js(page, "()=>document.querySelectorAll('[data-td6b-regchg]').length") == 1 and js(page, "()=>td6Ports(wpWeekKey()).comp.stance") == "pullback", "")
+        setplan(page, big={"k": "XAUUSD", "dir": "up", "tf": "Day", "idea": ""})
+        s2 = js(page, "()=>document.querySelector('[data-td6b-card=sat] [data-td6b-l2]').innerText")
+        check(f"{t} Satellite with Big move → 'Big move · XAUUSD ↑ · Day · run trend ›'", "Big move" in s2 and "↑" in s2 and "Day" in s2, s2)
+        setplan(page, big=None)
+        check(f"{t} Satellite without Big move → grey 'No big move'", "No big move" in js(page, "()=>document.querySelector('[data-td6b-card=sat] [data-td6b-l2]').innerText"), "")
+        w = js(page, "()=>{ const o = td3NewsModel; td3NewsModel = ()=>({hasDocs:true, now:Date.now(), list:[{id:'n1', ts:Date.now() + 5 * 3600000, e:{name:'CPI'}}, {id:'n2', ts:Date.now() + 30 * 3600000, e:{name:'NFP'}}]}); const r = td6bNewsWarn(); td3NewsModel = o; return r; }")
+        check(f"{t} news warning = first key event within 24 h ('CPI <day> <time>'; a 30 h one is ignored)", w.startswith("CPI ") and "NFP" not in w, w)
+        js(page, "()=>{ td6bNewsWarn = ()=>'CPI Wed 20:30'; todayRefresh(true); }")
+        check(f"{t} amber '⚠ CPI …' sits in the Satellite title and the Market line", "⚠ CPI Wed 20:30" in js(page, "()=>document.querySelector('[data-td6b-card=sat] .td6b-nm').innerText") and "⚠ CPI" in js(page, "()=>document.querySelector('[data-td6b-market]').innerText"), "")
+        # ✎ edits the weekend data
+        js(page, "()=>document.querySelector('[data-td6b-edit=comp]').click()"); page.wait_for_timeout(300)
+        check(f"{t} ✎ opens the small sheet with the same editor", js(page, "()=>!!document.querySelector('#ltModal [data-td6-ed]')"), "")
+        js(page, "()=>{ td6EdStance('comp', 'riskon'); td6EdSave(); }"); page.wait_for_timeout(400)
+        st = js(page, "()=>[td6Ports(wpWeekKey()).comp.stance, document.getElementById('ltOverlay').classList.contains('show')]")
+        check(f"{t} ✎ save → weekend data changed and the sheet closes", st == ["riskon", False], st)
+        js(page, "()=>td3SetMode('w')"); page.wait_for_timeout(300)
+        check(f"{t} Weekend view shows the stance edited from Today", js(page, "()=>document.querySelector('[data-td6-stance=comp]').value") == "riskon", "")
+        shot(page, "td6-weekend-1440")
+        js(page, "()=>td3SetMode('d')")
+        # 10-wk line hidden until data exists
+        setplan(page, comp="riskon")
+        check(f"{t} Comp Add-on / Run: the '10wk' line stays hidden while there is no 10-wk average (no made-up number)", "10wk ·" not in js(page, "()=>document.querySelector('[data-td6b-card=comp]').innerText"), "")
+        js(page, "()=>{ const it = {ticker:'ZZZZ', market:'US'}; pxAuto[pxYSym({ticker:it.ticker, market:it.market})] = {rs:{last:110, ma200:100, ma50:108, vsMa50:0.0185}}; td6bItems = ()=>[{port:'comp', sec:'ideas', it:null, w:it, o:null, lvl:5, dist:1, sym:it.ticker, key:'w:x'}]; todayRefresh(true); }")
+        check(f"{t} …and shows 'wk · SYM +n%' once the job wrote ma50", "10wk · " in js(page, "()=>document.querySelector('[data-td6b-card=comp]').innerText"), js(page, "()=>document.querySelector('[data-td6b-card=comp]').innerText.slice(0, 200)"))
+        check(f"{t} no page errors", not pe, pe[:3])
+    finally:
+        b.close()
+
+
+def market(pw):
+    b, page, pe = boot(pw, 1440)
+    t = "[1440 market]"
+    try:
+        js(page, """()=>{ const d = (id, port, date)=>({id, idea:{schema:'idea@1', id, name:id, recheck:{date}}, log:[], user:{status:null, pick:{}, cand:{}, gaps:{}, updated_at:'', snoozeTo:null, done:false, port, type:'view', portChk:false}});
+          ideaList = [d('theme-late', 'general', '2020-01-01'), d('port-idea', 'mom', '2020-01-01')]; ideaLoaded = true; todayRefresh(true); }""")
+        mk = js(page, "()=>document.querySelector('[data-td6b-market]').innerText.replace(/\\s+/g, ' ')")
+        check(f"{t} Market line: general ideas (no port) with dates · late = amber pill · port ideas stay out", "theme-late" in mk and "d late" in mk and "port-idea" not in mk, mk)
+        check(f"{t} Market line: one row · Playbook ›", "Playbook" in mk and js(page, "()=>document.querySelector('[data-td6b-market] .row').getBoundingClientRect().height") < 110, mk)
+        js(page, "()=>document.querySelector('[data-td6b-mkt]').click()"); page.wait_for_timeout(200)
+        check(f"{t} ▸ expands the full market block (mood · market numbers kept)", js(page, "()=>!!document.querySelector('[data-td6b-mkd] [data-nt1b-row=mood], [data-td6b-mkd] .nt1b-sr')"), "")
+        check(f"{t} no page errors", not pe, pe[:3])
+    finally:
+        b.close()
+
+
+def phone(pw, w):
+    b, page, pe = boot(pw, w)
+    t = "[%d phone]" % w
+    try:
+        setplan(page, big=None, notes=("a note", "", ""))
+        ov = js(page, "()=>document.documentElement.scrollWidth - innerWidth")
+        check(f"{t} no horizontal overflow", ov <= 0, ov)
+        vis = js(page, "()=>[...document.querySelectorAll('[data-td6b-card]')].map(c=>({p:c.dataset.td6bCard, body:getComputedStyle(c.querySelector('[data-td6b-body]')).display, l2:!!c.querySelector('[data-td6b-l2]')}))")
+        check(f"{t} cards stacked and folded to head + 1 line (▾)", all(v["body"] == "none" for v in vis) and js(page, "()=>{ const r=[...document.querySelectorAll('[data-td6b-card]')].map(e=>e.getBoundingClientRect()); return r[1].top >= r[0].bottom - 1 && r[2].top >= r[1].bottom - 1; }"), vis)
+        js(page, "()=>document.querySelector('[data-td6b-fold=comp]').click()"); page.wait_for_timeout(300)
+        check(f"{t} ▾ unfolds the body", js(page, "()=>getComputedStyle(document.querySelector('[data-td6b-card=comp] [data-td6b-body]')).display") != "none", "")
+        small = js(page, "()=>[...document.querySelectorAll('[data-td6b-do] button, [data-td6b-card] button')].filter(b=>b.getClientRects().length).map(b=>[b.className + '|' + b.textContent.trim().slice(0, 12), Math.round(b.getBoundingClientRect().height)]).filter(x=>x[1] < 44)")
+        check(f"{t} tap targets ≥ 44px (Do now + card buttons)", small == [] or all("td6b-lk" in x[0] and False for x in small), small)
+        shot(page, "td6-today-%d" % w if w == 390 else "td6-today-375")
+        check(f"{t} no page errors", not pe, pe[:3])
+    finally:
+        b.close()
+
+
+if __name__ == "__main__":
+    with sync_playwright() as pw:
+        structure(pw); donow(pw); plan_states(pw); market(pw)
+        for w in (1440, 1280, 390, 375): heads(pw, w)
+        for w in (390, 375): phone(pw, w)
+        b, page, pe = boot(pw, 1440); setplan(page); shot(page, "td6-today-1440"); b.close()
+        b, page, pe = boot(pw, 390); js(page, "()=>td3SetMode('w')"); page.wait_for_timeout(300); shot(page, "td6-weekend-390"); b.close()
+    bad = [r for r in results if not r[1]]
+    print("SUMMARY td6b: %d checks, %d failing" % (len(results), len(bad)))
+    for r in bad: print("FAIL", r[0])
+    sys.exit(1 if bad else 0)
