@@ -2,7 +2,8 @@
 """NT1b — Ideas you don't forget: next step · check date · price level (sheet) · Today › Ideas card (+ ⋯ actions) · Watch pill · My ideas next step / trail / stale / Due ·
 Today status card (MOOD · TODAY · HOT · MACRO) · CHECK ORDERS hidden at 0 · UIUX fixes ①–⑥ (one dark primary · colours · no duplicate homework text · Risk room 2 lines · 1440×900 · phone order).
 Run: python3 tests/run_tests_nt1b.py"""
-import lib_phase39 as _P39; _P39.TD6B_LEGACY = True   # TD6b: this suite checks the pre-TD6 Daily layout (dev hook dash.td6bLegacy) — see tests/TD6_retired.md
+import lib_phase39 as _P39
+if __name__ == "__main__": _P39.TD6B_LEGACY = True   # TD6b: this suite checks the pre-TD6 Daily layout (dev hook dash.td6bLegacy) — see tests/TD6_retired.md
 import sys, os, json, datetime
 from playwright.sync_api import sync_playwright
 import net_stub

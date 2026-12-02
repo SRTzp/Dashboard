@@ -2,7 +2,8 @@
 """TS1b — Archived view (C) · Watch clean-up (B) · port colours (C2) · no overflow 1440 / 1280 / 390.
 Screenshots (tests/screenshots): ts1b-watch-390 · ts1b-archived-open-390 · ts1b-port-390 · ts1b-today-act-390
 Run: python3 tests/run_tests_ts1b.py"""
-import lib_phase39 as _P39; _P39.TD6B_LEGACY = True   # TD6b: this suite checks the pre-TD6 Daily layout (dev hook dash.td6bLegacy) — see tests/TD6_retired.md
+import lib_phase39 as _P39
+if __name__ == "__main__": _P39.TD6B_LEGACY = True   # TD6b: this suite checks the pre-TD6 Daily layout (dev hook dash.td6bLegacy) — see tests/TD6_retired.md
 import json, os, re, sys
 from playwright.sync_api import sync_playwright
 import net_stub  # TS1: no real network in tests

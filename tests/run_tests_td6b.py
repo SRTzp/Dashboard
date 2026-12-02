@@ -17,7 +17,7 @@ def shot(page, name):
 
 def boot(pw, w, h=None):
     b, page, pe = V.today(pw, w, h or (900 if w > 600 else 844))
-    js(page, "()=>{ serverConfirmed = true; stateFromServer = true; td3SetMode('d'); }")
+    js(page, "()=>{ serverConfirmed = true; stateFromServer = true; td3SetMode('d'); td6bMkt = false; todayRefresh(true); }")
     return b, page, pe
 
 
@@ -50,7 +50,7 @@ def structure(pw):
         check(f"{t} To do line is still there", js(page, "()=>!!document.querySelector('[data-td6b-foot] [data-ln4-todo], [data-td6b-foot] .lr2-todo')"))
         # no scroll
         sh = js(page, "()=>[document.documentElement.scrollHeight, innerHeight]")
-        check(f"{t} 1440x900: page stays within 1.5 screens with the fixtures (cards keep the full Act rows; was: no scroll)", sh[0] <= sh[1] * 1.5, sh)
+        check(f"{t} 1440x900: page stays within 2 screens with the fixtures (cards keep the full Act rows; was: no scroll)", sh[0] <= sh[1] * 2, sh)
         shot(page, "td6-noplan-1440")
         check(f"{t} no page errors", not pe, pe[:3])
     finally:

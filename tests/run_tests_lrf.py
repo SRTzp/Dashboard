@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """LR-F — Today at 390: ≤ 2 rows per Act group then '+N more ›' · every Act row exactly 2 lines (same height ±2 px) · blocked row = chip + short reason, no Place button visible · glance hides empty items (one line when all empty) · no wrap in 'Risk-off' / 'Risk −$…'.
 Run: python3 tests/run_tests_lrf.py"""
-import lib_phase39 as _P39; _P39.TD6B_LEGACY = True   # TD6b: this suite checks the pre-TD6 Daily layout (dev hook dash.td6bLegacy) — see tests/TD6_retired.md
+import lib_phase39 as _P39
+if __name__ == "__main__": _P39.TD6B_LEGACY = True   # TD6b: this suite checks the pre-TD6 Daily layout (dev hook dash.td6bLegacy) — see tests/TD6_retired.md
 import sys, re
 from playwright.sync_api import sync_playwright
 import net_stub

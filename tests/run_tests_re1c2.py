@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """RE-C2 — Today · Act in three groups + risk strip + bottom pair (390 / 1280 / 1440). Display only: numbers come from the engine through re1L().
 Run: python3 run_tests_re1c2.py"""
-import lib_phase39 as _P39; _P39.TD6B_LEGACY = True   # TD6b: this suite checks the pre-TD6 Daily layout (dev hook dash.td6bLegacy) — see tests/TD6_retired.md
+import lib_phase39 as _P39
+if __name__ == "__main__": _P39.TD6B_LEGACY = True   # TD6b: this suite checks the pre-TD6 Daily layout (dev hook dash.td6bLegacy) — see tests/TD6_retired.md
 import json, os, sys
 from playwright.sync_api import sync_playwright
 import net_stub  # TS1: no real network in tests
