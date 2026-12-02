@@ -6,6 +6,8 @@ C  invalidate pending (title pill · list pill · Today row + priority · Keep �
 D  stock side (Watch right panel both lists · Homework header · dropped ideas hidden)
 E  layout: no document scroll at 1440×900 with 6+6 criteria · 390/360 no overflow · no "…"
 Run: python3 tests/run_tests_ic1.py   (IC1_SHOTS=1 → docs/screenshots/ic1-*.png)"""
+import lib_phase39 as _P39
+if __name__ == "__main__": _P39.TD6B_LEGACY = True   # TD6c: this suite checks the pre-TD6 Daily layout (dev hook dash.td6bLegacy) — see tests/TD6_retired.md
 import sys, os, re, json
 from playwright.sync_api import sync_playwright
 import nt1_common as N

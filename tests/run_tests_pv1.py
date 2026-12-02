@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """PV1 — honest position numbers · Flow asset panel · Planned / Holding cards.  Run: python3 tests/run_tests_pv1.py
 Screenshots → tests/screenshots/pv1-*.png (env PV1_SHOTS = other folder)."""
+import lib_phase39 as _P39
+if __name__ == "__main__": _P39.TD6B_LEGACY = True   # TD6c: this suite checks the pre-TD6 Daily layout (dev hook dash.td6bLegacy) — see tests/TD6_retired.md
 import os, sys, json
 from playwright.sync_api import sync_playwright
 from pv1_common import *

@@ -2,6 +2,8 @@
 """NT1c — (1) Today › Ideas card never truncates with "…" (title wraps, short pills, button stays right) at 1280 / 1440 / 390 ·
 (2) Watch › Ideas: filter chips + Find + + Idea (AI generated: chips + Import JSON) live in the top row of the list card → the page header is ONE line at 1280 / 1440.
 Run: python3 tests/run_tests_nt1c.py"""
+import lib_phase39 as _P39
+if __name__ == "__main__": _P39.TD6B_LEGACY = True   # TD6c: this suite checks the pre-TD6 Daily layout (dev hook dash.td6bLegacy) — see tests/TD6_retired.md
 import sys
 from playwright.sync_api import sync_playwright
 import net_stub

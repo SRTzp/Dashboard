@@ -3,6 +3,8 @@
 Fixture: FAM week-start snapshot ฿12,000,000 · Main ฿5,000,000 · Risk % Mom 0.4 / Sat 0.4 / Comp 1.0.
 Budget = Risk % × the owner's week-start equity. Pools / capital / Split % never enter it. Main and FAM stay apart. Saved plans keep their stored numbers.
 Run: python3 tests/run_tests_hf9.py"""
+import lib_phase39 as _P39
+if __name__ == "__main__": _P39.TD6B_LEGACY = True   # TD6c: this suite checks the pre-TD6 Daily layout (dev hook dash.td6bLegacy) — see tests/TD6_retired.md
 import sys, os, json
 from playwright.sync_api import sync_playwright
 from re1d_common import js, launch, check, results

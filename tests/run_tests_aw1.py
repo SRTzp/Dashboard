@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """AW1 — account switch in the top bar · [ ] shortcuts · badge · Equity snapshot sheet · Cancel plan ✕ · Risk room chip (390 / 1280 / 1440).
 Run: node tests/aw1_test.js   (wrapper)  or  python3 tests/run_tests_aw1.py   Screenshots → tests/screenshots/aw1-*.png"""
+import lib_phase39 as _P39
+if __name__ == "__main__": _P39.TD6B_LEGACY = True   # TD6c: this suite checks the pre-TD6 Daily layout (dev hook dash.td6bLegacy) — see tests/TD6_retired.md
 import json, os, sys
 from playwright.sync_api import sync_playwright
 import net_stub  # TS1: no real network in tests

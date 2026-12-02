@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """PH1 — iPhone pass (390): Watch swipe rules · Plan card header (⋯ only) + 'AT BROKER · NONE' · Flow catalyst 2 lines + ▾ after the date · Journal Details wraps · Today Act header has no stray '· —'. Desktop unchanged.
 Run: python3 tests/run_tests_ph1.py   (PH1_SHOTS=1 writes docs/screenshots/ph1-{plan,flow,journal,today-act}.png)"""
+import lib_phase39 as _P39
+if __name__ == "__main__": _P39.TD6B_LEGACY = True   # TD6c: this suite checks the pre-TD6 Daily layout (dev hook dash.td6bLegacy) — see tests/TD6_retired.md
 import os, sys
 from playwright.sync_api import sync_playwright
 import net_stub

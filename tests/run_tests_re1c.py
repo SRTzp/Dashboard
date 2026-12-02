@@ -3,6 +3,8 @@
 snapshot confirm / stale block / provisional basis · cash flow · costs missing vs present · stop confirm releases the idea · Satellite step path, queue, re-entry confirm, stale order ·
 Compounder Pilot → Add-on lock / unlock · Emergency · two accounts never mixed · no write changes an existing position's quantity · screenshots tests/screenshots/re1c-*.png
 Run: python3 run_tests_re1c.py"""
+import lib_phase39 as _P39
+if __name__ == "__main__": _P39.TD6B_LEGACY = True   # TD6c: this suite checks the pre-TD6 Daily layout (dev hook dash.td6bLegacy) — see tests/TD6_retired.md
 import json, os, sys
 from playwright.sync_api import sync_playwright
 import net_stub  # TS1: no real network in tests

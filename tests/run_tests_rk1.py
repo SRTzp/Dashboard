@@ -6,6 +6,8 @@
 (4) hidden (data kept): Daily routine · sub-port goals · Key news days · Sat Tactical TP1 / TP2
 (5) Today without routine items · news window from a Weekly Impact CPI event, absent without one · 'No news calendar this week' · main goal still shown
 (6) 360 / 390 / 1440 no overflow.   Run: python3 tests/run_tests_rk1.py"""
+import lib_phase39 as _P39
+if __name__ == "__main__": _P39.TD6B_LEGACY = True   # TD6c: this suite checks the pre-TD6 Daily layout (dev hook dash.td6bLegacy) — see tests/TD6_retired.md
 import os, sys, re, json
 from playwright.sync_api import sync_playwright
 from re1d_common import js, launch, check, results, NOANIM

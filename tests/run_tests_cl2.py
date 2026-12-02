@@ -4,6 +4,8 @@ A  no visible Thai on any crawled screen / sheet (the permanent assertion lives 
 B  Filled → entry-price sheet (prefilled · Enter saves · Esc cancels · invalid = ⚠) · confirm sheets (Enter = confirm · Esc = cancel) · spy: window.prompt/alert/confirm never called in the trade flows
 C  limit wording (Add-on · plan · over-limit fill) · Add stocks sheet: one dark button, selected strategy = white segment on grey
 Run: python3 tests/run_tests_cl2.py   (CL2_SHOTS=1 writes docs/screenshots/cl2-*.png · docs/briefs/CL2-brief.md)"""
+import lib_phase39 as _P39
+if __name__ == "__main__": _P39.TD6B_LEGACY = True   # TD6c: this suite checks the pre-TD6 Daily layout (dev hook dash.td6bLegacy) — see tests/TD6_retired.md
 import sys, os, re
 from playwright.sync_api import sync_playwright
 from e2e1_common import *
