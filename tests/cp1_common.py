@@ -47,7 +47,7 @@ def regime(page, eq="green", cr="green"):
 
 
 def today(page):
-    js(page, "()=>{ re1Cache = {}; switchTab('today'); todayRefresh(true); }"); page.wait_for_timeout(500)
+    js(page, "()=>{ re1Cache = {}; if(typeof td6bMkt !== 'undefined') td6bMkt = true; switchTab('today'); todayRefresh(true); }"); page.wait_for_timeout(500)
 
 
 def png(page, name, full=False):

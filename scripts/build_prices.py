@@ -23,6 +23,7 @@ RS_AGO = 20                  # 4 สัปดาห์ = 20 sessions
 RS_LINE_WIN = 20             # ความชัน RS line
 RS_LINE_BAND = 0.02          # ±2%
 RS_HI_WIN = 252
+MA10_WIN = 50                # TD6 — 50-day simple average of closes = the app's "10-week average" (same method as the 40-week one)
 MA_WIN = 200                 # CP1 — 200-day simple average of closes = the app's "40-week average"
 RS_BENCH = {'us': 'SPY', 'th': '^SET.BK'}
 RS_BENCH_FALLBACK = {'th': 'TDEX.BK'}   # SET50 ETF · ใช้เมื่อ ^SET.BK มี < 252 แถว (Yahoo ส่ง index มาไม่ครบ)
@@ -270,7 +271,7 @@ def rs_hi_ret(rows):
 
 
 def ma_fields(rows):
-    """CP1 — {last, lastDate, ma200, vsMa, offHi} from the same bars (fractions, like offHigh) · ma200/vsMa need >= 200 bars, offHi needs >= 252 · a field with too little history is OMITTED (the app shows "—", never 0)"""
+    """CP1 — {last, lastDate, ma200, vsMa, ma50, vsMa50, offHi} from the same bars (fractions, like offHigh) · ma200/vsMa need >= 200 bars, offHi needs >= 252 · a field with too little history is OMITTED (the app shows "—", never 0)"""
     out = {}
     if not rows:
         return out
@@ -282,6 +283,10 @@ def ma_fields(rows):
         ma = sum(cl[-MA_WIN:]) / MA_WIN
         if ma > 0:
             out['ma200'], out['vsMa'] = round(ma, 4), round(t / ma - 1, 4)
+    if len(cl) >= MA10_WIN and t > 0:    # TD6 — 10-week average (50 days) · omitted when < 50 bars (the app hides the 10wk line, never invents a number)
+        ma10 = sum(cl[-MA10_WIN:]) / MA10_WIN
+        if ma10 > 0:
+            out['ma50'], out['vsMa50'] = round(ma10, 4), round(t / ma10 - 1, 4)
     if len(cl) >= RS_HI_WIN and t > 0:
         h = max(cl[-RS_HI_WIN:])
         if h > 0:

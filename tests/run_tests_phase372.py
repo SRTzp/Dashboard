@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
 """LN4c — Today status card (iPhone/Mac) + screenshots (390 viewport · 1280)"""
+import lib_phase39 as _P39
+if __name__ == "__main__": _P39.TD6B_LEGACY = True   # TD6b: this suite checks the pre-TD6 Daily layout (dev hook dash.td6bLegacy) — see tests/TD6_retired.md
 import json, sys
 from playwright.sync_api import sync_playwright
 import net_stub  # TS1: no real network in tests

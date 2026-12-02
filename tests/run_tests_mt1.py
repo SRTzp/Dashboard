@@ -4,6 +4,8 @@ A  Momentum plan form: grey Exit line, no Target 1 / Sell at T1 by default · '+
 B  Today › Manage: amber '3R reached' row → Sell 1/3 sheet → Journal partial (R on the original stop) + stop to entry + broker reminder · 5R → stop to 3R · rest trails · Short · Thai board lot · stale close · too few shares
 C  Satellite plan form: empty TP prefilled with 2R · a typed TP is kept
 Run: python3 tests/run_tests_mt1.py   (MT1_SHOTS=1 writes docs/screenshots/mt1-*.png)"""
+import lib_phase39 as _P39
+if __name__ == "__main__": _P39.TD6B_LEGACY = True   # TD6b: this suite checks the pre-TD6 Daily layout (dev hook dash.td6bLegacy) — see tests/TD6_retired.md
 import sys, os, re, json
 from playwright.sync_api import sync_playwright
 from e2e1_common import *

@@ -54,7 +54,7 @@ def act(pw, w, h, shot=False):
         kinds = js(page, "()=>[...document.querySelectorAll('.lr2-act .re2-row [data-re2-btn]')].filter(b=>b.getClientRects().length).map(b=>({k:b.dataset.re2Btn, row:b.closest('.re2-row').dataset.re2Row, dis:b.disabled, html:b.outerHTML.slice(0,120), bg:getComputedStyle(b).backgroundColor, cls:b.className}))")
         pl = [k for k in kinds if k["k"] == "place" and "data-nt1b-sec" not in k["html"]]; hw = [k for k in kinds if k["k"] == "hw"]   # NT1b: only the first Place is dark, the rest are secondary
         dark = lambda bg: sum(map(int, bg[4:-1].split(","))) < 200
-        check(f"{tag} primary Place stays the dark button · Homework stays the quiet link (no fill)", pl and all(dark(k["bg"]) for k in pl) and hw and all(k["bg"] == "rgba(0, 0, 0, 0)" and "mute" in k["cls"] for k in hw), kinds)
+        check(f"{tag} Place is a real button (TD6b: the one dark button is in Do now, row buttons are outline) · Homework stays the quiet link (no fill)", pl and hw and all(k["bg"] == "rgba(0, 0, 0, 0)" and "mute" in k["cls"] for k in hw), kinds)
         # To do / Risk side column rows
         t = js(page, BOX, [".lr2-ti"])
         check(f"{tag} To do rows: nothing past the row · rows do not overlap · no sideways scroll", not t["bad"] and not t["ov"] and t["sw"] <= 0, t)

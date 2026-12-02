@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """HF5 — A Sat queue (new setup only when every open one has risk cut >= 50%, max 3) · B Manage rows for Sat holdings (Price › · Move stop ›) · C Last price button → Price sheet.
 Run: python3 tests/run_tests_hf5.py   (HF5_SHOTS=1 writes docs/screenshots/hf5-*.png · docs/briefs/HF5-brief.md)"""
+import lib_phase39 as _P39
+if __name__ == "__main__": _P39.TD6B_LEGACY = True   # TD6b: this suite checks the pre-TD6 Daily layout (dev hook dash.td6bLegacy) — see tests/TD6_retired.md
 import sys, os
 from playwright.sync_api import sync_playwright
 from re1d_common import js, check, results

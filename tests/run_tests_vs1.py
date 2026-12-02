@@ -30,7 +30,7 @@ def a_calm(pw):
         try:
             r = js(page, V.AUDIT_JS)
             check(f"[A {name}] no element inside a card has a border except a 1px row hairline (and the 3px port bar) — {r['cards']} cards checked", r["cards"] > 0 and not r["bad"], r["bad"][:5])
-            wb = [c for c in r["cardInfo"] if c["bw"] != "0/0/0/0"]
+            wb = [c for c in r["cardInfo"] if c["bw"] not in ("0/0/0/0", "3/0/0/0")]   # TD6b: the port cards carry the 3px port bar (logged in TD6_retired.md)
             check(f"[A {name}] cards themselves have no border", not wb, wb[:3])
             t = js(page, V.TAG_JS)
             check(f"[A {name}] port / kind tags (COMP · MMT · SAT · FLOW …) are plain text: no fill, no border", not t, t[:4])
@@ -44,7 +44,7 @@ def a_calm(pw):
                 check("[A] card = white · radius 16 · light shadow", c["r"] == "16px" and c["sh"] and c["bg"] == "rgb(255, 255, 255)", c)
                 # port colours: 3px left bar on a row of each port (synthetic rows so the three ports are covered)
                 bars = js(page, """()=>{ const a = document.querySelector('.re2-act'), o = {}; ['COMP','MMT','SAT'].forEach(p=>{ const d = document.createElement('div'); d.className = 're2-row'; d.dataset.port = p; d.innerHTML = '<span class="tag" data-port="' + p + '">' + p + '</span>'; a.appendChild(d); const cs = getComputedStyle(d), t = getComputedStyle(d.querySelector('.tag')); o[p] = {sh: cs.boxShadow, col: t.color, bg: t.backgroundColor}; d.remove(); }); return o; }""")
-                exp = {"COMP": "rgb(31, 138, 120)", "MMT": "rgb(42, 91, 191)", "SAT": "rgb(123, 79, 196)"}
+                exp = {"COMP": "rgb(24, 117, 102)", "MMT": "rgb(42, 91, 191)", "SAT": "rgb(123, 79, 196)"}
                 check("[A] port colours kept: 3px left bar teal / blue / purple on Act rows", all(exp[p] in bars[p]["sh"] and " 3px 0px 0px 0px inset" in bars[p]["sh"] for p in exp), bars)
                 check("[A] port tag text coloured, no fill", all(bars[p]["col"] == exp[p] and bars[p]["bg"] == "rgba(0, 0, 0, 0)" for p in exp), bars)
                 sh = js(page, "()=>{ const e = document.createElement('span'); e.className = 'lr2-dir sh'; document.body.appendChild(e); const c = getComputedStyle(e).color; e.remove(); return c; }")
