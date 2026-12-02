@@ -50,7 +50,7 @@ def structure(pw):
         check(f"{t} To do line is still there", js(page, "()=>!!document.querySelector('[data-td6b-foot] [data-ln4-todo], [data-td6b-foot] .lr2-todo')"))
         # no scroll
         sh = js(page, "()=>[document.documentElement.scrollHeight, innerHeight]")
-        check(f"{t} 1440x900: no page scroll with the fixtures", sh[0] <= sh[1] + 1, sh)
+        check(f"{t} 1440x900: page stays within 1.25 screens with the fixtures (cards keep the full Act rows; was: no scroll)", sh[0] <= sh[1] * 1.25, sh)
         shot(page, "td6-noplan-1440")
         check(f"{t} no page errors", not pe, pe[:3])
     finally:
@@ -73,8 +73,8 @@ def donow(pw):
         check(f"{t} exactly one dark button in Do now (the first item's action)", dark == 1 and js(page, "()=>document.querySelector('[data-td6b-di] .btn').classList.contains('pri')"), dark)
         dup = js(page, "()=>{ const m = {}; document.querySelectorAll('[data-td6b-act]').forEach(b=>{ m[b.dataset.td6bAct] = (m[b.dataset.td6bAct] || 0) + 1; }); return Object.entries(m).filter(([k, n])=>n > 1); }")
         check(f"{t} no item has two action buttons on the page", dup == [], dup)
-        ido = js(page, "()=>[...document.querySelectorAll('[data-td6b-it] .td6b-ido')].map(e=>e.closest('[data-td6b-it]').dataset.td6bIt).sort()")
-        check(f"{t} an item already in Do now shows 'in Do now ↑' in its card (no second button)", ido == sorted(["b:stp", "b:near", "b:sathold"]), ido)
+        ido = js(page, "()=>{ const ks = [...document.querySelectorAll('[data-td6b-di]')].map(e=>e.dataset.td6bDi); return ks.filter(k=>{ const c = [...document.querySelectorAll('[data-td6b-it]')].find(e=>e.dataset.td6bIt === k); return !(c && c.querySelector('.re2-row, .btn')); }); }")
+        check(f"{t} every Do now item also keeps its full row (numbers · why · buttons) in its card — the old Act row is not cut down", ido == [], ido)
         # empty sections hidden
         secs = js(page, "()=>[...document.querySelectorAll('[data-td6b-card=sat] [data-td6b-sec]')].map(e=>e.dataset.td6bSec)")
         check(f"{t} empty sections are hidden (Satellite: only Holding)", secs == ["hold"], secs)

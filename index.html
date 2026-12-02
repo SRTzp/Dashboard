@@ -14320,11 +14320,19 @@ function td6bLine2(x){
   if(it.status === 'ord') return x.o ? `${e(x.o.lv || '')}${x.o.why ? ' · ' + e(x.o.why) : ''}` : 'working';
   return `stop ${e(bdFmt(it.sl))}${it.R != null ? ' · <span class="' + (it.R >= 0 ? 'td6b-g' : 'td6b-r') + '">' + (it.R >= 0 ? '+' : '−') + Math.abs(it.R).toFixed(1) + 'R</span>' : ''}`;
 }
+function td6bAttr(x){   /* TD6b: keep the old row hooks (tests + deep links) on the one visible copy of an item */
+  const e = td6bE, it = x.it, o = x.o; if(!it || (o && (o.k === 'satmgr' || o.k === 'mt1'))) return '';
+  const g = (o && o.g) || (it.status === 'plan' ? 'enter' : it.status === 'ord' ? 'check' : 'manage');
+  return ` data-re2-row="${e(it.sym)}" data-re2-grp="${g}" data-re2-id="${e(it.id)}" data-lr2-acct="${e(it.acct || tdHome() || '')}" data-port="${x.port === 'sat' ? 'SAT' : x.port === 'comp' ? 'COMP' : 'MMT'}"${g === 'manage' && x.port === 'sat' ? ` data-hf5-row="${e(it.sym)}"` : ''}`;
+}
 function td6bItemHtml(x, inDo){
   const e = td6bE, it = x.it, acc = it ? acctList.find(a=>a.id === it.acct) : null;
   const dot = acc && acctList.length > 1 ? `<span class="dot${bdFam(it.acct) ? ' f' : ''}">${bdFam(it.acct) ? 'F' : 'M'}</span>` : '';
+  if(x.o){   /* every Act row keeps its full row (numbers · why · marks · all buttons) — nothing the old Act showed is lost */
+    try{ return `<div class="td6b-it td6b-rich" data-td6b-it="${e(x.key)}" data-td6b-lvl="${x.lvl}">${re2Row(it, x.o)}</div>`; }catch(er){ console.warn('td6b rich:', er); }
+  }
   const act = inDo ? `<span class="m td6b-ido">in Do now ↑</span>` : td6bAct(x, false);
-  return `<div class="td6b-it" data-td6b-it="${e(x.key)}" data-td6b-lvl="${x.lvl}"><div class="l1"><b>${e(x.sym)}</b>${dot}<span class="act">${act}</span></div><div class="l2">${td6bLine2(x)}</div></div>`;
+  return `<div class="td6b-it" data-td6b-it="${e(x.key)}" data-td6b-lvl="${x.lvl}"${inDo ? '' : td6bAttr(x)}><div class="l1"><b>${e(x.sym)}</b>${dot}<span class="act">${act}</span></div><div class="l2">${td6bLine2(x)}</div></div>`;
 }
 /* ── card head ── */
 const TD6B_L1 = {
@@ -14377,7 +14385,7 @@ function td6bRoom(port, accts){
 }
 function td6bCardHtml(port, items, doKeys, P, accts, warnTitle){
   const e = td6bE, mine = items.filter(x=>x.port === port).sort(td6bSort);
-  const secs = (port === 'sat' ? ['ord', 'hold'] : TD6B_SEC).map(s=>{
+  const secs = (port === 'sat' ? ['plan', 'ord', 'hold'] : TD6B_SEC).map(s=>{
     const L = mine.filter(x=>x.sec === s); if(!L.length) return '';
     const all = td6bSecAll[port + s], shown = all ? L : L.slice(0, TD6B_MAX), more = L.length - shown.length;
     return `<div class="td6b-sec" data-td6b-sec="${s}"><span class="lab">${TD6B_SEC_LBL[s]} <span class="m">· ${L.length}</span></span>${shown.map(x=>td6bItemHtml(x, doKeys.has(x.key))).join('')}${more > 0 ? `<button type="button" class="td6b-lk td6b-more" data-td6b-more="${port}${s}" onclick="td6bMore('${port}${s}')">+${more} ›</button>` : ''}</div>`;
@@ -14413,11 +14421,12 @@ function td6bDoNowHtml(doNow){
   return `<section class="td6b-bar td6b-do" data-td6b-do><div class="row"><span class="lab">Do now</span>${doNow.map((x, i)=>`<span class="td6b-di" data-td6b-di="${e(x.key)}"><span class="pill pn">${td6bWhen(x)}</span><span class="pc ${x.port}"><b>${e(x.sym)}</b> <span class="m">${td6bLine2(x)}</span></span>${td6bAct(x, i === 0)}</span>`).join('')}</div></section>`;
 }
 function td6bDailyHtml(M){
+  re2SameMap = null;
   const accts = td6bAccts(), items = td6bItems(), doNow = td6bDoNow(items), doKeys = new Set(doNow.map(x=>x.key));
   const P = td6Ports(wpWeekKey()), w = td6bNewsWarn();
   const cards = ['comp', 'mom', 'sat'].map(p=>td6bCardHtml(p, items, doKeys, P, accts, p === 'sat' && w ? ` <span class="td6b-a td6b-w">⚠ ${td6bE(w)}</span>` : '')).join('');
   let more = ''; try{ more = ln4MoreHtml(M); }catch(e){}
-  return td6bDoNowHtml(doNow) + td6bMarketHtml(M) + `<div class="td6b-cards" data-td6b-cards>${cards}</div><div class="td6b-foot" data-td6b-foot>${ln4TodoHtml(M)}</div><details class="td6b-more-det" data-td6b-details><summary>Details · risk room</summary>${lr2RiskCard()}${more}</details>`;
+  return td6bDoNowHtml(doNow) + td6bMarketHtml(M) + `<div class="td6b-cards" data-td6b-cards>${(()=>{ try{ return nt1bOnePri(cards); }catch(er){ return cards; } })()}</div><div class="td6b-foot" data-td6b-foot>${ln4TodoHtml(M)}</div><details class="td6b-more-det" data-td6b-details><summary>Details · risk room</summary>${lr2RiskCard()}${more}</details>`;
 }
 /* single-line head: full form when it fits, else the short one (never wraps, never cut) */
 window.addEventListener('resize', ()=>{ try{ if(activeTab === 'today') td6bFit(); }catch(e){} });
