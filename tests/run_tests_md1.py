@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """MD1 — Today header: Mood card tidy (4 short rows) · goal in the title line · card close to the title · wider right column · Thai Manage money in ฿ (the ฿ rows are also in run_tests_mt1.py).
 Run: python3 tests/run_tests_md1.py   (MD1_SHOTS=1 writes docs/screenshots/md1-today-1440.png + md1-today-390.png · brief docs/briefs/MD1-brief.md)"""
+import lib_phase39 as _P39; _P39.TD6B_LEGACY = True   # TD6b: this suite checks the pre-TD6 Daily layout (dev hook dash.td6bLegacy) — see tests/TD6_retired.md
 import sys, os
 from playwright.sync_api import sync_playwright
 import hf5_common as H

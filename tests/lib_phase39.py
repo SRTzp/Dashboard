@@ -54,6 +54,7 @@ TZID = "Asia/Bangkok"   # WM1b — เทสเขตเวลาเครื่
 
 
 TD3_OTHER_OPEN = True
+TD6B_LEGACY = False   # TD6b — the older Today suites opt in (P39.TD6B_LEGACY = True): they check the pre-TD6 Daily layout through the dash.td6bLegacy dev hook
 TD3_OTHER_DEV = True   # TD4b — Today ไม่มี Other ▸ แล้ว: ชุดเก่าเปิดจุดต่อ dash.td3OtherDev เพื่อยังทดสอบของเดิมใน Other ได้ (phase108 ตั้งเป็น False)
 
 
@@ -69,6 +70,7 @@ def launch(pw, w, h, doc=None, cards=None, iso=CLK, clean=False, ff=None, extra=
     context = browser.new_context(viewport={"width": w, "height": h}, timezone_id=TZID)
     context.add_init_script(FF_STUB)
     context.add_init_script("window.__FF_JSON = " + RM1_FF + ";")   # RM1: fresh green/green fund-flow file (see RM1_FF)
+    if TD6B_LEGACY: context.add_init_script("try{ localStorage.setItem('dash.td6bLegacy','1'); }catch(e){}")
     if TD3_OTHER_DEV: context.add_init_script("try{ localStorage.setItem('dash.td3OtherDev','1'); }catch(e){}")
     if TD3_OTHER_OPEN: context.add_init_script("try{ localStorage.setItem('dash.td3Other','1'); }catch(e){}")   # TD3a — งานเดิมของ Today อยู่ใน Other ▸ (พับ lazy) → ชุดเก่าเปิดไว้ก่อน
     context.add_init_script("(" + P.CLOCK_JS + ")(" + json.dumps(iso) + ")")

@@ -30,7 +30,7 @@ def a_calm(pw):
         try:
             r = js(page, V.AUDIT_JS)
             check(f"[A {name}] no element inside a card has a border except a 1px row hairline (and the 3px port bar) — {r['cards']} cards checked", r["cards"] > 0 and not r["bad"], r["bad"][:5])
-            wb = [c for c in r["cardInfo"] if c["bw"] != "0/0/0/0"]
+            wb = [c for c in r["cardInfo"] if c["bw"] not in ("0/0/0/0", "3/0/0/0")]   # TD6b: the port cards carry the 3px port bar (logged in TD6_retired.md)
             check(f"[A {name}] cards themselves have no border", not wb, wb[:3])
             t = js(page, V.TAG_JS)
             check(f"[A {name}] port / kind tags (COMP · MMT · SAT · FLOW …) are plain text: no fill, no border", not t, t[:4])

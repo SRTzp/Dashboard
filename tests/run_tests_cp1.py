@@ -5,6 +5,7 @@ D  Homework page buy zone (+ helper line + 'use 40-wk avg ±3%') · Watch › Co
 E  iPhone 390 · wording check · screenshots (CP1_SHOTS=1 → docs/screenshots/cp1-*.png)
 Engine (pullback + 100/100/75) → tests/cp1_engine_test.js · data job → tests/rs2_selftest.py · J9 journey → tests/run_tests_e2e1.py
 Run: python3 tests/run_tests_cp1.py"""
+import lib_phase39 as _P39; _P39.TD6B_LEGACY = True   # TD6b: this suite checks the pre-TD6 Daily layout (dev hook dash.td6bLegacy) — see tests/TD6_retired.md
 import sys, os, re
 from playwright.sync_api import sync_playwright
 import hf5_common as H

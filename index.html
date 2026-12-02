@@ -6528,6 +6528,12 @@ html body .td6b-l1 .pill{flex:none}html body .td6b-hd .td6b-l2 .td6b-lk{padding:
 html body .td6b-bar{padding:10px 20px;margin:0 0 10px}html body .td6b-card{padding:12px 16px}html body .td6b-cards{margin-bottom:10px;gap:14px}html body .td6b-hd{margin:4px 0 4px}html body .td6b-sec{margin-top:6px}html body .td6b-it{padding:3px 0}html body .td6b-foot{margin-bottom:6px}html body .td6b-more-det{margin:0 0 10px}
 html body .td6b-bar{padding:8px 18px;margin:0 0 8px}html body .td6b-cards{margin-bottom:8px}html body .td6b-bar .btn{min-height:30px}html body .td6b-ed{min-height:28px}
 @media (max-width:1023px){html body .td6b-ed{min-width:44px;min-height:44px}html body .td6b-bar .btn{min-height:44px}}
+
+/* TD6b — full Act rows inside the port cards: no extra box, only the hairline; section counts use the caps style */
+html body .td6b-it.td6b-rich{border:0!important;border-top:1px solid var(--vs1-hair,#eceef1)!important;border-radius:0!important;box-shadow:none!important;background:none!important;margin:0!important;padding:5px 0!important}
+html body .td6b-sec .lab+.td6b-it.td6b-rich{border-top:0!important}
+html body .td6b-it.td6b-rich .re2-row{border:0!important;box-shadow:none!important;background:none!important;border-radius:0}
+html body .td6b-sec .lab .m{font:inherit;letter-spacing:inherit;text-transform:inherit}
 </style>
 </head>
 <body>
@@ -14254,7 +14260,7 @@ function nt1bStatusHtml(M){
    Priority levels: 1 protect money · 2 time · 3 opportunity · 4 prep · 5 info ═══ */
 const TD6B_SEC = ['ideas', 'plan', 'ord', 'hold'], TD6B_SEC_LBL = {ideas:'Ideas', plan:'Planned', ord:'Ordered', hold:'Holding'}, TD6B_MAX = 3, TD6B_DO = 3;
 const TD6B_NAME = {comp:'Compounder', mom:'Momentum', sat:'Satellite'};
-let td6bOpen = {comp:false, mom:false, sat:false}, td6bMkt = false, td6bSecAll = {};
+let td6bOpen = {}, td6bMkt = false, td6bSecAll = {};
 const td6bE = s => escHtml(s);
 const td6bPct = (v, d)=>(v >= 0 ? '+' : '−') + Math.abs(v).toFixed(d == null ? 0 : d) + '%';
 function td6bPortOf(it){ if(it.kind === 'sat') return 'sat'; try{ return coreTrackOfCard(it.ref) === 'ladder' ? 'comp' : 'mom'; }catch(e){ return 'mom'; } }
@@ -14329,7 +14335,7 @@ function td6bItemHtml(x, inDo){
   const e = td6bE, it = x.it, acc = it ? acctList.find(a=>a.id === it.acct) : null;
   const dot = acc && acctList.length > 1 ? `<span class="dot${bdFam(it.acct) ? ' f' : ''}">${bdFam(it.acct) ? 'F' : 'M'}</span>` : '';
   if(x.o){   /* every Act row keeps its full row (numbers · why · marks · all buttons) — nothing the old Act showed is lost */
-    try{ return `<div class="td6b-it td6b-rich" data-td6b-it="${e(x.key)}" data-td6b-lvl="${x.lvl}">${re2Row(it, x.o)}</div>`; }catch(er){ console.warn('td6b rich:', er); }
+    try{ return `<div class="td6b-it td6b-rich lr2-act re2-act" data-td6b-it="${e(x.key)}" data-td6b-lvl="${x.lvl}">${re2Row(it, x.o)}</div>`; }catch(er){ console.warn('td6b rich:', er); }
   }
   const act = inDo ? `<span class="m td6b-ido">in Do now ↑</span>` : td6bAct(x, false);
   return `<div class="td6b-it" data-td6b-it="${e(x.key)}" data-td6b-lvl="${x.lvl}"${inDo ? '' : td6bAttr(x)}><div class="l1"><b>${e(x.sym)}</b>${dot}<span class="act">${act}</span></div><div class="l2">${td6bLine2(x)}</div></div>`;
@@ -14390,10 +14396,10 @@ function td6bCardHtml(port, items, doKeys, P, accts, warnTitle){
     const all = td6bSecAll[port + s], shown = all ? L : L.slice(0, TD6B_MAX), more = L.length - shown.length;
     return `<div class="td6b-sec" data-td6b-sec="${s}"><span class="lab">${TD6B_SEC_LBL[s]} <span class="m">· ${L.length}</span></span>${shown.map(x=>td6bItemHtml(x, doKeys.has(x.key))).join('')}${more > 0 ? `<button type="button" class="td6b-lk td6b-more" data-td6b-more="${port}${s}" onclick="td6bMore('${port}${s}')">+${more} ›</button>` : ''}</div>`;
   }).join('');
-  const room = td6bRoom(port, accts), open = td6bOpen[port];
+  const room = td6bRoom(port, accts), open = td6bOpen[port] === undefined ? mine.some(x=>x.o) : td6bOpen[port];   /* a card with an action is open on the phone by default — no action hides behind a tap */
   return `<section class="td6b-card ${port}${open ? ' open' : ''}" data-td6b-card="${port}"><div class="td6b-ch"><b class="td6b-nm">${TD6B_NAME[port]}${warnTitle || ''}</b><span class="sp"></span><span class="td6b-room" data-td6b-room>${e(room)}</span><button type="button" class="td6b-fold" data-td6b-fold="${port}" aria-expanded="${open}" aria-label="Fold ${TD6B_NAME[port]}" onclick="td6bFold('${port}')">▾</button></div>${td6bHead(port, mine, P)}<div class="td6b-body" data-td6b-body>${secs || '<div class="m td6b-empty">Nothing here</div>'}</div></section>`;
 }
-function td6bFold(p){ td6bOpen[p] = !td6bOpen[p]; todayRefresh(true); }
+function td6bFold(p){ const c = document.querySelector('[data-td6b-card="' + p + '"]'); td6bOpen[p] = !(c && c.classList.contains('open')); todayRefresh(true); }
 function td6bMore(k){ td6bSecAll[k] = true; todayRefresh(true); }
 function td6bMktToggle(){ td6bMkt = !td6bMkt; todayRefresh(true); }
 function td6bNewsWarn(){   /* ⚠ key event within the next 24 h */
@@ -14426,7 +14432,8 @@ function td6bDailyHtml(M){
   const P = td6Ports(wpWeekKey()), w = td6bNewsWarn();
   const cards = ['comp', 'mom', 'sat'].map(p=>td6bCardHtml(p, items, doKeys, P, accts, p === 'sat' && w ? ` <span class="td6b-a td6b-w">⚠ ${td6bE(w)}</span>` : '')).join('');
   let more = ''; try{ more = ln4MoreHtml(M); }catch(e){}
-  return td6bDoNowHtml(doNow) + td6bMarketHtml(M) + `<div class="td6b-cards" data-td6b-cards>${(()=>{ try{ return nt1bOnePri(cards); }catch(er){ return cards; } })()}</div><div class="td6b-foot" data-td6b-foot>${ln4TodoHtml(M)}</div><details class="td6b-more-det" data-td6b-details><summary>Details · risk room</summary>${lr2RiskCard()}${more}</details>`;
+  let head = ''; try{ head = `<div class="card ln4-card re2-act lr2-act td6b-acth" data-td6b-acth>${lr2ActHead(accts.length ? lr2ActAccts() : [])}</div>`; }catch(er){ console.warn('td6b head:', er); }
+  return td6bDoNowHtml(doNow) + td6bMarketHtml(M) + head + `<div class="td6b-cards" data-td6b-cards>${(()=>{ try{ return nt1bOnePri(cards); }catch(er){ return cards; } })()}</div><div class="td6b-foot" data-td6b-foot>${(()=>{ try{ return nt1bTodayHtml(); }catch(er){ return ''; } })()}${ln4TodoHtml(M)}${(()=>{ try{ return lr2RiskCard(); }catch(er){ return ''; } })()}</div><details class="td6b-more-det" data-td6b-details><summary>Details</summary>${more}</details>`;
 }
 /* single-line head: full form when it fits, else the short one (never wraps, never cut) */
 window.addEventListener('resize', ()=>{ try{ if(activeTab === 'today') td6bFit(); }catch(e){} });
@@ -14446,7 +14453,8 @@ function ln4Html(M, W, wk){
     const banner = !W.complete ? `<div class="td3-inc" data-td3-incomplete>This week's review is incomplete</div>` : '';
     return status + nt1bStatusHtml(M) + ln4TodoHtml(M, true) + banner + `<div class="td3-pn wk" data-td3-panels>${td3WeekPanelHtml(W)}</div>`;
   }
-  try{ return status + td6bDailyHtml(M); }catch(e){ console.warn('td6b daily:', e); }   /* TD6b — Do now · Market · 3 port cards */
+  let legacy = false; try{ legacy = localStorage.getItem('dash.td6bLegacy') === '1'; }catch(e){}   /* dev hook (like dash.td3OtherDev): the pre-TD6 Daily layout, kept only so the older suites can still check its rows */
+  if(!legacy){ try{ return status + td6bDailyHtml(M); }catch(e){ console.warn('td6b daily:', e); } }   /* TD6b — Do now · Market · 3 port cards */
   return status + `<div class="lr2-main" data-lr2-main><div class="lr2-actcol">${nt1bStatusHtml(M)}<div class="td3-pn" data-td3-panels>${ln4ActHtml()}</div></div><aside class="lr2-side" data-lr2-side>${nt1bTodayHtml()}${ln4TodoHtml(M)}${lr2RiskCard()}${ln4MoreHtml(M)}</aside>${tdRzHtml()}</div>`;
 }
 
