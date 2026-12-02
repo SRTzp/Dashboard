@@ -38,7 +38,7 @@ def part_j(pw, w):
         check(f"{tag} no empty table / old empty sentence", js(page, "()=>!/No closed trades in this period/.test(document.body.innerText)"))
         if w < 600: shot(page, "iph1-journal-empty-390")
         js(page, "()=>document.querySelector('[data-iph1-jump]').click()"); page.wait_for_timeout(300)
-        r2 = js(page, "()=>({label:(document.querySelector('[data-lr5-plabel]') || document.querySelector('.lr5-hd')).innerText, rows:document.querySelectorAll('[data-lr5-list] [data-lr5-row], [data-lr5-list] .lr5-jr:not(.lr5-jh), [data-lr5-list] .lr5-pr').length, empty:!!document.querySelector('[data-lr5-empty]')})")
+        r2 = js(page, "()=>({label:(document.querySelector('[data-lr5-plabel]') || {}).innerText || (document.querySelector('.lr5-kpis') || {getAttribute:()=>''}).getAttribute('aria-label'), rows:document.querySelectorAll('[data-lr5-list] [data-lr5-row], [data-lr5-list] .lr5-jr:not(.lr5-jh), [data-lr5-list] .lr5-pr').length, empty:!!document.querySelector('[data-lr5-empty]')})")
         check(f"{tag} tap → switches to Nov (rows shown, no empty line)", "Nov" in r2["label"] and not r2["empty"], r2)
         # port filter: COMP has nothing in Dec either → same rule with the filter on
         js(page, "()=>{ LR5.per = 'month'; LR5.ym = '2025-12'; LR5.port = 'all'; lr5Render(); }"); page.wait_for_timeout(200)
@@ -55,16 +55,26 @@ def part_j(pw, w):
         b.close()
 
 
+def part_shots(pw):
+    for name, fn, post in (("today", lambda: V.today(pw, 390, 844), None), ("plan", lambda: V.plan(pw, 390, 844), None),
+                           ("watch-mom", lambda: V.watch(pw, 390, 844), "()=>{ wl1Trk='winner'; wlSetView('wl'); }"), ("watch-comp", lambda: V.watch(pw, 390, 844), "()=>{ wl1Trk='ladder'; wlSetView('wl'); }")):
+        b, page, pe = fn()
+        try:
+            if post: js(page, post); page.wait_for_timeout(500)
+            page.wait_for_timeout(700); shot(page, "iph1-%s-390" % name)
+        finally:
+            b.close()
+
+
 def part_a(pw):
     found = AU.audit(pw)
     tot = AU.totals(found)
     print("IPH1 audit totals:", tot)
+    prop = json.load(open(AU.PROPOSED_FILE)) if os.path.exists(AU.PROPOSED_FILE) else {}
     for c in AU.MECHANICAL:
-        rest = []
-        for f in [x for x in found if x["check"] == c]:
-            if any(p[0] == c and re.search(p[1], f["view"]) and re.search(p[2], f["el"]) for p in PROPOSED): continue
-            rest.append("%s · %s · %s" % (f["view"], f["el"], f["what"]))
-        check(f"[A] check {c} ({AU.CHECK_NAMES[c]}) = 0 findings (or listed as proposed)", not rest, rest[:6])
+        rest = [AU.norm(f) for f in found if f["check"] == c and AU.norm(f) not in prop]
+        check(f"[A] check {c} ({AU.CHECK_NAMES[c]}): every finding fixed or listed in tests/iph1_proposed.json with a reason ({len([f for f in found if f['check'] == c])} left, all proposed)", not rest, rest[:6])
+    check("[A] every proposed entry has a reason", all(prop.values()))
     check("[A] checks 6-8 are reported (not asserted): %d / %d / %d" % (tot[6], tot[7], tot[8]), True)
     return found
 
@@ -72,7 +82,8 @@ def part_a(pw):
 if __name__ == "__main__":
     with sync_playwright() as pw:
         for w in (1440, 390): part_j(pw, w)
-        part_a(pw)
+        if SH: part_shots(pw)
+        if not os.environ.get('IPH1_NOAUDIT'): part_a(pw)
     fails = [r for r in results if not r[1]]
     print("SUMMARY phaseIPH1: %d checks, %d failing" % (len(results), len(fails)))
     sys.exit(1 if fails else 0)

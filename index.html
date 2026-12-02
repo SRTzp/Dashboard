@@ -6537,6 +6537,23 @@ html body .td6b-sec .lab .m{font:inherit;letter-spacing:inherit;text-transform:i
 html body .td6b-it .btn:not(.pri),html body .td6b-it .btn:not(.pri) span{color:var(--lr-ink,#17191e)!important}
 .lr5-empty .lr5-mj{all:unset;cursor:pointer;color:var(--lr-link,#2a5bbf);font:inherit;min-height:44px;display:inline-flex;align-items:center;padding:0 4px}
 .lr5-empty[data-iph1-empty]{color:var(--lr-muted,#6b7280)}
+
+/* IPH1 — hit areas (see iph1Hit) · text links never narrower than their text */
+@media (max-width:600px){
+  html body .h44r{position:relative!important}
+  .h44a::after,.h44b::before{content:'';position:absolute;left:50%;top:50%;width:max(100%,44px);height:max(100%,44px);transform:translate(-50%,-50%);z-index:1}
+}
+@media (max-width:600px){html body .td3-lk{min-width:max-content}}
+@media (max-width:600px){
+  html body .ffRegLbl,html body summary small,html body td,html body .re1-pr b,html body .it .m,html body .td6b-l1 .t{white-space:normal!important;text-overflow:clip!important;overflow:visible!important;overflow-wrap:anywhere;min-width:0}
+}
+@media (max-width:600px){
+  html body :is(input:not([type=checkbox]):not([type=radio]):not([type=hidden]):not([type=range]),select,textarea){min-height:44px}
+  html body :is(.lr5-seg,.wl1-seg) button{min-height:44px;height:44px}
+}
+@media (max-width:600px){
+  html body :is(.lr5-seg,.wl1-seg) button,html body .brandSync,html body details.bd-wait>summary{min-height:44px!important}
+}
 </style>
 </head>
 <body>
@@ -14441,6 +14458,31 @@ function td6bDoNowHtml(doNow){
   const e = td6bE;
   return `<section class="td6b-bar td6b-do" data-td6b-do><div class="row"><span class="lab">Do now</span>${doNow.map((x, i)=>`<span class="td6b-di" data-td6b-di="${e(x.key)}"><span class="pill pn">${td6bWhen(x)}</span><span class="pc ${x.port}"><b>${e(x.sym)}</b> <span class="m">${td6bLine2(x)}</span></span>${td6bAct(x, i === 0)}</span>`).join('')}</div></section>`;
 }
+/* ═══ IPH1 — phone hit areas: every small control gets a 44×44 touch area drawn by ::before/::after (no layout change). Phone only; skips elements that clip (overflow:hidden) or already use both pseudo-elements. ═══ */
+const IPH1_SEL = 'button, a[href], summary, [role=button], select, input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([type=range]), textarea, [onclick]';
+let iph1Timer = 0;
+function iph1Hit(){
+  try{
+    if(!window.matchMedia('(max-width:600px)').matches) return;
+    const root = document.body, all = [...root.querySelectorAll(IPH1_SEL)].map(x=>({x, r:x.getBoundingClientRect()})).filter(o=>o.r.width && o.r.height);
+    const clash = (e, r)=>{   /* the 44×44 area must not cover the centre of another control (neighbours stay tappable) */
+      const L = r.left + r.width / 2 - Math.max(r.width, 44) / 2, R = L + Math.max(r.width, 44), T = r.top + r.height / 2 - Math.max(r.height, 44) / 2, B = T + Math.max(r.height, 44);
+      return all.some(o=>{ if(o.x === e || o.x.contains(e) || e.contains(o.x)) return false; const cx = o.r.left + o.r.width / 2, cy = o.r.top + o.r.height / 2; return cx > L && cx < R && cy > T && cy < B; });
+    };
+    all.forEach(({x:e, r})=>{
+      if(e.dataset.h44 === '1' || e.disabled) return;
+      if(r.width >= 43.5 && r.height >= 43.5) return;
+      if(e.querySelector('button, a[href], select, input, textarea, summary')) return;
+      const c = getComputedStyle(e); if(/(hidden|clip|auto|scroll)/.test(c.overflowX + c.overflowY)) return;
+      const a = getComputedStyle(e, '::after').content, b = getComputedStyle(e, '::before').content;
+      const k = a === 'none' || a === 'normal' ? 'a' : (b === 'none' || b === 'normal' ? 'b' : '');
+      if(!k || clash(e, r)) return;
+      e.dataset.h44 = '1'; e.classList.add(k === 'a' ? 'h44a' : 'h44b'); if(c.position === 'static') e.classList.add('h44r');
+    });
+  }catch(er){}
+}
+function iph1Soon(){ clearTimeout(iph1Timer); iph1Timer = setTimeout(iph1Hit, 250); }
+try{ new MutationObserver(iph1Soon).observe(document.body, {childList:true, subtree:true}); window.addEventListener('resize', iph1Soon); setTimeout(iph1Hit, 600); }catch(er){}
 function td6bDailyHtml(M){
   re2SameMap = null;
   const accts = td6bAccts(), items = td6bItems(), doNow = td6bDoNow(items), doKeys = new Set(doNow.map(x=>x.key));

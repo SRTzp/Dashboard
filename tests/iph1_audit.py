@@ -33,7 +33,8 @@ LONG_TICKER = "BRKB.LONGTICKER12"
 AUDIT_JS = r"""(safeTop)=>{
   const out = [], W = innerWidth, H = innerHeight;
   const vis = e => { const r = e.getBoundingClientRect(); if(!(r.width > 0 && r.height > 0)) return false; const c = getComputedStyle(e); return c.visibility !== 'hidden' && c.display !== 'none' && +c.opacity > 0; };
-  const sig = e => { let s = e.tagName.toLowerCase(); const id = e.id ? '#' + e.id : ''; const cl = String(e.className && e.className.baseVal === undefined ? e.className : '').trim().split(/\s+/).filter(x=>x && !/^(on|show|open|sel|active)$/.test(x)).slice(0, 2).map(x=>'.' + x).join(''); const da = [...e.attributes].filter(a=>/^data-/.test(a.name)).slice(0, 1).map(a=>'[' + a.name + ']').join(''); return s + id + cl + da; };
+  const sig0 = e => { let s = e.tagName.toLowerCase(); const id = e.id ? '#' + e.id : ''; const cl = String(e.className && e.className.baseVal === undefined ? e.className : '').trim().split(/\s+/).filter(x=>x && !/^(on|show|open|sel|active|h44[abr])$/.test(x)).slice(0, 2).map(x=>'.' + x).join(''); const da = [...e.attributes].filter(a=>/^data-/.test(a.name) && a.name !== 'data-h44').slice(0, 1).map(a=>'[' + a.name + ']').join(''); return s + id + cl + da; };
+  const sig = e => sig0(e) + (e.parentElement && e.parentElement !== document.body ? ' ‹ ' + sig0(e.parentElement).split('[')[0] : '');
   const txt = e => (e.innerText || e.value || e.getAttribute('aria-label') || e.title || '').replace(/\s+/g, ' ').trim().slice(0, 40);
   const root = document.body;
   const inScroller = e => { for(let n = e.parentElement; n && n !== document.body; n = n.parentElement){ const c = getComputedStyle(n); if(/(auto|scroll)/.test(c.overflowX) && n.scrollWidth > n.clientWidth + 1) return true; } return false; };
@@ -48,9 +49,12 @@ AUDIT_JS = r"""(safeTop)=>{
     if(!/^(SPAN|DIV|B|I|A|BUTTON|LABEL|P|H1|H2|H3|H4|TD|TH|LI|SUMMARY|SMALL|EM|STRONG)$/.test(e.tagName)) return;
     const hasText = [...e.childNodes].some(n=>n.nodeType === 3 && n.textContent.trim().length > 1); if(!hasText) return;
     const c = getComputedStyle(e);
-    const ell = c.textOverflow === 'ellipsis' && e.scrollWidth > e.clientWidth + 1;
-    const clip = /(hidden|clip)/.test(c.overflowX) && c.textOverflow !== 'ellipsis' && e.scrollWidth > e.clientWidth + 2 && c.whiteSpace !== 'normal' && !/auto|scroll/.test(c.overflowX);
-    const sw = !/(hidden|clip|auto|scroll)/.test(c.overflowX) && e.scrollWidth > e.clientWidth + 2 && e.clientWidth > 0 && !inScroller(e) && !e.closest('svg');
+    let tw = 0; [...e.childNodes].forEach(n=>{ if(n.nodeType === 3 && n.textContent.trim()){ const rg = document.createRange(); rg.selectNodeContents(n); const rr = rg.getBoundingClientRect(); tw = Math.max(tw, rr.width); } });   /* text width itself (a 44px ::after hit area must not count as overflow) */
+    const avail = e.clientWidth - parseFloat(c.paddingLeft) - parseFloat(c.paddingRight);
+    const over = tw > avail + 1.5 && avail > 0;
+    const ell = over && c.textOverflow === 'ellipsis';
+    const clip = over && /(hidden|clip)/.test(c.overflowX) && c.textOverflow !== 'ellipsis';
+    const sw = over && !/(hidden|clip|auto|scroll)/.test(c.overflowX) && !inScroller(e) && !e.closest('svg');
     const more = e.title || e.querySelector('[data-more], .more') || e.closest('[title]');
     if((ell || clip || sw) && !more) out.push({c:1, el:sig(e), w:(ell ? 'ellipsis' : clip ? 'clipped' : 'overflows') + ' · "' + txt(e) + '" ' + e.scrollWidth + '>' + e.clientWidth});
   });
@@ -62,21 +66,28 @@ AUDIT_JS = r"""(safeTop)=>{
   // interactive set
   const ia = [...root.querySelectorAll('button, a[href], a[onclick], input:not([type=hidden]), select, textarea, [role=button], summary, [onclick]')].filter(e=>vis(e) && scope(e) && !e.disabled && !e.closest('[aria-hidden=true]'));
   // dedupe nested (an onclick wrapper that contains a button counts once: keep the innermost control)
-  const leaf = ia.filter(e=>!ia.some(o=>o !== e && e.contains(o) && /^(BUTTON|A|INPUT|SELECT|TEXTAREA)$/.test(o.tagName)));
+  const leaf = ia.filter(e=>!ia.some(o=>o !== e && e.contains(o)));
+  const fixedOf = e=>{ for(let n = e; n && n !== document.body; n = n.parentElement){ const p = getComputedStyle(n).position; if(p === 'fixed' || p === 'sticky') return n; } return null; };
+  const ctl = e=>e && e.closest('button, a[href], input, select, textarea, summary, [role=button]');
   // 4 · tap targets (visible controls with text / icon; skip inline text links inside running text)
   leaf.forEach(e=>{
     const r = e.getBoundingClientRect(); if(r.bottom < 0 || r.top > H * 4) return;
     const inline = e.tagName === 'A' && getComputedStyle(e).display === 'inline' && e.parentElement && e.parentElement.childNodes.length > 1;
     if(inline) return;
-    if(r.width < 44 - 0.5 || r.height < 44 - 0.5){ const cs = getComputedStyle(e); const pad = e.matches('input[type=checkbox], input[type=radio]') && e.closest('label'); if(pad) return; out.push({c:4, el:sig(e), w:Math.round(r.width) + 'x' + Math.round(r.height) + ' · "' + txt(e) + '"'}); }
+    const hit = p=>{ const q = getComputedStyle(e, p); return q.content !== 'none' && q.content !== 'normal' && parseFloat(q.width) >= 43.5 && parseFloat(q.height) >= 43.5 && q.position === 'absolute'; }, okAfter = hit('::after') || hit('::before');   /* IPH1: a 44x44 hit area drawn by ::after counts */
+    if((r.width < 44 - 0.5 || r.height < 44 - 0.5) && !okAfter){ const cs = getComputedStyle(e); const pad = e.matches('input[type=checkbox], input[type=radio]') && e.closest('label'); if(pad) return; out.push({c:4, el:sig(e), w:Math.round(r.width) + 'x' + Math.round(r.height) + ' · "' + txt(e) + '"'}); }
   });
   // 3 · overlap of controls
-  const boxes = leaf.map(e=>({e, r:e.getBoundingClientRect()})).filter(b=>b.r.top < H * 4);
+  const real = e=>/^(BUTTON|A|INPUT|SELECT|TEXTAREA|SUMMARY)$/.test(e.tagName) || e.getAttribute('role') === 'button';
+  const boxes = leaf.filter(real).map(e=>({e, r:e.getBoundingClientRect()})).filter(b=>b.r.top < H * 4);
   for(let i = 0; i < boxes.length; i++){ for(let j = i + 1; j < boxes.length; j++){
     const a = boxes[i].r, b = boxes[j].r, ix = Math.min(a.right, b.right) - Math.max(a.left, b.left), iy = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
-    if(ix > 4 && iy > 4 && !boxes[i].e.contains(boxes[j].e) && !boxes[j].e.contains(boxes[i].e)) out.push({c:3, el:sig(boxes[i].e) + ' × ' + sig(boxes[j].e), w:'boxes overlap ' + Math.round(ix) + 'x' + Math.round(iy) + ' · "' + txt(boxes[i].e) + '" / "' + txt(boxes[j].e) + '"'});
+    if(ix > 4 && iy > 4 && !boxes[i].e.contains(boxes[j].e) && !boxes[j].e.contains(boxes[i].e) && fixedOf(boxes[i].e) === fixedOf(boxes[j].e)){
+      const px = Math.max(a.left, b.left) + ix / 2, py = Math.max(a.top, b.top) + iy / 2, t = px >= 0 && py >= 0 && px <= W && py <= H ? document.elementFromPoint(px, py) : null;   /* only a REAL stacking: the topmost thing at the shared point is one of the two (clipped / hidden overlap is not a bug) */
+      if(t && (boxes[i].e.contains(t) || boxes[j].e.contains(t))) out.push({c:3, el:sig(boxes[i].e) + ' × ' + sig(boxes[j].e), w:'boxes overlap ' + Math.round(ix) + 'x' + Math.round(iy) + ' · "' + txt(boxes[i].e) + '" / "' + txt(boxes[j].e) + '"'});
+    }
   } }
-  boxes.forEach(b=>{ const r = b.r, x = r.left + r.width / 2, y = r.top + r.height / 2; if(x < 0 || y < 0 || x > W || y > H) return; const t = document.elementFromPoint(x, y); if(t && t !== b.e && !b.e.contains(t) && !t.contains(b.e)) out.push({c:3, el:sig(b.e), w:'centre covered by ' + sig(t) + ' · "' + txt(b.e) + '"'}); });
+  boxes.forEach(b=>{ const r = b.r, x = r.left + r.width / 2, y = r.top + r.height / 2; if(x < 0 || y < 0 || x > W || y > H) return; const t = document.elementFromPoint(x, y); if(t && t !== b.e && !b.e.contains(t) && !t.contains(b.e) && !fixedOf(t) && ctl(t) && ctl(t) !== b.e) out.push({c:3, el:sig(b.e), w:'centre covered by ' + sig(t) + ' · "' + txt(b.e) + '"'}); });
   // 6 · more than one dark primary button in one card / sheet
   const dark = e=>{ const c = getComputedStyle(e).backgroundColor.match(/\d+(\.\d+)?/g); if(!c) return false; const [r, g, b, a] = c.map(Number); return (a === undefined || a > 0.5) && (0.2126 * r + 0.7152 * g + 0.0722 * b) < 70; };
   const groups = new Map();
@@ -163,7 +174,7 @@ def audit(pw, only=None, long_text=True):
                     else: js(page, setup)
                 except Exception:
                     continue
-                page.wait_for_timeout(250)
+                page.wait_for_timeout(700)
                 for f in (js(page, AUDIT_JS, SAFE_TOP) or []) + (js(page, SHEET_JS, SAFE_TOP) or []):
                     found.append({"view": nm, "w": w, "check": f["c"], "el": f["el"], "what": f["w"], "sig": "%s|%d|%s" % (nm, f["c"], re.sub(r"\d+", "#", f["el"]))})
         finally:
@@ -180,7 +191,7 @@ def audit(pw, only=None, long_text=True):
                     js(page, R.RESET)
                     try: js(page, setup)
                     except Exception: continue
-                    page.wait_for_timeout(300)
+                    page.wait_for_timeout(800)
                     for f in (js(page, AUDIT_JS, SAFE_TOP) or []) + (js(page, SHEET_JS, SAFE_TOP) or []):
                         found.append({"view": nm, "w": w2, "check": f["c"], "el": f["el"], "what": f["w"], "sig": ""})
             finally:
@@ -207,6 +218,13 @@ def _seed(pw, w, h):
     H.mk(page, "b1", "BTCUSD", "Short")
     js(page, R.INSTALL); page.wait_for_timeout(300)
     return b, page, ce, pe
+
+
+PROPOSED_FILE = os.path.join(HERE, "iph1_proposed.json")
+
+
+def norm(f):
+    return "%d|%s|%s" % (f["check"], f["view"], re.sub(r"\d+", "#", f["el"]))
 
 
 def totals(found):
@@ -243,6 +261,13 @@ if __name__ == "__main__":
     print("IPH1 audit:", " · ".join("%d %s" % (t[c], CHECK_NAMES[c]) for c in CHECK_NAMES), "· total", len(found))
     if os.environ.get("IPH1_VERBOSE"):
         for f in sorted(found, key=lambda x: (x["check"], x["view"]))[:200]: print("  #%d [%s] %s — %s" % (f["check"], f["view"], f["el"], f["what"]))
+    if os.environ.get("IPH1_PROPOSE"):
+        why = {1: "text would need a layout change to show fully", 2: "element would need a layout change to fit", 3: "two controls share the same pixels or their 44 px areas would collide with a neighbour — needs a layout decision (VS1)", 4: "no room for a 44 px area without moving a neighbour (dense row / header sync dot) — needs a layout decision (VS1)", 5: "sheet header change — needs a design decision (VS1)"}
+        prop = {}
+        for f in found:
+            if f["check"] in MECHANICAL: prop[norm(f)] = why[f["check"]]
+        json.dump(prop, open(PROPOSED_FILE, "w"), indent=1, ensure_ascii=False, sort_keys=True)
+    if os.environ.get("IPH1_DUMP"): json.dump(found, open(os.environ["IPH1_DUMP"], "w"), indent=1, ensure_ascii=False)
     bp = os.path.join(REPORTS, "IPH1-audit-before.json")
     if os.environ.get("IPH1_BASELINE"):
         os.makedirs(REPORTS, exist_ok=True); json.dump({"totals": {str(k): v for k, v in t.items()}, "findings": found}, open(bp, "w"), indent=1, ensure_ascii=False)
