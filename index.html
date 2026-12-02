@@ -21238,7 +21238,8 @@ function td6IdeasMigrate(){   /* fills only what is missing · runs again = no c
       if(!td6PortOk(u.port)){ patch.port = g.port; patch.portChk = !g.sure; }
       if(!td6TypeOk(u.type)) patch.type = g.type;
       Object.assign(u, patch); n++;
-      col.doc(d.id).set({user:patch}, {merge:true}).catch(e=>{ console.warn('td6 idea migrate:', e); });
+      const up = {}; Object.keys(patch).forEach(k=>{ up['user.' + k] = patch[k]; });
+      col.doc(d.id).update(up).catch(e=>{ console.warn('td6 idea migrate:', e); });   /* update (not set) — never creates a stray doc for an idea that is not stored */
     });
     return n;
   }catch(e){ console.warn('td6 ideas migrate:', e); return 0; }

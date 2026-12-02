@@ -341,7 +341,7 @@ t('TD6 < 50 bars → ma50 omitted (no made-up number)', 'ma50' not in bp.ma_fiel
 t('CP1 offHi = 0 at a new high', cm['offHi'] == 0.0)
 cp_dn = cp_rows[:-1] + [(cp_rows[-1][0], 323.1)]                                                # 10% under the 52-wk high (258+100=358 is the max of the window)
 t('CP1 offHi falls with the close (−10%)', abs(bp.ma_fields(cp_dn)['offHi'] - (323.1 / 358.0 - 1)) < 1e-3)
-t('CP1 < 200 bars → ma200 / vsMa / offHi omitted (never 0) · last close still there', set(bp.ma_fields(cp_rows[:150])) == {'last', 'lastDate', 'ma50', 'vsMa50'}   # TD6: 50-day average exists from 50 bars and bp.ma_fields(cp_rows[:150])['last'] == 249.0)
+t('CP1 < 200 bars → ma200 / vsMa / offHi omitted (never 0) · last close still there', set(bp.ma_fields(cp_rows[:150])) == {'last', 'lastDate', 'ma50', 'vsMa50'} and bp.ma_fields(cp_rows[:150])['last'] == 249.0)   # TD6: 50-day average exists from 50 bars
 t('CP1 last = newest close', cm['last'] == 359.0 and cm['lastDate'] == cp_rows[-1][0].isoformat())
 c2 = bp.ma_fields(cp_rows[:230])
 t('CP1 200–251 bars → ma200 + vsMa yes, offHi omitted', 'ma200' in c2 and 'vsMa' in c2 and 'offHi' not in c2)

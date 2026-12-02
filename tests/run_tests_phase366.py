@@ -63,10 +63,10 @@ def tests(pw, w, h):
         set_trades(page, [], [])
         T.go_today(page); weekend(page)
         # ── 1 order · tags · header · bar ──
-        check(f"{tag} 1 Weekend = ONE list of 8 in routine order (AU2: + wk_exec)", ids(page) == ["wk_impact", "wk_assets", "wk_news", "wk_cands", "wk_ideas", "wk_stops", "wk_chg", "wk_exec"], ids(page))
+        check(f"{tag} 1 Weekend = ONE list of 8 in routine order (AU2: + wk_exec)", ids(page) == ["wk_impact", "wk_ports", "wk_news", "wk_cands", "wk_ideas", "wk_stops", "wk_chg", "wk_exec"], ids(page))
         check(f"{tag} 1 one panel only (no Overview/Core/Satellite panels)", cnt(page, "[data-td3-panels] > [data-td3-panel]") == 1 and cnt(page, '[data-td3-panel="week"]') == 1 and cnt(page, '[data-td3-panel="ov"],[data-td3-panel="core"],[data-td3-panel="sat"]') == 0)
         tags = js(page, "()=>[...document.querySelectorAll('[data-td3-wk]')].map(e=>e.querySelector('[data-td3-gt]').innerText)")
-        check(f"{tag} 1 group tags SAT · SAT · CORE · CORE · OVERVIEW · CORE · OVERVIEW · CORE", tags == ["SAT", "SAT", "CORE", "CORE", "OVERVIEW", "CORE", "OVERVIEW", "CORE"], tags)
+        check(f"{tag} 1 group tags SAT · PORTS · CORE · CORE · OVERVIEW · CORE · OVERVIEW · CORE", tags == ["SAT", "PORTS", "CORE", "CORE", "OVERVIEW", "CORE", "OVERVIEW", "CORE"], tags)
         nums = js(page, "()=>[...document.querySelectorAll('[data-td3-wk]')].map(e=>e.querySelector('.td3-ck').innerText)")
         # stops auto-ticked (no positions) → ⑥ shows ✓
         check(f"{tag} 1 rows numbered 1..8 (✓ when done)", nums == ["1", "2", "3", "4", "5", "✓", "7", "✓"], nums)

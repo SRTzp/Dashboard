@@ -69,7 +69,7 @@ def ideas(pw):
     tag = "[ideas]"
     try:
         js(page, "()=>{ serverConfirmed = true; stateFromServer = true; }")
-        js(page, """()=>{ window.__w = []; ideaCol = ()=>({doc:id=>({set:(p,o)=>{ window.__w.push([id, p]); return Promise.resolve(); }})}); ideaLoaded = true; ideaSrvOk = true; ideaErr = null;
+        js(page, """()=>{ window.__w = []; ideaCol = ()=>({doc:id=>({set:(p,o)=>{ window.__w.push([id, p]); return Promise.resolve(); }, update:(p)=>{ window.__w.push([id, {user:Object.fromEntries(Object.entries(p).map(([k,v])=>[k.replace('user.',''), v]))}]); return Promise.resolve(); }})}); ideaLoaded = true; ideaSrvOk = true; ideaErr = null;
           const mk = (id, o)=>({id, idea:{schema:'idea@1', id, name:id, candidates:(o.t||[]).map(s=>({sym:s})), user_notes:{tickers:[]}}, log:[], user:Object.assign({status:null, pick:{}, cand:{}, gaps:{}, updated_at:'', snoozeTo:null, done:false, port:'', type:'', portChk:false}, o.u||{})});
           ideaList = [mk('theme-macro', {t:[]}), mk('gold', {t:['XAUUSD']}), mk('nvda-plan', {t:['NVDA']}), mk('keep', {t:['AAPL'], u:{port:'sat', type:'bigmove'}}), mk('mixed', {t:['XAUUSD','NVDA']})];
           tradeList = [{id:'t1', kind:'trade', ai:null, me:{asset_hint:'XAUUSD'}, log:[], user:{status:'draft', product:'', ack:{}, sat_key:'XAUUSD', week:'', expires:'', plan_id:'', updated_at:'', snoozeTo:null, done:false, port:'', type:'', portChk:false}},
