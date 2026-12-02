@@ -14262,6 +14262,7 @@ function nt1bStatusHtml(M){
 const TD6B_SEC = ['ideas', 'plan', 'ord', 'hold'], TD6B_SEC_LBL = {ideas:'Ideas', plan:'Planned', ord:'Ordered', hold:'Holding'}, TD6B_MAX = 3, TD6B_DO = 3;
 const TD6B_NAME = {comp:'Compounder', mom:'Momentum', sat:'Satellite'};
 let td6bOpen = {}, td6bMkt = false, td6bSecAll = {};
+let td6bCP = null;
 const td6bE = s => escHtml(s);
 const td6bPct = (v, d)=>(v >= 0 ? '+' : '−') + Math.abs(v).toFixed(d == null ? 0 : d) + '%';
 function td6bPortOf(it){ if(it.kind === 'sat') return 'sat'; try{ return coreTrackOfCard(it.ref) === 'ladder' ? 'comp' : 'mom'; }catch(e){ return 'mom'; } }
@@ -14391,14 +14392,25 @@ function td6bRoom(port, accts){
   return parts.length ? `room ${parts.join(' · ')}` : '';
 }
 function td6bCardHtml(port, items, doKeys, P, accts, warnTitle){
-  const e = td6bE, mine = items.filter(x=>x.port === port).sort(td6bSort);
+  const e = td6bE; let mine = items.filter(x=>x.port === port).sort(td6bSort), cpTop = '', cpBot = '';
+  if(port === 'comp' && td6bCP){   /* CP1 — a market pullback puts the Compounder buy-zone group on top of the card (same rows, Make plan › / Homework › / Add-on ›); a normal market = one summary line at the bottom */
+    try{
+      const B = td6bCP;
+      if(B.S.on && B.rows.length){
+        const ks = new Set(B.rows.map(x=>wlSymCmp(x.it.ticker))), ad = new Set(B.addon.map(a=>a.bd && a.bd.id));
+        mine = mine.filter(x=>!(x.sec === 'ideas' && ks.has(wlSymCmp(x.sym))) && !(x.it && ad.has(x.it.id)));
+        cpTop = cp1GroupHtml(B);
+      }
+      cpBot = cp1SumHtml(B);
+    }catch(er){ console.warn('td6b cp1:', er); }
+  }
   const secs = (port === 'sat' ? ['plan', 'ord', 'hold'] : TD6B_SEC).map(s=>{
     const L = mine.filter(x=>x.sec === s); if(!L.length) return '';
     const all = td6bSecAll[port + s], shown = all ? L : L.slice(0, TD6B_MAX), more = L.length - shown.length;
     return `<div class="td6b-sec" data-td6b-sec="${s}"><span class="lab">${TD6B_SEC_LBL[s]} <span class="m">· ${L.length}</span></span>${shown.map(x=>td6bItemHtml(x, doKeys.has(x.key))).join('')}${more > 0 ? `<button type="button" class="td6b-lk td6b-more" data-td6b-more="${port}${s}" onclick="td6bMore('${port}${s}')">+${more} ›</button>` : ''}</div>`;
   }).join('');
-  const room = td6bRoom(port, accts), open = td6bOpen[port] === undefined ? mine.some(x=>x.o) : td6bOpen[port];   /* a card with an action is open on the phone by default — no action hides behind a tap */
-  return `<section class="td6b-card ${port}${open ? ' open' : ''}" data-td6b-card="${port}"><div class="td6b-ch"><b class="td6b-nm">${TD6B_NAME[port]}${warnTitle || ''}</b><span class="sp"></span><span class="td6b-room" data-td6b-room>${e(room)}</span><button type="button" class="td6b-fold" data-td6b-fold="${port}" aria-expanded="${open}" aria-label="Fold ${TD6B_NAME[port]}" onclick="td6bFold('${port}')">▾</button></div>${td6bHead(port, mine, P)}<div class="td6b-body" data-td6b-body>${secs || '<div class="m td6b-empty">Nothing here</div>'}</div></section>`;
+  const room = td6bRoom(port, accts), open = td6bOpen[port] === undefined ? (!!cpTop || mine.some(x=>x.o)) : td6bOpen[port];   /* a card with an action is open on the phone by default — no action hides behind a tap */
+  return `<section class="td6b-card ${port}${open ? ' open' : ''}" data-td6b-card="${port}"><div class="td6b-ch"><b class="td6b-nm">${TD6B_NAME[port]}${warnTitle || ''}</b><span class="sp"></span><span class="td6b-room" data-td6b-room>${e(room)}</span><button type="button" class="td6b-fold" data-td6b-fold="${port}" aria-expanded="${open}" aria-label="Fold ${TD6B_NAME[port]}" onclick="td6bFold('${port}')">▾</button></div>${td6bHead(port, mine, P)}<div class="td6b-body" data-td6b-body>${cpTop}${secs || (cpTop ? '' : '<div class="m td6b-empty">Nothing here</div>')}${cpBot}</div></section>`;
 }
 function td6bFold(p){ const c = document.querySelector('[data-td6b-card="' + p + '"]'); td6bOpen[p] = !(c && c.classList.contains('open')); todayRefresh(true); }
 function td6bMore(k){ td6bSecAll[k] = true; todayRefresh(true); }
@@ -14431,6 +14443,7 @@ function td6bDailyHtml(M){
   re2SameMap = null;
   const accts = td6bAccts(), items = td6bItems(), doNow = td6bDoNow(items), doKeys = new Set(doNow.map(x=>x.key));
   const P = td6Ports(wpWeekKey()), w = td6bNewsWarn();
+  td6bCP = null; try{ const rows = []; accts.forEach(ac=>{ try{ (re2Model(ac).manage || []).forEach(r=>rows.push(r)); }catch(er){} }); td6bCP = cp1Build(rows); }catch(er){ console.warn('td6b cp1 build:', er); }
   const cards = ['comp', 'mom', 'sat'].map(p=>td6bCardHtml(p, items, doKeys, P, accts, p === 'sat' && w ? ` <span class="td6b-a td6b-w">⚠ ${td6bE(w)}</span>` : '')).join('');
   let more = ''; try{ more = ln4MoreHtml(M); }catch(e){}
   let head = ''; try{ head = `<div class="card ln4-card re2-act lr2-act td6b-acth" data-td6b-acth>${lr2ActHead(accts.length ? lr2ActAccts() : [])}</div>`; }catch(er){ console.warn('td6b head:', er); }
