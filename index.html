@@ -6553,6 +6553,17 @@ html body .td6b-it .btn:not(.pri),html body .td6b-it .btn:not(.pri) span{color:v
 .lr5-empty .lr5-mj{all:unset;cursor:pointer;color:var(--lr-link,#2a5bbf);font:inherit;min-height:44px;display:inline-flex;align-items:center;padding:0 4px}
 .lr5-empty[data-iph1-empty]{color:var(--lr-muted,#6b7280)}
 
+/* NG1 — nudge pop-up (overlay only) */
+.ng1-ov{position:fixed;inset:0;z-index:260;background:rgba(20,21,24,.32);display:flex;align-items:center;justify-content:center;transition:opacity .15s ease}.ng1-ov.out{opacity:0}
+.ng1-card{width:440px;max-width:calc(100vw - 24px);background:#fff;border-radius:16px;box-shadow:0 8px 30px rgba(0,0,0,.2);padding:14px 16px 0;overflow:hidden;outline:0;color:#1a1c21}
+@media(max-width:600px){.ng1-card{width:350px}}
+.ng1-t{font-size:16px}.ng1-h{font-size:12px;color:#8a8f98;margin:2px 0 6px;line-height:1.35}
+.ng1-r{display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px solid #eceef2;min-height:44px;font-size:14px}
+.ng1-r .pc{flex:none;border-left:3px solid var(--pcol,#8a8f98);padding-left:8px;white-space:nowrap}.ng1-r .pc.comp{--pcol:var(--port-comp,#187566)}.ng1-r .pc.mom{--pcol:var(--port-mmt,#2a5bbf)}.ng1-r .pc.sat{--pcol:var(--port-sat,#7b4fc4)}
+.ng1-r .t{flex:1 1 auto;min-width:0;color:#4b5060;font-size:13.5px;overflow-wrap:anywhere}
+.ng1-a{flex:none;background:none;border:0;color:#9a5b00;font-weight:600;font-size:13.5px;min-height:44px;padding:0 4px 0 8px;white-space:nowrap;cursor:pointer}
+.ng1-bar{height:3px;background:#eceef2;margin:6px -16px 0}.ng1-bar i{display:block;height:3px;width:100%;background:#8a8f98;animation:ng1bar 5s linear forwards}@keyframes ng1bar{to{width:0}}
+@media(prefers-reduced-motion:reduce){.ng1-ov{transition:none}.ng1-bar i{animation:none}}
 /* TD6c — Today matches the TD6 mockup: filled pills · rows = ticker + one short link / one detail line · Do now = one row of 3 · To do = one line */
 html body .td6b-card .pill,html body .td6b-bar .pill,html body .td6c-todo .pill{display:inline-block!important;min-height:0!important;border-radius:999px;padding:2px 9px;font-size:12.5px;font-weight:600;line-height:1.3;white-space:nowrap}
 html body .pill.pb{background:#e8effb;color:#2a5bbf}html body .pill.pa{background:#fbf0dc;color:#9a5b00}html body .pill.pg{background:#e5f3ec;color:#11784e}html body .pill.pn{background:#eff0f3;color:#4b5060}html body .pill.p-r{background:#fbe7e5;color:#a3322a}
@@ -14766,6 +14777,77 @@ function td6bDoNow(items){   /* top 3 across ports with a due action — holding
   if(bk && top.indexOf(bk) < 0) top[TD6B_DO - 1] = bk;   /* EX2 — Check broker has a guaranteed slot (the 3rd) until every account is checked today */
   return top;
 }
+/* ═══ NG1 — Nudge pop-up on open (overlay only; Today layout unchanged) ═══
+   Rows come from the Do now candidates: protect money (holding actions) → Planned rows needing a decision (EX2) → Ordered rows waiting ≥ 1 trading day.
+   localStorage 'dash.nudge' = {lastAt:ms, ids:[item keys shown]} · shows on the first open of a session or when a NEW item is due, ≥ 2 h apart · never over a sheet · never on Weekend · closes by itself after 5 s.
+   Automated browsers (navigator.webdriver) skip it unless localStorage 'dash.nudgeTest' = '1' (same idea as the other dash.* dev hooks). */
+const NG1_KEY = 'dash.nudge', NG1_GAP = 2 * 3600 * 1000, NG1_MS = 5000, NG1_MAXROWS = 3;
+const NG1 = {first:true, el:null, t:0, tClose:0, rows:[], retry:0, prevFocus:null};
+function ng1Store(){ try{ const o = JSON.parse(localStorage.getItem(NG1_KEY) || 'null'); return o && typeof o === 'object' ? {lastAt:+o.lastAt || 0, ids:Array.isArray(o.ids) ? o.ids.map(String) : []} : {lastAt:0, ids:[]}; }catch(e){ return {lastAt:0, ids:[]}; } }
+function ng1Save(o){ try{ localStorage.setItem(NG1_KEY, JSON.stringify(o)); }catch(e){} }
+function ng1Rank(a){ if(a.dn == null) return -1; if(a.dn < 20) return 0; if(a.ex2 === 'decide') return 1; if(a.k === 'fill' && a.dn === 20) return 2; return -1; }
+function ng1Reason(x, a){
+  const it = x.it;
+  if(a.k === 'stop-near'){ let s = 'near stop'; try{ const pv = posView(it) || {}; if(pv.stop > 0) s += ' ' + td3Num(pv.stop); }catch(e){} const m = /([\d.]+)R/.exec(a.detail || ''); return s + (m ? ' · ' + m[1] + 'R' : ''); }
+  if(a.ex2 === 'decide'){ let d = null; try{ d = ex2Decision(it); }catch(e){} return d && d.n > 0 ? `not placed ${d.n} d` : 'alert hit · not placed'; }
+  if(a.k === 'fill') return 'order ' + (a.detail || 'waiting');
+  return td6cWords(a.detail, 6);
+}
+function ng1Items(){
+  const out = [];
+  td6bItems().forEach(x=>{
+    let a; try{ a = td6cAct(x); }catch(e){ return; }
+    if(!a || (x.sec === 'plan' && a.blocked)) return;
+    const r = ng1Rank(a); if(r < 0) return;
+    let label = a.k === 'stop-near' ? 'Manage ›' : String(a.doLabel || a.label || 'Open ›').trim(); label = label.charAt(0).toUpperCase() + label.slice(1);
+    out.push({key:x.key, port:x.port, sym:x.sym, reason:ng1Reason(x, a), label, fn:a.doFn || a.fn || '', r, dn:a.dn, dist:x.dist});
+  });
+  return out.sort((a, b)=>(a.r - b.r) || (a.dn - b.dn) || (a.dist - b.dist) || String(a.sym).localeCompare(String(b.sym)));
+}
+function ng1SheetOpen(){ return [...document.querySelectorAll('.ui-sheet-backdrop, .overlay.show, .core-sheet, #bdDrawer, .cp-sheet, #bdPop, .ex2-sheet')].some(n=>n.getClientRects().length); }
+function ng1Sched(){ if(NG1.t || NG1.el) return; NG1.retry = 0; NG1.t = setTimeout(ng1Run, 900); }   /* one pending check at a time (a busy Today never starves it) */
+function ng1Run(){
+  NG1.t = 0; if(NG1.el) return;
+  try{ if(navigator.webdriver && localStorage.getItem('dash.nudgeTest') !== '1') return; }catch(e){}
+  if(typeof state === 'undefined' || !state || cl2aGateOn || activeTab !== 'today') return;
+  if(ng1SheetOpen()){ if(NG1.retry++ < 24) NG1.t = setTimeout(ng1Run, 5000); return; }
+  const first = NG1.first; NG1.first = false;
+  if(td3Mode === 'w') return;
+  let rows; try{ rows = ng1Items(); }catch(e){ console.warn('ng1:', e); return; }
+  const st = ng1Store(), cur = rows.map(r=>r.key), ids = st.ids.filter(k=>cur.indexOf(k) >= 0);
+  if(ids.length !== st.ids.length) ng1Save({lastAt:st.lastAt, ids});
+  if(!rows.length) return;
+  if(!(first || cur.some(k=>st.ids.indexOf(k) < 0))) return;
+  if(Date.now() - st.lastAt < NG1_GAP) return;
+  ng1Show(rows); ng1Save({lastAt:Date.now(), ids:cur});
+}
+function ng1Show(rows){
+  const e = td6bE, n = rows.length, vis = rows.slice(0, NG1_MAXROWS); NG1.rows = vis;
+  const title = n === 1 ? '1 thing needs you' : `${n} things need you`;
+  const body = vis.map((r, i)=>`<div class="ng1-r" data-ng1-row="${e(r.sym)}"><span class="pc ${e(r.port)}"><b>${e(r.sym)}</b></span><span class="t" data-ng1-why>${e(r.reason)}</span><button type="button" class="ng1-a" data-ng1-act="${i}">${e(r.label)}</button></div>`).join('')
+    + (n > NG1_MAXROWS ? `<div class="ng1-r ng1-more" data-ng1-more><span class="t">+${n - NG1_MAXROWS} more in Do now</span></div>` : '');
+  NG1.prevFocus = document.activeElement;
+  document.body.insertAdjacentHTML('beforeend', `<div class="ng1-ov" data-ng1 onclick="ng1Click(event)"><div class="ng1-card" role="dialog" aria-modal="true" aria-live="polite" aria-label="${e(title)}" tabindex="-1" data-ng1-card><b class="ng1-t" data-ng1-title>${e(title)}</b><div class="ng1-h">tap an item to act · tap anywhere or press any key to close</div>${body}<div class="ng1-bar"><i></i></div></div></div>`);
+  NG1.el = document.body.lastElementChild;
+  document.addEventListener('keydown', ng1Key, true);
+  try{ NG1.el.querySelector('[data-ng1-card]').focus({preventScroll:true}); }catch(er){}
+  clearTimeout(NG1.tClose); NG1.tClose = setTimeout(()=>ng1Close(), NG1_MS);
+}
+function ng1Key(){ ng1Close(); }
+function ng1Click(ev){
+  const b = ev.target.closest && ev.target.closest('[data-ng1-act]');
+  if(!b){ ng1Close(); return; }
+  const r = NG1.rows[+b.dataset.ng1Act]; ng1Close(true);
+  if(r && r.fn){ try{ (new Function(r.fn))(); }catch(er){ console.warn('ng1 act:', er); } }
+}
+function ng1Close(now){
+  const el = NG1.el; if(!el) return;
+  NG1.el = null; clearTimeout(NG1.tClose); document.removeEventListener('keydown', ng1Key, true);
+  const still = ()=>{ try{ el.remove(); }catch(e){} };
+  let calm = false; try{ calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches; }catch(e){}
+  if(now || calm) still(); else { el.classList.add('out'); setTimeout(still, 150); }
+  try{ if(!now && NG1.prevFocus && NG1.prevFocus.focus) NG1.prevFocus.focus({preventScroll:true}); }catch(e){}
+}
 function td6bWhen(x){
   const a = td6cAct(x);
   if(a.dn < 30) return 'now';
@@ -15281,7 +15363,8 @@ function todayRefresh(force){
   const btn = document.getElementById('tabBtnToday'); if(btn) btn.setAttribute('aria-label', n>0 ? `Today · ${n} urgent` : 'Today');
   try{ nt1bNavPill(); }catch(e){}   /* NT1b — Watch pill = ideas due */
   if(force || activeTab==='today'){
-    try{ if(activeTab==='today') wiTimerStart(); }catch(e){}   /* WM1 — ตัวจับเวลาตัวเดียว */
+    try{ if(activeTab==='today') wiTimerStart(); }catch(e){}
+    try{ if(activeTab==='today') ng1Sched(); }catch(e){}   /* NG1 — nudge pop-up check */   /* WM1 — ตัวจับเวลาตัวเดียว */
     const host = document.getElementById('tabToday'); if(!host) return;
     try{
       const h = tdHtml(tdLast);
