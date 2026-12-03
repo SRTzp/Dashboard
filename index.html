@@ -14468,7 +14468,7 @@ function ex2HitSync(items){   /* remember the first close day the entry was reac
 function ex2Decision(it){   /* → null | {k:'hit'|'age'|'alert', n, txt} — why this Planned row needs a decision now */
   const E = ex2Cfg(), today = thaiToday(); if(E.later && E.later[it.id] && today < E.later[it.id]) return null;
   if(it.kind === 'sat'){
-    if(it.ref && it.ref.alertAt) return {k:'alert', n:0, txt:'alert hit · not placed'};
+    if(it.ref && it.ref.alertAt){ const tv = ex2Log(it).some(l=>l && l.src === 'tva1'); return {k:'alert', n:0, txt:tv ? `alert ${ex2Hm(it.ref.alertAt)} · not placed` : 'alert hit · not placed'}; }
     const n = ex2PlanDays(it); return n >= EX2_AGE.sat ? {k:'age', n, txt:`plan ${n} d · not placed`} : null;
   }
   const hit = (E.hit || {})[it.id] || ex2Reached(it), sk = (E.skipHit || {})[it.id];
@@ -14848,6 +14848,68 @@ function ng1Close(now){
   if(now || calm) still(); else { el.classList.add('out'); setTimeout(still, 150); }
   try{ if(!now && NG1.prevFocus && NG1.prevFocus.focus) NG1.prevFocus.focus({preventScroll:true}); }catch(e){}
 }
+/* ═══ TVA1 — TradingView alerts → dashboard (Apps Script relay writes users/{uid}/tvAlerts/{autoId} = {sym, side, price, tf?, note?, at, raw, usedBy?}) ═══
+   No layout of its own: a matching alert = an automatic EX2 "Alert hit" on the open Sat plan (row line 1 'alert 08:15' · Do now Decide); no plan = one text item at the end of the Market line. */
+const TVA1_DAYS = 7, TVA1_HIDE_H = 24;
+const TVA1 = {list:[], unsub:null, uid:null, busy:{}};
+const TVA1_ASSET = [[/^(XAUUSD|XAU|GOLD)$/, 'XAUUSD', 'XAU'], [/^(BTCUSDT|BTCUSD|BTC)$/, 'BTCUSD', 'BTC'], [/^(BRENT|UKOIL|BR|BRN|BRENTOIL)$/, 'BRENT', 'Brent'], [/^S50/, 'S50', 'S50']];
+function tva1Asset(sym){ const t = String(sym || '').toUpperCase().replace(/^[A-Z]+:/, '').replace(/[!*\s]/g, ''); for(const a of TVA1_ASSET) if(a[0].test(t)) return {key:a[1], lbl:a[2]}; return null; }
+function tva1Side(s){ s = String(s || '').toLowerCase(); return /^(long|buy|up)$/.test(s) ? 'long' : /^(short|sell|down)$/.test(s) ? 'short' : ''; }
+function tva1Ms(a){ const v = a && a.at; if(!v) return 0; if(typeof v.toMillis === 'function') return v.toMillis(); if(typeof v.toDate === 'function') return v.toDate().getTime(); const n = typeof v === 'number' ? v : Date.parse(v); return isFinite(n) ? n : 0; }
+function tva1Start(){
+  if(!uid || typeof db === 'undefined' || !db) return;
+  if(TVA1.unsub && TVA1.uid === uid) return; tva1Stop(); TVA1.uid = uid;
+  try{
+    const since = new Date(Date.now() - TVA1_DAYS * 86400000);
+    TVA1.unsub = db.collection('users').doc(uid).collection('tvAlerts').where('at', '>=', since).onSnapshot(snap=>{
+      const cut = Date.now() - TVA1_DAYS * 86400000;
+      TVA1.list = snap.docs.map(d=>Object.assign({}, d.data() || {}, {id:d.id})).filter(a=>tva1Ms(a) >= cut).sort((x, y)=>tva1Ms(y) - tva1Ms(x));
+      tva1Apply(); try{ if(activeTab === 'today') todayRefresh(true); }catch(e){}
+    }, err=>{ console.warn('tvAlerts listener:', err); });
+  }catch(e){ console.warn('tva1:', e); }
+}
+function tva1Stop(){ try{ if(TVA1.unsub) TVA1.unsub(); }catch(e){} TVA1.unsub = null; TVA1.uid = null; TVA1.list = []; TVA1.busy = {}; }
+function tva1Plans(){   /* open Sat plans (Planned · not placed) */
+  const out = []; (satIdeasList || []).forEach(i=>{ try{ const it = bdById(i.id); if(it && it.kind === 'sat' && it.status === 'plan') out.push(it); }catch(e){} }); return out;
+}
+function tva1Match(al, it){
+  const a = tva1Asset(al.sym), side = tva1Side(al.side); if(!a || !side) return false;
+  const ref = it.ref || {}, pa = tva1Asset(ref.asset || it.sym); if(!pa || pa.key !== a.key) return false;
+  if((ref.bias === 'Short' ? 'short' : 'long') !== side) return false;
+  const ms = tva1Ms(al), cr = Date.parse(ref.created_at || ''); if(isFinite(cr) && ms < cr) return false;   /* an alert from before the plan existed is not its alert */
+  return true;
+}
+function tva1Used(al){ return Array.isArray(al.usedBy) ? al.usedBy : al.usedBy ? [al.usedBy] : []; }
+function tva1Apply(){   /* once per alert: mark every matching open Sat plan 'Alert hit' (EX2 path, alertAt = alert time), then stamp usedBy on the alert */
+  try{
+    const plans = tva1Plans(), cut = Date.now() - TVA1_DAYS * 86400000;
+    TVA1.list.forEach(al=>{
+      if(tva1Used(al).length || TVA1.busy[al.id] || tva1Ms(al) < cut) return;
+      const hit = plans.filter(it=>tva1Match(al, it)); if(!hit.length) return;
+      const fresh = hit.filter(it=>!ex2Log(it).some(l=>l && l.alertId === al.id));   /* usedBy could not be stamped (rule not deployed) → the plan's own log still stops a second hit */
+      TVA1.busy[al.id] = 1; const at = new Date(tva1Ms(al)).toISOString();
+      fresh.forEach(it=>{
+        const ref = it.ref || {}, log = ex2Log(it).concat([{at, action:'hit', reason:'TradingView alert', src:'tva1', alertId:al.id}]).slice(-50);
+        ex2Patch(it, {alertAt:ref.alertAt || at, alertLog:log});
+      });
+      al.usedBy = hit.map(it=>it.id);
+      try{ db.collection('users').doc(uid).collection('tvAlerts').doc(al.id).update({usedBy:al.usedBy}).catch(e=>console.warn('tva1 usedBy:', e)); }catch(e){}
+    });
+  }catch(e){ console.warn('tva1 apply:', e); }
+}
+function tva1Loose(){   /* alerts with no plan, newest first, younger than 24 h */
+  const cut = Date.now() - TVA1_HIDE_H * 3600000;
+  return TVA1.list.filter(a=>!tva1Used(a).length && tva1Ms(a) >= cut && tva1Asset(a.sym) && tva1Side(a.side));
+}
+function tva1MarketHtml(){   /* '· XAU alert 08:15 · no plan › +2' — plain text at the end of the Market line */
+  const L = tva1Loose(); if(!L.length) return '';
+  const a = L[0], k = tva1Asset(a.sym), e = td6bE;
+  return `<button type="button" class="td6b-lk" data-tva1-alert="${e(a.id)}" onclick="tva1NewPlan('${td6cQ(a.id)}')">${e(k.lbl)} alert ${e(ex2Hm(new Date(tva1Ms(a)).toISOString()))} · no plan ›</button>${L.length > 1 ? ` <span class="m" data-tva1-more>+${L.length - 1}</span>` : ''}`;
+}
+function tva1NewPlan(id){
+  const al = TVA1.list.find(x=>x.id === id); if(!al) return; const k = tva1Asset(al.sym); if(!k) return;
+  try{ if(bdPopOpen() || bdSheetsOpen()) return; pb2OpenAsset(k.key, {direct:true}); if(pb2 && pb2.step === 2 && !pb2.id){ pb2.dir = tva1Side(al.side) === 'short' ? 'Sell' : 'Buy'; pb2.entry = String(+al.price || ''); pb2Render(true); } }catch(e){ console.warn('tva1 new plan:', e); }
+}
 function td6bWhen(x){
   const a = td6cAct(x);
   if(a.dn < 30) return 'now';
@@ -14974,18 +15036,18 @@ function td6cGeneral(){
   return out;
 }
 function td6bMarketHtml(M){
-  const e = td6bE; let S = null; try{ S = cp1State(); }catch(er){}
+  const e = td6bE; let tva1Html = ''; try{ tva1Html = tva1MarketHtml(); }catch(er){} let S = null; try{ S = cp1State(); }catch(er){}
   const px = (lb, v)=>v == null ? `${lb} —` : `${lb} ${td6bPct(v * 100)}`;
   const amb = (v, t)=>v != null && v <= -0.1 ? `<span class="td6b-a">${t}</span>` : t;
   let regs = ''; try{ const ok = S && S.r && !S.r.demo; if(ok){ const f = (n, st, d)=>`<span class="${st === 'red' ? 'td6b-a' : ''}">${n} ${st}${typeof d === 'number' && d >= 0 ? ' ' + Math.round(d) + 'd' : ''}</span>`; regs = f('Credit', S.r.credit, S.r.hygDays) + ' · ' + f('Equity', S.r.equity, S.r.acwiDays); } }catch(er){}
   let mac = ''; try{ const v = pbLatestActive(); if(v && v.assets){ const A = {XAUUSD:'XAU', BTC:'BTC', US:'US'}; const ps = Object.keys(A).filter(k=>v.assets[k]).map(k=>{ const s = String(v.assets[k].stance || 'none'), ar = /^up/.test(s) ? '▲' : /^down/.test(s) ? '▼' : '–'; return `${A[k]} <span class="${ar === '▲' ? 'td6b-g' : ar === '▼' ? 'td6b-r' : ''}" data-td6c-mac="${A[k]}">${ar}</span>`; }); if(ps.length) mac = 'macro ' + ps.join(' · '); } }catch(er){}
   const gen = td6cGeneral().map(g=>`<button type="button" class="td6b-lk td6c-gi" data-td6c-gen onclick="${td6cFn(g.fn)}">${g.kind} ${e(g.name)}${g.late > 0 ? ` <span class="pill pa">${g.late} d late</span>` : (g.dt ? ` <span class="m">${e(wlThDate(g.dt))}</span>` : '')} ›</button>`);
   const more = gen.length > 2 ? `<button type="button" class="td6b-lk td6c-gmore" data-td6c-genmore onclick="td6bMktToggle()">+${gen.length - 2} ›</button>` : '';
-  const line = [`${px('SPY', S && S.spy)} · ${px('SET', S && S.set)}`, regs, mac].filter(Boolean).join(' · ') + (gen.length ? ' · ' : '') + gen.slice(0, 2).join(' · ') + more;
+  const line = [`${px('SPY', S && S.spy)} · ${px('SET', S && S.set)}`, regs, mac].filter(Boolean).join(' · ') + (gen.length ? ' · ' : '') + gen.slice(0, 2).join(' · ') + more + (tva1Html ? ' · ' + tva1Html : '');
   let det = ''; if(td6bMkt){ try{ det = `<div class="td6b-mkd" data-td6b-mkd>${nt1bStatusHtml(M)}${gen.length > 2 ? '<div class="l2">' + gen.slice(2).join(' · ') + '</div>' : ''}</div>`; }catch(er){} }
   /* TD6d — phone: folded to ONE line '▸ Market · SPY −5% · SET −8% · Credit/Equity red'; tap = expand (macro, general ideas, Playbook ›) */
   let rs = ''; try{ if(S && S.r && !S.r.demo){ const c = S.r.credit, q = S.r.equity; rs = c === q ? `<span class="${c === 'red' ? 'td6b-a' : ''}">Credit/Equity ${c}</span>` : `<span class="${c === 'red' ? 'td6b-a' : ''}">Credit ${c}</span> · <span class="${q === 'red' ? 'td6b-a' : ''}">Equity ${q}</span>`; } }catch(er){}
-  const ph = `<div class="td6d-mp" data-td6d-mp><button type="button" class="td6d-mh" data-td6d-mh aria-expanded="${td6bMkt}" onclick="td6bMktToggle()"><span class="td6d-mar" aria-hidden="true">${td6bMkt ? '▾' : '▸'}</span><b>Market</b> · ${[px('SPY', S && S.spy), px('SET', S && S.set), rs].filter(Boolean).join(' · ')}</button>${td6bMkt ? `<div class="td6d-mx" data-td6d-mx>${[mac, ...gen.slice(0, 2)].filter(Boolean).join(' · ')}${more}<button type="button" class="td6b-lk" data-td6d-playbook onclick="td4MacroGo()">Playbook ›</button></div>` : ''}</div>`;
+  const ph = `<div class="td6d-mp" data-td6d-mp><button type="button" class="td6d-mh" data-td6d-mh aria-expanded="${td6bMkt}" onclick="td6bMktToggle()"><span class="td6d-mar" aria-hidden="true">${td6bMkt ? '▾' : '▸'}</span><b>Market</b> · ${[px('SPY', S && S.spy), px('SET', S && S.set), rs].filter(Boolean).join(' · ')}</button>${tva1Html ? ` · ${tva1Html}` : ''}${td6bMkt ? `<div class="td6d-mx" data-td6d-mx>${[mac, ...gen.slice(0, 2)].filter(Boolean).join(' · ')}${more}<button type="button" class="td6b-lk" data-td6d-playbook onclick="td4MacroGo()">Playbook ›</button></div>` : ''}</div>`;
   return `<section class="td6b-bar td6b-mk" data-td6b-market>${ph}<div class="row td6d-mrow"><span class="lab">Market</span><span class="td6b-mkl" data-td6b-mkl>${line}<button type="button" class="td6b-lk" data-td6b-mkt aria-expanded="${td6bMkt}" aria-label="Market details" onclick="td6bMktToggle()">${td6bMkt ? '▾' : '▸'}</button><button type="button" class="td6b-lk" data-td6b-playbook onclick="td4MacroGo()">Playbook ›</button></span></div>${det}</section>`;
 }
 const td6cWords = (t, n)=>String(t == null ? '' : t).replace(/<[^>]*>/g, '').split(/\s+/).filter(w=>w && w !== '·').slice(0, n).join(' ');
@@ -25057,6 +25119,7 @@ function sat7dStart(){
       try{ hf6RepairSlots(); }catch(e){ console.warn('hf6 repair', e); }
       hf8Repair();
       satErr = null; sat7dRefresh();
+      try{ setTimeout(tva1Apply, 0); }catch(e){}   /* TVA1 — a plan created after the alert can still match it */
       try{ renderJournalCond(); }catch(e){ console.warn('journal cond:', e); }   /* 7F — พาเนลCancelled conditions (อ่านอย่างเดียว) */
     }, err=>{ console.warn('satIdeas listener:', err); satErr = sat7dErrText(err); sat7dRefresh(); }));
   }catch(e){ satErr = sat7dErrText(e); }
@@ -25066,12 +25129,14 @@ function sat7dStart(){
       satWeekMap = m; satWeekErr = null; satWeekLoaded = true; sat7dRefresh();
     }, err=>{ console.warn('satWeek listener:', err); satWeekErr = sat7dErrText(err); sat7dRefresh(); }));
   }catch(e){ satWeekErr = sat7dErrText(e); }
+  try{ tva1Start(); }catch(e){ console.warn('tva1Start:', e); }   /* TVA1 */
   try{ wiStart(); }catch(e){ console.warn('wiStart:', e); }   /* WM1 */
   try{ stkStart(); }catch(e){ console.warn('stkStart:', e); }   /* SN1 */
 }
 function sat7dStop(){
   satUnsubs.forEach(f=>{ try{ f(); }catch(e){} });
   satUnsubs = []; satUnsubUid = null; satIdeasList = []; satWeekMap = {}; satWeekLoaded = false; satErr = null; satWeekErr = null;
+  try{ tva1Stop(); }catch(e){}   /* TVA1 */
   try{ wiStop(); }catch(e){}   /* WM1 */
   try{ stkStop(); }catch(e){}   /* SN1 */
 }

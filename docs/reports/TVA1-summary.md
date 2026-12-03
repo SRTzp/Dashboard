@@ -1,0 +1,7 @@
+# TVA1 — TradingView alerts → dashboard
+- Relay (`tools/tva1-relay.gs`, on main) + `docs/TVA1-setup.md` unchanged; new unit test `tests/tva1_relay_test.js` (bad key → 403 no calls; good key → Discord + Firestore payloads; secret never stored).
+- Dashboard: listener on `users/{uid}/tvAlerts` (where at ≥ 7 d, also filtered client-side). Matching open Sat plan (same asset via XAU/GOLD · BTC/BTCUSDT · BRENT/UKOIL/BR · S50*, same side, alert not older than the plan) → automatic EX2 Alert hit (`alertAt` = alert time, alertLog `{action:'hit', src:'tva1', alertId}`); row line 1 `alert 08:15` + amber `decide ›`; Decide item in Do now. No plan → `XAU alert 08:15 · no plan ›` + `+n` at the end of the Market line (desktop and phone), hidden after 24 h; tap → New plan prefilled (asset, side, entry = price). `usedBy` stamped on the alert doc; ignored after 7 d; a second alert keeps the first alertAt.
+- Row text: the status sits on line 1 beside the ticker (EX2 layout), not line 2 as the brief wrote.
+- Layout: no new block/row/button type; test compares Today structure with/without an alert (extra state chips outside the row/Do now/Market equal those of a manual Alert hit).
+- Firestore rule (SRTp deploys): see docs/TVA1-setup.md — owner read, `update` limited to `usedBy`, create/delete false.
+- NOTE: `update` of `usedBy` needs that rule; without it the alert could be re-applied after a reload (plan already has alertAt, so it only re-writes the same log entry once per session).
