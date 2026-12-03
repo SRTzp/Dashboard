@@ -55,8 +55,11 @@ def run(pw, w, h):
         # tap target
         js(page, "()=>{ switchTab('today'); todayRefresh(true); }"); page.wait_for_timeout(500)
         js(page, "()=>{ LR5.per='month'; LR5.ntOpen=false; document.querySelector('[data-au2-exec]').click(); }"); page.wait_for_timeout(900)
+        tp = js(page, "()=>({tab: activeTab, sheet: (document.querySelector('[data-ex2-sheet]') || {dataset:{}}).dataset.ex2Sheet || ''})")   # EX2 — the chip opens the Not placed sheet (was: Journal › Not taken)
+        check(f"{tag} tap → Not placed sheet on Today (EX2)", tp["tab"] == "today" and tp["sheet"] == "notplaced", tp)
+        js(page, "()=>{ ex2Close(); au2ExecGo(); }"); page.wait_for_timeout(900)
         tp = js(page, "()=>({tab: activeTab, per: LR5.per, open: LR5.ntOpen || !!document.querySelector('[data-lr5-ntsheet]')})")
-        check(f"{tag} tap → Journal, Not taken, this week", tp["tab"] == "journal" and tp["per"] == "week" and tp["open"], tp)
+        check(f"{tag} au2ExecGo (kept helper) → Journal, Not taken, this week", tp["tab"] == "journal" and tp["per"] == "week" and tp["open"], tp)
         check(f"{tag} no page errors", not pe, pe)
     finally:
         b.close()

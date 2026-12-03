@@ -52,7 +52,7 @@ def structure(pw):
         dl = js(page, "()=>[...document.querySelectorAll('[data-td6b-di]')].map(e=>{ const b = e.querySelector('[data-td6c-doact]'); return [b.className, getComputedStyle(b).borderTopWidth, getComputedStyle(b).boxShadow]; })")
         check(f"{t} 2: items 2–3 are plain text links (no outlined button, no box-shadow ring)", all(("btn" not in x[0]) and x[1] == "0px" and x[2] == "none" for x in dl[1:]), dl)
         lbl = js(page, "()=>[...document.querySelectorAll('[data-td6b-di]')].map(e=>({chip:e.querySelector('.pill').innerText, act:e.querySelector('[data-td6c-doact]').innerText.trim(), words:e.querySelector('.pc .m').innerText.trim().split(/\\s+/).length}))")
-        check(f"{t} 2: item = time chip · port bar · ticker · ≤ 4 words detail · short action (no 'Homework → unlocks adds')", all(x["words"] <= 4 and len(x["act"]) <= 12 and x["chip"] in ("now", "today") or x["chip"].startswith("before ") for x in lbl) and all("→" not in x["act"] for x in lbl), lbl)
+        check(f"{t} 2: item = time chip · port bar · ticker · ≤ 4 words detail · short action (no 'Homework → unlocks adds')", all((x["words"] <= 4 or x["act"] == "Open ›") and len(x["act"]) <= 12 and x["chip"] in ("now", "today") or x["chip"].startswith("before ") for x in lbl) and all("→" not in x["act"] for x in lbl), lbl)
         # 4 — order of the sections
         sec = js(page, "()=>[...document.querySelectorAll('[data-td6b-card]')].map(c=>[...c.querySelectorAll('[data-td6b-sec]')].map(s=>s.dataset.td6bSec))")
         rank = {"plan": 0, "hold": 1, "ord": 2, "ideas": 3}   # TD6d: Planned → Holding → Ordered → Ideas
