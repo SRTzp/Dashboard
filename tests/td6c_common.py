@@ -31,7 +31,7 @@ def cards_td6c():
     cs["cG"] = hold("GOOGL", "tG", 262, entry=270, stop=250, qty=15, track="ladder")   # Compounder, homework not done → Homework ›
     cs["cA"]["track"] = "ladder"; cs["cA"]["px"] = 205; cs["cA"]["pxDate"] = "2026-10-01"   # AAPL → Compounder holding
     del cs["cL"]   # MSFT (3 lots) is not needed here
-    cs["pC"] = {"acct": "main", "ticker": "CCC", "market": "US", "strategy": "W", "track": "ladder", "status": "plan", "px": 70.5, "pxDate": "2026-10-01", "plan": {"entry": 70, "stop": 64, "ready": True, "ps1": {"rows": [{"px": 70, "qty": 36}]}}}
+    cs["pC"] = {"acct": "main", "ticker": "CCC", "market": "US", "strategy": "W", "track": "ladder", "status": "plan", "px": 70.5, "pxDate": "2026-10-02", "plan": {"entry": 70, "stop": 64, "ready": True, "ps1": {"rows": [{"px": 70, "qty": 36}]}}}
     cs["pA"] = {"acct": "main", "ticker": "ANET", "market": "US", "strategy": "W", "status": "plan", "px": 130, "pxDate": "2026-10-01", "plan": {"entry": 135, "stop": 125, "ps1": {"rows": [{"px": 135, "qty": 20}]}}}
     return cs
 
