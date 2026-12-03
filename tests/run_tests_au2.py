@@ -26,7 +26,7 @@ def run(pw, w, h):
         N = c["y"]
         check(f"{tag} Ready plans, none answered → 0/N amber (N≥3)", c and c["x"] == 0 and N >= 3 and c["tone"] == "a", c)
         if w <= 600:
-            check(f"{tag} phone text is '0/N → N/N' (no wrap, one line)", c and c["shown"] == f"0/{N} → {N}/{N}" and c["ws"] == "nowrap" and c["h"] <= 40, c)
+            check(f"{tag} phone text is 'placed 0/N' (TD6d status line; no wrap, one line)", c and c["shown"] == f"placed 0/{N}" and c["ws"] == "nowrap" and c["h"] <= 40, c)
         else:
             check(f"{tag} desktop text is 'Placed 0/N · goal 100%'", c and c["shown"] == f"Placed 0/{N} · goal 100%", c)
         # taller? hide the chip → Act head height must not change
@@ -43,7 +43,7 @@ def run(pw, w, h):
         c = chip(page); check(f"{tag} second placed, the rest unanswered → amber 2/(N-1)", c and c["x"] == 2 and c["y"] == N - 1 and c["tone"] == "a", c)
         js(page, "(ids)=>{ ids.forEach(id=>ln4Valid(id,id,'working')); }", rest); settle(page)
         c = chip(page); check(f"{tag} all placed or correctly skipped → green", c and c["tone"] == "g" and c["x"] == c["y"] == N - 1, c)
-        if w <= 600: check(f"{tag} phone green shows ✓", c and c["shown"] == f"{N-1}/{N-1} ✓", c)
+        if w <= 600: check(f"{tag} phone green shows ✓", c and c["shown"] == f"placed {N-1}/{N-1} ✓", c)
         js(page, "(id)=>{ const c = (coreCancelledList||[]).find(x=>x.id===id); c.cancelReason='hesitated'; }", K); settle(page)
         c = chip(page); check(f"{tag} hesitated stays in the count → amber", c and c["y"] == N and c["tone"] == "a" and c["x"] == N - 1, c)
         # Journal card shares the helper
@@ -97,7 +97,7 @@ def goal_case(pw, w, h):
         c = chip(page); pct = (N - 1) / N * 100
         for g in (80, 90, 100):
             js(page, "(g)=>au2SetGoal(g)", g); settle(page, 500); c = chip(page)
-            check(f"{tag} goal {g}%: {N-1}/{N} ({pct:.0f}%) is {'green ✓' if pct >= g else 'amber'}", c and c["tone"] == ("g" if pct >= g else "a") and (f"goal {g}%" in c["txt"] or c["shown"].startswith(f"{N-1}/{N}")), c)
+            check(f"{tag} goal {g}%: {N-1}/{N} ({pct:.0f}%) is {'green ✓' if pct >= g else 'amber'}", c and c["tone"] == ("g" if pct >= g else "a") and (f"goal {g}%" in c["txt"] or c["shown"].startswith(f"placed {N-1}/{N}")), c)
         js(page, "()=>au2SetGoal(90)"); settle(page, 500)
         c = chip(page)
         check(f"{tag} below goal tooltip", js(page, "()=>document.querySelector('[data-au2-exec]').title") .count("unanswered") == (1 if c["tone"] == "a" else 0), c)
