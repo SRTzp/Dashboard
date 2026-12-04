@@ -6564,6 +6564,15 @@ html body .td6b-it .btn:not(.pri),html body .td6b-it .btn:not(.pri) span{color:v
 .ng1-a{flex:none;background:none;border:0;color:#9a5b00;font-weight:600;font-size:13.5px;min-height:44px;padding:0 4px 0 8px;white-space:nowrap;cursor:pointer}
 .ng1-bar{height:3px;background:#eceef2;margin:6px -16px 0}.ng1-bar i{display:block;height:3px;width:100%;background:#8a8f98;animation:ng1bar 5s linear forwards}@keyframes ng1bar{to{width:0}}
 @media(prefers-reduced-motion:reduce){.ng1-ov{transition:none}.ng1-bar i{animation:none}}
+/* EX2b — Decide = Place order body + footer · arrows */
+.ex2b-up{color:var(--green,#11784e)}.ex2b-dn{color:var(--red,#be3a2f)}
+.ex2b-h{padding:4px 0 0}.ex2b-h b{font-size:17px}.ex2b-dots{width:44px;height:44px;border:0;background:none;font-size:20px;line-height:1;cursor:pointer;border-radius:10px;color:inherit}
+.ex2b-menu{display:flex;justify-content:flex-end;margin:0 0 4px}.ex2b-menu[hidden]{display:none}
+.ex2b-why{margin:2px 0 6px;font-size:13.5px}
+.ex2b-ft{display:grid;grid-template-columns:1.3fr 1.3fr .7fr;gap:8px;margin-top:10px}
+.ex2b-ft .go,.ex2b-ft .ex2-o{min-height:44px;margin:0;width:100%}
+@media (max-width:600px){.ex2b-ft{grid-template-columns:1fr 1fr}.ex2b-ft .ex2b-yes{grid-column:1 / -1}}
+[data-ex2-sheet="decide"] .lr3-foot{position:sticky;bottom:0;background:var(--card,#fff);padding-bottom:calc(8px + env(safe-area-inset-bottom,0px));z-index:2}
 /* TD6c — Today matches the TD6 mockup: filled pills · rows = ticker + one short link / one detail line · Do now = one row of 3 · To do = one line */
 html body .td6b-card .pill,html body .td6b-bar .pill,html body .td6c-todo .pill{display:inline-block!important;min-height:0!important;border-radius:999px;padding:2px 9px;font-size:12.5px;font-weight:600;line-height:1.3;white-space:nowrap}
 html body .pill.pb{background:#e8effb;color:#2a5bbf}html body .pill.pa{background:#fbf0dc;color:#9a5b00}html body .pill.pg{background:#e5f3ec;color:#11784e}html body .pill.pn{background:#eff0f3;color:#4b5060}html body .pill.p-r{background:#fbe7e5;color:#a3322a}
@@ -12759,6 +12768,7 @@ function sdCopyText(txt, okMsg){
 function wlCopyListText(){ return wlRowsView().rows.map(r=>wlNormTicker(r.sym)).filter(Boolean).join(', '); }
 function td3UndoDo(){
   const u = td3Undo, el = document.getElementById('td3Toast'); if(!u) return;
+  if(u.fn){ td3Undo = null; if(el) el.style.display = 'none'; clearTimeout(td3ToastT); try{ u.fn(); }catch(e){ console.warn('undo:', e); } return; }   /* EX2b — custom Undo (Mark placed) */
   td3Undo = null; td4Moved = null; clearTimeout(td4MovedT); if(el) el.style.display = 'none'; clearTimeout(td3ToastT);
   const col = wlCol(); if(col) col.doc(u.t).delete().catch(e=>console.warn('td3 undo:', e));
   todayRefresh(true);
@@ -14479,8 +14489,8 @@ function ex2Wrap(x, a){   /* the row's one action on a Planned row that is ready
   const it = x.it; if(!it || it.status !== 'plan' || a.k !== 'place') return a;
   const id = td6cQ(it.id), d = ex2Decision(it);
   /* the ticket stays on line 2 (TD6d); the status sits on line 1 next to the ticker — grey while waiting, amber once a trigger fired */
-  if(d) return Object.assign({}, a, {label:'decide ›', dark:'Decide', fn:`ex2DecideOpen('${id}')`, k:'decide', st:{txt:d.txt.replace(/ · not placed$/, ''), tone:'a'}, detail:d.txt, dn:28, ready:true, ex2:'decide'});
-  if(it.kind === 'sat'){ const n = ex2PlanDays(it); return Object.assign({}, a, {label:'Alert hit ›', dark:'Alert hit', fn:`ex2AlertHit('${id}')`, k:'alert', st:{txt:`waiting for alert · ${n} d`, tone:'g'}, detail:'waiting for alert', dn:null, ready:false, ex2:'sat'}); }
+  if(d) return Object.assign({}, a, {label:'decide ›', dark:'Decide', fn:`ex2DecideOpen('${id}')`, doFn:'', k:'decide', st:{txt:d.txt.replace(/ · not placed$/, ''), tone:'a'}, detail:d.txt, dn:28, ready:true, ex2:'decide'});
+  if(it.kind === 'sat'){ const n = ex2PlanDays(it); return Object.assign({}, a, {label:'Alert hit ›', dark:'Alert hit', fn:`ex2AlertHit('${id}')`, doFn:'', k:'alert', st:{txt:`waiting for alert · ${n} d`, tone:'g'}, detail:'waiting for alert', dn:null, ready:false, ex2:'sat'}); }
   return Object.assign({}, a, {st:{txt:it.pct != null ? `${Math.abs(it.pct).toFixed(1)}% to entry` : 'waiting', tone:'g'}});
 }
 function ex2Patch(it, patch){ return it.kind === 'core' ? coreWrite(it.id, patch) : sat7dWrite('satIdeas', it.id, patch); }
@@ -14491,11 +14501,12 @@ function ex2AlertHit(id){
   ex2DecideOpen(id, 'alert');
 }
 /* ── sheets ── */
-function ex2Close(){ document.querySelectorAll('.ex2-sheet').forEach(n=>n.remove()); }
+function ex2Close(){ document.querySelectorAll('.ex2-sheet').forEach(n=>n.remove()); if(pb2 && pb2.dec){ try{ bdPopClose(); }catch(e){} pb2 = null; } }
 function ex2Sheet(html, kind){
   ex2Close();
   document.body.insertAdjacentHTML('beforeend', UI.sheet(`<div class="ex2-in" data-ex2-sheet="${kind}">${html}</div>`).replace('ui-sheet-backdrop', 'ui-sheet-backdrop ex2-sheet'));
   const el = document.body.lastElementChild; if(el) el.addEventListener('click', ev=>{ if(ev.target === el) ex2Close(); });
+  try{ ex2bArrows(el); }catch(e){}   /* EX2b */
 }
 function ex2Head(t){ return `<div class="ex2-h"><b>${td3E(t)}</b><button type="button" class="ex2-x" data-ex2-close aria-label="Close" onclick="ex2Close()">✕</button></div>`; }
 function ex2Ticket(it){
@@ -14504,7 +14515,7 @@ function ex2Ticket(it){
     const lv = it.status === 'ord' && it.levels && it.firstPlaced != null && it.levels[it.firstPlaced] ? it.levels[it.firstPlaced].px : it.entry;
     return td6dTicket(it, pv, nx ? nx.qty : 0, nx ? nx.px : lv, M); }catch(e){ return it.entry > 0 ? td6bE('@ ' + td3Num(it.entry)) : ''; }
 }
-function ex2MarkPlaced(id){ const it = bdById(id); ex2Close(); if(it) ln4Place(it.kind, id); }
+function ex2MarkPlaced(id){ ex2Close(); ex2bQuick(id); }   /* EX2b — commits at once (+ Undo toast); only a blocked / incomplete plan falls back to the Place order sheet */
 /* 1 · Not placed */
 function ex2NotPlacedOpen(){
   let accts = []; try{ accts = lr2ActAccts(); }catch(e){}
@@ -14518,7 +14529,8 @@ function ex2NotPlacedOpen(){
     if(x.k === 'ok'){ const pa = x.it && x.it.ref && x.it.ref.ln4 && x.it.ref.ln4.placedAt; right = `<span class="gr ex2-ok">✓ placed${pa ? ' ' + (ex2Day(pa) === thaiToday() ? ex2Hm(pa) : ex2Day(pa).slice(5)) : ''}</span>`; l2 = ''; }
     else if(x.k === 'un' && x.it && x.it.status === 'plan'){ right = `<button type="button" class="btn pri ex2-b" data-ex2-mark="${e(x.id)}" onclick="ex2MarkPlaced('${td6cQ(x.id)}')">Mark placed</button>`; l2 = ex2Ticket(x.it); }
     else { right = `<span class="mut ex2-nt">not taken</span>`; l2 = ''; }
-    return `<div class="ex2-r" data-ex2-np="${e(x.id)}" data-ex2-npk="${x.k}"><div class="t"><b>${e(sym)}</b> ${dot}${l2 ? `<div class="l2">${l2}</div>` : ''}</div>${right}</div>`;
+    const rowGo = x.k === 'un' && x.it && x.it.status === 'plan' ? ` onclick="if(!event.target.closest('button'))ex2DecideOpen('${td6cQ(x.id)}')" style="cursor:pointer"` : '';
+    return `<div class="ex2-r" data-ex2-np="${e(x.id)}" data-ex2-npk="${x.k}"${rowGo}><div class="t"><b>${e(sym)}</b> ${dot}${l2 ? `<div class="l2">${l2}</div>` : ''}</div>${right}</div>`;
   }).join('') || '<div class="ex2-m">No Ready plans this week.</div>';
   ex2Sheet(`${ex2Head(`Not placed · ${n} of ${E.y}`)}<div class="ex2-m">Place at the broker, then mark it here.</div>${body}`, 'notplaced');
 }
@@ -14568,7 +14580,11 @@ function ex2BrokerOpen(){ ex2BrokerRender(); }
 /* 3 · Decide */
 function ex2DecideOpen(id, mode){
   const it = bdById(id); if(!it || it.status !== 'plan') return;
-  const d = mode === 'alert' ? {txt:'alert hit · not placed'} : ex2Decision(it), e = td6bE;
+  if(ex2bDecideOpen(it, mode)) return;   /* EX2b — the Place order sheet body + the Decide footer */
+  ex2DecideLegacy(it, mode);
+}
+function ex2DecideLegacy(it, mode){   /* plan without numbers / blocked before the sheet can open: the short sheet (Mark placed → Place order sheet to fill them) */
+  const id = it.id, d = mode === 'alert' ? {txt:'alert hit · not placed'} : ex2Decision(it), e = td6bE;
   let why;
   if(d && d.k === 'hit') why = `Entry hit <b class="a">${d.n} day${d.n === 1 ? '' : 's'} ago</b> (close ${e(td3Num(+it.px))} vs ${e(td3Num(+it.entry))}).`;
   else if(d && d.k === 'age') why = `Plan is <b class="a">${d.n} trading days</b> old and not placed.`;
@@ -14594,6 +14610,78 @@ function ex2Skip(id){
   ex2Close(); try{ ln4Toast(it.sym + ': skipped'); todayRefresh(true); }catch(e){}
 }
 function ex2Drop(id){ ex2Close(); try{ re4Open(id, 'plan', null, 'missed'); }catch(e){} }
+/* ═══ EX2b — Decide = the Place order sheet body + Decide footer · Mark placed commits at once (+ 5 s Undo) · Sat arrows in colour ═══ */
+function ex2bDecideOpen(it, mode){
+  try{
+    ex2Close(); if(bdPopOpen()) bdPopClose();
+    const d = mode === 'alert' ? {k:'alert'} : ex2Decision(it), e = td6bE, hm = it.ref && it.ref.alertAt ? ex2Hm(it.ref.alertAt) : '';
+    const dir = it.kind === 'sat' ? (it.ref && it.ref.bias === 'Short' ? 'Short' : 'Long') : '';
+    let why;
+    if(d && d.k === 'alert') why = `<b class="a">Alert ${e(hm || ex2Hm(new Date().toISOString()))}</b>${dir ? ' · ' + dir : ''}`;
+    else if(d && d.k === 'hit') why = `<b class="a">Entry hit ${d.n} d</b>`;
+    else if(d && d.k === 'age') why = `<b class="a">Plan ${d.n} d old</b>`;
+    else why = it.kind === 'sat' ? 'Placed an order in advance? Mark it, or decide.' : 'Not triggered yet — mark it if you already placed the order.';
+    if(it.kind === 'sat') pb2PlaceOpen(it.id); else efCorePlaceOpen(it.id);
+    if(!(pb2 && pb2.id === it.id && (pb2.step === 'place' || pb2.step === 'cplace'))) return false;
+    pb2.dec = {id:it.id, why}; pb2Render();
+    return true;
+  }catch(er){ console.warn('ex2b decide:', er); return false; }
+}
+function ex2bHead(it, dec){
+  const q = td6cQ(it.id);
+  return `<div class="lrf-grab" aria-hidden="true"></div><div class="ex2-h ex2b-h"><b>${td6bE(it.sym)} · decide</b><span class="sp" style="flex:1"></span><button type="button" class="ex2b-dots" data-ex2b-dots aria-label="More" aria-expanded="false" onclick="ex2bMenu()">⋯</button><button type="button" class="ex2-x" data-ex2-close aria-label="Close" onclick="ex2Close()">✕</button></div><div class="ex2b-menu" data-ex2b-menu hidden><button type="button" class="ex2-o" data-ex2-drop onclick="ex2Drop('${q}')">Drop…</button></div><div class="ex2-m ex2b-why" data-ex2-why>${dec.why}</div>`;
+}
+function ex2bMenu(){ const m = document.querySelector('[data-ex2b-menu]'), b = document.querySelector('[data-ex2b-dots]'); if(!m) return; m.hidden = !m.hidden; if(b) b.setAttribute('aria-expanded', String(!m.hidden)); }
+function ex2bFoot(id, disabled, yesFn){
+  const q = td6cQ(id);
+  return `<div class="ex2b-ft" data-ex2b-ft><button data-enter-primary type="button" class="go p ex2b-yes" data-pb2-yes data-ex2-mark="${td6bE(id)}" ${disabled ? 'disabled' : ''} onclick="${yesFn}">Mark placed</button><button type="button" class="ex2-o" data-ex2-skip onclick="ex2Skip('${q}')">Skip · not a valid setup</button><button type="button" class="ex2-o" data-ex2-later aria-expanded="false" onclick="ex2LaterToggle()">Later ▾</button></div><div class="ex2-lm" data-ex2-laterm hidden><button type="button" class="ex2-o" data-ex2-l="1" onclick="ex2Later('${q}',1)">Tomorrow</button><button type="button" class="ex2-o" data-ex2-l="3" onclick="ex2Later('${q}',3)">In 3 days</button><button type="button" class="ex2-o" data-ex2-l="7" onclick="ex2Later('${q}',7)">Next week</button></div>`;
+}
+/* ── commit now + Undo ── */
+function ex2bSnap(it){
+  const ref = it.ref || {}, cfg = ln4Cfg(), cp = v=>v === undefined ? undefined : JSON.parse(JSON.stringify(v));
+  let msg = 'Marked placed · ' + it.sym;
+  try{ const pv = posView(it), leg = pv && (pv.legs || []).filter(l=>!l.out)[0]; msg += (it.kind === 'sat' ? ' ' + (ref.bias === 'Short' ? 'short' : 'long') : '') + (leg && leg.qty > 0 ? ' #' + pvQtyTxt(leg.qty, pv) : ''); }catch(e){}
+  return {id:it.id, kind:it.kind, msg, ln4:cp(ref.ln4), log:cp(bdLogOf(it)), week:ref.week, cf:cp(ref.carried_from), picks:it.kind === 'sat' ? satWeekPickList().slice() : null, valid:cp((cfg.valid || {})[it.id]), rdy:cp((cfg.rdy || {})[it.id])};
+}
+function ex2bDone(it, sn){
+  if(!sn) return;
+  td3Undo = {fn:()=>ex2bUndo(sn)}; td3ToastShow(sn.msg, true);
+}
+function ex2bUndo(sn){
+  const L = sn.ln4 || {}, patch = {ln4:{placedAt:L.placedAt || null, snap:L.snap || null}, log:sn.log || []};
+  if(L.reentry !== undefined) patch.ln4.reentry = L.reentry; else if(sn.kind === 'sat') patch.ln4.reentry = null;
+  if(sn.kind === 'sat'){ patch.week = sn.week === undefined ? null : sn.week; patch.carried_from = sn.cf === undefined ? [] : sn.cf; }
+  const it = bdById(sn.id); bdLogMem[sn.id] = (sn.log || []).slice();
+  if(sn.kind === 'core') coreWrite(sn.id, {ln4:patch.ln4, log:patch.log}); else sat7dWrite('satIdeas', sn.id, patch);
+  if(it && it.ref){ it.ref.ln4 = Object.assign({}, it.ref.ln4 || {}, patch.ln4); it.ref.log = patch.log; }
+  try{ if(sn.kind === 'sat' && sn.picks && JSON.stringify(satWeekPickList()) !== JSON.stringify(sn.picks)) satWeekPickWrite(wpWeekKey(), sn.picks); }catch(e){}
+  ln4Write(o=>{ o.valid = o.valid || {}; if(sn.valid === undefined) delete o.valid[sn.id]; else o.valid[sn.id] = sn.valid; o.rdy = o.rdy && typeof o.rdy === 'object' ? o.rdy : {}; if(sn.rdy === undefined) delete o.rdy[sn.id]; else o.rdy[sn.id] = sn.rdy; });
+  re1Cache = {}; try{ bdRender(); }catch(e){} try{ todayRefresh(true); }catch(e){}
+}
+function ex2bQuick(id){   /* Do now dark Place · Not placed › Mark placed · Decide fallback: commit at once; a blocked / incomplete plan opens the normal Place order sheet instead */
+  const it = bdById(id); if(!it || it.status !== 'plan') return;
+  try{
+    ex2Close(); if(bdPopOpen()) bdPopClose();
+    if(it.kind === 'sat') pb2PlaceOpen(id); else efCorePlaceOpen(id);
+    if(!(pb2 && pb2.id === id && (pb2.step === 'place' || pb2.step === 'cplace'))){ if(it.kind === 'sat') pb2OpenEdit(id, '', true); return; }   /* numbers missing → the existing editor / sheet */
+    if(pb2.blk) return;   /* already blocked → the Place order sheet stays open with its line */
+    pb2.quick = true;
+    if(it.kind === 'sat') pb2PlaceYes(); else efCorePlaceYes();
+    if(document.getElementById('bdPop') && pb2) pb2.quick = false;   /* blocked while committing → the sheet shows why; Confirm there as before */
+  }catch(er){ console.warn('ex2b quick:', er); }
+}
+/* ── Sat direction arrows: ↑ green · ↓ red (glyph only) in the Sat card, Sat rows / Do now items, Weekend Port strategy, Decide / Not placed sheets ── */
+const EX2B_AR_SEL = '[data-td6b-card="sat"], [data-td6b-it][data-port="SAT"], .td6b-di.sat, [data-td6-asset], [data-td6-big], [data-td6-dir], [data-td6-big-dir], .ex2-sheet, #bdPop';
+function ex2bArrows(root){
+  try{
+    const r0 = root || document, scopes = [...r0.querySelectorAll(EX2B_AR_SEL)]; if(r0.matches && r0.matches(EX2B_AR_SEL)) scopes.unshift(r0);
+    scopes.forEach(sc=>{
+      const w = document.createTreeWalker(sc, NodeFilter.SHOW_TEXT, null), hit = [];
+      let n; while((n = w.nextNode())){ if(/[↑↓]/.test(n.nodeValue) && !(n.parentElement && n.parentElement.hasAttribute('data-ex2b-ar')) && !/^(SCRIPT|STYLE|OPTION)$/.test(n.parentElement ? n.parentElement.tagName : '')) hit.push(n); }
+      hit.forEach(t=>{ const f = document.createDocumentFragment(); String(t.nodeValue).split(/([↑↓])/).forEach(p=>{ if(p === '↑' || p === '↓'){ const s = document.createElement('span'); s.className = p === '↑' ? 'ex2b-up' : 'ex2b-dn'; s.setAttribute('data-ex2b-ar', p === '↑' ? 'up' : 'down'); s.textContent = p; f.appendChild(s); } else if(p) f.appendChild(document.createTextNode(p)); }); t.parentNode.replaceChild(f, t); });
+    });
+  }catch(e){ console.warn('ex2b arrows:', e); }
+}
 function td6bItems(){
   const accts = td6bAccts(), rows = td6bRows(accts), out = [];
   let bd = []; try{ bd = bdItems(); }catch(e){ console.warn('td6b bd:', e); }
@@ -14678,7 +14766,7 @@ function td6cActBd(x){
     }
     if(o && o.k === 'place'){
       const ready = o.chip === 'Ready' || x.dist <= 3;
-      return {label:'Place ›', dark:'Place' + (acT && acT !== 'M' ? ' · ' + acT : ''), tone:'a', fn:o.fn, k:'place', l2:tk(), detail:buy || 'place order', dn:ready ? 30 : 32, ready};
+      return {label:'Place ›', dark:'Place' + (acT && acT !== 'M' ? ' · ' + acT : ''), tone:'a', fn:o.fn, doFn:`ex2bQuick('${id}')`, k:'place', l2:tk(), detail:buy || 'place order', dn:ready ? 30 : 32, ready};
     }
     if(o && (o.k === 'fix' || o.k === 'edit' || o.k === 'complete')) return {label:String(o.btn || 'Fix').replace(/\s*›?$/, '') + ' ›', tone:'a', fn:o.fn, k:o.k, l2:e(o.why || buy), detail:o.why || 'plan', dn:35};
     return {label:'Open ›', tone:'g', fn:open, k:'', l2:`${it.pct != null ? td6bPct(it.pct, 1) + ' to entry · ' : ''}${tk()}`, detail:'', dn:null};
@@ -15140,6 +15228,7 @@ window.addEventListener('resize', ()=>{ try{ if(activeTab === 'today') td6bFit()
 function td6bFit(){
   try{ document.querySelectorAll('.td6c-row .l1 [data-td6d-ttl]').forEach(t=>{ const l1 = t.closest('.l1'); if(l1.scrollWidth > l1.clientWidth + 1 || t.textContent.length > 24){ const l2 = l1.parentElement.querySelector('[data-td6c-l2]'), sp = document.createElement('span'); sp.className = 'td6c-ttl'; sp.setAttribute('data-td6d-ttl', 'l2'); sp.textContent = t.textContent + (l2.textContent.trim() ? ' · ' : ''); t.remove(); l2.insertBefore(sp, l2.firstChild); } }); }catch(e){}
   try{ document.querySelectorAll('[data-td6b-l1]').forEach(h=>{ const t = h.querySelector('.t'); if(!t) return; t.textContent = h.dataset.full; h.dataset.form = 'full'; if(h.scrollWidth > h.clientWidth + 1 || t.scrollWidth > t.clientWidth + 1){ t.textContent = h.dataset.short.replace(/^[^·]+· /, ''); h.dataset.form = 'short'; } }); }catch(e){}   /* the pill already shows the stance name — the short form adds only what follows it */
+  try{ ex2bArrows(document.getElementById('tabToday')); }catch(e){}   /* EX2b — the fit pass rewrites the head text; colour the arrows again */
 }
 /* ✎ — small sheet that edits the SAME weekend data */
 function td6SheetOpen(){
@@ -15437,6 +15526,7 @@ function todayRefresh(force){
     }catch(e){ console.warn('today html:', e); }
     tdFocusFit(); tdBalance(); try{ splitFit(TD_SPLIT); }catch(e){}
     try{ td6bFit(); }catch(e){}
+    try{ ex2bArrows(host); }catch(e){}   /* EX2b */
   }
 }
 /* PF3/PF3b — Mac: คอลัมน์ซ้ายยาวกว่าขวาเกิน 15% (วัดที่ก้นคอลัมน์ เหมือนเทส) → ย้ายการ์ดแผน Sat และ/หรือการ์ดช่วงเวลาไปคอลัมน์ขวา (ต่อจากเป้าหมาย Port · ก่อนการบ้านหุ้น)
@@ -32639,6 +32729,7 @@ function pb2Render(focusFirst){
   if(!ov){ document.body.insertAdjacentHTML('beforeend', `<div id="bdPop" class="ui-sheet-backdrop bd-pop ln4" role="dialog" aria-modal="true" aria-label="New plan" onclick="if(event.target===this)bdPopClose()"><div class="ui-sheet bd-popb pb2" id="pb2Body"></div></div>`); ov = document.getElementById('bdPop'); }
   const box = document.getElementById('pb2Body'); box.innerHTML = pb2StepHtml();
   box.classList.toggle('pb2-wide', pb2.step === 2 || pb2.step === 'place' || pb2.step === 'cplace');
+  try{ ex2bArrows(ov); }catch(e){}   /* EX2b */
   if(pb2.step === 2){ pb2Refresh(); const f = pb2.focus; pb2.focus = ''; const el = f ? box.querySelector(f === 'SL' ? '[data-pb2-in="sl"]' : f === 'TP' ? '[data-pb2-in="tp"]' : f === 'Entry' ? '[data-pb2-in="entry"]' : f === 'Trend' ? '[data-pb2-tg="ema"]' : null) : null; if(el){ try{ el.focus(); if(el.select) el.select(); }catch(e){} } else if(focusFirst){ const en = box.querySelector('[data-pb2-in="entry"]'); if(en && !pb2.entry){ try{ en.focus(); }catch(e){} } } }
   else { const b = box.querySelector('.bd-opt.bd-sel') || box.querySelector('[data-pb2-yes]'); if(b) try{ b.focus(); }catch(e){} }
 }
@@ -32866,7 +32957,7 @@ function efCorePlaceHtml(){
   const setupOn = pb2.lv == null ? `<label class="pb2-q" data-ef-setup hidden style="display:none!important"><input type="checkbox" id="efSetupCk" checked> Setup ready today</label>` : '';
   const money = pv ? pvMoneyLine(it, pv) : '';
   if(pb2.t1) return pc2T1SheetHtml(it, pv);
-  return `<div data-pb2-step="place" data-ef-core-place>${lrfPlaceHd(it, 'Place order' + (pb2.lv != null ? ' ' + ('①②③④'[pb2.lv] || '#' + (pb2.lv + 1)) : ''))}${lrBandCore(it)}${S.orders}${pc2PlaceExtras(it, pv)}${S.tiles}${lvRisk}${setupOn}<details class="pb2-more" data-ef-more><summary>More · size working, FX, limits</summary><div class="bd-m"><div class="pv-r2" data-pv-money>${money}</div>Size = risk ÷ (entry − stop) × FX${f ? '<br>' + e(f) : ''}${pv && pv.plannedRiskDiff ? `<br><span data-ef-risk-diff class="ef-amber">Stored plan risk ${e(pvMoney(pv, pv.plannedRiskStored))} differs from the legs (${e(pvMoney(pv, pv.plannedRisk))}) — the legs are shown</span>` : ''}</div></details><div class="lr3-foot">${hf3BlockHtml()}<div class="pb2-ft"><button type="button" class="go" data-pb2-no onclick="pb2PlaceNo()">Not yet</button><button data-enter-primary type="button" class="go p" data-pb2-yes ${pb2 && pb2.blk ? 'disabled' : ''} onclick="efCorePlaceYes()">Confirm</button></div><div class="bd-m pb2-note">Records only · place the order at your broker</div></div></div>`;
+  return `<div data-pb2-step="place" data-ef-core-place${pb2.dec ? ' data-ex2-sheet="decide"' : ''}>${pb2.dec ? ex2bHead(it, pb2.dec) : lrfPlaceHd(it, 'Place order' + (pb2.lv != null ? ' ' + ('①②③④'[pb2.lv] || '#' + (pb2.lv + 1)) : ''))}${lrBandCore(it)}${S.orders}${pc2PlaceExtras(it, pv)}${S.tiles}${lvRisk}${setupOn}<details class="pb2-more" data-ef-more><summary>More · size working, FX, limits</summary><div class="bd-m"><div class="pv-r2" data-pv-money>${money}</div>Size = risk ÷ (entry − stop) × FX${f ? '<br>' + e(f) : ''}${pv && pv.plannedRiskDiff ? `<br><span data-ef-risk-diff class="ef-amber">Stored plan risk ${e(pvMoney(pv, pv.plannedRiskStored))} differs from the legs (${e(pvMoney(pv, pv.plannedRisk))}) — the legs are shown</span>` : ''}</div></details><div class="lr3-foot">${hf3BlockHtml()}${pb2.dec ? ex2bFoot(it.id, !!(pb2 && pb2.blk), 'efCorePlaceYes()') : `<div class="pb2-ft"><button type="button" class="go" data-pb2-no onclick="pb2PlaceNo()">Not yet</button><button data-enter-primary type="button" class="go p" data-pb2-yes ${pb2 && pb2.blk ? 'disabled' : ''} onclick="efCorePlaceYes()">Confirm</button></div><div class="bd-m pb2-note">Records only · place the order at your broker</div>`}</div></div>`;
 }
 function efCorePlaceYes(){ const s = pb2; if(!s || s.step !== 'cplace') return; return hf3Guard(s, 'efCorePlaceYes', ()=>efCorePlaceYes0(s)); }
 function efCorePlaceYes0(s){
@@ -32877,12 +32968,13 @@ function efCorePlaceYes0(s){
     hf3Block(m, /homework not done/.test(m) ? `<button type="button" data-hf3-fix onclick="bdPopClose();wl1Go('${bdE(it.sym)}')">Do homework ›</button> <button type="button" data-hf3-fix onclick="bdPopClose();bdEditLv('${bdE(id)}')">Edit plan ›</button>` : `<button type="button" data-hf3-fix onclick="bdPopClose();bdEditLv('${bdE(id)}')">Edit plan ›</button>`, 'engine'); return;
   }
   const stp = document.getElementById('efSetupCk'), setup = !!(stp && stp.checked);
+  const qk = !!((s.dec || s.quick) && s.lv == null), qsnap = qk ? ex2bSnap(it) : null;   /* EX2b */
   bdPopClose();
   if(setup){ try{ const k = wlSymKey(it.sym), td = tv1Today(); glWrite(S=>{ const m = Object.assign({}, S.tvSetup || {}); m[k] = td; S.tvSetup = m; }); }catch(e){} }   /* EF1b — LN4 stats keep reading tvSetup[KEY] = today · LR-F2 11: Confirm ALWAYS records it (the tick is hidden + checked) */
   if(s.lv != null){ bdPlaceLv(id, s.lv, true); return; }
   const at = new Date().toISOString(), nm = it.sym;
   bdWriteWithLog(it, {ln4:{placedAt:at}}, 'order', 'Order placed · Entry ' + (it.entry > 0 ? td3Num(it.entry) : '—'));
-  try{ ln4Valid(id, nm || '', 'working'); ln4Toast(`${nm || ''}: Order working ✓`); }catch(e){}
+  try{ ln4Valid(id, nm || '', 'working'); if(qk) ex2bDone(it, qsnap); else ln4Toast(`${nm || ''}: Order working ✓`); }catch(e){}
 }
 /* ── Place order = one-tap confirm (records only) ── */
 function pb2PlaceOpen(id){
@@ -32905,7 +32997,7 @@ function pb2PlaceHtml(){
   const fb = {px:+i.entry, sl:+i.sl, tp:+i.tp, buy:side === 'Buy', qty:c.lot != null ? satV2Lot(c.lot) : null, label:c.label, fmt:v=>satV2Money2(v, c.cur),
     risk:c.lot != null ? c.risk : null, riskPct:null, reward:c.lot != null && c.rr ? c.risk * parseFloat(c.rr) : null, rewardR:c.rr ? parseFloat(c.rr) : null};
   const S = it ? lr3Sheet(it, m, null, fb) : {orders:'', tiles:''};
-  return `<div data-pb2-step="place">${it ? lrfPlaceHd(it, 'Place order') : pb2Hd('Setup ready on Execution TF?', false)}${lrBandSat(i)}${sdBanner(i)}${S.orders}${S.tiles}<div class="lr3-lbl lrf-q">Setup ready on Execution TF?</div>${list}${V.ask ? `<div class="pb2-q" data-pb2-mssok>MSS confirmed per your rules (candle closed)</div>` : ''}${efSheetWarns(i, c)}${(c.c && c.c.re1NeedsReentry) ? `<label class="pb2-q" data-re1-reentry><input type="checkbox" ${re1ReTap === i.id ? 'checked' : ''} onchange="re1ReentryTap('${e(i.id)}', this.checked)"> <b>Re-entry</b> · same direction and zone · Trend inputs unchanged · one closed candle since the stop</label>` : ''}${efSheetMore(i, c)}<div class="lr3-foot">${hf3BlockHtml()}<div class="pb2-ft"><button type="button" class="go" data-pb2-no onclick="pb2PlaceNo()">Not yet</button><button data-enter-primary type="button" class="go p" data-pb2-yes ${((c.c && c.c.re1NeedsReentry) || sdWrongOf(i) || (pb2 && pb2.blk)) ? 'disabled' : ''} onclick="pb2PlaceYes()">Confirm</button></div><div class="bd-m pb2-note">One tap confirms all 4 · records only · place the order at your broker</div></div></div>`;
+  return `<div data-pb2-step="place"${pb2.dec ? ' data-ex2-sheet="decide"' : ''}>${pb2.dec ? ex2bHead(it, pb2.dec) : it ? lrfPlaceHd(it, 'Place order') : pb2Hd('Setup ready on Execution TF?', false)}${lrBandSat(i)}${sdBanner(i)}${S.orders}${S.tiles}<div class="lr3-lbl lrf-q">Setup ready on Execution TF?</div>${list}${V.ask ? `<div class="pb2-q" data-pb2-mssok>MSS confirmed per your rules (candle closed)</div>` : ''}${efSheetWarns(i, c)}${(c.c && c.c.re1NeedsReentry) ? `<label class="pb2-q" data-re1-reentry><input type="checkbox" ${re1ReTap === i.id ? 'checked' : ''} onchange="re1ReentryTap('${e(i.id)}', this.checked)"> <b>Re-entry</b> · same direction and zone · Trend inputs unchanged · one closed candle since the stop</label>` : ''}${efSheetMore(i, c)}<div class="lr3-foot">${hf3BlockHtml()}${pb2.dec ? ex2bFoot(i.id, ((c.c && c.c.re1NeedsReentry) || sdWrongOf(i) || (pb2 && pb2.blk)), 'pb2PlaceYes()') : `<div class="pb2-ft"><button type="button" class="go" data-pb2-no onclick="pb2PlaceNo()">Not yet</button><button data-enter-primary type="button" class="go p" data-pb2-yes ${((c.c && c.c.re1NeedsReentry) || sdWrongOf(i) || (pb2 && pb2.blk)) ? 'disabled' : ''} onclick="pb2PlaceYes()">Confirm</button></div><div class="bd-m pb2-note">One tap confirms all 4 · records only · place the order at your broker</div>`}</div></div>`;
 }
 function efSheetWarns(i, c){   /* amber lines inside the confirm sheet: news window · against Macro · limited by · replace pick · carried */
   const e = bdE, out = [];
@@ -32961,12 +33053,13 @@ function pb2PlaceYes0(s){
     efCarryAdopt(id); }   /* EF1 — admin steps, no block */
   const isRe = !!(c.c && c.c.re1 && c.c.re1.reentry);
   let mac = ''; try{ mac = waMacroLabel(i.asset).state || ''; }catch(e){}
+  const qk = !!(s.dec || s.quick), qsnap = qk ? ex2bSnap(it) : null;   /* EX2b — Mark placed commits at once and offers Undo */
   const snap = {t:at, entry:+i.entry, sl:+i.sl, tp:+i.tp, dir:pb2Side(i), acct:acc, ema:V.ema, structure:V.st, mss:V.st === false ? V.mss : null, label:c.label, mult:V.fac, lot:c.lot, riskPct:(c.c && c.c.ps1 && c.c.ps1.def != null) ? c.c.ps1.def : null, riskAmt:c.risk == null ? null : Math.round(c.risk * 100) / 100, macro:mac, setupOk:true};
   if(isRe) snap.reentry = true;   /* HF4 — only keys that have a value (Firestore rejects undefined) */
   if(c.model) snap.re1 = {formula:c.model.formula, effPct:c.model.effPct, step:c.model.step, factors:c.model.factors};
   bdPopClose(); re1ReTap = null;
   bdWriteWithLog(it, {ln4:Object.assign({placedAt:at, snap:{'0':snap}}, isRe ? {reentry:true} : {})}, 'order', 'Order placed · Entry ' + (it.entry > 0 ? td3Num(it.entry) : '—'));   /* snapshot is written once, with the order — plan edits never touch ln4.snap */
-  try{ ln4Valid(id, it.sym || '', 'working'); ln4Toast(`${it.sym || ''}: Order working ✓`); }catch(e){}
+  try{ ln4Valid(id, it.sym || '', 'working'); if(qk) ex2bDone(it, qsnap); else ln4Toast(`${it.sym || ''}: Order working ✓`); }catch(e){}
 }
 /* Filled ✓ (Sat): plan trade is created now from the plan (existing sizing/blocks) and marked open (existing price prompt) */
 function pb2Filled(id){
