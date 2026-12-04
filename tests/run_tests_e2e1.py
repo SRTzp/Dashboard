@@ -34,7 +34,7 @@ def j1(pw, w):
     try:
         room0 = js(page, ROOM)
         ok = new_sat_plan(page, w, J, 0, False, "main", 2643, 2660, 2600)
-        ok &= click(page, "[data-pb2-save]", "Save plan", J)[0]; page.wait_for_timeout(500)
+        ok &= save_plan(page, J)
         id = newest_idea(page, "XAUUSD")
         step(J, w, "+ New plan → fill → Save plan", ok and id, "")
         has = page.locator('[data-re2-row="XAU"][data-re2-grp="enter"]').count()
@@ -79,7 +79,10 @@ def j1(pw, w):
 
 
 def save_plan(page, J):
-    ok = click(page, "[data-pb2-save]", "Save plan", J)[0]; page.wait_for_timeout(450); return ok
+    ok = click(page, "[data-pb2-save]", "Save plan", J)[0]; page.wait_for_timeout(450)
+    if PENDING:   # SX1: write the prices the Stage 2 sheet would store (the journeys continue from a priced plan)
+        js(page, "([a,e,s,t])=>{ const l=(satIdeasList||[]).filter(i=>i.asset===a && i.sx1).pop(); if(!l) return; const p={entry:e,sl:s,tp:t,tp2:null}; sat7dWrite('satIdeas',l.id,p); Object.assign(l,p); re1Cache={}; try{ bdRender(); }catch(x){} todayRefresh(true); }", [PENDING["asset"], PENDING["entry"], PENDING["sl"], PENDING["tp"]]); page.wait_for_timeout(300); PENDING.clear()
+    return ok
 
 
 def close_sheet(page, J):

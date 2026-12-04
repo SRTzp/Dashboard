@@ -401,6 +401,7 @@ def open_form(page, n=1, tab_=None):
     page.keyboard.press("n"); settle(page, 200)
     page.keyboard.press("f"); settle(page, 200)
     page.keyboard.press(str(n)); settle(page, 250)
+    js(page, "()=>{ if(pb2 && pb2.step === 2 && !pb2.id){ pb2.sx1 = false; pb2.manual = false; pb2Render(true); } }"); settle(page, 150)   # SX1: this suite tests the classic priced form
 
 
 def new_plan(page, asset_n, buy=True, e=2642, sl=2628, tp=2684, ema=True, strc=True, mss=None, save=True):

@@ -106,7 +106,7 @@ def part_form(pw, w):
         J = "RX1"
         # Satellite form: Short XAU 2643 / 2660, TP empty → hint, tap 2R → TP = 2609
         ok = click(page, "#hdrPlanBtn", "＋ New plan", J)[0]; ok &= click(page, "#bdPop [onclick=\"bdNewPick('F')\"]", "pick Satellite", J)[0]
-        ok &= click(page, "#bdPop [onclick=\"pb2Pick(0)\"]", "pick asset", J)[0]; ok &= click(page, "[data-pb2-dir=\"Sell\"]", "Sell", J)[0]
+        ok &= click(page, "#bdPop [onclick=\"pb2Pick(0)\"]", "pick asset", J)[0]; js(page, "()=>{ pb2.sx1 = false; pb2.manual = false; pb2Render(true); }"); ok &= click(page, "[data-pb2-dir=\"Sell\"]", "Sell", J)[0]
         h0 = txt(page, "[data-rx-wrap=sat] [data-rx-hint]") or ""
         page.locator("[data-pb2-in=\"entry\"]").fill("2643"); page.locator("[data-pb2-in=\"sl\"]").fill("2660"); page.wait_for_timeout(200)
         page.locator("[data-pb2-in=\"tp\"]").fill(""); page.wait_for_timeout(200)   # MT1: the TP is prefilled with 2R; the user clears it → the tappable marks show

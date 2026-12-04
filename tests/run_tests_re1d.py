@@ -273,7 +273,7 @@ def run_lock(pw, w, h):
         js(page, "()=>{ coreSheetClose(); }")
         # Satellite form: same lock against its account
         js(page, "()=>{ ln4Write(o=>{ o.exrev=[]; }); acctActive='main'; }"); page.wait_for_timeout(300)
-        js(page, "()=>{ pb2OpenAsset('XAUUSD'); }"); page.wait_for_timeout(500)
+        js(page, "()=>{ pb2OpenAsset('XAUUSD'); pb2.sx1 = false; pb2.manual = false; pb2Render(true); }"); page.wait_for_timeout(500)
         sl = js(page, "()=>({line:!!document.querySelector('[data-re4-formlock]'),save:(document.querySelector('[data-pb2-save]')||{}).disabled,draft:(document.querySelector('[data-pb2-draft]')||{}).disabled})")
         check("[%s] Satellite form (due account): line + Save plan / Save draft disabled" % tag, sl["line"] and sl["save"] and sl["draft"], sl)
         js(page, "()=>{ bdPopClose(); }")
