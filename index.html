@@ -4,6 +4,57 @@
 <meta charset="UTF-8">
 <meta name="color-scheme" content="light">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<script>
+/* UP1 — pop-up time (5/10/15/20 s) + text size (Normal / +1 / +2) · this device only */
+const UP1_POP_KEY = 'dash.popSec', UP1_FS_KEY = 'dash.fontStep', UP1_POP = [5, 10, 15, 20], UP1_FS = [['Normal', 1], ['+1', 1.1], ['+2', 1.2]];
+function uiPopSec(){ try{ const v = +localStorage.getItem(UP1_POP_KEY); if(UP1_POP.includes(v)) return v; }catch(e){} return 5; }
+/* 5 s keeps each pop-up's own time (as before) · longer = never shorter than the pop-up's own time */
+function uiPopMs(base){ const sec = uiPopSec(); return sec > 5 ? Math.max(base || 0, sec * 1000) : (base || 5000); }
+/* arm the auto-hide · holding the pop-up pauses the count · a timer of a pop-up that is gone does nothing */
+function uiPopArm(el, done, base){
+  const ms = uiPopMs(base);
+  if(!el) return setTimeout(done, ms);
+  const st = el.__up1 || (el.__up1 = {});
+  clearTimeout(st.t); st.done = done; st.left = ms; st.start = Date.now();
+  const fire = ()=>{ st.t = 0; if(el.isConnected) st.done(); };
+  st.t = setTimeout(fire, ms);
+  if(!st.wired){
+    st.wired = true;
+    const pause = ()=>{ if(!st.t) return; clearTimeout(st.t); st.t = 0; st.left = Math.max(1500, st.left - (Date.now() - st.start)); };
+    const resume = ()=>{ if(st.t || !el.isConnected) return; st.start = Date.now(); st.t = setTimeout(fire, st.left); };
+    el.addEventListener('pointerdown', pause); ['pointerup', 'pointercancel', 'pointerleave'].forEach(k=>el.addEventListener(k, resume));
+  }
+  return st.t;
+}
+function uiFsStep(){ try{ const v = +localStorage.getItem(UP1_FS_KEY); return v === 1 || v === 2 ? v : 0; }catch(e){ return 0; } }
+/* text size = a narrower layout width that the phone scales up to fit (same as the browser's own zoom) → layout reflows, no sideways scroll */
+function uiFsApply(){
+  try{
+    const m = document.querySelector('meta[name="viewport"]'); if(!m) return;
+    const z = UP1_FS[uiFsStep()][1];
+    if(z === 1){ m.setAttribute('content', 'width=device-width, initial-scale=1.0, viewport-fit=cover'); return; }
+    const sw = screen.width, sh = screen.height, ot = (screen.orientation && screen.orientation.type) || '';
+    const land = ot ? ot.indexOf('landscape') === 0 : Math.abs(window.orientation || 0) === 90;
+    const dw = land ? Math.max(sw, sh) : Math.min(sw, sh);
+    m.setAttribute('content', 'width=' + Math.round(dw / z) + ', initial-scale=' + z + ', viewport-fit=cover');
+  }catch(e){ console.warn('up1 text size:', e); }
+}
+function uiPrefRender(){
+  const p = document.getElementById('uiPrefPop'), f = document.getElementById('uiPrefFs'); if(!p || !f) return;
+  const ps = uiPopSec(), fs = uiFsStep();
+  p.innerHTML = UP1_POP.map(v=>`<button type="button" class="${v === ps ? 'on-cur' : ''}" aria-pressed="${v === ps}" onclick="uiPrefSet('pop',${v})">${v} s</button>`).join('');
+  f.innerHTML = UP1_FS.map((x, i)=>`<button type="button" class="${i === fs ? 'on-cur' : ''}" aria-pressed="${i === fs}" onclick="uiPrefSet('fs',${i})">${x[0]}</button>`).join('');
+}
+function uiPrefSet(k, v){
+  try{ localStorage.setItem(k === 'pop' ? UP1_POP_KEY : UP1_FS_KEY, String(v)); }catch(e){}
+  if(k === 'fs') uiFsApply();
+  uiPrefRender();
+}
+function uiPrefOpen(){ try{ closeMoreMenu(); }catch(e){} uiPrefRender(); document.getElementById('uiPrefOverlay').classList.add('show'); }
+function uiPrefClose(){ document.getElementById('uiPrefOverlay').classList.remove('show'); }
+uiFsApply();
+try{ if(screen.orientation) screen.orientation.addEventListener('change', uiFsApply); else window.addEventListener('orientationchange', uiFsApply); }catch(e){}
+</script>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Trading">
@@ -6761,6 +6812,7 @@ html body .td6b-sec .td6c-row,html body .td6b-sec .td6b-it.td6b-rich,html body .
   <div class="hbtns">
     <!-- LR1·B — ＋ New plan (primary) · ⋯ menu holds the tool buttons (moved, ids/handlers unchanged) -->
     <button id="hdrPlanBtn" class="hdrPlus lr-btn pri" onclick="goPlanTop()" title="Go to Plan (T)" aria-label="Go to Plan (T)"><span class="lrPlI" aria-hidden="true">＋</span><span class="lrPlN">New plan</span><span class="lrPlP">Plan</span></button>
+    <button class="iconOnlyMobile" id="hdrPrefBtn" onclick="uiPrefOpen()" title="Display" aria-label="Display settings"><span class="btnIcon" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></span></button>
     <button class="iconOnlyMobile" id="hdrMoreBtn" onclick="toggleMoreMenu(event)" title="More" aria-label="More" aria-haspopup="true" aria-expanded="false"><span class="btnIcon">⋯</span></button>
   </div>
 
@@ -12136,7 +12188,7 @@ function td3ToastShow(msg, undo){
   if(!el){ el = document.createElement('div'); el.id = 'td3Toast'; el.className = 'td3-toast'; el.setAttribute('role', 'status'); document.body.appendChild(el); }
   el.innerHTML = `<span data-td3-toasttxt>${td3E(msg)}</span>${undo ? `<button type="button" data-td3-undo onclick="td3UndoDo()">Undo</button>` : ''}`;
   el.style.display = 'flex'; clearTimeout(td3ToastT);
-  td3ToastT = setTimeout(()=>{ el.style.display = 'none'; td3Undo = null; }, 5000);
+  td3ToastT = uiPopArm(el, ()=>{ el.style.display = 'none'; td3Undo = null; }, 5000);
 }
 
 /* PB1c — a toast that is already up when a popup/sheet opens is pulled back into the queue (never over the sheet) */
@@ -12732,7 +12784,7 @@ const CG_GUIDE = {
 };
 const CG_COPY_FAIL = 'Copy failed — select and copy manually';
 let cgToastT = 0, cgToastLeft = 0, cgToastStart = 0;
-function cgToastMs(lines){ const n = (Array.isArray(lines) ? lines : [lines]).join('').length; return Math.min(10000, Math.max(5000, 2500 + 60 * n)); }
+function cgToastMs(lines){ const n = (Array.isArray(lines) ? lines : [lines]).join('').length; return uiPopMs(Math.min(10000, Math.max(5000, 2500 + 60 * n))); }
 function cgSheetOpen(){ return !!document.querySelector('.overlay.show'); }
 /* toast-fix — when any sheet/popup (.overlay) opens, hide a toast that was shown before it (bottom toast); toasts shown while open sit at the top (cgTop) and stay */
 try{ new MutationObserver(()=>{ if(!cgSheetOpen()) return; const t = document.getElementById('cgToast'); if(t && t.classList.contains('show') && !t.classList.contains('cgTop')) cgToastHide(); })
@@ -14154,7 +14206,7 @@ function td5ToastShow(msg){
   let el = document.getElementById('td5Toast');
   if(!el){ el = document.createElement('div'); el.id = 'td5Toast'; el.className = 'td3-toast'; el.setAttribute('role', 'status'); document.body.appendChild(el); }
   el.innerHTML = `<span data-td5-toasttxt style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0">${td3E(msg)} · </span><button type="button" data-td5-undo onclick="td5UndoDo()">Undo</button>`;
-  el.style.display = 'flex'; clearTimeout(td5ToastT); td5ToastT = setTimeout(()=>{ el.style.display = 'none'; td5Undo = null; }, 6000);
+  el.style.display = 'flex'; clearTimeout(td5ToastT); td5ToastT = uiPopArm(el, ()=>{ el.style.display = 'none'; td5Undo = null; }, 6000);
 }
 function td5UndoDo(){
   const u = td5Undo, el = document.getElementById('td5Toast'); if(!u) return;
@@ -14919,7 +14971,7 @@ function ng1Show(rows){
   NG1.el = document.body.lastElementChild;
   document.addEventListener('keydown', ng1Key, true);
   try{ NG1.el.querySelector('[data-ng1-card]').focus({preventScroll:true}); }catch(er){}
-  clearTimeout(NG1.tClose); NG1.tClose = setTimeout(()=>ng1Close(), NG1_MS);
+  clearTimeout(NG1.tClose); NG1.tClose = uiPopArm(NG1.el, ()=>ng1Close(), NG1_MS);
 }
 function ng1Key(){ ng1Close(); }
 function ng1Click(ev){
@@ -20271,7 +20323,7 @@ function tv1Toast(lines){
   let el = document.getElementById('tv1Toast');
   if(!el){ el = document.createElement('div'); el.id = 'tv1Toast'; el.className = 'tv1-toast'; el.setAttribute('role', 'status'); document.body.appendChild(el); }
   el.innerHTML = lines.map(l=>`<div>${escHtml(l)}</div>`).join(''); el.style.display = 'block';
-  clearTimeout(tv1Toast.t); tv1Toast.t = setTimeout(()=>{ el.style.display = 'none'; }, 9000);
+  clearTimeout(tv1Toast.t); tv1Toast.t = uiPopArm(el, ()=>{ el.style.display = 'none'; }, 9000);
 }
 function tv1Save(text, name){
   const url = URL.createObjectURL(new Blob([text], {type:'text/plain'})), a = document.createElement('a');
@@ -28140,7 +28192,7 @@ function sdPrompt(sym){
 function sdToast(msg){
   let t = document.getElementById('sdToast');
   if(!t){ t = document.createElement('div'); t.id = 'sdToast'; t.className = 'sd-toast'; t.setAttribute('role', 'status'); document.body.appendChild(t); }
-  t.textContent = msg; t.classList.toggle('top', !!document.querySelector('.ui-sheet-backdrop, .core-sheet:not(.lf-sheet-side), #bdPop, [aria-modal="true"]')); t.classList.add('show'); clearTimeout(sdToastT); sdToastT = setTimeout(()=>t.classList.remove('show'), 2200);
+  t.textContent = msg; t.classList.toggle('top', !!document.querySelector('.ui-sheet-backdrop, .core-sheet:not(.lf-sheet-side), #bdPop, [aria-modal="true"]')); t.classList.add('show'); clearTimeout(sdToastT); sdToastT = uiPopArm(t, ()=>t.classList.remove('show'), 2200);
 }
 function sdCopyPrompt(sym, ev){
   if(ev) ev.stopPropagation();
@@ -33891,7 +33943,7 @@ function ux3Toast(msg, undo, ms){
   el.innerHTML = `<span>${escHtml(msg)}</span>${undo ? '<button type="button" data-ux3-undo>Undo</button>' : ''}`;
   document.body.appendChild(el);
   const b = el.querySelector('[data-ux3-undo]'); if(b) b.onclick = ()=>{ clearTimeout(ux3ToastT); el.remove(); try{ undo(); }catch(e){ console.warn(e); } };
-  ux3ToastT = setTimeout(()=>el.remove(), ms || 8000);
+  ux3ToastT = uiPopArm(el, ()=>el.remove(), ms || 8000);
 }
 function wl5TableHead(){
   if(wl1Trk === 'ladder') return `<div class="lr5r lr5-th wl5-th cp1c"><span class="lbl">Stock</span><span class="lbl">Status</span><span class="lbl">40-wk <button type="button" class="wc2-i" data-wc2-info aria-label="What the colours mean" aria-expanded="false" onclick="event.stopPropagation();wc2InfoTog()">ⓘ</button></span><span class="lbl">High</span><span class="lbl">Sector</span><span class="lbl">My position</span><span class="lbl">Buy zone</span><span class="lbl">Homework</span><span></span></div>`;
@@ -34572,7 +34624,7 @@ function nt1Toast(msg){
   let el = document.getElementById('nt1Toast');
   if(!el){ el = document.createElement('div'); el.id = 'nt1Toast'; el.className = 'td3-toast'; el.setAttribute('role', 'status'); document.body.appendChild(el); }
   el.innerHTML = `<span data-nt1-toasttxt style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0">${escHtml(msg)}${myUndo ? ' · ' : ''}</span>${myUndo ? '<button type="button" data-nt1-undo onclick="nt1UndoDo()">Undo</button>' : ''}`;
-  el.style.display = 'flex'; clearTimeout(myToastT); myToastT = setTimeout(()=>{ el.style.display = 'none'; myUndo = null; }, 6000);
+  el.style.display = 'flex'; clearTimeout(myToastT); myToastT = uiPopArm(el, ()=>{ el.style.display = 'none'; myUndo = null; }, 6000);
 }
 function nt1UndoDo(){
   const m = myUndo, el = document.getElementById('nt1Toast'); if(!m) return;
@@ -34584,7 +34636,7 @@ function nt1ToastTv(line, href, ok, pre, others){
   if(!el){ el = document.createElement('div'); el.id = 'nt1Toast'; el.className = 'td3-toast'; el.setAttribute('role', 'status'); document.body.appendChild(el); }
   const e = escHtml; window.__nt1ToastTxt = line; window.__nt1ToastOth = others || []; myUndo = null;
   el.innerHTML = `<span data-nt1-toasttxt style="white-space:normal;min-width:0;overflow-wrap:anywhere">${ok ? 'Saved · copied for TradingView: ' + e(line) : (pre || 'Saved · could not copy the alert text: ') + e(line)}</span>${ok ? '' : '<button type="button" data-nt1-toast-copy onclick="nt1ToastCopyGo()">Copy</button>'}${(others || []).map((x, k)=>`<button type="button" data-nt1-toast-oth="${k}" onclick="nt1ToastCopyOth(${k})">${e(x.label)}</button>`).join('')}<a href="${e(href)}" target="_blank" rel="noopener noreferrer" data-nt1-toast-tv style="color:#9bd1ff;font-weight:700;white-space:nowrap">Open TradingView ↗</a>`;
-  el.style.display = 'flex'; clearTimeout(myToastT); myToastT = setTimeout(()=>{ el.style.display = 'none'; }, 6000);
+  el.style.display = 'flex'; clearTimeout(myToastT); myToastT = uiPopArm(el, ()=>{ el.style.display = 'none'; }, 6000);
 }
 function nt1ToastCopyOth(k){ const x = (window.__nt1ToastOth || [])[k]; if(x) nt1CopyRaw(x.line, ()=>nt1Toast('Copied: ' + x.line), ()=>{}); }
 function nt1ToastCopyGo(){ nt1CopyRaw(window.__nt1ToastTxt || '', ()=>nt1Toast('Copied'), ()=>{}); }
@@ -35055,7 +35107,7 @@ function nt1bToast(msg, undoFn){
   let el = document.getElementById('nt1bToast');
   if(!el){ el = document.createElement('div'); el.id = 'nt1bToast'; el.className = 'td3-toast'; el.setAttribute('role', 'status'); document.body.appendChild(el); }
   el.innerHTML = `<span data-nt1b-toasttxt style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0">${escHtml(msg)}${undoFn ? ' · ' : ''}</span>${undoFn ? '<button type="button" data-nt1b-undo onclick="nt1bUndoDo()">Undo</button>' : ''}`;
-  el.style.display = 'flex'; clearTimeout(nt1bToastT); nt1bToastT = setTimeout(()=>{ el.style.display = 'none'; nt1bUndo = null; }, 6000);
+  el.style.display = 'flex'; clearTimeout(nt1bToastT); nt1bToastT = uiPopArm(el, ()=>{ el.style.display = 'none'; nt1bUndo = null; }, 6000);
 }
 function nt1bUndoDo(){ const f = nt1bUndo, el = document.getElementById('nt1bToast'); nt1bUndo = null; clearTimeout(nt1bToastT); if(el) el.style.display = 'none'; if(f) f(); }
 function nt1bPatchMy(m, patch){
@@ -35935,7 +35987,7 @@ function rs2ToastHide(){ clearTimeout(rs2ToastT); const t = document.getElementB
 function rs2ToastShow(html, ms){
   let t = document.getElementById('rs2Toast');
   if(!t){ t = document.createElement('div'); t.id = 'rs2Toast'; t.className = 'rs2-toast'; t.setAttribute('role', 'status'); t.setAttribute('data-rs2-toast', ''); document.body.appendChild(t); }
-  t.innerHTML = html; t.classList.add('show'); clearTimeout(rs2ToastT); rs2ToastT = setTimeout(rs2ToastHide, ms || 8000);
+  t.innerHTML = html; t.classList.add('show'); clearTimeout(rs2ToastT); rs2ToastT = uiPopArm(t, rs2ToastHide, ms || 8000);
 }
 function rs2ToastHtml(msgOverride){
   const k = rs2.tk, e = escHtml; if(!k) return '';
@@ -37343,5 +37395,20 @@ function wl1ClampQty(inId, inFn){
   try{ updateAcctChip(); }catch(e){}
 })();
 </script>
+
+<!-- UP1 — Display settings (⚙ in the header) · per device (localStorage) · pop-up time + text size -->
+<div class="overlay" id="uiPrefOverlay" onclick="if(event.target===this)uiPrefClose()">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="uiPrefTtl" style="max-width:420px">
+    <h3 id="uiPrefTtl">Display</h3>
+    <div class="f"><label>Pop-up stays on screen</label><div class="seg uiPrefSeg" id="uiPrefPop" data-up1-pop></div>
+      <div class="uiPrefHint">5 s = as before · hold a pop-up to pause it</div></div>
+    <div class="f" style="margin-top:14px"><label>Text size</label><div class="seg uiPrefSeg" id="uiPrefFs" data-up1-fs></div>
+      <div class="uiPrefHint">Phone &amp; iPad · the whole screen grows a little, nothing goes off the edge</div></div>
+    <div class="btns" style="margin-top:16px"><button type="button" onclick="uiPrefClose()">Done</button></div>
+  </div>
+</div>
+<style>.uiPrefSeg button{min-height:40px;font-weight:600}.uiPrefSeg button.on-cur{background:var(--teal-dim);color:var(--teal)}.uiPrefHint{font-size:.8rem;color:var(--muted);margin-top:6px;line-height:1.4}
+/* UP1 — narrow screen (text size +2, or a small phone at +1): ＋ Plan shows the ＋ only so ⚙ and ⋯ stay on screen */
+@media (max-width:345px){ html body .topbar.topbar.topbar.topbar .hbtns>#hdrPlanBtn .lrPlP{display:none} }</style>
 </body>
 </html>
