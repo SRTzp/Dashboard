@@ -65,7 +65,8 @@ def run(pw, w):
         js(page, "()=>ex2Close()")
         # ---------- not again within 2 h · new item inside 2 h · after 2 h
         fresh(page, 1, ["b:x"], first=True); run_now(page)
-        check(f"{t} not again within 2 h (even on a first open)", pop(page) is None)
+        check(f"{t} a load / resume ('first') shows even inside the 2 h gap", pop(page) is not None)
+        js(page, "()=>ng1Close(true)")
         fresh(page, 1, [], first=False); run_now(page)
         check(f"{t} a NEW due item inside the 2 h gap waits", pop(page) is None)
         fresh(page, 3, [], first=False); run_now(page)
@@ -78,6 +79,23 @@ def run(pw, w):
         fresh(page, 3, keys, first=True); run_now(page)
         check(f"{t} first app open of a session shows again after 2 h", pop(page) is not None)
         js(page, "()=>ng1Close(true)")
+        # ---------- UP1b — when it opens: reload · resume after >= 5 min · never on a tab switch
+        def resume(ago_min):
+            js(page, "(m)=>{ NG1.hiddenAt = Date.now() - m * 60000; document.dispatchEvent(new Event('visibilitychange')); }", ago_min); page.wait_for_timeout(1700)
+        fresh(page, 1, [], first=False); resume(6)
+        check(f"{t} app back after 6 min hidden (inside the 2 h gap) → pop-up shows", pop(page) is not None)
+        js(page, "()=>ng1Close(true)")
+        fresh(page, 1, [], first=False); resume(1)
+        check(f"{t} app back after 1 min hidden → no pop-up", pop(page) is None)
+        fresh(page, 1, [], first=False); resume(5)
+        check(f"{t} app back after exactly 5 min hidden → pop-up shows", pop(page) is not None)
+        js(page, "()=>ng1Close(true)")
+        fresh(page, 3, js(page, "()=>ng1Items().map(r=>r.key)"), first=False); resume(30)
+        check(f"{t} resume with nothing due-new still shows the items that are due (every resume)", pop(page) is not None)
+        js(page, "()=>ng1Close(true)")
+        fresh(page, 1, [], first=True)
+        js(page, "()=>{ switchTab('plan'); }"); page.wait_for_timeout(300); js(page, "()=>{ switchTab('today'); }"); page.wait_for_timeout(1800)
+        check(f"{t} switching tabs (Plan → Today) never opens it, even right after a load", pop(page) is None and js(page, "()=>NG1.first === false"))
         # ---------- never when …
         fresh(page); js(page, "()=>ex2DecideOpen(td6bItems().find(x=>x.sym==='KO').it.id)"); page.wait_for_timeout(200); run_now(page)
         check(f"{t} never while a sheet is open", pop(page) is None and sheet(page) == "decide")
@@ -137,6 +155,11 @@ def run(pw, w):
         before2 = js(page, "()=>{ todayRefresh(true); return document.getElementById('tabToday').innerHTML; }")
         check(f"{t} Today HTML identical with the overlay closed (overlay only, no layout change)", after == before2 and not js(page, "()=>!!document.querySelector('#tabToday [data-ng1]')"), len(after))
         check(f"{t} no page errors", not pe, pe[:3])
+        # ---------- UP1b — real reload (runs last). The test harness injects its data after launch, so after a bare reload there is no data to
+        # show; what a reload must give is a fresh 'first' flag (= shows if due, gap ignored) — the show itself is covered above with first=True.
+        js(page, "()=>localStorage.setItem('dash.nudge', JSON.stringify({lastAt: Date.now() - 3600000, ids: []}))")
+        page.reload(); page.wait_for_timeout(1200)
+        check(f"{t} full reload → a fresh load starts with first = true (stored 'shown 1 h ago' is ignored for a load)", js(page, "()=>NG1.first === true && NG1.hiddenAt === 0"))
     finally:
         b.close()
 
