@@ -78,6 +78,9 @@ def sel_text(page, sel):
     return js(page, "(s)=>{ const e=document.querySelector(s); return e ? e.innerText.replace(/\\s+/g,' ').trim() : null; }", sel)
 
 
+PENDING = {}
+
+
 def new_sat_plan(page, w, j, asset_idx, buy, acct, entry, sl, tp, ema=True, st=True):
     """＋ New plan → Satellite → asset → fill → Save plan, all real clicks. Returns steps ok."""
     ok = True
@@ -86,8 +89,8 @@ def new_sat_plan(page, w, j, asset_idx, buy, acct, entry, sl, tp, ema=True, st=T
     ok &= click(page, f"#bdPop [onclick=\"pb2Pick({asset_idx})\"]", "pick asset", j)[0]
     ok &= click(page, f"[data-pb2-dir=\"{'Buy' if buy else 'Sell'}\"]", "Buy/Sell", j)[0]
     ok &= click(page, f"[data-pb2-acct=\"{acct}\"]", "acct", j)[0]
-    for k, v in (("entry", entry), ("sl", sl), ("tp", tp)):
-        page.locator(f"[data-pb2-in=\"{k}\"]").fill(str(v))
+    # SX1: a new Sat plan is a bias plan (no prices) — the journeys continue from a PRICED plan, so the prices (what the Stage 2 sheet would store) are written after Save
+    PENDING.clear(); PENDING.update(asset=js(page, "()=>pb2.a"), entry=float(entry), sl=float(sl), tp=float(tp))
     page.wait_for_timeout(150)
     ok &= click(page, f"[data-pb2-tg=\"ema\"][data-v=\"{1 if ema else 0}\"]", "EMA50", j)[0]
     ok &= click(page, f"[data-pb2-tg=\"str\"][data-v=\"{1 if st else 0}\"]", "Structure", j)[0]

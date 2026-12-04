@@ -50,7 +50,7 @@ def form(pw, w, h):
     tag = "[%s form]" % w
     b, page, ce, pe = launch(pw, w, h, c=LF.cards_today())
     try:
-        js(page, "()=>{ pb2OpenAsset('XAUUSD', {direct:true}); }"); page.wait_for_timeout(400)
+        js(page, "()=>{ pb2OpenAsset('XAUUSD', {direct:true}); pb2.sx1 = false; pb2.manual = false; pb2Render(true); }"); page.wait_for_timeout(400)
         def fill(e, s, t):
             for k, v in (("entry", e), ("sl", s), ("tp", t)):
                 js(page, "([k,v])=>{ const i = document.querySelector('[data-pb2-in=\"'+k+'\"]'); i.value = v; pb2In(k, v); }", [k, v])
@@ -74,7 +74,7 @@ def auto(pw, w, h):
     tag = "[%s auto]" % w
     b, page, ce, pe = launch(pw, w, h, c=LF.cards_today())
     try:
-        js(page, "()=>{ pb2OpenAsset('XAUUSD', {direct:true}); }"); page.wait_for_timeout(400)
+        js(page, "()=>{ pb2OpenAsset('XAUUSD', {direct:true}); pb2.sx1 = false; pb2.manual = false; pb2Render(true); }"); page.wait_for_timeout(400)
         def fill(k, v): js(page, "([k,v])=>{ const i = document.querySelector('[data-pb2-in=\"'+k+'\"]'); i.value = v; pb2In(k, v); }", [k, v])
         fill("entry", "2643"); st = js(page, "()=>({d: pb2.dir, a: !!document.querySelector('[data-pb2-auto]')})")
         check(f"{tag} entry only: no auto yet", st["d"] == "Buy" and not st["a"], st)
@@ -107,7 +107,7 @@ def enter_ok(pw, w, h):
     tag = "[%s enter]" % w
     b, page, ce, pe = launch(pw, w, h, c=LF.cards_today())
     try:
-        js(page, "()=>{ pb2OpenAsset('XAUUSD', {direct:true}); }"); page.wait_for_timeout(400)
+        js(page, "()=>{ pb2OpenAsset('XAUUSD', {direct:true}); pb2.sx1 = false; pb2.manual = false; pb2Render(true); }"); page.wait_for_timeout(400)
         for k, v in (("entry", "2643"), ("sl", "2620"), ("tp", "2700")): js(page, "([k,v])=>{ const i = document.querySelector('[data-pb2-in=\"'+k+'\"]'); i.value = v; pb2In(k, v); }", [k, v])
         js(page, "()=>{ pb2Tg('ema', true); pb2Tg('str', true); document.querySelector('[data-pb2-in=\"tp\"]').focus(); }")
         page.keyboard.press("Enter"); page.wait_for_timeout(500)

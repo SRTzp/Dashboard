@@ -187,7 +187,7 @@ def planform(pw, w, h):
     b, page, ce, pe = launch(pw, w, h)
     try:
         js(page, "()=>{ serverConfirmed = true; stateFromServer = true; wiDocs = {}; wiLoaded = true; }")
-        js(page, "()=>{ switchTab('plan'); pb2OpenAsset('XAUUSD'); }"); page.wait_for_timeout(500)
+        js(page, "()=>{ switchTab('plan'); pb2OpenAsset('XAUUSD'); pb2.sx1 = false; pb2.manual = false; pb2Render(true); }"); page.wait_for_timeout(500)
         st = js(page, "()=>pb2 ? pb2.step : null")
         if st != 2:
             check(f"{tag} 12 Sat plan form reachable", False, st)

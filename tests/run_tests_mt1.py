@@ -133,7 +133,7 @@ def part_c(pw, w):
     b, page, ce, pe = start(pw, w); page.set_default_timeout(6000)
     try:
         ok = click(page, "#hdrPlanBtn", "＋ New plan", J)[0]; ok &= click(page, "#bdPop [onclick=\"bdNewPick('F')\"]", "pick Satellite", J)[0]
-        ok &= click(page, "#bdPop [onclick=\"pb2Pick(0)\"]", "pick asset", J)[0]; ok &= click(page, "[data-pb2-dir=\"Sell\"]", "Sell", J)[0]
+        ok &= click(page, "#bdPop [onclick=\"pb2Pick(0)\"]", "pick asset", J)[0]; js(page, "()=>{ pb2.sx1 = false; pb2.manual = false; pb2Render(true); }"); ok &= click(page, "[data-pb2-dir=\"Sell\"]", "Sell", J)[0]
         tp0 = js(page, "()=>document.querySelector('[data-pb2-in=\"tp\"]').value")
         page.locator("[data-pb2-in=\"entry\"]").fill("2643"); page.locator("[data-pb2-in=\"sl\"]").fill("2660"); page.wait_for_timeout(250)
         tp1 = js(page, "()=>document.querySelector('[data-pb2-in=\"tp\"]').value"); note = txt(page, "[data-mt1-satnote]") or ""
