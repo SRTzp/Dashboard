@@ -15499,7 +15499,7 @@ function sk1Html(){
 function sk1KeyOk(e){
   if(activeTab !== 'today' || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return false;
   if(kbEditableTarget(e.target) || kbEditableTarget(document.activeElement)) return false;
-  if(document.querySelector('.overlay.show, .td4-rsheet, .wi-sheet, [aria-modal="true"], #ltTermPop')) return false;
+  if([...document.querySelectorAll('.overlay.show, .td4-rsheet, .wi-sheet, [aria-modal="true"], #ltTermPop')].some(n=>n.getClientRects().length)) return false;   /* HF11 — only a VISIBLE sheet blocks ←/→ (a hidden aria-modal node must not) */
   return true;
 }
 function sk1Key(e){
