@@ -55,6 +55,40 @@ def run(pw, w):
           setTimeout(()=>res({undone, closed}), 500);
         })""")
         check(f"{t} Undo → runs the undo and the old auto-close timer is cleared", r["undone"] == 1 and r["closed"] == 0, r)
+        # ---------- UP1c: 20 s -> every pop-up reads the saved value at show time (setTimeout delays recorded)
+        js(page, "()=>{ uiPrefSet('pop', 20); }")
+        r = js(page, """()=>{
+          const rec = []; const st = window.setTimeout; window.setTimeout = (f, ms, ...a)=>{ rec.push(ms); return st(f, ms, ...a); };
+          const out = {};
+          const run = (k, fn)=>{ rec.length = 0; try{ fn(); }catch(e){ out[k] = 'ERR ' + e.message; return; } out[k] = rec.slice(); };
+          run('td3', ()=>td3ToastShow('x', false)); run('td5', ()=>td5ToastShow('x')); run('tv1', ()=>tv1Toast(['x'])); run('cg', ()=>showGuideToast(['x']));
+          run('sd', ()=>sdToast('x')); run('ux3', ()=>ux3Toast('x')); run('nt1', ()=>nt1Toast('x')); run('nt1b', ()=>nt1bToast('x')); run('rs2', ()=>rs2ToastShow('x'));
+          run('ng1', ()=>ng1Show([{sym:'AAA', port:'core', reason:'r', label:'Open', fn:''}]));
+          out.bar = (document.querySelector('.ng1-bar i') || {style:{}}).style.animationDuration;
+          out.barCss = document.querySelector('.ng1-bar i') ? getComputedStyle(document.querySelector('.ng1-bar i')).animationDuration : null;
+          try{ ng1Close(true); }catch(e){}
+          window.setTimeout = st; return out;
+        }""")
+        for k in ("td3", "td5", "tv1", "cg", "sd", "ux3", "nt1", "nt1b", "rs2", "ng1"):
+            v = r.get(k)
+            check(f"{t} 20 s: {k} pop-up armed for >= 20000 ms", isinstance(v, list) and any(x >= 20000 for x in v), v)
+        check(f"{t} 20 s: NG1 countdown bar animates 20 s", r["bar"] == "20000ms", r)
+        js(page, "()=>{ uiPrefSet('pop', 5); }")
+        # ---------- UP1c: text size steps Normal / +0.5 / +1 (+ migration of the old saved value)
+        names = js(page, "()=>UP1_FS.map(x=>x[0]).join('|')")
+        check(f"{t} text size steps = Normal | +0.5 | +1", names == "Normal|+0.5|+1", names)
+        for old, want in (("1", 2), ("2", 2), (None, 0)):
+            js(page, "(o)=>{ localStorage.removeItem('dash.fontStep2'); if(o === null) localStorage.removeItem('dash.fontStep'); else localStorage.setItem('dash.fontStep', o); }", old)
+            got = js(page, "()=>uiFsStep()")
+            check(f"{t} old saved step {old} -> step {want}", got == want, got)
+        for i, z in ((0, 1), (1, 1.05), (2, 1.1)):
+            js(page, "(i)=>uiPrefSet('fs', i)", i)
+            m = js(page, "()=>document.querySelector('meta[name=viewport]').getAttribute('content')")
+            ok = ("initial-scale=1.0" in m) if i == 0 else (f"initial-scale={z}" in m)
+            check(f"{t} step {i} viewport = {m}", ok, m)
+            ov = js(page, "()=>document.documentElement.scrollWidth > window.innerWidth + 1")
+            check(f"{t} step {i} no sideways overflow", not ov)
+        js(page, "()=>uiPrefSet('fs', 0)")
         check(f"{t} no page errors", not pe, pe[:3])
     finally:
         b.close()

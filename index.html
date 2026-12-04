@@ -5,8 +5,8 @@
 <meta name="color-scheme" content="light">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <script>
-/* UP1 — pop-up time (5/10/15/20 s) + text size (Normal / +1 / +2) · this device only */
-const UP1_POP_KEY = 'dash.popSec', UP1_FS_KEY = 'dash.fontStep', UP1_POP = [5, 10, 15, 20], UP1_FS = [['Normal', 1], ['+1', 1.1], ['+2', 1.2]];
+/* UP1 — pop-up time (5/10/15/20 s) + text size (Normal / +0.5 / +1) · this device only */
+const UP1_POP_KEY = 'dash.popSec', UP1_FS_KEY = 'dash.fontStep', UP1_POP = [5, 10, 15, 20], UP1_FS = [['Normal', 1], ['+0.5', 1.05], ['+1', 1.1]];
 function uiPopSec(){ try{ const v = +localStorage.getItem(UP1_POP_KEY); if(UP1_POP.includes(v)) return v; }catch(e){} return 5; }
 /* 5 s keeps each pop-up's own time (as before) · longer = never shorter than the pop-up's own time */
 function uiPopMs(base){ const sec = uiPopSec(); return sec > 5 ? Math.max(base || 0, sec * 1000) : (base || 5000); }
@@ -15,7 +15,12 @@ function uiPopArm(el, done, base){
   const ms = uiPopMs(base);
   return setTimeout(()=>{ if(!el || el.isConnected) done(); }, ms);
 }
-function uiFsStep(){ try{ const v = +localStorage.getItem(UP1_FS_KEY); return v === 1 || v === 2 ? v : 0; }catch(e){ return 0; } }
+/* UP1c: steps are now 0 Normal · 1 +0.5 (5%) · 2 +1 (10%) · an old saved +1 (1) meant 10% → 2 · an old +2 (2) → 2 (10%) · saved once, new key so it never re-maps */
+function uiFsStep(){ try{
+  const K2 = UP1_FS_KEY + '2'; let v2 = localStorage.getItem(K2);
+  if(v2 === null){ const old = +localStorage.getItem(UP1_FS_KEY); v2 = old === 1 || old === 2 ? '2' : '0'; localStorage.setItem(K2, v2); }
+  return v2 === '1' || v2 === '2' ? +v2 : 0;
+}catch(e){ return 0; } }
 /* text size = a narrower layout width that the phone scales up to fit (same as the browser's own zoom) → layout reflows, no sideways scroll */
 function uiFsApply(){
   try{
@@ -35,7 +40,7 @@ function uiPrefRender(){
   f.innerHTML = UP1_FS.map((x, i)=>`<button type="button" class="${i === fs ? 'on-cur' : ''}" aria-pressed="${i === fs}" onclick="uiPrefSet('fs',${i})">${x[0]}</button>`).join('');
 }
 function uiPrefSet(k, v){
-  try{ localStorage.setItem(k === 'pop' ? UP1_POP_KEY : UP1_FS_KEY, String(v)); }catch(e){}
+  try{ localStorage.setItem(k === 'pop' ? UP1_POP_KEY : UP1_FS_KEY + '2', String(v)); }catch(e){}
   if(k === 'fs') uiFsApply();
   uiPrefRender();
 }
@@ -12818,7 +12823,7 @@ function td3NotPassed(sym){
   const key = wlSymKey(sym), prev = td3MetaOf(sym).screened_at || null;
   delete td4ProMem[key]; if(td4Pro && td4Pro.key===key) td4Pro = null;
   td4Np = {sym:String(sym), key, prev};   /* TD4b — Undo 5 วินาที: คืน screened_at เดิม (ตัวนับคำนวณจาก screened_at จึงกลับเอง) */
-  clearTimeout(td4NpT); td4NpT = setTimeout(()=>{ td4Np = null; todayRefresh(true); }, 5000);
+  clearTimeout(td4NpT); td4NpT = setTimeout(()=>{ td4Np = null; todayRefresh(true); }, uiPopMs(5000));
   td3MetaWrite(sym, {screened_at: thaiToday()});
 }
 function td4NpUndo(){
@@ -14391,7 +14396,7 @@ function cp1MarketRow(S){
   const nums = `<span class="md1-px">${px('SPY', S.spy, true)} · ${px('SET', S.set, false)}</span>`;
   return `<div class="nt1b-sr" data-nt1b-row="market" data-cp1-market="${S.on ? 'pullback' : 'normal'}"><span class="k">MARKET</span><span class="v"><span class="num mut cp1-mk" data-cp1-mkt>${nums}${dots}</span></span></div>`;
 }
-function md1DotTip(el){ try{ const t = el.getAttribute('title'); if(typeof td5ToastShow === 'function' && 0) td5ToastShow(t); let b = document.getElementById('md1Tip'); if(b) b.remove(); b = document.createElement('div'); b.id = 'md1Tip'; b.className = 'md1-tip'; b.setAttribute('role', 'status'); b.textContent = t; el.parentNode.appendChild(b); setTimeout(()=>{ try{ b.remove(); }catch(e){} }, 2500); }catch(e){} }
+function md1DotTip(el){ try{ const t = el.getAttribute('title'); if(typeof td5ToastShow === 'function' && 0) td5ToastShow(t); let b = document.getElementById('md1Tip'); if(b) b.remove(); b = document.createElement('div'); b.id = 'md1Tip'; b.className = 'md1-tip'; b.setAttribute('role', 'status'); b.textContent = t; el.parentNode.appendChild(b); setTimeout(()=>{ try{ b.remove(); }catch(e){} }, uiPopMs(2500)); }catch(e){} }
 /* To do: one amber nudge while the market rests (opens Watch › Compounder, homework not done) */
 /* HF7 — Compounder homework not done = ONE row (names listed): pullback wording while the market rests, plain otherwise */
 function cp1HwList(){ try{ return (wlItems || []).filter(it=>it && it.archived !== true && wl1TrkOf(it) === 'ladder' && !wl1HwDone(it)); }catch(e){ return []; } }
@@ -14967,7 +14972,7 @@ function ng1Show(rows){
   const body = vis.map((r, i)=>`<div class="ng1-r" data-ng1-row="${e(r.sym)}"><span class="pc ${e(r.port)}"><b>${e(r.sym)}</b></span><span class="t" data-ng1-why>${e(r.reason)}</span><button type="button" class="ng1-a" data-ng1-act="${i}">${e(r.label)}</button></div>`).join('')
     + (n > NG1_MAXROWS ? `<div class="ng1-r ng1-more" data-ng1-more><span class="t">+${n - NG1_MAXROWS} more in Do now</span></div>` : '');
   NG1.prevFocus = document.activeElement;
-  document.body.insertAdjacentHTML('beforeend', `<div class="ng1-ov" data-ng1 onclick="ng1Click(event)"><div class="ng1-card" role="dialog" aria-modal="true" aria-live="polite" aria-label="${e(title)}" tabindex="-1" data-ng1-card><b class="ng1-t" data-ng1-title>${e(title)}</b><div class="ng1-h">tap an item to act · tap anywhere or press any key to close</div>${body}<div class="ng1-bar"><i></i></div></div></div>`);
+  document.body.insertAdjacentHTML('beforeend', `<div class="ng1-ov" data-ng1 onclick="ng1Click(event)"><div class="ng1-card" role="dialog" aria-modal="true" aria-live="polite" aria-label="${e(title)}" tabindex="-1" data-ng1-card><b class="ng1-t" data-ng1-title>${e(title)}</b><div class="ng1-h">tap an item to act · tap anywhere or press any key to close</div>${body}<div class="ng1-bar"><i style="animation-duration:${uiPopMs(NG1_MS)}ms"></i></div></div></div>`);
   NG1.el = document.body.lastElementChild;
   document.addEventListener('keydown', ng1Key, true);
   try{ NG1.el.querySelector('[data-ng1-card]').focus({preventScroll:true}); }catch(er){}
@@ -20614,7 +20619,7 @@ function wlFullToast(msg){
   let el = document.getElementById('wlFullToast');
   if(!el){ document.body.insertAdjacentHTML('beforeend', '<div id="wlFullToast" class="wtNote" role="status" aria-live="polite"></div>'); el = document.getElementById('wlFullToast'); }
   el.textContent = msg; el.classList.add('show');
-  clearTimeout(wlFullToast.t); wlFullToast.t = setTimeout(()=>el.classList.remove('show'), 2000);
+  clearTimeout(wlFullToast.t); wlFullToast.t = setTimeout(()=>el.classList.remove('show'), uiPopMs(2000));
 }
 function wlFullSet(on){
   on = !!on && wlFullOk();
@@ -20899,7 +20904,7 @@ function scrSave(){
     const wasEdit = S.edit;
     delete scrMem[S.key]; try{ localStorage.setItem('dash.scrMem', JSON.stringify(scrMem)); }catch(e){}
     scr = null; document.querySelectorAll('.scr-sheet').forEach(el=>el.remove());
-    if(!wasEdit){ td3Undo = {t}; td4Moved = {t}; td4Pro = null; delete td4ProMem[wlSymKey(t)]; td3Msg.core = ''; clearTimeout(td4MovedT); td4MovedT = setTimeout(()=>{ td4Moved = null; td3Undo = null; todayRefresh(true); }, 5000); }
+    if(!wasEdit){ td3Undo = {t}; td4Moved = {t}; td4Pro = null; delete td4ProMem[wlSymKey(t)]; td3Msg.core = ''; clearTimeout(td4MovedT); td4MovedT = setTimeout(()=>{ td4Moved = null; td3Undo = null; todayRefresh(true); }, uiPopMs(5000)); }
     csAfter();
   }).catch(err=>{
     if(!scr) return;
