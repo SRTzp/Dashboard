@@ -8182,9 +8182,6 @@ html body .td6b-sec .td6c-row,html body .td6b-sec .td6b-it.td6b-rich,html body .
              exits:[{id, time, qty, price, fees, swap, trancheId}], entryFees (money, default 0), workingOrders:[{id, qty, entry, stop, mult, fx, at}]}
      fees / swap are COSTS (positive = money paid; negative swap = credit). */
   function trancheUV(t) { return (num(t.mult) && t.mult > 0 ? t.mult : 1) * (num(t.fx) && t.fx > 0 ? t.fx : 1); }
-  function exitedQty(idea, trId) {
-    var q = 0; (idea.exits || []).forEach(function (e) { if (trId == null || e.trancheId == null || e.trancheId === trId) q += e.qty || 0; }); return q;
-  }
   function remainingQtyOf(idea, tr) {
     var q = tr.qty, ex = 0, multi = (idea.tranches || []).length > 1;
     (idea.exits || []).forEach(function (e) { if (e.trancheId === tr.id || (e.trancheId == null && !multi)) ex += e.qty || 0; });
@@ -8209,7 +8206,6 @@ html body .td6b-sec .td6c-row,html body .td6b-sec .td6b-it.td6b-rich,html body .
     if (!ev.length) s -= (idea.entryFees || 0);
     return s;
   }
-  function ideaStatusOf(idea) { return idea.status; }
   function liveTranches(idea) {
     return (idea.tranches || []).map(function (t) { return { t: t, q: remainingQtyOf(idea, t) }; }).filter(function (x) { return x.q > 0; });
   }
@@ -13608,30 +13604,6 @@ function lr2Go(k){
     setTimeout(go, 30);
   }
 }
-function lr2GlanceHtml(){
-  const e = escHtml, E = rm1Eff(), r = E.r, M = lr2Mood(r), mv = lr2Moves(), hot = lr2Hot(), nw = lr2News(), wide = ln4Wide();
-  const arrow = b=>b === 'bull' ? '▲' : b === 'bear' ? '▼' : '▬', bcls = b=>b === 'bull' ? 'up' : b === 'bear' ? 'dn' : 'fl';
-  const mvChips = mv.chips.map(c=>`<span class="lr2-ch ${bcls(c.bias)}" data-lr2-move="${e(c.key)}">${e(c.nm)} ${arrow(c.bias)}${wide ? ` <small class="${c.tier === 'HIGH' ? 'hi' : 'md'}">${c.tier}</small>` : ''}</span>`).join('');
-  const mvEmpty = !mv.has, hotMax = mvEmpty ? 1 : 2, hotRest = hot.lead.length - Math.min(hotMax, hot.lead.length) + (hot.imp ? 1 : 0);
-  const quiet = mv.quiet.length ? mv.quiet.slice(0, 3).join(' · ') + (mv.quiet.length > 3 ? ' +' + (mv.quiet.length - 3) : '') + ' quiet' : '';
-  const hotChips = hot.lead.map(x=>`<span class="lr2-ch up" data-lr2-hot="${e(x.sym)}">↗ ${e(x.nm)}</span>`).join('');
-  const hot2 = hot.has ? [hot.imp ? `<b class="lr2-bl">⤴</b> ${e(hot.imp.nm)}` : '', ...hot.lag.map(x=>`<b class="lr2-rd">↘</b> ${e(x.nm)}`)].filter(Boolean).join(' · ') : '';
-  const newsTxt = nw ? `${e(nw.when)}` : '';
-  const newsTail = nw ? `${e(nw.title)} · <b class="${nw.imp === 'HIGH' ? 'hi' : 'md'}">${nw.imp}</b>` : '';
-  const moodAttrs = `data-td3-rg data-rg-state="${M.st}" data-rg-label="${M.label}" data-rg-stale="${M.old ? 1 : 0}" data-rm1-pc="${E.pc}" aria-label="Regime: ${e(M.label)} · New entries ${E.pc}% size · ${E.sma}${M.old ? ' · data ' + r.ageDays + 'd old' : ''}"`;
-  if(!wide){
-    return `<div class="lr2-ph ${M.st}" data-lr2-glance data-lr2-phone>
-      <div class="l1"><button type="button" class="lr2-mood" data-lr2-card="mood" ${moodAttrs} onclick="tdRegimeGo()"><b>${M.label}</b><span class="num">entries <b>${E.pc}%</b></span></button><span class="sp"></span>${nw ? `<button type="button" class="lr2-nx num" data-lr2-card="news" onclick="td3GoCal()">${e(nw.title.replace(/^US /, ''))} ${e(nw.when)} <b class="${nw.imp === 'HIGH' ? 'hi' : 'md'}">${nw.imp}</b></button>` : ''}</div>
-      ${(mvEmpty && !hot.has && !nw) ? `<div class="l2"><button type="button" class="lr2-nx" data-lr2-card="none" onclick="lr2Go('moves')">No news or sector data this week · Import ›</button></div>` : (mvEmpty && !hot.has) ? '' : `<div class="l2">${mvEmpty ? '' : `<button type="button" class="lr2-chs" data-lr2-card="moves" onclick="lr2Go('moves')">${mvChips || '<span class="lr2-q">Moves quiet</span>'}</button>`}${hot.has && hot.lead.length ? `<button type="button" class="lr2-chs" data-lr2-card="hot" onclick="lr2Go('hot')">${hot.lead.slice(0, hotMax).map(x=>`<span class="lr2-ch up" data-lr2-hot="${e(x.sym)}">↗ ${e(x.nm)}</span>`).join('')}${hotRest > 0 ? `<span class="lr2-ch lr2-n" data-lr2-hotmore>+${hotRest}</span>` : ''}</button>` : ''}</div>`}</div>`;
-  }
-  const hotOn = hot.has, none1 = mvEmpty && !hotOn && !nw;   /* LR-F — empty items are hidden; all empty → one line */
-  const cards = [`<button type="button" class="lr2-c lr2-mood ${M.st}" data-lr2-card="mood" ${moodAttrs} onclick="tdRegimeGo()"><span class="lbl">Market mood</span><b class="big">${M.label}</b><span class="num t2">${M.old ? `data ${r.ageDays}d old · ` : ''}New entries at <b>${E.pc}%</b> size</span></button>`];
-  if(!mvEmpty) cards.push(`<button type="button" class="lr2-c" data-lr2-card="moves" onclick="lr2Go('moves')"><span class="lbl">This week moves</span><span class="chs">${mvChips || '<span class="lr2-q">No HIGH / MED moves</span>'}</span><span class="t3">${e(quiet)}</span></button>`);
-  if(hotOn) cards.push(`<button type="button" class="lr2-c" data-lr2-card="hot" onclick="lr2Go('hot')"><span class="lbl">Hot sectors · vs SPY</span><span class="chs">${hotChips || '<span class="lr2-q">No leading sectors</span>'}</span><span class="t3">${hot2}</span></button>`);
-  if(nw) cards.push(`<button type="button" class="lr2-c" data-lr2-card="news" onclick="td3GoCal()"><span class="lbl">Next news</span><b class="big num">${newsTxt}</b><span class="t2">${newsTail}</span></button>`);
-  if(none1) cards.push(`<button type="button" class="lr2-c lr2-none" data-lr2-card="none" onclick="lr2Go('moves')"><span class="t2 lr2-empty">No news or sector data this week · Import ›</span></button>`);
-  return `<section class="lr2-glance" data-lr2-glance aria-label="Market at a glance" style="grid-template-columns:repeat(${cards.length},minmax(0,1fr))">${cards.join('')}</section>`;
-}
 function tdRegimeGo(){
   try{ ln3FlowOpen.regime = true; }catch(e){}
   switchTab('flow');
@@ -13802,20 +13774,6 @@ function ln4MacroLine(M){
     oneH = (q ? 'Q' + q[1] + ' ' : '') + Calc.pbKeysOf(A).map(a=>`${td3E(PB_SHORT[a] || a)} ${gl(Calc.pbStanceIcon((A[a] || {}).stance))}`).join(' · '); one = oneH; }catch(e){}   /* final fix 2 — Playbook stance one-liner, never headline/URL */
   const txt = mac ? `<span data-ln4-macro-t style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1">${oneH || 'Playbook active'}</span>` : `<span class="m">No active Playbook</span>`;
   return `<div class="line" data-ln4-macro><span class="k">MACRO</span>${txt}<button type="button" class="rd" data-ln4-playbook onclick="td4MacroGo()">Playbook ›</button></div>`;
-}
-function ln4GoalLine(M){
-  try{
-    if(!acctList.length) return '';
-    const a = acctList[0], raw = td3GoalRaw(a.id), full = glGoalOf(a.id);
-    let inner = '<span class="m">No goal set</span>', bar = '';
-    if(raw){
-      const lg = glLog(a.id).filter(x=>x.d <= M.today), now = lg.length ? lg[lg.length - 1].v : raw.start;
-      let p = full ? Math.round(glCalc(a, full, M.today).progress) : Math.round((now - raw.start) / (raw.target - raw.start) * 100);
-      inner = `${td3E(td3AcctName(a))} <b data-ln4-goalpct>${String(p).replace('-', '−')}%</b> · goal ${glMoney(raw.target, raw.cur, true)}`;
-      bar = `<span class="ln4-gb" aria-hidden="true"><i style="width:${Math.max(0, Math.min(100, p))}%"></i></span>`;
-    }
-    return `<div class="line" data-ln4-goal><span class="k">GOAL</span><span>${inner}</span>${bar}<button type="button" class="rd" data-ln4-goalmore onclick="ln4GoalToggle()">Accounts ›</button></div>${ln4GoalOpen ? `<div class="ln4-det" data-ln4-goaldet>${td3GoalsHtml(M)}</div>` : ''}`;
-  }catch(e){ console.warn('ln4 goal:', e); return ''; }
 }
 let ln4GoalOpen = false;
 function ln4GoalToggle(){ ln4GoalOpen = !ln4GoalOpen; todayRefresh(true); }
@@ -14436,7 +14394,6 @@ function cp1MarketRow(S){
   const nums = `<span class="md1-px">${px('SPY', S.spy, true)} · ${px('SET', S.set, false)}</span>`;
   return `<div class="nt1b-sr" data-nt1b-row="market" data-cp1-market="${S.on ? 'pullback' : 'normal'}"><span class="k">MARKET</span><span class="v"><span class="num mut cp1-mk" data-cp1-mkt>${nums}${dots}</span></span></div>`;
 }
-function md1DotTip(el){ try{ const t = el.getAttribute('title'); if(typeof td5ToastShow === 'function' && 0) td5ToastShow(t); let b = document.getElementById('md1Tip'); if(b) b.remove(); b = document.createElement('div'); b.id = 'md1Tip'; b.className = 'md1-tip'; b.setAttribute('role', 'status'); b.textContent = t; el.parentNode.appendChild(b); setTimeout(()=>{ try{ b.remove(); }catch(e){} }, uiPopMs(2500)); }catch(e){} }
 /* To do: one amber nudge while the market rests (opens Watch › Compounder, homework not done) */
 /* HF7 — Compounder homework not done = ONE row (names listed): pullback wording while the market rests, plain otherwise */
 function cp1HwList(){ try{ return (wlItems || []).filter(it=>it && it.archived !== true && wl1TrkOf(it) === 'ladder' && !wl1HwDone(it)); }catch(e){ return []; } }
@@ -14475,13 +14432,6 @@ function cp1ZoneHtml(it){
   return `<div class="hw1-fld opt cp1-zone" data-hw1-f="buyzone" data-cp1-zonebox onfocusout="cp1ZoneOut(event,'${e(q)}')"><label class="hw1-fl o">Buy zone <span class="hw1-c opt">optional</span></label><div class="hw1-mut">Where would you happily buy more? Today shows it when the price is inside.</div>
     <div class="cp1-zr"><input type="text" inputmode="decimal" aria-label="Buy zone from" data-cp1-zone="lo" value="${z ? e(String(z.lo)) : ''}" placeholder="From" onkeydown="if(event.key==='Enter')this.blur()"><span class="mut">to</span><input type="text" inputmode="decimal" aria-label="Buy zone to" data-cp1-zone="hi" value="${z ? e(String(z.hi)) : ''}" placeholder="To" onkeydown="if(event.key==='Enter')this.blur()"></div>
     <div class="hw1-mut num" data-cp1-help>${help}</div><div class="hw1-mut" data-cp1-zmsg role="status"></div></div>`;
-}
-function cp1WatchCells(it){
-  const R = cp1Rel(it), e = escHtml;
-  const vs = R.vs != null ? `<span class="num" data-cp1-vs>${wl2Pct(R.vs, true)}</span>` : `<span class="mut" data-cp1-vs>—</span>`;
-  let bz = `<span class="mut" data-cp1-bz>—</span>`;
-  if(R.zone) bz = R.zs === 'in' ? `<span class="cp1-bz in" data-cp1-bz="in">in ${cp1Z(R.zone)}</span>` : `<span class="cp1-bz" data-cp1-bz="${R.zs || 'set'}">${R.zs === 'below' ? 'below' : 'above'} ${cp1Z(R.zone)}</span>`;
-  return `<span class="c-vs">${vs}</span><span class="c-bz">${bz}</span>`;
 }
 function cp1WatchPhone(it){
   const R = cp1Rel(it), p = [`vs 40-wk ${R.vs != null ? wl2Pct(R.vs, true) : '—'}`];
@@ -21214,10 +21164,6 @@ function wlPillsHtml(A){
 const IDEA_VIEW_ORDER = ['idea','cand','wl'];
 function ideaCycleView(d){ const i = IDEA_VIEW_ORDER.indexOf(wlView); wlSetView(IDEA_VIEW_ORDER[(i + d + 3) % 3]); }
 /* Tab ดักเฉพาะเมื่อไม่มี sheet/overlay/กล่องคำศัพท์ · ช่องพิมพ์ถูกกรองที่ listener กลางแล้ว */
-function ideaCycleFilter(d){
-  const k = IDEA_FILTERS.map(x=>x[0]), i = k.indexOf(ideaFilter);
-  ideaFilter = k[(i + d + k.length) % k.length]; ideaMenu = ''; renderWatchlist();
-}
 function ideaStep(dir){
   if(wlNarrow()) return;
   const rows = ideaRowsView(); if(!rows.length) return;
@@ -21548,64 +21494,6 @@ function ideaFoot(v){
   const e = escHtml, src = ltArr(v.I.sources), au = String(v.I.audit||'').trim();
   const list = src.length ? '<ul class="ltGl">' + src.map(s=>{ const u = String(s.url||''); const ok = /^https?:\/\//i.test(u); return `<li>${ok ? `<a href="${e(u)}" target="_blank" rel="noopener noreferrer">${ideaTxt(s.title||u)}</a>` : ideaTxt(s.title||u||'—')}${s.date ? ' · ' + e(wlThDate(s.date)) : ''}</li>`; }).join('') + '</ul>' : '<div class="wlNone">No sources</div>';
   return `<div class="ltFolds">${ltFold('idea:'+v.id, 'src', 'Sources', String(src.length), list + (au ? `<div class="n" style="margin-top:6px" data-idea-audit>${ideaTxt(au)}</div>` : ''))}</div>`;
-}
-function ideaDetailHtmlLegacy(v){   /* NT1 — legacy 5-tab detail (hooks); replaced by the answer-first detail */
-  if(v && v.kind==='trade') return trdDetailHtml(v);   /* TR1 */
-  if(!v) return '<div class="panel"><div class="empty">Pick an idea from the list</div></div>';
-  ltTermsSet({terms: v.I.terms});
-  try{
-    const e = escHtml, st = IDEA_STATUS[v.status], sub = ideaSubMem(v.id), rd = ideaReady(v);
-    const nHot = v.kill.filter(k=>k.level && k.level!=='ok').length, nOurs = ideaOurLosers(v).length;
-    const stOpts = IDEA_SET_STATUS.map(s=>{ const bad = s==='ready' && !rd.ok; return `<button type="button" role="menuitem" data-idea-setst="${s}" ${bad?'disabled':''} onclick="ideaSetStatus('${e(v.id)}','${s}')">${e(IDEA_STATUS[s][0])}${v.status===s?' ✓':''}${bad ? `<span class="why">Not yet: ${e(rd.missing.join(' · '))}</span>` : ''}</button>`; }).join('');
-    const canDel = v.status==='parked' || v.status==='draft', draft = v.status==='draft';
-    const more = `<span class="ltMenuWrap" data-idea-menuwrap><button class="small" type="button" data-idea-menu aria-haspopup="true" aria-expanded="${ideaMenu==='more'}" aria-label="More actions" onclick="ideaMenuToggle('more')">⋯</button>${ideaMenu==='more' ? `<div class="ltMenu" role="menu">
-        ${draft ? `<button type="button" role="menuitem" data-idea-copyscan-menu onclick="ideaCopyScan('${e(v.id)}')">Copy scan command</button>` : ''}
-        ${v.status!=='parked' && !draft ? `<button type="button" role="menuitem" data-idea-park onclick="ideaSetStatus('${e(v.id)}','parked')">Park</button>` : ''}
-        <button type="button" role="menuitem" data-idea-export onclick="ideaExport('${e(v.id)}')">Export JSON</button>
-        <button type="button" role="menuitem" data-idea-hist onclick="ideaHistoryOpen('${e(v.id)}')">Log history</button>
-        <button type="button" role="menuitem" data-idea-import onclick="ideaImportOpen()">📥 Import</button>
-        <button type="button" role="menuitem" data-idea-del class="${canDel?'danger':'ideaDisabled'}" ${canDel?'':'disabled'} onclick="ideaDelOpen('${e(v.id)}')">Delete${canDel ? '' : '<span class="why">Set to Parked first</span>'}</button>
-        <div class="ltMenuMsg" data-idea-ver>Format idea@1 · ${e(IDEA_MODE_TX[v.mode] ? v.mode : (v.mode || '—'))}</div>
-        ${ideaMenuMsg ? `<div class="ltMenuMsg" data-idea-msg>${e(ideaMenuMsg)}</div>` : ''}</div>` : ''}</span>`;
-    const stBtn = draft ? `<span class="ltChip ${st[1]}" data-idea-status="draft">${e(st[0])}</span>` : `<span class="ltMenuWrap" data-idea-menuwrap><button type="button" class="ltChip ${st[1]} ideaStBtn" data-idea-status="${e(v.status)}" aria-haspopup="true" onclick="ideaMenuToggle('status')">${e(st[0])} ▾</button>${ideaMenu==='status' ? `<div class="ltMenu" role="menu" data-idea-stmenu>${stOpts}</div>` : ''}</span>`;
-    const tabs = `<div class="ltTabs" role="tablist" data-idea-tabs>${IDEA_TABS.map(([k,n])=>`<button type="button" role="tab" aria-selected="${sub===k}" class="ltTab${sub===k?' on':''}" data-idea-tab="${k}" onclick="ideaSetTab('${k}')">${n}${k==='evd' && nHot ? `<span class="n" data-idea-hotn>${nHot}</span>` : ''}${k==='vc' && nOurs ? `<span class="n" data-idea-vcn>${nOurs}</span>` : ''}</button>`).join('')}</div>`;
-    const body = draft ? (sub==='sum' ? ideaDraftBody(v) : ideaDraftEmpty()) : sub==='mech' ? ideaTabMech(v) : sub==='evd' ? ideaTabEvd(v) : sub==='vc' ? ideaTabVc(v) : sub==='co' ? ideaTabCo(v) : ideaTabSum(v);
-    /* ID1 — ONE panel: sticky header (title · status · x of 4 · main action · ⋯) + tabs, then chips + the collapsed hand-off conditions, then the tab body */
-    const nOk = rd.items.filter(x=>x[1]).length, vid = e(v.id);
-    const act = draft ? ['Finish draft ›', `ideaCopyScan('${vid}')`] : v.status==='need_evidence' || v.status==='exploring' ? ['Add evidence ›', "ideaSetTab('evd')"] : v.status==='ready' ? ['Hand off ›', "ideaSetTab('co')"] : v.status==='parked' ? ['Resume ›', `ideaSetStatus('${vid}','exploring')`] : null;
-    const ready = draft ? '' : `<span class="ideaRdy${rd.ok ? ' ok' : ''}" data-idea-ready>${nOk} of ${rd.items.length} ready</span>`;
-    const closeX = wlNarrow() ? '<button class="btn lr5-close ideaX wlBackBtn" type="button" data-idea-close aria-label="Close" onclick="wlBack()">✕</button>' : '';
-    const gate = draft ? '' : `<details class="ideaGateD" data-idea-gatefold><summary>Ready to hand off <span class="ideaGateN">${nOk} of ${rd.items.length}</span></summary><div class="ideaGate" data-idea-gate>${rd.items.map(([t,ok])=>`<div class="${ok?'ok':'no'}"><span>${ok?'✓':'✗'}</span> ${e(t)}</div>`).join('')}</div></details>`;
-    const head = `<div class="ideaSticky" data-idea-sticky>
-      <div class="ideaHd">
-        <div class="ideaHd1"><b class="ideaTtl" data-idea-title>${e(v.name)}</b>${stBtn}<span class="ideaHdSp"></span>${closeX}</div>
-        <div class="ideaHd2">${ready}<span class="ideaHdSp"></span>${act ? `<button type="button" class="btn pri ideaMain" data-idea-main onclick="${act[1]}">${act[0]}</button>` : ''}<span class="wlActs">${wlFullBtn('small', true)}${more}</span></div>
-      </div>${tabs}</div>
-      <div class="ideaMeta"><div class="wlChips ltChips" data-idea-chips><span class="ltChip">${e(v.scope.join('/') || '—')}</span>${v.inner.nature ? `<span class="ltChip">${e(IDEA_NATURE[v.inner.nature] || v.inner.nature)}</span>` : ''}<span class="ltChip" data-idea-meta>${e(IDEA_MODE_TX[v.mode] || 'Added')} ${e(wlThDate(v.date))}</span></div>${gate}</div>`;
-    return `<div class="panel wlDPanel ideaP" data-idea-panel>${head}<div class="wlDBody">${body}${ideaFoot(v)}</div></div>`;
-  } finally { ltTermsSet(null); }
-}
-function ideaRenderLegacy(host){   /* NT1 — legacy page */
-  const rows = ideaRowsViewLegacy();
-  if(!ideaSel){ try{ const last = localStorage.getItem('ideaSelLast'); if(last && rows.find(r=>r.id===last)) ideaSel = last; }catch(e){} }
-  if(ideaWant && rows.find(r=>r.id===ideaWant)){ ideaSel = ideaWant; ideaWant = ''; wlMobOpen = wlNarrow(); }
-  if(!ideaWant && !rows.find(r=>r.id===ideaSel)){ ideaSel = rows.length && !wlNarrow() ? rows[0].id : ''; if(!ideaSel) wlMobOpen = false; }
-  const open = wlNarrow() && wlMobOpen && !!ideaSel;
-  const v = ideaSel ? rows.find(r=>r.id===ideaSel) : null;
-  const oldList = host.querySelector('.wlListBody'), oldDet = host.querySelector('.wlDet');
-  const keepList = oldList ? oldList.scrollTop : 0, detKey = ideaSel + '|' + ideaSubMem(ideaSel) + '|idea';
-  const keepDet = (oldDet && host.dataset.detKey===detKey) ? oldDet.scrollTop : 0;
-  ltTermClose();
-  host.innerHTML = `<div class="lr5 lr5-w lr5-ideas${open?' open':''}" data-lr5>${wl5Header('idea')}<div class="wlm ideaM lr5m${open?' open':''}">${ideaListHtml(rows)}<aside class="wlDet lr5-det${v && v.kind!=='trade' ? ' ideaAside' : ''}">${ideaDetailHtml(v)}</aside></div><div class="lr5-dim" data-lr5-dim onclick="wlBack()"></div></div>`;
-  host.dataset.detKey = detKey;
-  wlFit();
-  if(!wlNarrow()){
-    const nl = host.querySelector('.wlListBody'), nd = host.querySelector('.wlDet');
-    if(nl){ nl.scrollTop = keepList; const row = nl.querySelector('.wlR.on'); if(row){ const t = row.offsetTop, b = t + row.offsetHeight; if(t < nl.scrollTop) nl.scrollTop = Math.max(0, t - 8); else if(b > nl.scrollTop + nl.clientHeight) nl.scrollTop = b - nl.clientHeight + 8; } }
-    if(nd) nd.scrollTop = keepDet;
-  }
-  const tb = host.querySelector('[data-idea-tabs]'), on = tb && tb.querySelector('.ltTab.on');
-  if(tb && on && tb.scrollWidth > tb.clientWidth + 1){ const x = on.getBoundingClientRect().left - tb.getBoundingClientRect().left + tb.scrollLeft; tb.scrollLeft = Math.max(0, x - (tb.clientWidth - on.offsetWidth) / 2); }
 }
 
 /* ── Import / Export / ลบ ── */
@@ -30890,11 +30778,6 @@ function pvMoreRows(it, pv){
   t.push(row('FX', pv.fxSrc || '', pv.fx != null ? td3Num(pv.fx) + ' ฿/$' : e(pv.why.fx || 'no FX')));
   return t.join('');
 }
-function pvLegChip(l, pv){
-  const q = l.qty > 0 ? pvQtyTxt(l.qty, pv) : null;
-  /* PV1b follow-up — reads like an order ticket: "Buy #36 @ 180" / "Sell #0.05 @ 4,200" (qty bold, no unit word); unsized "Buy #— @ 30 · not sized" */
-  return `<span class="pv-lg${l.done ? ' ok' : ''}" data-pv-leg="${l.out ? 'out' : 'in'}"${l.done ? ' data-pv-done="1"' : ''}>${l.side} #<b>${q != null ? q : '—'}</b> @ ${td3Num(l.px)}${q != null ? '' : ' · <em>not sized</em>'}</span>`;
-}
 function pvMoneyLine(it, pv){
   const e = bdE, m = v=>pvMoney(pv, v), hold = it.status === 'hold', comp = it.kind === 'core' && it.tag === 'COMP';
   const sp = (lab, val, cls, at)=>`<span${at ? ' ' + at : ''}>${lab} <b${cls ? ' class="' + cls + '"' : ''}>${val}</b></span>`, na = t=>`<em class="na">${e(t)}</em>`;
@@ -30940,10 +30823,6 @@ function lrfModel(it){
     if(it.kind === 'core'){ const g = re1PlanGate(it.ref, 0); return g && g.model ? g.model : null; }
     const i = sat7dIdea(it.id); if(!i) return null; const c = pb2Calc(i, pb2AcctOf(i)); return c.model || (c.c && c.c.re1) || null;
   }catch(e){ return null; }
-}
-function lrfSizeNote(it){
-  const c = lrfCut(lrfModel(it)); if(!c || !c.cut) return '';
-  return `<div class="pv-sz" data-lrf-sized>Sized at ${c.pct}% · ${bdE(c.why.join(' · '))}</div>`;
 }
 function lrfAge(iso){
   const t = Date.parse(iso || ''); if(!isFinite(t)) return '';
@@ -31447,12 +31326,6 @@ function bdChecksHtml(it){
   const res = V.unset ? 'Needs EMA50 + Structure' : V.key === 'clear' ? '100%' : V.blocked ? (V.mssBlank ? 'Needs MSS (Structure = No)' : 'Blocked') : (V.tag ? V.tag + ' · 60%' : '60%');
   return `<div class="bd-sec"><div class="bd-k">CHECKS</div><button type="button" class="bd-read bd-chk" data-bd-checks onclick="bdEditLv('${e(it.id)}')"><div>Trend: EMA50 ${mk(V.ema)} · Structure ${mk(V.st)}${V.ask ? ' · MSS ' + (V.mss === true ? 'Yes' : V.mss === false ? 'No' : '—') : ''} → <b>${e(res)}</b></div>${V.warn ? `<div class="bd-m" data-bd-nearwarn>${e(SAT_NEAR_WARN)}</div>` : ''}</button></div>`;
 }
-function bdThesisHtml(it){
-  const e = bdE; let m = {why:'', exit:''}; try{ m = wlMyThesis(wlItemOf(it.sym)); }catch(x){}
-  const row = (lb, v)=>wlBlank(v) ? `<div class="bd-t"><div class="bd-tl">${lb}</div><div class="bd-m">Not written · <button type="button" class="bd-link" data-bd-addthesis onclick="bdAddThesis('${e(it.sym)}')">Add thesis ›</button></div></div>` : `<div class="bd-t"><div class="bd-tl">${lb}</div><div class="bd-tx">${e(v)}</div></div>`;
-  const hide = it.tag === 'MMT' && wlBlank(m.why) && !wlBlank(m.exit);
-  return `<div class="bd-sec"><div class="bd-k">THESIS</div><div class="bd-read" data-bd-thesis>${hide ? '' : row('① Why buy', m.why)}${row('④ Wrong if', m.exit)}</div></div>`;
-}
 function bdAddThesis(sym){ bdClose(); hwGo(sym); }   /* HW2 A */
 function bdLevelsHtml(it){
   const e = bdE, hold = it.status === 'hold';
@@ -31506,16 +31379,6 @@ function pvRowsFor(it, pv){
     if(hb) r.push(['Budget', re1Money(hb[k].money) + ' = ' + re1Pct(hb[k].pct, 2) + ' × ' + re1Money(hb.base)]);
   }catch(x){}
   return r;
-}
-function pvDrawerHtml(it){
-  let pv; try{ pv = posView(it); }catch(e){ return ''; } if(!pv) return '';
-  const e = bdE, rows = pvRowsFor(it, pv).map(x=>`<div class="pv-r"><span>${e(x[0])}</span><b>${e(x[1])}</b></div>`).join('');
-  let last = '';
-  if(false && it.kind === 'sat' && it.status !== 'ord'){   /* PV1b — manual Last price hidden (stored lastPx untouched) */
-    const cur = it.ref.lastPx && +it.ref.lastPx.v > 0 ? it.ref.lastPx.v : '';
-    last = `<div class="pv-last" data-pv-last><label>Last price (optional) <input type="text" inputmode="decimal" autocomplete="off" id="pvLastIn" data-pv-lastin value="${e(cur)}" placeholder="blank = no live price"></label><button type="button" class="go" data-pv-lastset onclick="pvSetLast('${e(it.id)}')">Save</button><small>Display only — shows value and P&amp;L; never used for size or limits.</small>${pv.stale ? '<span class="pv-old" data-pv-old>old price</span>' : ''}</div>`;
-  }
-  return `<div class="bd-sec" data-pv-block><div class="bd-k">POSITION</div><div class="pv-tb" data-pv-tb>${rows}</div>${last}</div>`;
 }
 function pvSetLast(id){
   const it = bdById(id); if(!it || it.kind !== 'sat') return; const el = document.getElementById('pvLastIn'); if(!el) return;
@@ -33918,7 +33781,6 @@ function wl1TrkSet(v){
   try{ wlFullOff(); }catch(e){}
   renderWatchlist();
 }
-function wl1TrkToggle(){ wl1TrkSet(wl1Trk === 'winner' ? 'ladder' : 'winner'); }
 /* RS2a2 — the four Watch segments in header order: Ideas → Momentum → Compounder → Screen (Tab / Shift+Tab cycle · phone swipe steps without wrapping) */
 const WL1_SEGS = ['idea', 'winner', 'ladder', 'screen'];   /* NT1 — Ideas first */
 function wl1SegNow(){ return wlView === 'idea' ? 'idea' : wlView === 'screen' ? 'screen' : wl1Trk; }
@@ -34104,10 +33966,6 @@ function wl5NextOf(it){
   if(/^\d{4}-\d{2}-\d{2}$/.test(d)) return d;
   try{ const up = ltNextCats(it); if(up.length && /^\d{4}-\d{2}-\d{2}$/.test(String(up[0].date))) return String(up[0].date); }catch(e){}
   return '';
-}
-function wl5Note(it){
-  const w = String(wlMyThesis(it).why || '').replace(/\s+/g, ' ').trim() || String(it.note || '').replace(/\s+/g, ' ').trim();
-  return w.length > 70 ? w.slice(0, 69) + '…' : w;
 }
 function wl5HwInfo(it){   /* {done, txt, short} — text of the homework cell + the phone variant (HW1) */
   const done = wl1HwDone(it), miss = wl1HwMissing(it), req = wl1HwReq(it), k = wl1Status(it).k, adds = (k === 'hold' || k === 'addon') ? (wl1TrkOf(it) === 'ladder' ? ' · adds locked' : ' · size 70%') : '';
@@ -34347,7 +34205,6 @@ function wc2HwPill(it){   /* one filled pill = the whole pill opens Homework · 
   const sm = hw.done ? 'HW ✓' + (en ? ' · ' + en.ph : '') : `HW ${hw.n}/${hw.tot}${en ? ' · ' + en.ph : ''} ›`;
   return `<button type="button" class="wc2-hw ${cls}" data-wc2-hw="${hw.done ? 'done' : 'todo'}"${en ? ` data-wc2-earn="${en.d}"` : ''} aria-label="Homework ${hw.n} of ${hw.tot}${en ? ', ' + en.txt : ''}" onclick="event.stopPropagation();wl5Hw('${e(q)}')"><span class="lg">${lg}</span><span class="sm">${sm}</span></button>`;
 }
-function wc2Sgn(v, f){ return (v < 0 ? '−' : '+') + f(Math.abs(v)); }
 function wc2PosParts(it){   /* held Compounder position → {qty, pct, money, up} from the same numbers the panel uses · null when not held */
   const st = wl5Status(it); if(!(st.k === 'hold' || st.k === 'addon')) return null;
   const P = wc1Pos(it); if(!P) return null;
@@ -34396,7 +34253,6 @@ function wc1Pos(it){   /* held Compounder position: avg · qty · price · stop 
   const lastStop = fills.length ? +fills[fills.length - 1].stop : 0, pl = c.plan || {}, stop = +pl.stop > 0 ? +pl.stop : (lastStop > 0 ? lastStop : null);
   return {qty, avg, px, stop, acct: c.acct || null, cur: (it.market === 'TH' || /\.BK$/i.test(it.ticker)) ? '฿' : '$'};
 }
-function wc1Money(v, cur){ const n = Math.round(Math.abs(v)); return (v < 0 ? '−' : '') + cur + n.toLocaleString('en-US'); }
 function wc2IdeaRow(it){   /* WC2 B — ONE idea row: "Idea · <title> · <bias> · <date> ›" + "+ Idea" (2+ ideas → the latest + "+n") · replaces the two old idea rows */
   const e = escHtml, sym = it.ticker, seen = {}, L = [];
   try{ nt1ForStock(sym).concat(ic1ForStock(sym)).forEach(m=>{ if(m && !m.dropped && !seen[m.id]){ seen[m.id] = 1; L.push(m); } }); }catch(x){}
@@ -35507,7 +35363,6 @@ function nt1bStaleDays(m){
   const n = nt1bDays(last, thaiToday()); return n >= NT1B_STALE ? n : 0;
 }
 function nt1bKeep(id){ const m = myList.find(x=>x.id === id); if(!m) return; nt1bPatchMy(m, {snoozeTo:posAddDaysISO(thaiToday(), 7)}); nt1bToast('Kept: check in 1 week'); nt1Refresh(); }
-function nt1bSnoozeMy(id, act){ nt1bAct('my:' + id, act); }
 /* list row extras: line 2 = the scenarios (wraps, never cut) · line 3 = date + ONE status pill */
 const nt1Pl = (cls, t, attr)=>`<span class="nt1-pl p${cls}" ${attr || 'data-nt1b-pill'}>${escHtml(t)}</span>`;
 function nt1bRowExtra(m){
@@ -36853,15 +36708,6 @@ function hw1Refresh(t){
 const HW1_TW = {accel:['↗', 'accel.', 'up'], rising:['↗', 'rising', 'up'], slow:['↘', 'slowing', 'dn'], falling:['↘', 'slipping', 'dn'], steady:['→', 'steady', '']};
 function hw1Tag(k){ return `<span class="hw1-k ${escHtml(k)}">${escHtml(k)}</span>`; }
 function hw1SrcHtml(s){ const e = escHtml; s = String(s || ''); const m = /https?:\/\/[^\s)]+/.exec(s); return m ? `<a href="${e(m[0])}" target="_blank" rel="noopener">${e(s)} ↗</a>` : e(s); }
-function hw1PopHtml(o, inTr){
-  const e = escHtml, rows = [];
-  if(o.formula) rows.push(['Formula', e(o.formula)]);
-  if(o.period) rows.push(['Period', e(o.period)]);
-  if(o.date) rows.push(['Date', e(wl1ArchDate(o.date))]);
-  rows.push(['Source', hw1SrcHtml(o.src)]);
-  const inner = `<div class="hw1-pop" data-hw1-pop${inTr ? '' : ' hidden'}>${rows.map(r=>`<b>${r[0]}</b><span>${r[1]}</span>`).join('')}${o.note ? `<span class="warn" data-hw1-pop-note>${e(o.note)}</span>` : ''}</div>`;
-  return inTr ? `<tr class="hw1-poptr" hidden><td colspan="6">${inner}</td></tr>` : inner;
-}
 function hw1CopyCmd(el){
   const txt = el.dataset.cmd || '', done = ()=>{ try{ sdToast('Copied'); }catch(e){} };
   const fb = ()=>{ try{ const ta = document.createElement('textarea'); ta.value = txt; ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); }catch(e){} done(); };
