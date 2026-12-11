@@ -4482,7 +4482,7 @@ html body .topbar.topbar.topbar .hbtns>#hdrMoreBtn:hover{border-color:var(--lr-m
 .lr2-cause{font:600 var(--lr-fs-6)/1 var(--lr-sans);color:var(--lr-muted)}.lr2-bdg{font:600 var(--lr-fs-6)/1 var(--lr-sans);color:var(--lr-text2);background:var(--lr-seg);padding:4px 8px;border-radius:var(--lr-r-pill)}
 .lr2-orisk{font:400 var(--lr-fs-5)/1.2 var(--lr-sans);color:var(--lr-muted);display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}.lr2-orisk b{color:var(--lr-ink)}
 .xs1{margin:8px 0;font-size:13px}.xs1>summary{cursor:pointer;color:var(--lr-ink)}.xs1>summary.a{color:#B45309}.xs1-per{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}.xs1-per button{min-height:44px;padding:0 12px;border:1px solid #CBD0D8;border-radius:999px;background:#fff;font:500 13px var(--lr-sans);cursor:pointer}.xs1-per button.on{background:var(--lr-ink);color:#fff;border-color:var(--lr-ink)}
-.xs1-h{font:600 11px var(--lr-sans);letter-spacing:.04em;text-transform:uppercase;color:var(--lr-muted);margin:10px 0 2px}.xs1-r{display:grid;grid-template-columns:1fr auto;gap:2px 12px;padding:4px 0;align-items:center}.xs1-v{font-weight:600;text-align:right}.xs1-bar{grid-column:1/-1;display:block;height:4px;border-radius:2px;background:#EEF0F3}.xs1-bar i{display:block;height:100%;border-radius:2px;background:#9AA1AD}.xs1-bar.g i{background:#15803D}.xs1-bar.a i{background:#B45309}
+.xs1-h{font:600 11px var(--lr-sans);letter-spacing:.07em;text-transform:uppercase;color:var(--lr-muted);margin:10px 0 2px}.xs1-r{display:grid;grid-template-columns:1fr auto;gap:2px 12px;padding:4px 0;align-items:center}.xs1-v{font-weight:600;text-align:right}.xs1-bar{grid-column:1/-1;display:block;height:4px;border-radius:2px;background:#EEF0F3}.xs1-bar i{display:block;height:100%;border-radius:2px;background:#9AA1AD}.xs1-bar.g i{background:#15803D}.xs1-bar.a i{background:#B45309}
 .au2-hist{margin:8px 0;font-size:13px}.au2-hist summary{cursor:pointer}.au2-hrow{display:flex;flex-wrap:wrap;gap:4px 12px;padding:3px 0}.au2-hs{flex-basis:100%;color:var(--lr-muted)}.au2-jx.g{color:var(--green)}.au2-jx.a{color:var(--amber)}
 .au2-ex{all:unset;cursor:pointer;white-space:nowrap;flex:none;font:inherit;color:var(--lr-muted);display:inline-block;padding:10px 2px;margin:-10px 0}.au2-ex.g{color:var(--green)}.au2-ex.a{color:var(--amber)}.au2-ex.n{color:var(--lr-muted)}.au2-ex .au2-p{display:none}.au2-ex:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
 @media (max-width:600px){.au2-ex .au2-d{display:none}.au2-ex .au2-p{display:inline}.lr2-orisk{flex-wrap:nowrap;white-space:nowrap}}
@@ -19179,7 +19179,7 @@ function xs1Html(){
     const row = (k, lbl, val, bar)=>`<div class="xs1-r" data-xs1-row="${k}"><span class="xs1-l">${lbl}</span><span class="xs1-v num">${val}</span>${bar || ''}</div>`;
     const why = Object.keys(P.reasons).map(w=>`${e(w)} ${P.reasons[w]}`).join(', ');
     const chips = `<div class="xs1-per" role="group" aria-label="Period" data-xs1-per>${XS1_PER.map(([k, l])=>`<button type="button" class="${XS1.per === k ? 'on' : ''}" data-xs1-per-v="${k}" aria-pressed="${XS1.per === k}" onclick="xs1Set('per','${k}')">${l}</button>`).join('')}</div>`;
-    const body = `${chips}
+    const body = !XS1.open ? '' : `${chips}
       <div class="xs1-h">Plans</div>
       ${row('plans', `made ${P.made} · placed ${P.placed} · dropped ${P.dropped}${why ? ' (' + why + ')' : ''}${P.un ? ' · not answered ' + P.un : ''}`, '', xs1Bar(P.placed, P.made))}
       ${row('days', 'Median days plan → placed', P.median == null ? '—' : xs1Num(P.median))}
@@ -19192,7 +19192,7 @@ function xs1Html(){
       <div class="xs1-h">Orders</div>
       ${row('orders', 'Average days Ordered → Filled', O.avg == null ? '—' : xs1Num(O.avg), xs1Bar(O.filled, O.filled + O.cancelled))}
       ${row('cancelled', 'Cancelled orders', O.cancelled)}`;
-    return `<details class="xs1" data-xs1${XS1.open ? ' open' : ''} ontoggle="XS1.open=this.open"><summary class="${L.amber ? 'a' : ''}" data-xs1-line data-xs1-tone="${L.amber ? 'a' : ''}">${e(L.tx)}</summary>${body}</details>`;
+    return `<details class="xs1" data-xs1${XS1.open ? ' open' : ''} ontoggle="if(XS1.open!==this.open){XS1.open=this.open;xs1Refresh();}"><summary class="${L.amber ? 'a' : ''}" data-xs1-line data-xs1-tone="${L.amber ? 'a' : ''}">${e(L.tx)}</summary>${body}</details>`;
   }catch(err){ console.warn('xs1:', err); return ''; }
 }
 function au2HistoryHtml(){

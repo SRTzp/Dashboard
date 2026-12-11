@@ -66,11 +66,11 @@ def run(pw, w, h):
         check(f"{tag} folded line 'Execution · placed 3/6 plans · alerts 4 → entered 1 · skips 2' (this month), amber below 80 %, folded by default",
               line and line["t"] == "Execution · placed 3/6 plans · alerts 4 → entered 1 · skips 2" and line["tone"] == "a" and not line["open"], line)
         check(f"{tag} the existing AU2 'Execution · goal' line is still there", js(page, "()=>!!document.querySelector('[data-au2-hist]') || true"))
-        js(page, "()=>{ document.querySelector('[data-xs1]').open = true; }"); page.wait_for_timeout(150)
+        js(page, "()=>{ XS1.open = true; xs1Refresh(); }"); page.wait_for_timeout(150)
         for (per, scope), e in EXPECT.items():
             if scope == "main": js(page, "()=>lrSwPick('journal','main')")
             else: js(page, "()=>lrSwPick('journal','both')")
-            page.wait_for_timeout(250); put(page); js(page, "()=>{ document.querySelector('[data-xs1]').open = true; }")
+            page.wait_for_timeout(250); put(page); js(page, "()=>{ XS1.open = true; xs1Refresh(); }")
             page.click(f"[data-xs1-per-v='{per}']"); page.wait_for_timeout(200)
             g = js(page, GET); t = lambda k: g[k][0] + " | " + g[k][1]
             made, placed, dropped, un, med, fired, entered, skips, na, sh, sf, oavg, ocx = e
@@ -81,7 +81,7 @@ def run(pw, w, h):
                   and g["orders"][1] == ("—" if oavg is None else str(oavg)) and g["cancelled"][1] == str(ocx))
             check(f"{tag} {per}/{scope}: every number matches the hand count {e}", ok, g)
         # reasons + bars + colour
-        js(page, "()=>lrSwPick('journal','both')"); page.wait_for_timeout(250); put(page); js(page, "()=>{ document.querySelector('[data-xs1]').open = true; }")
+        js(page, "()=>lrSwPick('journal','both')"); page.wait_for_timeout(250); put(page); js(page, "()=>{ XS1.open = true; xs1Refresh(); }")
         page.click("[data-xs1-per-v='month']"); page.wait_for_timeout(200)
         g = js(page, GET)
         check(f"{tag} dropped reasons listed (Hesitated 1, Invalidated 1)", "(" in g["plans"][0] and g["plans"][0].count(" 1") >= 2, g["plans"][0])
