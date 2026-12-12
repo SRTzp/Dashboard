@@ -8182,6 +8182,9 @@ html body .td6b-sec .td6c-row,html body .td6b-sec .td6b-it.td6b-rich,html body .
              exits:[{id, time, qty, price, fees, swap, trancheId}], entryFees (money, default 0), workingOrders:[{id, qty, entry, stop, mult, fx, at}]}
      fees / swap are COSTS (positive = money paid; negative swap = credit). */
   function trancheUV(t) { return (num(t.mult) && t.mult > 0 ? t.mult : 1) * (num(t.fx) && t.fx > 0 ? t.fx : 1); }
+  function exitedQty(idea, trId) {
+    var q = 0; (idea.exits || []).forEach(function (e) { if (trId == null || e.trancheId == null || e.trancheId === trId) q += e.qty || 0; }); return q;
+  }
   function remainingQtyOf(idea, tr) {
     var q = tr.qty, ex = 0, multi = (idea.tranches || []).length > 1;
     (idea.exits || []).forEach(function (e) { if (e.trancheId === tr.id || (e.trancheId == null && !multi)) ex += e.qty || 0; });
@@ -8206,6 +8209,7 @@ html body .td6b-sec .td6c-row,html body .td6b-sec .td6b-it.td6b-rich,html body .
     if (!ev.length) s -= (idea.entryFees || 0);
     return s;
   }
+  function ideaStatusOf(idea) { return idea.status; }
   function liveTranches(idea) {
     return (idea.tranches || []).map(function (t) { return { t: t, q: remainingQtyOf(idea, t) }; }).filter(function (x) { return x.q > 0; });
   }
