@@ -32,3 +32,6 @@ No step needed a different meaning of "done". Per-port stops: `weekLog[Mon].port
 Changed on purpose (see `tests/WK2_retired.md`): `phase366` (order, tags, header text, per-port stops), `td6a` unchanged after the editor kept `[data-td6-ed]`.
 Also fixed: `ex2` check [375] flake (settled reads) — separate commit.
 
+
+## Regression
+Batch 2 (WK2 → TG1) FULL run on the TG1 tip, JOBS=1: **132/132 ok · 0 failing** (8282 s), hooks superset PASS, sync_re1 ok, aw1 113/0. Includes `phaseWK2`; the ex2 [375] flake fix is the first commit of this branch.
