@@ -1,7 +1,7 @@
 # QA1 — whole-dashboard bug review (report only, nothing fixed)
 
 Code reviewed: `claude/in1` tip (LG2 + IN1 on top of JD1/XS1), 2026-12-12. Method: the existing tools + one new throw-away crawl (not committed: "commit only the report").
-Totals: **0 blocker · 3 bug · 6 polish · 3 coverage gaps** (12 rows).
+Totals: **0 blocker · 3 bug (all test-suite hygiene; 2 already fixed) · 5 polish · 3 coverage gaps** = 11 findings (rows 7 and 9 are "no finding" notes).
 
 ## What was run
 | item | how | result |
@@ -30,7 +30,5 @@ Totals: **0 blocker · 3 bug · 6 polish · 3 coverage gaps** (12 rows).
 | 11 | coverage | Item 6 "reload persistence of every new field" is asserted per field in each job's own suite; there is no single end-to-end reload test with the real Firestore SDK. | — | coverage gap | one smoke test with the Firestore emulator, if available |
 | 12 | coverage | Item 5 at 1280: only VS1/phase suites run there; IPH1 audit runs 390 and 375 only. | `iph1_audit.VIEWPORTS` | coverage gap | add (1280, 800) and (1440, 900) to `VIEWPORTS` |
 | 13 | coverage | Old-data migration: the pre-TD6 fixtures run inside td6*/cl2/clean1; no suite loads one backup file from before RE1/IN1 and walks every tab. | — | coverage gap | add a "load oldest backup → crawl" run (the QA1 crawl can be reused as is) |
-
-(13 rows incl. 2 "none"; real findings 11.)
 
 Nothing here blocks the batch-1 PRs. Rows 1–3 are test-suite hygiene, not app behaviour.
