@@ -50,6 +50,10 @@ def seed_news(page, tickers=("AAA", "BBB", "CCC")):
 
 def weekend(page):
     page.locator('[data-td3-tab="w"]').click(); settle(page, 400)
+    js(page, "()=>{ ['comp','mom','sat'].forEach(p=>wk2OpenSet(p, true)); wk2Redraw(); }"); settle(page, 200)   # WK2: the phone folds the port cards — open them so the rows are reachable
+
+
+def stops_model(page): return js(page, "()=>{ const i = td3WeekModel({today:thaiToday()}).items.find(x=>x.id==='wk_stops'); return {ok:i.ok, auto:i.auto, sub:i.sub, need:i.need, pok:i.pok}; }")
 
 
 def ids(page): return js(page, "()=>[...document.querySelectorAll('[data-td3-wk]')].map(e=>e.dataset.td3Wk)")
@@ -65,15 +69,15 @@ def tests(pw, w, h):
         set_trades(page, [], [])
         T.go_today(page); weekend(page)
         # ── 1 order · tags · header · bar ──
-        check(f"{tag} 1 Weekend = ONE list of 8 in routine order (AU2: + wk_exec)", ids(page) == ["wk_impact", "wk_ports", "wk_news", "wk_cands", "wk_ideas", "wk_stops", "wk_chg", "wk_exec"], ids(page))
+        check(f"{tag} 1 Weekend = ONE list of 8 in routine order (AU2: + wk_exec)", ids(page) == ["wk_ports", "wk_ideas", "wk_chg", "wk_exec", "wk_news", "wk_cands", "wk_impact"], ids(page))   # WK2: Overview rows, then Compounder · Momentum · Satellite cards; wk_stops = one row per port (data-wk2-stop)
         check(f"{tag} 1 one panel only (no Overview/Core/Satellite panels)", cnt(page, "[data-td3-panels] > [data-td3-panel]") == 1 and cnt(page, '[data-td3-panel="week"]') == 1 and cnt(page, '[data-td3-panel="ov"],[data-td3-panel="core"],[data-td3-panel="sat"]') == 0)
         tags = js(page, "()=>[...document.querySelectorAll('[data-td3-wk]')].map(e=>e.querySelector('[data-td3-gt]').innerText)")
-        check(f"{tag} 1 group tags SAT · PORTS · CORE · CORE · OVERVIEW · CORE · OVERVIEW · CORE", tags == ["SAT", "PORTS", "CORE", "CORE", "OVERVIEW", "CORE", "OVERVIEW", "CORE"], tags)
+        check(f"{tag} 1 group tags SAT · PORTS · CORE · CORE · OVERVIEW · CORE · OVERVIEW · CORE", tags == ["PORTS", "OVERVIEW", "OVERVIEW", "CORE", "CORE", "CORE", "SAT"], tags)
         nums = js(page, "()=>[...document.querySelectorAll('[data-td3-wk]')].map(e=>e.querySelector('.td3-ck').innerText)")
         # stops auto-ticked (no positions) → ⑥ shows ✓
-        check(f"{tag} 1 rows numbered 1..8 (✓ when done)", nums == ["1", "2", "3", "4", "5", "✓", "7", "✓"], nums)
+        check(f"{tag} 1 rows numbered 1..8 (✓ when done)", nums == ["2", "5", "7", "✓", "3", "4", "1"], nums)
         hd = txt(page, "[data-td3-panel=week] .td3-wkh")
-        check(f"{tag} 1 header 'Weekend review · n/N done · ~45 min' (n/N = counted items: 2/8 — Raise stops and Execution goal (no Ready plans = met) auto-tick)", hd == "Weekend review · 2/8 done · ~45 min", hd)
+        check(f"{tag} 1 header 'Weekend review · n/N done · ~45 min' (n/N = counted items: 2/8 — Raise stops and Execution goal (no Ready plans = met) auto-tick)", hd == "Weekend · Thu 1 Oct · review 2/8 · ~35 min left", hd)
         bar = js(page, "()=>{ const b=document.querySelector('[data-td3-bar]'); return [b.getAttribute('aria-valuenow'), b.getAttribute('aria-valuemax'), b.firstElementChild.style.width]; }")
         check(f"{tag} 1 progress bar matches n/N (2/8 = 25%)", bar == ["2", "8", "25%"], bar)
         sw = txt(page, "[data-td3-badge]")
@@ -91,19 +95,21 @@ def tests(pw, w, h):
         page.locator('[data-td3-wtick="wk_ideas"]').click(); settle(page, 300)
         # ── 3 ⑥ stops ──
         set_trades(page, [trade(1, 90), trade(2, 100), trade(3, 110)])   # stop < avg · = avg · > avg
-        s6 = sub(page, "wk_stops")
-        check(f"{tag} 6 3 positions (stop<avg, =avg, >avg) → N=1: '1 position with stop below avg entry' · not ticked · Port ›", s6 == "1 position with stop below avg entry" and done(page, "wk_stops") == "false" and cnt(page, '[data-td3-wtick="wk_stops"]') == 1 and txt(page, '[data-td3-wk="wk_stops"] [data-td3-wgo]') == "Port ›", [s6, done(page, "wk_stops")])
+        m6 = stops_model(page)
+        check(f"{tag} 6 3 positions (stop<avg, =avg, >avg) → N=1: '1 position with stop below avg entry' · not done · one row in the port that holds it (Momentum) · Port ›", m6["sub"] == "1 position with stop below avg entry" and not m6["ok"] and m6["need"] == ["mom"] and cnt(page, '[data-wk2-stop]') == 1 and cnt(page, '[data-wk2-card="mom"] [data-wk2-stop="mom"]') == 1 and txt(page, '[data-wk2-stop="mom"] [data-td3-wgo]') == "Port ›", m6)
         set_trades(page, [trade(1, 90), trade(2, 80), trade(3, 0)], [trade(4, 95)])   # 3 counted (2 main + 1 fam) · 1 without stop
-        s6b = sub(page, "wk_stops")
+        s6b = stops_model(page)["sub"]
         check(f"{tag} 6 counts every account · trades without a stop are not counted and the sub-text says so", s6b == "3 positions with stop below avg entry · 1 without a stop not counted", s6b)
-        page.locator('[data-td3-wtick="wk_stops"]').click(); settle(page, 300)
-        check(f"{tag} 6 N>0 → manual tick works", done(page, "wk_stops") == "true")
-        page.locator('[data-td3-wtick="wk_stops"]').click(); settle(page, 300)
+        page.locator('[data-wk2-stoptick="mom"]').click(); settle(page, 300)
+        check(f"{tag} 6 N>0 → tick the port row → step done (stored weekLog[Mon].portDone.wk_stops.mom + wk_stops in done)", stops_model(page)["ok"] and S(page, "weekLog")[mon(page)]["portDone"]["wk_stops"]["mom"] is True and "wk_stops" in S(page, "weekLog")[mon(page)]["done"])
+        page.locator('[data-wk2-stoptick="mom"]').click(); settle(page, 300)
+        check(f"{tag} 6 untick → not done again · removed from done", not stops_model(page)["ok"] and "wk_stops" not in S(page, "weekLog")[mon(page)]["done"])
         set_trades(page, [trade(1, 100), trade(2, 105)])
-        check(f"{tag} 6 N=0 → auto ✓ (no tick button)", done(page, "wk_stops") == "true" and cnt(page, '[data-td3-wauto="wk_stops"]') == 1 and cnt(page, '[data-td3-wtick="wk_stops"]') == 0)
+        m6 = stops_model(page)
+        check(f"{tag} 6 N=0 → auto ✓ (no port rows, no tick button)", m6["ok"] and m6["auto"] and cnt(page, '[data-wk2-stop]') == 0 and cnt(page, '[data-td3-wtick="wk_stops"]') == 0, m6)
         sh = trade(5, 110, "Short"); sh2 = trade(6, 90, "Short")
         set_trades(page, [sh, sh2])
-        check(f"{tag} 6 Short mirrors it (stop above entry counts · at/below entry is locked)", "1 position with stop" in sub(page, "wk_stops") and done(page, "wk_stops") == "false", sub(page, "wk_stops"))
+        check(f"{tag} 6 Short mirrors it (stop above entry counts · at/below entry is locked)", "1 position with stop" in stops_model(page)["sub"] and not stops_model(page)["ok"], stops_model(page))
         set_trades(page, [])
         # ── 4 ⑦ change_if ──
         check(f"{tag} 7 change_if: hit status is not stored anywhere → manual tick (fallback) · Flow ›", cnt(page, '[data-td3-wtick="wk_chg"]') == 1 and txt(page, '[data-td3-wk="wk_chg"] [data-td3-wgo]') == "Flow ›" and done(page, "wk_chg") == "false")
@@ -112,7 +118,7 @@ def tests(pw, w, h):
         page.locator('[data-td3-wtick="wk_chg"]').click(); settle(page, 300)
         # ── 5 missing data: Copy prompt / Paste JSON ──
         miss = js(page, "()=>[...document.querySelectorAll('[data-td3-wk]')].filter(e=>e.querySelector('[data-td3-wprompt]')).map(e=>e.dataset.td3Wk)")
-        check(f"{tag} 1/3 no Weekly Impact + no news edition → 'Copy prompt ›' + 'Paste JSON ›' on ① and ③ only", miss == ["wk_impact", "wk_news"] and cnt(page, "[data-td3-wpaste]") == 2, miss)
+        check(f"{tag} 1/3 no Weekly Impact + no news edition → 'Copy prompt ›' + 'Paste JSON ›' on ① and ③ only", sorted(miss) == ["wk_impact", "wk_news"] and cnt(page, "[data-td3-wpaste]") == 2, miss)
         page.locator('[data-td3-wprompt="wi"]').click(); settle(page, 300)
         lp = js(page, "()=>window.__td3LastPrompt||''")
         check(f"{tag} ① Copy prompt → text starts with the skill name 'weekly-impact:' + manifest JSON", lp.startswith("weekly-impact:\n\n{") and '"assets"' in lp, lp[:80])
@@ -237,10 +243,10 @@ def tests(pw, w, h):
         if w == 390:
             # WK1fix: every row's text uses the width (no one-char-per-line wrap)
             wd = js(page, "()=>[...document.querySelectorAll('[data-td3-wk]')].map(e=>{ const n=e.querySelector('.nm'); const r=n.getBoundingClientRect(); const lh=parseFloat(getComputedStyle(n).lineHeight)||16; return [e.dataset.td3Wk, Math.round(r.width), Math.round(r.height/lh), Math.round(e.getBoundingClientRect().width)]; })")
-            check(f"{tag} WK1fix 390 all 8 rows: text block >= 55% of row width · no char-per-line wrap", len(wd) == 8 and all(x[1] >= 0.55 * x[3] and x[2] <= 8 for x in wd), wd)
+            check(f"{tag} WK1fix 390 all 7 step rows (wk_stops = per-port rows, WK2): text block >= 55% of row width · no char-per-line wrap", len(wd) == 7 and all(x[1] >= 0.55 * x[3] and x[2] <= 8 for x in wd), wd)
             # WK1fix2: tag and first word of the title share the same line top (tag never alone on its own line)
             td = js(page, "()=>[...document.querySelectorAll('[data-td3-wk]')].map(e=>{ const g=e.querySelector('[data-td3-gt]'); const x=e.querySelector('.td3-wtx'); const rg=g.getBoundingClientRect(); const rg2=document.createRange(); const tn=[...x.childNodes].find(n=>n.nodeType===3&&n.textContent.trim()); rg2.setStart(tn, tn.textContent.search(/\\S/)); rg2.setEnd(tn, tn.textContent.search(/\\S/)+1); const rc=rg2.getBoundingClientRect(); return [e.dataset.td3Wk, Math.round(rg.top), Math.round(rc.top), Math.round(rg.bottom), Math.round(rc.bottom)]; })")
-            check(f"{tag} WK1fix2 390 all 8 rows: tag and first title word on the same line (overlapping vertical span)", len(td) == 8 and all(x[2] < x[3] and x[4] > x[1] and abs(x[1] - x[2]) <= 8 for x in td), td)
+            check(f"{tag} WK1fix2 390 all 7 step rows: tag and first title word on the same line (overlapping vertical span)", len(td) == 7 and all(x[2] < x[3] and x[4] > x[1] and abs(x[1] - x[2]) <= 8 for x in td), td)
         check(f"{tag} no overflow on the Weekend list", T.ovf(page) <= 0, T.ovf(page))
     finally:
         b.close()

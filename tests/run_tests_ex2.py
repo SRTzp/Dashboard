@@ -16,7 +16,15 @@ def shot(page, name):
 
 
 def sheet(page): return js(page, "()=>{ const s = document.querySelector('[data-ex2-sheet]'); return s ? {k:s.dataset.ex2Sheet, t:s.innerText.replace(/\\s+/g, ' ').trim()} : null; }")
-def row(page, sym): return js(page, "(s)=>{ const r = [...document.querySelectorAll('[data-td6b-it]')].find(x=>x.dataset.re2Row === s); const st = r && r.querySelector('[data-ex2-st]'); return r ? {st:st ? st.innerText.trim() : '', stc:st ? getComputedStyle(st).color : '', l1:r.querySelector('.l1').innerText.replace(/\\s+/g, ' '), l2:r.querySelector('[data-td6c-l2]').innerText.replace(/\\s+/g, ' '), btn:r.querySelector('[data-td6b-act]').innerText.trim(), re2:r.querySelector('[data-td6b-act]').dataset.re2Btn || ''} : null; }", sym)
+def _row(page, sym): return js(page, "(s)=>{ const r = [...document.querySelectorAll('[data-td6b-it]')].find(x=>x.dataset.re2Row === s); const st = r && r.querySelector('[data-ex2-st]'); return r ? {st:st ? st.innerText.trim() : '', stc:st ? getComputedStyle(st).color : '', l1:r.querySelector('.l1').innerText.replace(/\\s+/g, ' '), l2:r.querySelector('[data-td6c-l2]').innerText.replace(/\\s+/g, ' '), btn:r.querySelector('[data-td6b-act]').innerText.trim(), re2:r.querySelector('[data-td6b-act]').dataset.re2Btn || ''} : null; }", sym)
+def row(page, sym, want=None):
+    """Settled read (EX3 determinism): re-read until two reads in a row agree (and `want(r)` holds, if given) — max ~6 s — so a slow/loaded machine can't catch the row mid-render. Fixed harness clock + fixture px (CCC 70.5 / pxDate set by the test) leave no other input."""
+    last = None
+    for _ in range(50):
+        r = _row(page, sym)
+        if r is not None and r == last and (want is None or want(r)): return r
+        last = r; page.wait_for_timeout(120)
+    return last
 def close(page): js(page, "()=>ex2Close()"); page.wait_for_timeout(100)
 def set_card(page, sym, patch):
     js(page, "([s, p])=>{ coreCardsList.forEach(c=>{ if(c.ticker === s) Object.assign(c, p); }); (coreCardsRaw || []).forEach(c=>{ if(c.ticker === s) Object.assign(c, p); }); re1Cache = {}; todayRefresh(true); }", [sym, patch]); page.wait_for_timeout(350)
@@ -34,7 +42,7 @@ def run(pw, w):
         grey = r["stc"]
         set_card(page, "CCC", {"pxDate": "2026-10-01"})
         js(page, "()=>{ ln4Write(o=>{ o.ex2 = o.ex2 || {}; o.ex2.hit = {}; }); EX2.hitSent = {}; todayRefresh(true); }"); page.wait_for_timeout(500)
-        r = row(page, "CCC")
+        r = row(page, "CCC", lambda x: x["btn"].startswith("decide"))
         check(f"{t} stock: close reached entry on a past day → 'entry hit 1 d · not placed' + decide ›", r and r["btn"].startswith("decide") and r["st"] == "entry hit 1 d" and r["stc"] != grey and "SL" in r["l2"], r)
         check(f"{t} stock: a close dated TODAY is not decided yet (from the next day)", row(page, "BBB.BK")["btn"].startswith("Place"), row(page, "BBB.BK"))
         di = js(page, "()=>[...document.querySelectorAll('[data-td6b-di]')].map(e=>e.innerText.replace(/\\s+/g, ' '))")
