@@ -35,6 +35,7 @@ function uiFsApply(){
 }
 function uiPrefRender(){
   const p = document.getElementById('uiPrefPop'), f = document.getElementById('uiPrefFs'); if(!p || !f) return;
+  const dg = document.getElementById('uiPrefDg'); if(dg) dg.innerHTML = [[1, 'On'], [0, 'Off']].map(x=>`<button type="button" class="${!!x[0] === TG1.enabled ? 'on-cur' : ''}" aria-pressed="${!!x[0] === TG1.enabled}" onclick="tg1SetEnabled(${x[0]})">${x[1]}</button>`).join('');   /* TG1 */
   const ps = uiPopSec(), fs = uiFsStep();
   p.innerHTML = UP1_POP.map(v=>`<button type="button" class="${v === ps ? 'on-cur' : ''}" aria-pressed="${v === ps}" onclick="uiPrefSet('pop',${v})">${v} s</button>`).join('');
   f.innerHTML = UP1_FS.map((x, i)=>`<button type="button" class="${i === fs ? 'on-cur' : ''}" aria-pressed="${i === fs}" onclick="uiPrefSet('fs',${i})">${x[0]}</button>`).join('');
@@ -14894,6 +14895,49 @@ function tva1Start(){
     }, err=>{ console.warn('tvAlerts listener:', err); });
   }catch(e){ console.warn('tva1:', e); }
 }
+/* ═══ TG1 — Evening digest · the dashboard keeps users/{uid}/digest/today = {at, date, items:[{kind, sym, acct, text}], counts:{notPlaced, ordersWaiting, nearStop, tpHit, decide, brokerUnchecked}}
+   built from the SAME functions as Do now / NG1 (td6bItems · td6cAct · ng1Reason · ex2BcTodo) — no new logic, no layout. digest/settings = {enabled} (Display › Evening summary).
+   The Apps Script relay (tools/tva1-relay.gs eveningDigest) reads it at ~20:00 Bangkok and posts to Discord. Without the Firestore rule for `digest` the write is refused: the app keeps working (one console warning, nothing on screen). ═══ */
+const TG1 = {sig:'', at:0, t:0, enabled:true, denied:false, uid:null, loaded:false};
+function tg1Acct(it){ try{ return acctList.length > 1 && it ? String(lr2AcctOf(it) || '') : ''; }catch(e){ return ''; } }
+function tg1Build(){
+  const items = [], c = {notPlaced:0, ordersWaiting:0, nearStop:0, tpHit:0, decide:0, brokerUnchecked:0};
+  td6bItems().forEach(x0=>{
+    const x = Object.assign({}, x0); delete x._a;   /* work on a copy: td6cAct caches its answer on the row object — never leave one behind that the screen's own render did not compute */
+    let a; try{ a = td6cAct(x); }catch(e){ return; }
+    if(!a || a.dn == null || (x.sec === 'plan' && a.blocked) || !x.it) return;
+    const acct = tg1Acct(x.it);
+    if(a.k === 'stop-near'){ c.nearStop++; const r = ng1Reason(x, a), m = /near stop\s*([\d.,]*)\s*(?:·\s*([\d.]+)R)?/.exec(r) || []; items.push({kind:'nearStop', sym:x.sym, acct, text:[m[1] || '', m[2] ? `(${m[2]}R)` : ''].filter(Boolean).join(' ')}); }
+    else if(a.ex2 === 'decide'){ c.decide++; let d = null; try{ d = ex2Decision(x.it); }catch(e){} items.push({kind:'decide', sym:x.sym, acct, text:d ? d.txt.replace(/ · not placed$/, '') : 'not placed'}); }
+    else if(a.k === 'place'){ c.notPlaced++; items.push({kind:'notPlaced', sym:x.sym, acct, text:''}); }
+    else if(a.k === 'fill'){ c.ordersWaiting++; const m = /(\d+)\s*d/.exec(a.detail || ''); items.push({kind:'ordersWaiting', sym:x.sym, acct, text:m ? m[1] + ' d' : ''}); }
+    else if(a.dn === 11 || a.dn === 13){ c.tpHit++; items.push({kind:'tpHit', sym:x.sym, acct, text:String(a.detail || '').replace(/<[^>]*>/g, '')}); }
+  });
+  try{ const q = ex2BcTodo(); if(q.n > 0){ c.brokerUnchecked = q.n; items.push({kind:'brokerUnchecked', sym:'Check broker', acct:'', text:`${q.n} of ${q.t}`}); } }catch(e){}
+  return {date:thaiToday(), items, counts:c};
+}
+function tg1Sched(){ if(TG1.t) return; TG1.t = setTimeout(()=>{ TG1.t = 0; tg1Sync(false); }, 700); }
+function tg1Sync(force){
+  try{
+    if(!uid || typeof db === 'undefined' || !db || TG1.denied || !state) return;
+    try{ if(navigator.webdriver && localStorage.getItem('dash.digestTest') !== '1') return; }catch(e){}   /* like NG1: automated browsers skip the writer unless dash.digestTest = '1' — the test mock re-fires every listener on any write, which would undo in-place fixture edits of older suites */
+    const d = tg1Build(), sig = JSON.stringify([d.date, d.items, d.counts]), now = Date.now();
+    if(!force && sig === TG1.sig && now - TG1.at < 15 * 60000) return;   /* unchanged → one refresh of `at` at most every 15 min */
+    TG1.sig = sig; TG1.at = now;
+    const doc = {at:new Date(now).toISOString(), date:d.date, items:d.items, counts:d.counts};
+    db.collection('users').doc(uid).collection('digest').doc('today').set(doc).catch(e=>{ TG1.denied = true; console.warn('tg1 digest not saved (add the Firestore rule for users/{uid}/digest):', e && e.code || e); });
+  }catch(e){ console.warn('tg1:', e); }
+}
+function tg1Load(){
+  try{
+    if(!uid || typeof db === 'undefined' || !db || TG1.uid === uid) return; TG1.uid = uid;
+    db.collection('users').doc(uid).collection('digest').doc('settings').get().then(s=>{ const o = s && s.exists ? (s.data() || {}) : {}; TG1.enabled = o.enabled !== false; TG1.loaded = true; try{ uiPrefRender(); }catch(e){} }).catch(()=>{ TG1.loaded = true; });
+  }catch(e){}
+}
+function tg1SetEnabled(on){
+  TG1.enabled = !!on; try{ uiPrefRender(); }catch(e){}
+  try{ if(uid && db) db.collection('users').doc(uid).collection('digest').doc('settings').set({enabled:!!on}, {merge:true}).catch(e=>console.warn('tg1 setting not saved:', e && e.code || e)); }catch(e){}
+}
 function tva1Stop(){ try{ if(TVA1.unsub) TVA1.unsub(); }catch(e){} TVA1.unsub = null; TVA1.uid = null; TVA1.list = []; TVA1.busy = {}; }
 function tva1Plans(){   /* open Sat plans (Planned · not placed) */
   const out = []; (satIdeasList || []).forEach(i=>{ try{ const it = bdById(i.id); if(it && it.kind === 'sat' && it.status === 'plan') out.push(it); }catch(e){} }); return out;
@@ -15447,6 +15491,7 @@ function todayRefresh(force){
   try{ tv1IdeaBackfill(); }catch(e){}   /* TV1b */
   try{ td6IdeasMigrate(); td6MigrateSatPicks(); }catch(e){}   /* TD6a — idea port/type · old Sat picks → Swing assets (both idempotent) */
   try{ tdLast = tdBuild(); }catch(e){ console.warn('today build:', e); return; }
+  try{ tg1Sched(); }catch(e){}   /* TG1 — keep users/{uid}/digest/today in step with Do now / NG1 */
   const n = tdLast.counts.r, b = document.getElementById('tabBadgeToday');
   if(b){ b.style.display = n>0 ? '' : 'none'; b.textContent = n>0 ? String(n) : ''; }
   const btn = document.getElementById('tabBtnToday'); if(btn) btn.setAttribute('aria-label', n>0 ? `Today · ${n} urgent` : 'Today');
@@ -25277,6 +25322,7 @@ function sat7dStart(){
     }, err=>{ console.warn('satWeek listener:', err); satWeekErr = sat7dErrText(err); sat7dRefresh(); }));
   }catch(e){ satWeekErr = sat7dErrText(e); }
   try{ tva1Start(); }catch(e){ console.warn('tva1Start:', e); }   /* TVA1 */
+  try{ tg1Load(); }catch(e){}   /* TG1 */
   try{ wiStart(); }catch(e){ console.warn('wiStart:', e); }   /* WM1 */
   try{ stkStart(); }catch(e){ console.warn('stkStart:', e); }   /* SN1 */
 }
@@ -25284,6 +25330,7 @@ function sat7dStop(){
   satUnsubs.forEach(f=>{ try{ f(); }catch(e){} });
   satUnsubs = []; satUnsubUid = null; satIdeasList = []; satWeekMap = {}; satWeekLoaded = false; satErr = null; satWeekErr = null;
   try{ tva1Stop(); }catch(e){}   /* TVA1 */
+  TG1.uid = null; TG1.sig = ''; TG1.denied = false; TG1.enabled = true;   /* TG1 */
   try{ wiStop(); }catch(e){}   /* WM1 */
   try{ stkStop(); }catch(e){}   /* SN1 */
 }
@@ -37525,6 +37572,8 @@ function wl1ClampQty(inId, inFn){
       <div class="uiPrefHint">5 s = as before · longer = a pop-up never closes sooner than this</div></div>
     <div class="f" style="margin-top:14px"><label>Text size</label><div class="seg uiPrefSeg" id="uiPrefFs" data-up1-fs></div>
       <div class="uiPrefHint">Phone &amp; iPad · the whole screen grows a little, nothing goes off the edge</div></div>
+    <div class="f" style="margin-top:14px"><label>Evening summary</label><div class="seg uiPrefSeg" id="uiPrefDg" data-tg1-dg></div>
+      <div class="uiPrefHint">One Discord message around 20:00 (Mon–Fri) with what is left · needs the Apps Script trigger</div></div>
     <div class="btns" style="margin-top:16px"><button type="button" onclick="uiPrefClose()">Done</button></div>
   </div>
 </div>
