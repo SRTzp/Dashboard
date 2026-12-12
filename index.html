@@ -4481,6 +4481,8 @@ html body .topbar.topbar.topbar .hbtns>#hdrMoreBtn:hover{border-color:var(--lr-m
 .lr2-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.lr2-head .sp{flex:1}
 .lr2-cause{font:600 var(--lr-fs-6)/1 var(--lr-sans);color:var(--lr-muted)}.lr2-bdg{font:600 var(--lr-fs-6)/1 var(--lr-sans);color:var(--lr-text2);background:var(--lr-seg);padding:4px 8px;border-radius:var(--lr-r-pill)}
 .lr2-orisk{font:400 var(--lr-fs-5)/1.2 var(--lr-sans);color:var(--lr-muted);display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}.lr2-orisk b{color:var(--lr-ink)}
+.xs1{margin:8px 0;font-size:13px}.xs1>summary{cursor:pointer;color:var(--lr-ink)}.xs1>summary.a{color:#B45309}.xs1-per{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}.xs1-per button{min-height:44px;padding:0 12px;border:1px solid #CBD0D8;border-radius:999px;background:#fff;font:500 13px var(--lr-sans);cursor:pointer}.xs1-per button.on{background:var(--lr-ink);color:#fff;border-color:var(--lr-ink)}
+.xs1-h{font:600 11px var(--lr-sans);letter-spacing:.07em;text-transform:uppercase;color:var(--lr-muted);margin:10px 0 2px}.xs1-r{display:grid;grid-template-columns:1fr auto;gap:2px 12px;padding:4px 0;align-items:center}.xs1-v{font-weight:600;text-align:right}.xs1-bar{grid-column:1/-1;display:block;height:4px;border-radius:2px;background:#EEF0F3}.xs1-bar i{display:block;height:100%;border-radius:2px;background:#9AA1AD}.xs1-bar.g i{background:#15803D}.xs1-bar.a i{background:#B45309}
 .au2-hist{margin:8px 0;font-size:13px}.au2-hist summary{cursor:pointer}.au2-hrow{display:flex;flex-wrap:wrap;gap:4px 12px;padding:3px 0}.au2-hs{flex-basis:100%;color:var(--lr-muted)}.au2-jx.g{color:var(--green)}.au2-jx.a{color:var(--amber)}
 .au2-ex{all:unset;cursor:pointer;white-space:nowrap;flex:none;font:inherit;color:var(--lr-muted);display:inline-block;padding:10px 2px;margin:-10px 0}.au2-ex.g{color:var(--green)}.au2-ex.a{color:var(--amber)}.au2-ex.n{color:var(--lr-muted)}.au2-ex .au2-p{display:none}.au2-ex:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
 @media (max-width:600px){.au2-ex .au2-d{display:none}.au2-ex .au2-p{display:inline}.lr2-orisk{flex-wrap:nowrap;white-space:nowrap}}
@@ -19104,6 +19106,95 @@ function lr5PhoneRowHtml(x){
     <div class="lr5-pr2 num">${lr5Rhtml(x)}<span class="${x.pnl >= 0 ? 'up' : 'dn'}">${lr5Money(x.pnl, x.cs)}</span></div></div>`;
 }
 function au2JournalExec(){ try{ const e = au2PeriodExec(lrSwIds('journal'), LR5.per); return e.y ? ` · <span data-au2-jx class="au2-jx ${e.tone}">placed ${e.x}/${e.y}</span>` : ''; }catch(err){ return ''; } }
+/* ═══ XS1 — Journal › Execution stats · numbers from data that already exists: ln4.rdy (plans), alertLog[] (EX2 + TVA1 alerts), plan log (order / fill), ln4.ocx (cancelled orders) · folded like the AU2 line · nothing stored ═══ */
+const XS1 = {per:'month', open:false}, XS1_PER = [['week', 'This week'], ['month', 'This month'], ['3m', '3 months']];
+function xs1In(day, per){
+  day = String(day || '').slice(0, 10); if(!/^\d{4}-\d{2}-\d{2}$/.test(day)) return false;
+  const t = thaiToday();
+  if(per === 'week'){ const m = tdMonday(t); return day >= m && day < posAddDaysISO(m, 7); }
+  if(per === '3m') return day > posAddDaysISO(t, -90) && day <= t;
+  return day.slice(0, 7) === t.slice(0, 7);
+}
+function xs1Day(iso){ try{ return ex2Day(iso) || String(iso || '').slice(0, 10); }catch(e){ return String(iso || '').slice(0, 10); } }
+function xs1Days(a, b){ return Math.round((Date.parse(String(b).slice(0, 10) + 'T00:00:00Z') - Date.parse(String(a).slice(0, 10) + 'T00:00:00Z')) / 864e5); }
+function xs1Log(ref){ return Array.isArray(ref && ref.log) ? ref.log : []; }
+function xs1Placed(ref){   /* first time the plan was marked Ordered */
+  const ts = xs1Log(ref).filter(x=>x && x.k === 'order' && x.t && /placed/i.test(String(x.txt || 'placed'))).map(x=>x.t).sort();
+  if(ts.length) return ts[0];
+  const l = ref && ref.ln4 || {}; if(l.placedAt) return l.placedAt;
+  const lv = l.placedLv && typeof l.placedLv === 'object' ? Object.keys(l.placedLv).map(k=>l.placedLv[k]).filter(Boolean).sort() : []; return lv[0] || null;
+}
+function xs1Filled(ref, after){ const ts = xs1Log(ref).filter(x=>x && x.k === 'fill' && x.t && (!after || x.t >= after)).map(x=>x.t).sort(); return ts[0] || null; }
+function xs1Refs(accts){
+  const out = [];
+  (coreCardsList || []).forEach(c=>{ if(c && c.id && (!c.acct || accts.indexOf(c.acct) >= 0)) out.push({id:c.id, ref:c, kind:'core'}); });
+  (satIdeasList || []).forEach(i=>{ if(i && i.id){ let a = ''; try{ a = re4SatAcct(i); }catch(e){} if(!a || accts.indexOf(a) >= 0) out.push({id:i.id, ref:i, kind:'sat'}); } });
+  return out;
+}
+function xs1Median(a){ if(!a.length) return null; a = a.slice().sort((x, y)=>x - y); const m = a.length >> 1; return a.length % 2 ? a[m] : (a[m - 1] + a[m]) / 2; }
+function xs1Stats(per, accts){
+  accts = accts || lrSwIds('journal'); per = per || XS1.per;
+  const R = xs1Refs(accts), byId = {}; R.forEach(x=>{ byId[x.id] = x; });
+  const rdy = ln4Cfg().rdy || {}, P = {made:0, placed:0, dropped:0, un:0, reasons:{}, days:[]};
+  Object.keys(rdy).forEach(id=>{
+    const r = rdy[id]; if(!r || accts.indexOf(r.acct) < 0 || !xs1In(r.day, per)) return;
+    const k = au2Outcome(id); if(k === 'gone') return; P.made++;
+    if(k === 'ok'){ P.placed++; const x = byId[id], pa = x && xs1Placed(x.ref); if(pa){ const d = xs1Days(r.day, xs1Day(pa)); if(d >= 0) P.days.push(d); } }
+    else if(k === 'un') P.un++;
+    else { P.dropped++; const a = au2Answer(id), why = a ? (re4Text(a.reason) || a.reason) : 'Other'; P.reasons[why] = (P.reasons[why] || 0) + 1; }
+  });
+  P.median = xs1Median(P.days);
+  const A = {fired:0, entered:0, skip:0, notActed:0}, S = {hit:0, fast:0}, today = thaiToday();
+  R.forEach(x=>{
+    const log = Array.isArray(x.ref.alertLog) ? x.ref.alertLog : [], pa = xs1Placed(x.ref), paDay = pa ? xs1Day(pa) : null;
+    log.forEach(l=>{
+      if(!l || !l.at || !xs1In(xs1Day(l.at), per)) return;
+      const hd = xs1Day(l.at);
+      if(x.kind === 'sat'){
+        if(l.action === 'skip'){ A.skip++; return; }
+        if(l.action !== 'hit') return;
+        A.fired++;
+        if(pa && pa >= l.at) A.entered++;
+        else if(!log.some(m=>m && m.action === 'skip' && m.at > l.at) && ex2Biz(hd, today) > EX2_AGE.sat) A.notActed++;
+      } else if(l.action === 'hit'){ S.hit++; if(paDay && pa >= l.at && xs1Days(hd, paDay) <= 1) S.fast++; }
+    });
+  });
+  const O = {days:[], cancelled:0, filled:0};
+  R.forEach(x=>{ const pa = xs1Placed(x.ref); if(!pa || !xs1In(xs1Day(pa), per)) return; const f = xs1Filled(x.ref, pa); if(f){ O.filled++; O.days.push(Math.max(0, xs1Days(xs1Day(pa), xs1Day(f)))); } });
+  (ln4Cfg().ocx || []).forEach(o=>{ if(o && o.at && accts.indexOf(o.acct) >= 0 && xs1In(xs1Day(o.at), per)) O.cancelled++; });
+  O.avg = O.days.length ? O.days.reduce((s, v)=>s + v, 0) / O.days.length : null;
+  return {per, P, A, S, O};
+}
+function xs1Num(v){ return v == null ? '—' : String(Math.round(v * 10) / 10); }
+function xs1Bar(x, y){ if(!(y > 0)) return ''; const p = Math.round(x / y * 100), tone = p >= au2Goal() ? 'g' : p < 80 ? 'a' : ''; return `<span class="xs1-bar ${tone}" data-xs1-bar="${p}" aria-hidden="true"><i style="width:${Math.min(100, p)}%"></i></span>`; }
+function xs1LineText(){
+  const s = xs1Stats('month'), none = !s.P.made && !s.A.fired && !s.A.skip;
+  return {tx: none ? 'Execution · nothing yet this month' : `Execution · placed ${s.P.placed}/${s.P.made} plans · alerts ${s.A.fired} → entered ${s.A.entered} · skips ${s.A.skip}`, amber: s.P.made > 0 && s.P.placed / s.P.made < 0.8};
+}
+function xs1Set(k, v){ XS1[k] = v; xs1Refresh(); }
+function xs1Refresh(){ const el = document.querySelector('[data-xs1]'); if(el) el.outerHTML = xs1Html(); }
+function xs1Html(){
+  try{
+    const L = xs1LineText(), s = xs1Stats(XS1.per), e = escHtml, P = s.P, A = s.A, S = s.S, O = s.O;
+    const row = (k, lbl, val, bar)=>`<div class="xs1-r" data-xs1-row="${k}"><span class="xs1-l">${lbl}</span><span class="xs1-v num">${val}</span>${bar || ''}</div>`;
+    const why = Object.keys(P.reasons).map(w=>`${e(w)} ${P.reasons[w]}`).join(', ');
+    const chips = `<div class="xs1-per" role="group" aria-label="Period" data-xs1-per>${XS1_PER.map(([k, l])=>`<button type="button" class="${XS1.per === k ? 'on' : ''}" data-xs1-per-v="${k}" aria-pressed="${XS1.per === k}" onclick="xs1Set('per','${k}')">${l}</button>`).join('')}</div>`;
+    const body = !XS1.open ? '' : `${chips}
+      <div class="xs1-h">Plans</div>
+      ${row('plans', `made ${P.made} · placed ${P.placed} · dropped ${P.dropped}${why ? ' (' + why + ')' : ''}${P.un ? ' · not answered ' + P.un : ''}`, '', xs1Bar(P.placed, P.made))}
+      ${row('days', 'Median days plan → placed', P.median == null ? '—' : xs1Num(P.median))}
+      <div class="xs1-h">Sat alerts</div>
+      ${row('alerts', `fired ${A.fired} · entered ${A.entered}`, '', xs1Bar(A.entered, A.fired))}
+      ${row('skips', 'Skip · not a valid setup', A.skip)}
+      ${row('expired', 'Not acted (expired)', A.notActed)}
+      <div class="xs1-h">Stocks</div>
+      ${row('stocks', `Entry hit → placed within 1 day · ${S.fast}/${S.hit}`, S.hit ? Math.round(S.fast / S.hit * 100) + '%' : '—', xs1Bar(S.fast, S.hit))}
+      <div class="xs1-h">Orders</div>
+      ${row('orders', 'Average days Ordered → Filled', O.avg == null ? '—' : xs1Num(O.avg), xs1Bar(O.filled, O.filled + O.cancelled))}
+      ${row('cancelled', 'Cancelled orders', O.cancelled)}`;
+    return `<details class="xs1" data-xs1${XS1.open ? ' open' : ''} ontoggle="if(XS1.open!==this.open){XS1.open=this.open;xs1Refresh();}"><summary class="${L.amber ? 'a' : ''}" data-xs1-line data-xs1-tone="${L.amber ? 'a' : ''}">${e(L.tx)}</summary>${body}</details>`;
+  }catch(err){ console.warn('xs1:', err); return ''; }
+}
 function au2HistoryHtml(){
   try{
     const ids = lrSwIds('journal'), H = au2History(ids, 8), st = au2Streak(ids), e = escHtml; if(!H.length) return '';
@@ -19262,12 +19353,12 @@ function lr5Render(){
   let h;
   if(phone){
     h = `<div class="lr5 lr5-ph" data-lr5-view="phone"><header class="lr5-hd"><h1>Journal</h1>${nt1JSegHtml()}<span class="lr5-m" data-lr5-plabel>${e(lr5PerLabel())}</span><span class="sp"></span><select class="lr5-psel" data-lr5-psel aria-label="Period" onchange="lr5Set('per',this.value)">${LR5_PER.map(([k, l])=>`<option value="${k}"${LR5.per === k ? ' selected' : ''}>${l}</option>`).join('')}</select></header>
-      ${sw}${jd1LinkHtml()}<div class="lr5-kpis">${lr5KpiHtml(s, true)}</div>${au2HistoryHtml()}
+      ${sw}${jd1LinkHtml()}<div class="lr5-kpis">${lr5KpiHtml(s, true)}</div>${au2HistoryHtml()}${xs1Html()}
       <section class="lr5-list" aria-label="Closed trades" data-lr5-list>${rows.length ? rows.map(lr5PhoneRowHtml).join('') : empty}</section>
       <a href="#" class="lr5-ntl" data-lr5-ntl onclick="event.preventDefault();lr5NtSheet()">Not taken (${nt.length}) · why didn't I enter? ›</a></div>`;
   } else {
     h = `<div class="lr5" data-lr5-view="desktop"><div class="lr5-hd"><h1>Journal</h1>${nt1JSegHtml()}${sw}${chips}${jd1LinkHtml()}<span class="sp"></span>${per}</div>
-      <section class="lr5-kpis" aria-label="${e(lr5PerLabel())} summary">${lr5KpiHtml(s, false)}</section>${au2HistoryHtml()}
+      <section class="lr5-kpis" aria-label="${e(lr5PerLabel())} summary">${lr5KpiHtml(s, false)}</section>${au2HistoryHtml()}${xs1Html()}
       <div class="lr5-cols"><section class="lr5-tbl" aria-label="Closed trades" data-lr5-list><div class="lr5-jr lr5-jh"><span class="lbl">Closed</span><span class="lbl">Trade</span><span class="lbl">R</span><span class="lbl">P&amp;L</span><span class="lbl">Plan</span><span class="lbl">Reason · lesson</span></div>${rows.length ? rows.map(lr5RowHtml).join('') : empty}
         <details class="lr5-nt" data-lr5-nt${LR5.ntOpen ? ' open' : ''} ontoggle="LR5.ntOpen=this.open"><summary>Not taken (${nt.length}) · why didn't I enter?</summary>${lr5NtListHtml(nt)}</details></section>
         <aside class="lr5-side" data-lr5-side aria-label="Review">${cur ? lr5ReviewHtml(cur, false) : '<div class="lr5-empty">Pick a closed trade to review it.</div>'}</aside></div></div>`;
