@@ -20,3 +20,6 @@ No dashboard layout change (Today is pixel/DOM-identical with and without the wr
 
 ## Tests
 `phaseTG1` (48): digest fields/counts vs NG1 items, updates after Mark placed and Check broker, near-stop row counted, Display On/Off ↔ `digest/settings`, layout unchanged, write refused (rule missing) → no error; relay unit tests `tests/tg1_relay_test.js` (node, mock UrlFetch + Firestore): format, all-clear, stale, disabled, weekend, `DIGEST_URL`, error paths.
+
+## Regression
+Batch 2 (WK2 → TG1) FULL run on this tip, JOBS=1: **132/132 ok · 0 failing** (8282 s), hooks superset PASS, sync_re1 ok, aw1 113/0. Includes `phaseWK2` and `phaseTG1`.
