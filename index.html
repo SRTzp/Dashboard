@@ -4727,6 +4727,10 @@ a.rh-tk{color:inherit;text-decoration:none}a.rh-tk:hover{text-decoration:underli
 .lr5-ls2{display:flex;flex-direction:column;gap:8px}.lr5-ls2 textarea{font:14px var(--lr-sans);border:1px solid var(--lr-line2);border-radius:10px;padding:10px;resize:vertical;width:100%;box-sizing:border-box;color:var(--lr-ink);background:#fff}
 .lr5-th{font-size:13px;color:var(--lr-muted)}.lr5-th summary{cursor:pointer;min-height:32px;display:flex;align-items:center}.lr5-th div{padding-top:6px;line-height:1.5}
 .lr5-save{height:44px;border-radius:10px;border:1px solid var(--lr-ink);background:var(--lr-ink);color:#fff;font:600 13px/1 var(--lr-sans);cursor:pointer}
+.jd1-mw{position:relative;display:inline-block}.jd1-more{width:44px;height:44px;border:0;background:none;font:700 22px/1 var(--lr-sans);color:var(--lr-ink);cursor:pointer;border-radius:10px}
+.jd1-menu{position:absolute;right:0;top:44px;z-index:30;min-width:170px;background:#fff;border-radius:12px;box-shadow:0 6px 24px rgba(0,0,0,.16);padding:4px}.jd1-menu button{display:block;width:100%;min-height:44px;text-align:left;border:0;background:none;padding:0 12px;font:500 14px var(--lr-sans);border-radius:8px;cursor:pointer}.jd1-del{color:#C62828}
+.jd1-tl{min-height:44px;border:0;background:none;color:#6B7280;font:500 13px var(--lr-sans);cursor:pointer;text-decoration:underline;padding:0 8px;align-self:center}
+.jd1-sheet{display:flex;flex-direction:column;gap:10px}.jd1-h{margin:0;font:600 17px/1.3 var(--lr-sans)}.jd1-list{font-size:13px;display:flex;flex-direction:column;gap:4px}.jd1-btns{display:flex;gap:10px;margin-top:6px}.jd1-btns button{flex:1;min-height:44px;border-radius:12px;font:600 15px var(--lr-sans);cursor:pointer}.jd1-cancel{background:#fff;border:1px solid #CBD0D8;color:var(--lr-ink)}.jd1-red{background:#C62828;border:1px solid #C62828;color:#fff}
 .lr5-x{width:44px;height:44px;margin:-8px -8px -8px 0;border:0;background:none;font:400 28px/1 var(--lr-sans);color:var(--lr-ink);cursor:pointer;border-radius:10px}
 .lr5-sheet .ui-sheet{max-height:88vh;overflow:auto}
 /* EX2 — Not placed · Check broker · Decide sheets (desktop 480px · phone full-screen with ✕) */
@@ -10397,7 +10401,7 @@ const TRANSIENT_KEYS = [];
 /* รายชื่อ field บนสุดของ "ก้อนข้อมูลบัญชี" ที่โค้ดรู้จักแล้ว ณ วันที่เขียน §0.5 (23 field ของเดิม + สอง field แบบมีเงื่อนไข) */
 const KNOWN_BOOK_FIELDS = ['settings','trades','industries','watchSortMode','scoreCriteria','fontSizes',
   'watchCollapsed','tabsOffset','exitReasons','fundflow',
-  'scoreLabels','journalView','reasonTags','industryLinks','sat_since'];
+  'scoreLabels','journalView','reasonTags','industryLinks','sat_since','deletedTrades'];
 /* กันสแปม console — log "unknown keys" ซ้ำเฉพาะตอนรายการเปลี่ยนไปจากครั้งก่อนของบัญชีเดียวกัน (ไม่ใช่ทุกครั้งที่ re-render เรียกฟังก์ชันนี้) */
 const _unknownBookKeysLogged = new Map();   /* acctId -> JSON ของรายการล่าสุดที่ log ไปแล้ว */
 function buildStateFromBookRaw(d, exists, acctIdForLog){
@@ -10415,6 +10419,7 @@ function buildStateFromBookRaw(d, exists, acctIdForLog){
         settings:{...cloneDefaults(),...d.settings}, trades:d.trades||[],
         /* บทเรียน (ธง migration แบบ tabsOffsetV2/satBNoteV1 เคยหายตอน rebuild แล้ววน persist ไม่รู้จบ): ธงที่เก็บบน state ต้อง copy ที่นี่เสมอ ·
            ธงใน settings ปลอดภัยกว่าเพราะ ...d.settings เหมาไปให้แล้ว — CL2-a ลบ migration ตัวเก่าทั้งหมดแล้ว แต่ข้อควรระวังยังใช้ได้กับธงใหม่ */
+        ...(Array.isArray(d.deletedTrades) ? {deletedTrades: jd1Purge(d.deletedTrades)} : {}),   /* JD1 — soft copies older than 7 days leave on load */
         exitReasons: Array.isArray(d.exitReasons) ? d.exitReasons : null,   /* เก็บไว้ให้ ensureReasonTags ย้ายเข้า reasonTags.exit */
         fundflow: (d.fundflow && typeof d.fundflow==='object') ? d.fundflow : defaultFundflow(),
         };   /* SH2 — industries · industryLinks · reasonTags · scoreLabels · scoreCriteria · journalView · fontSizes · tabsOffset · watchSortMode · watchCollapsed: ไม่ normalize/ไม่อ่านจาก book แล้ว ({...d} เก็บค่าเดิมไว้ไม่ลบ) */
@@ -19129,7 +19134,7 @@ function lr5ReviewHtml(x, sheet){
   const qty = fmt2(Math.round(x.qty * 1000) / 1000);
   const th = x.thesis && (x.thesis.why || x.thesis.exit) ? [x.thesis.why, x.thesis.exit].filter(Boolean).join(' · ') : (x.snap ? `${x.snap.label || ''} ${x.snap.dir || ''} ${td3Num(x.snap.entry)} / SL ${td3Num(x.snap.sl)} / TP ${td3Num(x.snap.tp)}`.trim() : '');
   return `<div class="lr5-rv" data-lr5-review="${e(x.key)}">
-    <div class="lr5-rvh"><b>${symDisp(x.sym)}</b>${lr5Tag(x)}${lr5AccPill(x)}<span class="lr5-m">${e(x.dir || '')} · ${lr5Day(x.openDate)}–${lr5Day(x.date)}</span>${sheet ? '<span class="sp"></span><button type="button" class="lr5-x" data-lr5-close aria-label="Close" onclick="lr5SheetClose()">×</button>' : ''}</div>
+    <div class="lr5-rvh"><b>${symDisp(x.sym)}</b>${lr5Tag(x)}${lr5AccPill(x)}<span class="lr5-m">${e(x.dir || '')} · ${lr5Day(x.openDate)}–${lr5Day(x.date)}</span><span class="sp"></span>${jd1MenuHtml(x)}${sheet ? '<button type="button" class="lr5-x" data-lr5-close aria-label="Close" onclick="lr5SheetClose()">×</button>' : ''}</div>
     <div class="lr5-pv num"><span></span><span class="lbl">Planned</span><span class="lbl">Actual</span>
       <span class="k">Entry</span><span>#${qty} @ ${p(x.plannedEntry > 0 ? x.plannedEntry : x.entry)}</span><span>#${qty} @ ${p(x.entry)}</span>
       <span class="k">Stop</span><span>${p(s0 > 0 ? s0 : null)}</span><span class="${gap ? 'dn' : ''}">${gap ? p(x.exit) + ' (gap)' : moved ? p(x.sl) + ' (moved)' : (s0 > 0 ? p(s0) : '—')}</span>
@@ -19162,6 +19167,66 @@ function lr5NtSheet(){
   lr5SheetClose(); const nt = lr5NotTaken();
   document.body.insertAdjacentHTML('beforeend', UI.sheet(`<div class="lr5-rv" data-lr5-ntsheet><div class="lr5-rvh"><b>Not taken · ${nt.length}</b><span class="sp"></span><button type="button" class="lr5-x" data-lr5-close aria-label="Close" onclick="lr5SheetClose()">×</button></div><div class="lr5-m">Why didn't I enter?</div>${lr5NtListHtml(nt)}</div>`).replace('ui-sheet-backdrop', 'ui-sheet-backdrop lr5-sheet'));
   const el = document.body.lastElementChild; if(el) el.addEventListener('click', ev=>{ if(ev.target === el) el.remove(); });
+}
+/* ═══ JD1 — delete a closed Journal entry (or all test entries) · soft copy book.deletedTrades[{trade, at, b, links}] for 7 days · Undo restores trades + plan/idea links ═══ */
+const JD1_DAYS = 7, JD1_TEST_RE = /\btest(?:ing|s)?\b|ทดสอบ/i;
+function jd1Purge(arr){ const lim = Date.now() - JD1_DAYS * 864e5; return (Array.isArray(arr) ? arr : []).filter(e=>e && e.trade && Date.parse(e.at) > lim); }
+function jd1Sgn(x){ return `${lr5Day(x.date)} · ${lr5Rtxt(x.r)} · ${lr5Money(x.pnl, x.cs)}`; }
+function jd1Txt(x){ const out = [x.lesson, x.why]; x.legs.forEach(t=>{ const tag = t.exitReason ? reasonTagById('exit', t.exitReason) : null; out.push(t.exitReason, tag && tag.label, t.note, t.reason, t.review && t.review.lesson, t.review && t.review.why); }); return out.filter(v=>typeof v === 'string').join(' | '); }
+function jd1TestRows(){
+  const per = LR5.per, port = LR5.port, ym = LR5.ym; let all = [];
+  try{ LR5.per = 'all'; LR5.port = 'all'; LR5.ym = ''; all = lr5Collect(); }catch(e){} finally{ LR5.per = per; LR5.port = port; LR5.ym = ym; }
+  return all.filter(x=>JD1_TEST_RE.test(jd1Txt(x)));
+}
+function jd1LinkHtml(){ let n = 0; try{ n = jd1TestRows().length; }catch(e){} return n ? `<button type="button" class="jd1-tl" data-jd1-tests onclick="jd1Ask('tests')">${n} test ${n === 1 ? 'entry' : 'entries'} · Delete…</button>` : ''; }
+function jd1MenuHtml(x){ return `<span class="jd1-mw"><button type="button" class="jd1-more" data-jd1-more aria-label="More" aria-haspopup="menu" onclick="jd1Menu(this)">⋯</button></span>`; }
+function jd1Menu(btn){
+  const w = btn.parentNode, old = w.querySelector('.jd1-menu'); document.querySelectorAll('.jd1-menu').forEach(n=>n.remove()); if(old) return;
+  w.insertAdjacentHTML('beforeend', `<div class="jd1-menu" role="menu"><button type="button" role="menuitem" class="jd1-del" data-jd1-delitem onclick="jd1Ask('one')">Delete entry…</button></div>`);
+  setTimeout(()=>document.addEventListener('click', function f(){ document.removeEventListener('click', f); document.querySelectorAll('.jd1-menu').forEach(n=>n.remove()); }), 0);
+}
+let jd1Pend = null;
+function jd1Ask(mode){
+  const rows = mode === 'tests' ? jd1TestRows() : [lr5Find(LR5.sel)].filter(Boolean); if(!rows.length) return;
+  jd1Pend = rows.map(x=>x.key); lr5SheetClose(); document.querySelectorAll('.jd1-menu').forEach(n=>n.remove());
+  const e = escHtml, one = rows.length === 1;
+  const title = one ? `Delete ${e(symDisp(rows[0].sym))} ${rows[0].bucket} · ${e(jd1Sgn(rows[0]))}?` : `Delete ${rows.length} test entries?`;
+  const list = one ? '' : `<div class="jd1-list" data-jd1-list>${rows.slice(0, 10).map(x=>`<div data-jd1-li><b>${e(symDisp(x.sym))}</b> · ${e(jd1Sgn(x))}</div>`).join('')}${rows.length > 10 ? `<div data-jd1-li-more>+${rows.length - 10}</div>` : ''}</div>`;
+  document.body.insertAdjacentHTML('beforeend', UI.sheet(`<div class="lr5-rv jd1-sheet" data-jd1-sheet><h3 class="jd1-h">${title}</h3>${list}<div class="lr5-m">This removes ${one ? 'it' : 'them'} from Journal, stats and R totals.</div>
+    <div class="jd1-btns"><button type="button" class="jd1-cancel" data-jd1-cancel onclick="lr5SheetClose()">Cancel</button><button type="button" class="jd1-red" data-jd1-confirm onclick="jd1Go()">${one ? 'Delete' : 'Delete ' + rows.length}</button></div></div>`).replace('ui-sheet-backdrop', 'ui-sheet-backdrop lr5-sheet'));
+  const el = document.body.lastElementChild; if(el) el.addEventListener('click', ev=>{ if(ev.target === el) el.remove(); });
+}
+let jd1Last = null;
+function jd1Links(acct, id){
+  const L = []; (coreCardsList || []).forEach(c=>{ if(c.acct !== acct) return; if(c.trade_id === id) L.push({k:'core', id:c.id, f:'trade_id'}); if(c.acc_trade_id === id) L.push({k:'core', id:c.id, f:'acc_trade_id'}); });
+  (satIdeasList || []).forEach(i=>{ const s = i.accts && i.accts[acct]; if(s && s.trade_id === id) L.push({k:'sat', id:i.id, acct}); });
+  return L;
+}
+function jd1LinkSet(l, tid){
+  try{ if(l.k === 'core') coreWrite(l.id, {[l.f]: tid}); else sat7dWrite('satIdeas', l.id, {accts:{[l.acct]:{trade_id: tid}}}); }catch(e){ console.warn('jd1 link:', e); }
+}
+function jd1Go(){
+  const keys = jd1Pend || []; jd1Pend = null; const rows = keys.map(lr5Find).filter(Boolean); lr5SheetClose(); if(!rows.length) return;
+  const b = 'jd' + Date.now().toString(36), at = new Date().toISOString(), touched = new Set(), made = [];
+  rows.forEach(x=>{
+    const B = getBook(x.acct); const ids = new Set(x.ids); touched.add(x.acct);
+    if(!Array.isArray(B.deletedTrades)) B.deletedTrades = [];
+    B.trades.filter(t=>ids.has(t.id)).forEach(t=>{ const links = jd1Links(x.acct, t.id); B.deletedTrades.push({trade:JSON.parse(JSON.stringify(t)), at, b, acct:x.acct, links}); links.forEach(l=>jd1LinkSet(l, null)); });
+    B.trades = B.trades.filter(t=>!ids.has(t.id)); made.push(x.key);
+  });
+  touched.forEach(a=>{ const B = getBook(a); B.deletedTrades = jd1Purge(B.deletedTrades); saveBook(a); });
+  jd1Last = {b, accts:[...touched]}; LR5.sel = null;
+  render();
+  td3Undo = {fn:()=>jd1Undo(b, [...touched])};
+  td3ToastShow(rows.length === 1 ? 'Deleted' : `Deleted ${rows.length}`, true);
+}
+function jd1Undo(b, accts){
+  accts.forEach(a=>{
+    const B = getBook(a), mine = (B.deletedTrades || []).filter(e=>e.b === b); if(!mine.length) return;
+    mine.forEach(e=>{ if(!B.trades.some(t=>t.id === e.trade.id)) B.trades.push(e.trade); (e.links || []).forEach(l=>jd1LinkSet(l, e.trade.id)); });
+    B.deletedTrades = B.deletedTrades.filter(e=>e.b !== b); saveBook(a);
+  });
+  render();
 }
 function lr5Set(k, v){ LR5[k] = v; if(k === 'per') LR5.ym = ''; LR5.sel = null; lr5Render(); }
 /* IPH1 — empty month: ONE line instead of an empty table. `No trades in Dec yet · Nov (8) ›` (latest other month with trades, same port/account filter) · nothing at all → `No closed trades yet` */
@@ -19197,11 +19262,11 @@ function lr5Render(){
   let h;
   if(phone){
     h = `<div class="lr5 lr5-ph" data-lr5-view="phone"><header class="lr5-hd"><h1>Journal</h1>${nt1JSegHtml()}<span class="lr5-m" data-lr5-plabel>${e(lr5PerLabel())}</span><span class="sp"></span><select class="lr5-psel" data-lr5-psel aria-label="Period" onchange="lr5Set('per',this.value)">${LR5_PER.map(([k, l])=>`<option value="${k}"${LR5.per === k ? ' selected' : ''}>${l}</option>`).join('')}</select></header>
-      ${sw}<div class="lr5-kpis">${lr5KpiHtml(s, true)}</div>${au2HistoryHtml()}
+      ${sw}${jd1LinkHtml()}<div class="lr5-kpis">${lr5KpiHtml(s, true)}</div>${au2HistoryHtml()}
       <section class="lr5-list" aria-label="Closed trades" data-lr5-list>${rows.length ? rows.map(lr5PhoneRowHtml).join('') : empty}</section>
       <a href="#" class="lr5-ntl" data-lr5-ntl onclick="event.preventDefault();lr5NtSheet()">Not taken (${nt.length}) · why didn't I enter? ›</a></div>`;
   } else {
-    h = `<div class="lr5" data-lr5-view="desktop"><div class="lr5-hd"><h1>Journal</h1>${nt1JSegHtml()}${sw}${chips}<span class="sp"></span>${per}</div>
+    h = `<div class="lr5" data-lr5-view="desktop"><div class="lr5-hd"><h1>Journal</h1>${nt1JSegHtml()}${sw}${chips}${jd1LinkHtml()}<span class="sp"></span>${per}</div>
       <section class="lr5-kpis" aria-label="${e(lr5PerLabel())} summary">${lr5KpiHtml(s, false)}</section>${au2HistoryHtml()}
       <div class="lr5-cols"><section class="lr5-tbl" aria-label="Closed trades" data-lr5-list><div class="lr5-jr lr5-jh"><span class="lbl">Closed</span><span class="lbl">Trade</span><span class="lbl">R</span><span class="lbl">P&amp;L</span><span class="lbl">Plan</span><span class="lbl">Reason · lesson</span></div>${rows.length ? rows.map(lr5RowHtml).join('') : empty}
         <details class="lr5-nt" data-lr5-nt${LR5.ntOpen ? ' open' : ''} ontoggle="LR5.ntOpen=this.open"><summary>Not taken (${nt.length}) · why didn't I enter?</summary>${lr5NtListHtml(nt)}</details></section>
