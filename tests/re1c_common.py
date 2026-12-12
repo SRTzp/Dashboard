@@ -41,6 +41,7 @@ def doc_c(snap=True, costs=True, equity=5000000, fam_equity=10000000):
     for k, a in d["books"].items():
         st = a["settings"]
         if snap: st["equitySnapshots"] = [{"id": "s1", "bkkDate": "2026-09-28", "equity": equity if k == "main" else fam_equity, "confirmed": True, "kind": "weekly", "fx": 33}]
+        else: st["equitySnapshots"] = []   # IN1 — explicit "no snapshot" (the launcher adds a fixture snapshot only when the key is missing)
         if costs: st["costSettings"] = {"winner": {"perUnit": 0.005, "min": 1}, "ladder": {"perUnit": 0.005, "min": 1}, "sat": {"perUnit": 7, "swapDay": 3}}
         st["fx"] = 33
     return d

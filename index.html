@@ -3215,6 +3215,14 @@ button.ccChip{cursor:pointer;min-height:24px}
 .set1ck{margin-top:3px}
 .set1sm{font-weight:400;color:var(--muted);font-size:.74rem;margin-left:6px}
 summary.divlbl .set1sm{text-transform:none;letter-spacing:0}
+.in1-est{cursor:help;color:var(--muted);margin-right:1px}
+.set1row .setgo{min-height:44px;min-width:44px;display:inline-flex;align-items:center;justify-content:flex-end}   /* IN1 — 44 px tap area for the Settings row links (IPH1) */
+.in1-eqrow{align-items:center}.in1-eqrow>span{flex:1;min-width:0;overflow-wrap:anywhere}.in1-eqsplit div{color:var(--muted);font-size:12px}
+.in1-split{margin:6px 0 2px}.in1-split>summary{cursor:pointer;color:var(--muted);font-size:12px;min-height:40px;display:flex;align-items:center;gap:6px}
+.in1-spgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.in1-sp{display:flex;flex-direction:column;gap:2px;font-size:11px;color:var(--muted)}.in1-sp input{min-height:40px;width:100%}
+.in1-amber{margin-top:6px;color:#b45309;font-size:12px}
+.in1-lim,.in1-satrisk{align-items:center}.in1-lim>span:last-child,.in1-satrisk>span:nth-child(2){color:var(--muted)}
+@media(max-width:600px){.in1-eqrow,.in1-lim,.in1-satrisk{flex-direction:column;align-items:flex-start;gap:4px;text-align:left}.in1-spgrid{grid-template-columns:1fr}}
 .set1row,.set1pr{display:flex;justify-content:space-between;gap:8px;padding:7px 0;border-top:1px solid var(--border);font-size:.84rem;align-items:center;flex-wrap:wrap}
 .set1pr>span:last-child{text-align:right;min-width:0;overflow-wrap:anywhere}
 .set1t{font-size:.68rem;border-radius:99px;padding:0 6px;background:var(--surface2);color:var(--muted)}
@@ -6892,10 +6900,11 @@ html body .td6b-sec .td6c-row,html body .td6b-sec .td6b-it.td6b-rich,html body .
   <div class="set1check" id="set1Check" data-set1-check></div>
   <details class="setsec set1card" data-set1-card="acct" open><summary class="divlbl">Accounts &amp; Capital<span class="set1sm"><span id="set1AcctSm"></span></span></summary>
   <div class="secbody">
-    <div class="f"><label>Account <span class="crUnit">capital below belongs to this account</span></label><select id="set1Acct" data-set1-acct onchange="set1PickAcct(this.value)"></select></div>
-    <div class="f"><label>Core Port — Baht (฿)</label><input type="number" step="any" inputmode="decimal" id="sCore"></div>
-    <div class="f"><label>Sat — Dollar ($)</label><input type="number" step="any" inputmode="decimal" id="sSatB"></div>
-    <div class="f"><label>Strategic Cash Reserve — Baht (฿) <span style="font-weight:400;color:var(--muted)">(cash reserve outside the 3 ports · included in total capital)</span></label><input type="number" step="any" inputmode="decimal" id="sStrategicCash" oninput="updTotal()"></div>
+    <div class="f"><label>Account <span class="crUnit">the settings below belong to this account</span></label><select id="set1Acct" data-set1-acct onchange="set1PickAcct(this.value)"></select></div>
+    <div class="f in1-eq" data-in1-eq><label>Equity <span class="crUnit">· week-start, all ports + cash</span></label>
+      <div class="set1row in1-eqrow"><span id="in1EqLine" data-in1-eqline></span><a href="#" class="setgo" data-in1-update onclick="event.preventDefault();in1OpenSnap()">Update ›</a></div>
+      <div class="hint in1-eqsplit" id="in1EqSplit" data-in1-eqsplit></div>
+    </div>
     <div class="f"><label>USD/THB exchange rate</label>
       <div class="frow" style="gap:8px">
         <input type="number" step="any" inputmode="decimal" id="sFx" oninput="updTotal()">
@@ -6909,7 +6918,7 @@ html body .td6b-sec .td6c-row,html body .td6b-sec .td6b-it.td6b-rich,html body .
       <div class="hint" id="totalHint"></div>
     </div>
 
-    <div class="f" data-pool-block><label>Pools <span class="crUnit">% of account (Core ฿ + Sat $ · Strategic Cash &amp; Option stay outside) · total 100</span></label>
+    <div class="f" data-pool-block><label>Allocation caps % <span class="crUnit">max per port, not risk · total 100</span></label>
       <div class="poolRow"><label>Momentum<input type="number" step="any" inputmode="decimal" id="sPoolW" oninput="crOnInput()"></label><label>Compounder<input type="number" step="any" inputmode="decimal" id="sPoolL" oninput="crOnInput()"></label><label>Sat<input type="number" step="any" inputmode="decimal" id="sPoolS" oninput="crOnInput()"></label></div>
       <div class="crErr" data-err-for="sPoolS"></div>
       <div class="hint" id="poolHint" data-pool-hint></div>
@@ -6925,6 +6934,7 @@ html body .td6b-sec .td6c-row,html body .td6b-sec .td6b-it.td6b-rich,html body .
       <div data-rk2-grid></div>
       <div class="rk1-der" data-rk1-der></div>
     </div>
+    <div class="set1row in1-lim" data-in1-limits data-re1-keep><span>Sat loss limits <small class="set1sm">auto · day 2× · week 4× · month 16× of Sat %</small></span><span id="in1Limits"></span></div>
     <div class="ps1Row rk1-ms" data-re1-keep><b>Min stop (stocks)</b><span class="ps1Rg">distance from each entry to SL1 · empty = off</span></div>
     <div class="fgrid" data-ps1-minstock data-re1-keep>
       <div class="f"><label>Momentum <span class="crUnit">% of entry</span></label><input type="number" step="any" inputmode="decimal" id="sPsMinW" oninput="crOnInput()"><div class="crErr" data-err-for="sPsMinW"></div></div>
@@ -6937,6 +6947,7 @@ html body .td6b-sec .td6c-row,html body .td6b-sec .td6b-it.td6b-rich,html body .
   </div></details>
   <details class="setsec set1card" id="satV2Sec" data-set1-card="sat"><summary class="divlbl">Sat rules<span class="set1sm"></span></summary>
   <div class="secbody">
+<div class="set1row in1-satrisk" data-in1-satrisk><span>Sat risk per trade</span><span id="in1SatRisk"></span><a href="#" class="setgo" onclick="event.preventDefault();var e=document.getElementById('ps1Sec');if(e){e.open=true;try{e.scrollIntoView({block:'start'});}catch(x){}}">set in Risk per idea ›</a></div>
 <div class="set1row" data-rk1-satrow><span>Min stop per asset</span><a href="#" class="setgo" onclick="event.preventDefault();var e=document.getElementById('ps1Sec');if(e){e.open=true;try{e.scrollIntoView({block:'start'});}catch(x){}}">Open ›</a></div>
 <details class="setsec set1adv" hidden data-rk1-hidden="tactical" data-set1-adv="sat"><summary class="set1advs">Advanced ▸ <span class="set1sm">TP1 / TP2 exit split</span></summary>
   <div class="secbody">
@@ -9263,7 +9274,7 @@ function re1DryOn(){ try{ return /[?&]re1dry=1(&|$)/.test(location.search); }cat
 function re1DryKey(s){ return String(s==null ? '' : s).replace(/\s+/g,'').toUpperCase(); }
 function re1DrySrc(){
   const accounts = (acctList || []).map(a=>({id:a.id, name:a.name, ports:Array.isArray(a.ports) ? a.ports.slice() : null})), books = {}, specs = {}, homework = {};
-  accounts.forEach(a=>{ const B = (typeof getBookSafe==='function' ? getBookSafe(a.id) : null) || {}; books[a.id] = {settings:B.settings || {}, trades:Array.isArray(B.trades) ? B.trades : []}; });
+  accounts.forEach(a=>{ const B = (typeof getBookSafe==='function' ? getBookSafe(a.id) : null) || {}; books[a.id] = {settings:in1NoCap(B.settings || {}), trades:Array.isArray(B.trades) ? B.trades : []};   /* IN1 — the engine never sees capital.core / satB (no entered-capital proxy) */ });
   const cards = (typeof coreCardsList!=='undefined' && Array.isArray(coreCardsList)) ? coreCardsList : [], ideas = (typeof satIdeasList!=='undefined' && Array.isArray(satIdeasList)) ? satIdeasList : [];
   const syms = new Set(); accounts.forEach(a=>books[a.id].trades.forEach(t=>{ if(t && t.sym) syms.add(t.sym); })); ideas.forEach(i=>{ if(i && i.asset) syms.add(i.asset); }); cards.forEach(c=>{ if(c && c.ticker) syms.add(c.ticker); });
   syms.forEach(s=>{ try{ const p = productCfg(s); specs[re1DryKey(s)] = p ? {contract:p.contract, lotStep:p.lotStep, minLot:p.minLot, cur:p.cur, sys:p.sys} : null; }catch(e){ specs[re1DryKey(s)] = null; } });
@@ -9357,9 +9368,11 @@ function re1SnapConfirm(acct, pfx){   /* AW1 §4 — pfx lets the Equity snapsho
   const er = document.getElementById(pfx + 'E_' + acct); const say = t=>{ if(er){ er.textContent = t; er.style.display = t ? '' : 'none'; } };
   if(!(eq > 0)){ say('Enter the account equity (incl. unrealized P&L)'); return false; }
   if(!/^\d{4}-\d{2}-\d{2}$/.test(date) || date > thaiToday()){ say('Date cannot be in the future'); return false; }
+  const sp = in1SplitRead(acct, pfx);   /* IN1 — optional split · must add up to Total (±฿1) */
+  if(sp.filled && Math.abs(sp.sum - eq) > 1){ say(`Split = ฿${fmt0(sp.sum)}, Total = ฿${fmt0(eq)}`); return false; }
   say('');
   return re1Write(acct, (S, B)=>{ const L = Array.isArray(S.equitySnapshots) ? S.equitySnapshots : (S.equitySnapshots = []); let n = 1; L.forEach(x=>{ if(x && x.bkkDate === date) n++; });
-    const id = `snap:${acct}:${date}:${n}`; L.push({id, acct, at: Date.now(), bkkDate: date, kind: 'manual', equity: eq, currency: 'THB', fx: +S.fx > 0 ? +S.fx : null, confirmed: true, confirmedAt: Date.now(), source: 'user'}); re1Ev(S, acct, 'snapshot', date, {equity: eq}); });
+    const id = `snap:${acct}:${date}:${n}`; L.push(Object.assign({id, acct, at: Date.now(), bkkDate: date, kind: 'manual', equity: eq, currency: 'THB', fx: +S.fx > 0 ? +S.fx : null, confirmed: true, confirmedAt: Date.now(), source: 'user'}, sp.filled ? {split:{core:sp.core, sat:sp.sat, cash:sp.cash}} : {})); re1Ev(S, acct, 'snapshot', date, {equity: eq}); });
 }
 /* AW1 §4 — Equity snapshot sheet (all accounts) · reuses re1SnapConfirm · the Settings card stays as is */
 function aw1SnapAttr(S, inSummary){ return S && S.cause === 'snap' ? ` role="button" tabindex="0" data-aw1-snap style="cursor:pointer" title="Confirm equity snapshot" onkeydown="if(event.key==='Enter'){event.preventDefault();event.stopPropagation();aw1SnapOpen()}" onclick="${inSummary ? 'event.preventDefault();' : ''}event.stopPropagation();aw1SnapOpen()"` : ''; }
@@ -9369,8 +9382,30 @@ function aw1SnapRows(){
     const l = re1L(id), b = l && l.basis, last = b && b.snapshot ? b.snapshot : null, due = aw1SnapDue(id);
     const when = last && last.bkkDate ? re1DayTxt(last.bkkDate) : '—';
     return `<div class="re1-row aw1-snrow" data-aw1-snap-row="${e(id)}" data-due="${due ? 1 : 0}"><span class="re1-nm"><b>${e(re1Name(id))}</b><small>last ${e(when)}</small></span>
-      <span class="re1-ctl"><span class="aw1-cur">฿</span><input type="text" inputmode="decimal" id="aw1SnA_${e(id)}" aria-label="Equity ${e(re1Name(id))}" placeholder="Equity" value="${last ? Number(Math.round(last.equity)).toLocaleString('en-US') : ''}"${due ? '' : ' readonly'}>${due ? `<button type="button" class="re1-btn" data-aw1-confirm="${e(id)}" onclick="aw1SnapOne('${e(id)}')">Confirm</button>` : '<span class="re1-chip" data-aw1-done>✓ Confirmed</span>'}</span>
+      <span class="re1-ctl"><span class="aw1-cur">฿</span><input type="text" inputmode="decimal" id="aw1SnA_${e(id)}" aria-label="Equity ${e(re1Name(id))}" placeholder="Equity" value="${last ? Number(Math.round(last.equity)).toLocaleString('en-US') : ''}"${due ? '' : ' readonly'} oninput="aw1SplitCheck('${e(id)}')">${due ? `<button type="button" class="re1-btn" data-aw1-confirm="${e(id)}" onclick="aw1SnapOne('${e(id)}')">Confirm</button>` : '<span class="re1-chip" data-aw1-done>✓ Confirmed</span>'}</span>
+      ${in1SplitHtml(id, due)}
       <div class="re1-err" id="aw1SnE_${e(id)}" style="display:none"></div></div>`; }).join('');
+}
+/* IN1 — optional split (Core ฿ · Sat ฿ · Cash ฿) folded behind ✎ · must add up to Total (±฿1) or Confirm is disabled */
+function in1SplitHtml(id, due){
+  const e = escHtml, sp = in1Split(in1Snap((getBookSafe(id) || {settings:{}}).settings)), v = k=>sp && sp[k] ? Number(Math.round(sp[k])).toLocaleString('en-US') : '';
+  const f = (k, lab)=>`<label class="in1-sp"><span>${lab} ฿</span><input type="text" inputmode="decimal" id="aw1Sn${k}_${e(id)}" aria-label="${lab} ${e(re1Name(id))}" value="${v(k === 'C' ? 'core' : k === 'S' ? 'sat' : 'cash')}"${due ? '' : ' readonly'} oninput="aw1SplitCheck('${e(id)}')"></label>`;
+  return `<details class="in1-split" data-in1-split-det="${e(id)}"${sp ? ' open' : ''}><summary>✎ Split <small>Core ฿ · Sat ฿ · Cash ฿ (optional)</small></summary>
+    <div class="in1-spgrid">${f('C', 'Core')}${f('S', 'Sat')}${f('H', 'Cash')}</div>
+    <div class="in1-amber" id="aw1SnW_${e(id)}" data-in1-splitwarn style="display:none"></div></details>`;
+}
+function in1ParseTHB(v){ const n = Number(String(v == null ? '' : v).replace(/,/g, '')); return isFinite(n) ? n : 0; }
+function in1SplitRead(acct, pfx){   /* → {filled, core, sat, cash, sum} from the sheet (or the Settings box) inputs */
+  const g = k=>{ const el = document.getElementById(pfx + k + '_' + acct); return el ? String(el.value).trim() : ''; };
+  const c = g('C'), t = g('S'), h = g('H'), filled = !!(c || t || h);
+  const o = {filled, core:in1ParseTHB(c), sat:in1ParseTHB(t), cash:in1ParseTHB(h)}; o.sum = o.core + o.sat + o.cash; return o;
+}
+function aw1SplitCheck(id){
+  const tot = in1ParseTHB((document.getElementById('aw1SnA_' + id) || {}).value), sp = in1SplitRead(id, 'aw1Sn'), w = document.getElementById('aw1SnW_' + id), row = document.querySelector(`[data-aw1-snap-row="${CSS.escape(id)}"]`);
+  const bad = sp.filled && Math.abs(sp.sum - tot) > 1;
+  if(w){ w.style.display = bad ? '' : 'none'; w.textContent = bad ? `Split = ฿${fmt0(sp.sum)}, Total = ฿${fmt0(tot)}` : ''; }
+  if(row){ row.dataset.splitBad = bad ? '1' : '0'; const b = row.querySelector('[data-aw1-confirm]'); if(b) b.disabled = bad; }
+  aw1SnapFoot();
 }
 function aw1SnapOpen(){
   const due = re1Accts().filter(aw1SnapDue);
@@ -9381,7 +9416,7 @@ function aw1SnapOpen(){
 }
 function aw1SnapFoot(){
   const left = [...document.querySelectorAll('[data-aw1-snap-row][data-due="1"]')], b = document.getElementById('aw1SnAll'), c = document.querySelector('[data-aw1-due]');
-  if(b){ b.textContent = left.length > 1 ? 'Confirm both' : 'Confirm'; b.disabled = !left.length; }
+  if(b){ b.textContent = left.length > 1 ? 'Confirm both' : 'Confirm'; b.disabled = !left.length || left.some(r=>r.dataset.splitBad === '1'); }
   if(c) c.textContent = left.length ? left.length + ' due' : 'all confirmed';
 }
 function aw1SnapOne(id){
@@ -9392,7 +9427,7 @@ function aw1SnapOne(id){
     const btn = row.querySelector('[data-aw1-confirm]'); if(btn) btn.outerHTML = '<span class="re1-chip" data-aw1-done>✓ Confirmed</span>';
     const sm = row.querySelector('small'); if(sm) sm.textContent = 'last ' + re1DayTxt(thaiToday());
   }
-  aw1SnapFoot(); try{ renderAcctBar(); }catch(x){}
+  aw1SnapFoot(); try{ renderAcctBar(); }catch(x){} try{ in1EqRender(); }catch(x){}
   return true;
 }
 function aw1SnapAll(){
@@ -15721,18 +15756,15 @@ function glValCmpUpdate(inp){
   const n = glNum(inp.value), g = glGoalOf(id), cap = g ? glCapOf(id, g.cur) : null;
   if(!(n > 0) || !cap){ box.textContent = ''; box.removeAttribute('data-warn'); return; }
   const diff = n / cap - 1, d = Math.round(diff * 1000) / 10, sg = d < 0 ? '−' : '+', pct = sg + Math.abs(d).toFixed(1) + '%';
-  const warn = Math.abs(diff) > GL_CAP_WARN + 1e-9 && Math.abs(d) > GL_CAP_WARN * 100 + 1e-9, base = 'Capital in settings ' + glMoney(cap, g.cur);
+  const warn = Math.abs(diff) > GL_CAP_WARN + 1e-9 && Math.abs(d) > GL_CAP_WARN * 100 + 1e-9, base = 'Equity snapshot ' + glMoney(cap, g.cur);   /* IN1 — compared with the weekly Equity snapshot Total */
   box.setAttribute('data-warn', warn ? '1' : '0');
-  box.innerHTML = warn ? `${escHtml(base)} · differs by ${pct} → consider updating the capital in <a href="#" data-gl-capgo onclick="glCapGo('${escHtml(id)}');return false">Settings</a>` : `${escHtml(base)} (differs by ${pct})`;
+  box.innerHTML = warn ? `${escHtml(base)} · differs by ${pct} → consider updating the <a href="#" data-gl-capgo onclick="glCapGo('${escHtml(id)}');return false">Equity snapshot</a>` : `${escHtml(base)} (differs by ${pct})`;
 }
-function glCapGo(id){
+function glCapGo(id){   /* IN1 — equity is typed only in the Equity snapshot sheet (all accounts) */
   const dirty = [...document.querySelectorAll('#glValBody [data-gl-valin]')].some(i=>i.value.trim() !== '');
-  if(dirty && !confirm('You have unsaved values — if you go to settings they are lost. Continue?')) return;
+  if(dirty && !confirm('You have unsaved values — if you go to the Equity snapshot they are lost. Continue?')) return;
   glValClose();
-  if(id !== acctActive) acctSwitch(id);
-  if(id !== acctActive) return;   /* สลับไม่สำเร็จ (ยังซิงก์ไม่เสร็จ) — acctSwitch แจ้งเตือนแล้ว */
-  openSettings();
-  const sec = document.querySelector('#setOverlay .setsec'); if(sec){ sec.open = true; try{ sec.scrollIntoView({block:'start'}); }catch(e){} }
+  try{ aw1SnapOpen(); }catch(e){ console.warn('gl cap go:', e); }
 }
 function glValClose(){ const o = document.getElementById('glValOverlay'); if(o) o.classList.remove('show'); }
 function glValSave(){
@@ -16333,7 +16365,8 @@ const GATE_SHORT = {L:'Logic', N:'Numbers', R:'Refute', M:'Missing'};
 /* ================= currency helpers ================= */
 function tradeCur(t){ return t.cur || PORTS[t.port].cur; }
 function tradeSym(t){ return tradeCur(t)==='USD' ? '$' : '฿'; }
-function portCapTHB(k){ return PORTS[k].cur==='USD' ? state.settings.capital[k]*state.settings.fx : state.settings.capital[k]; }
+function portCapTHB(k){ return in1PortTHB(in1AcctOfState(state), k).thb; }   /* IN1 — from the Equity snapshot (split, else cap % × Total) · never capital.* */
+function portCapEst(k){ return in1PortTHB(in1AcctOfState(state), k).est; }
 function portHeatLimit(k){
   const p = state.settings.limits.port;
   if(p && typeof p==='object') return p[k] ?? 3;
@@ -16393,7 +16426,7 @@ function posAddDaysISO(iso, n){ const d = new Date(iso + 'T00:00:00Z'); d.setUTC
 /* PS1b — cards made with the new plan form (plan.ps1) follow the new Loss limits; older cards keep the old DD brake */
 /* Sat: พัก = ทุกบัญชีไม่ ready · คืนเหตุผล ('' = ผ่าน) */
 /* เติมไม้ Core: ทุก stage ทำได้ถ้า Stop ≥ ทุนเฉลี่ย · Stop < ทุน และ stage ≠ normal → บล็อก */
-function totalTHB(){ return acctPorts().reduce((a,k)=>a+portCapTHB(k),0) + (state.settings.strategicCash||0); }
+function totalTHB(){ return in1TotalTHB(in1AcctOfState(state)); }   /* IN1 — the account's snapshot Total (Core + Sat + Cash) */
 
 /* ================= planned-risk calc ================= */
 function riskOf(t){ return Math.abs(t.entry - t.sl) * t.qty * (t.mult||1); }
@@ -16897,19 +16930,69 @@ function poolPctOf(settings){
   }
   return Object.assign({}, POOL_DEF);
 }
+function in1Short(v){ v = +v || 0; return v >= 1e6 ? '฿' + (v/1e6).toFixed(1).replace(/\.0$/, '.0') + 'M' : v >= 1e3 ? '฿' + Math.round(v/1e3) + 'k' : '฿' + fmt0(v); }
+function in1AcctTag(id){ try{ const a = acctList.find(x=>x.id===id); return a ? lrAcctTag(a) : String(id || '?')[0].toUpperCase(); }catch(e){ return '?'; } }   /* same M / F tag as the Risk-per-idea columns */
+function in1OpenSnap(){ try{ aw1SnapOpen(); }catch(e){ console.warn('in1 snap:', e); } }
+/* Settings › Accounts & Capital — the equity line is READ-ONLY (typed only in the Equity snapshot sheet) */
+function in1EqRender(){
+  const ln = document.getElementById('in1EqLine'), sp = document.getElementById('in1EqSplit'); if(!ln) return;
+  const rows = acctList.filter(a=>Array.isArray(a.ports)).map(a=>({id:a.id, snap:in1Snap(getBook(a.id).settings || {})}));
+  if(!rows.some(r=>r.snap)){ ln.innerHTML = '<span data-in1-nosnap>No snapshot yet · <a href="#" class="setgo" onclick="event.preventDefault();in1OpenSnap()">Set ›</a></span>'; if(sp) sp.innerHTML = ''; return; }
+  const last = rows.map(r=>r.snap && r.snap.bkkDate).filter(Boolean).sort().pop();
+  ln.innerHTML = rows.map(r=>`<b>${escHtml(in1AcctTag(r.id))}</b> ${r.snap ? in1Short(r.snap.equity) : '<span data-in1-nosnap>no snapshot</span>'}`).join(' · ') + (last ? ` · ${escHtml(re1DayTxt(last))}` : '');
+  if(sp) sp.innerHTML = rows.map(r=>{ const c = in1Split(r.snap); return c ? `<div data-in1-splitline="${escHtml(r.id)}">${escHtml(in1AcctTag(r.id))}: Core ${in1Short(c.core)} · Sat ${in1Short(c.sat)} · Cash ${in1Short(c.cash)}</div>` : ''; }).join('');
+}
+/* Sat loss limits — AUTO from each account's Sat risk % (day 2× · week 4× · month 16×) · the ONE place that derives them */
+function in1SatLimits(acct, live){
+  let r = 0; if(live != null && +live > 0) r = +live; else try{ const P = RiskEngine.policyFor(acct); r = +(P && P.sat && P.sat.stepRpt && P.sat.stepRpt[0]) || 0; }catch(e){}
+  const r6 = x=>Math.round(x * 1e6) / 1e6;
+  return {rpt:r6(r), day:r6(2 * r), week:r6(4 * r), month:r6(16 * r)};
+}
+function in1SatRender(live){
+  live = live || {};
+  const accts = acctList.filter(a=>Array.isArray(a.ports) && a.ports.includes('satB')), p2 = v=>(+v).toFixed(2).replace(/0$/, '').replace(/\.$/, '') + '%';
+  const r = document.getElementById('in1SatRisk'), l = document.getElementById('in1Limits');
+  if(r) r.textContent = accts.map(a=>`${in1AcctTag(a.id)} ${(+in1SatLimits(a.id, live[a.id]).rpt).toFixed(2)}%`).join(' · ');
+  if(l) l.textContent = accts.map(a=>`${in1AcctTag(a.id)} week ${p2(in1SatLimits(a.id, live[a.id]).week)}`).join(' · ');
+}
+/* ═══ IN1 — one place per number: equity is typed only in the weekly Equity snapshot (Total ฿, optional Core ฿ · Sat ฿ · Cash ฿ split).
+   Stored settings.capital.core / satB / strategicCash are kept for rollback but NEVER read any more. ═══ */
+function in1NoCap(S){ const o = Object.assign({}, S || {}); delete o.capital; return o; }
+function in1Snap(S){   /* latest CONFIRMED snapshot of a book's settings (by as-of date, then time) · null = none yet */
+  const L = S && Array.isArray(S.equitySnapshots) ? S.equitySnapshots : []; let best = null, bk = '';
+  L.forEach(x=>{ if(x && x.confirmed === true && +x.equity > 0){ const k = String(x.bkkDate || '') + '|' + String(Math.round(+x.at || 0)).padStart(15, '0'); if(!best || k > bk){ best = x; bk = k; } } });
+  return best;
+}
+function in1Split(snap){   /* optional split of a snapshot → {core, sat, cash} (฿) | null */
+  const sp = snap && snap.split; if(!sp || typeof sp !== 'object') return null;
+  const o = {core:+sp.core || 0, sat:+sp.sat || 0, cash:+sp.cash || 0};
+  return (o.core > 0 || o.sat > 0 || o.cash > 0) ? o : null;
+}
+function in1AcctOfState(st){
+  if(st === state) return acctActive;
+  const ids = Object.keys(acctBooks || {}); for(let i = 0; i < ids.length; i++){ if(acctBooks[ids[i]] === st) return ids[i]; }
+  return acctActive;
+}
+const IN1_EST_TIP = 'estimated from allocation caps — add a split in the Equity snapshot for exact';
+function in1Approx(est){ return est ? `<span class="in1-est" data-in1-est title="${IN1_EST_TIP}">≈</span>` : ''; }
+function in1TotalTHB(A){ const S = (getBook(A).settings || {}), sn = in1Snap(S); return sn ? +sn.equity : 0; }
 function poolsOf(A){
   const B = getBook(A), s = B.settings || {}, a = acctList.find(x=>x.id===A) || {}, ports = Array.isArray(a.ports) ? a.ports : ACCT_PORT_KEYS;
-  const fx = +s.fx || 1, cap = s.capital || {};
+  const fx = +s.fx || 1, snap = in1Snap(s), split = in1Split(snap);
   const hasCore = ports.includes('core'), hasSat = ports.includes('satB');
-  const coreTHB = hasCore ? (+cap.core || 0) * (PORTS.core.cur==='USD' ? fx : 1) : 0;
-  const satTHB = hasSat ? (+cap.satB || 0) * (PORTS.satB.cur==='USD' ? fx : 1) : 0;
-  const total = coreTHB + satTHB, pct = poolPctOf(s);
+  const total = snap ? +snap.equity : 0, pct = poolPctOf(s);   /* IN1 — pool money = allocation cap % × the account's snapshot Total */
   let eff = Object.assign({}, pct);
   if(!hasSat){ eff.sat = 0; const t = eff.winner + eff.ladder; eff = t>0 ? {winner:pct.winner/t*100, ladder:pct.ladder/t*100, sat:0} : {winner:100, ladder:0, sat:0}; }
   else if(!hasCore){ eff = {winner:0, ladder:0, sat:100}; }
   const r = Calc.coreSize && total>0 ? Calc.coreSize.poolSplit({total, pct:eff}) : null;
   const o = r && r.ok ? r : {total, winner:0, ladder:0, sat:0, pct:eff};
-  return {A, fx, total, pct, eff, winner:o.winner, ladder:o.ladder, sat:o.sat, hasCore, hasSat, reviewed: !!(s.pools && s.pools.reviewed), migrated: !!(s.pools && s.pools.mig)};
+  return {A, fx, total, pct, eff, winner:o.winner, ladder:o.ladder, sat:o.sat, hasCore, hasSat, hasSnap: !!snap, snapDate: snap ? (snap.bkkDate || null) : null, split, est: !!snap && !split, reviewed: !!(s.pools && s.pools.reviewed), migrated: !!(s.pools && s.pools.mig)};
+}
+/* money of one port (฿): the snapshot split when there is one · else cap % × Total (est = true → show "≈") · no snapshot → 0 */
+function in1PortTHB(A, k){
+  const P = poolsOf(A); if(!P.hasSnap) return {thb:0, est:false, none:true};
+  if(P.split) return {thb: k === 'core' ? (P.hasCore ? P.split.core : 0) : (P.hasSat ? P.split.sat : 0), est:false};
+  return {thb: k === 'core' ? P.winner + P.ladder : P.sat, est:true};
 }
 /* ═══ PS1 — Portfolio & Risk (app layer · pure maths lives in Ps1 = ps1-size.js) ═══
    settings.psRisk (per account, plain % numbers): {def:{ladder,winner,satMain,satTac}, max:{ladder,winner}, cap:{ladder,winner,sat}, total, gb:{amber,red}}
@@ -17025,12 +17108,14 @@ function rk1FormErrs(){
 /* ฿ line under every box: typed % (valid) or the saved one × that account's week-start equity (HF9) · live while typing */
 function rk1Derived(){
   const el = document.querySelector('[data-rk1-der]'); if(!el) return;
-  const form = rk1FormRead(), sub = [];
+  const form = rk1FormRead(), sub = [], satLive = {};
   (acctList || []).forEach(a=>{
     const r = form[a.id] ? RiskEngine.riskValidate(form[a.id]) : null, v = r && r.ok ? r.values : rk2Vals(a.id), b = rk2Base(a.id), set = (key, t)=>{ const m = document.querySelector(`[data-rk2-mon="${a.id}|${key}"]`); if(m) m.textContent = t; };
     const bh = document.querySelector(`[data-rk2-base="${a.id}"]`); if(bh) bh.textContent = '· base ' + rk2BaseTxt(b); sub.push(`${rk2Nm(a)} ${rk2BaseTxt(b)}`);
+    satLive[a.id] = v.sat;
     set('comp', `= ${rk2Mon(b, v.compTotal)} · first ${rk2Mon(b, v.compFirst)}`); set('mom', `= ${rk2Mon(b, v.mom)}`); set('sat', `= ${rk2Mon(b, v.sat)} · week max ${rk2Wk(v.sat)}`);
   });
+  try{ in1SatRender(satLive); }catch(e){}   /* IN1 — auto Sat loss limits follow the typed Sat % */
   const sb = document.querySelector('[data-rk2-sub]'); if(sb){ sb.textContent = 'Week-start equity · ' + sub.join(' · '); }
   el.innerHTML = `Saved plans and holdings keep their own risk. New plans use the account the plan is for. Base updates each Monday from the Equity snapshot.<br>Homework not done: <b>Momentum ${Math.round(RiskEngine.POLICY.hwFactor.mom * 100)}%</b> · <b>Compounder ${Math.round(RiskEngine.POLICY.hwFactor.comp * 100)}%</b> (adds locked)<br>Still applied by the engine: regime 100 / 80 / 60 % · half size from −10 % · stop new entries at −20 %`;
 }
@@ -19071,7 +19156,7 @@ function renderJournalBody(A){
         ${cell2('win', 'Win Rate', has2 ? fmt2(st.winRate)+'%' : '—', has2 ? (st.winRate>=50?'up':'dn') : '')}
         ${cell2('avgr', 'Avg R', st.avgR===null ? '—' : (st.avgR>0?'+':'') + fmt2(st.avgR)+'R', st.avgR===null ? '' : cl(st.avgR, st.avgR>0))}
         ${cell2('pnl', 'P&amp;L', has2 ? (st.totalPnlTHB>0?'+':'') + sgn(st.totalPnlTHB) : '—', has2 ? cl(Math.round(st.totalPnlTHB), st.totalPnlTHB>0) : '')}
-        ${cell2('dd', 'Max DD', has2 ? fmt2(st.maxDDPct)+'%' : '—', '', has2 ? `<span class="mu">฿${fmt0(st.maxDD)}</span>` : '')}
+        ${cell2('dd', 'Max DD', has2 ? ((sc==='core'||sc==='satB') ? in1Approx(portCapEst(sc)) : '') + fmt2(st.maxDDPct)+'%' : '—', '', has2 ? `<span class="mu">฿${fmt0(st.maxDD)}</span>` : '')}
         ${cell2('disc', 'Discipline', st.avgDisc===null ? '—' : `${fmt2(st.avgDisc)}/3`, '', `<details class="mu ln3-jrv" data-ln3-review="1"><summary>Reviewed ${st.nReviewed}/${st.n}</summary>Lucky ${st.luckyWins} · Acceptable losses ${st.goodLosses}</details>`)}
       </div>
       <div class="ln3-jm" data-jsum="decision" data-k="${dec2.k}">${st.avgHoldDays===null ? '' : `Avg hold ${fmt2(st.avgHoldDays)} days · `}<span class="${dec2.warn?'warn':''}">${dec2.tx}</span></div></div>`;
@@ -19332,6 +19417,7 @@ function computePortHoldingsBySymbol(port){
   const result = Array.from(map.entries()).map(([label,value])=>({label,value})).sort((a,b)=>b.value-a.value);
   const cashTH = Math.max(0, capTH - investedTH);
   if(capTH>0) result.push({label:'Cash', value:cashTH, isCash:true});
+  result.est = portCapEst(port);   /* IN1 — % rest on an allocation-cap estimate → shown with ≈ */
   return result;
 }
 function computePortHoldingsByIndustry(port){
@@ -19351,6 +19437,7 @@ function computePortHoldingsByIndustry(port){
   const result = Array.from(map.entries()).map(([label,value])=>({label,value, notInWl:(label==='ไม่ระบุ' && unl.size) ? [...unl] : null})).sort((a,b)=>b.value-a.value);
   const cashTH = Math.max(0, capTH - investedTH);
   if(capTH>0) result.push({label:'Cash', value:cashTH, isCash:true});
+  result.est = portCapEst(port);
   return result;
 }
 function renderPieChart(chartId, legendId, data, linkIndustry, linkSym){
@@ -19381,7 +19468,7 @@ function renderPieChart(chartId, legendId, data, linkIndustry, linkSym){
       : `<span class="lgname"${wlGo}><span class="swatch" style="background:${colorFor(d,i)}"></span>${escHtml(d.label)}</span>`;
     const nowl = (d.notInWl && d.notInWl.length)
       ? `<div style="margin:1px 0 5px 16px"><span class="wlHold nowl" title="Held but not in the Watchlist, so it has no industry">Not in Watchlist · ${d.notInWl.map(escHtml).join(', ')}</span></div>` : '';
-    return `<div class="lgrow">${nm}<b>${fmt2(p)}%</b></div>${nowl}`;
+    return `<div class="lgrow">${nm}<b>${in1Approx(data.est)}${fmt2(p)}%</b></div>${nowl}`;
   }).join('');
 }
 /* ══════════════ หน้า Portfolio — รวมทุกบัญชี ══════════════
@@ -19407,7 +19494,7 @@ function acctAllStates(){
 function mixAcctStats(entry){
   const ports = entry.acct.ports;
   return withState(entry.st, ()=>{
-    const cap = ports.reduce((a,k)=>a+portCapTHB(k),0) + (state.settings.strategicCash||0);
+    const cap = totalTHB();
     let held=0, risk=0, realized=0;
     state.trades.forEach(tr=>{
       if(!ports.includes(tr.port)) return;
@@ -19430,7 +19517,7 @@ function mixCombinedHoldings(by){
   acctAllStates().forEach(entry=>{
     const ports = entry.acct.ports;
     withState(entry.st, ()=>{
-      cap += ports.reduce((a,k)=>a+portCapTHB(k),0) + (state.settings.strategicCash||0);
+      cap += totalTHB();
       state.trades.filter(tr=>tr.status==='open' && ports.includes(tr.port)).forEach(tr=>{
         const v = tr.entry * tr.qty * (tr.mult||1) * (tradeCur(tr)==='USD'?state.settings.fx:1);
         const key = by==='ind' ? getIndustryForSymbol(tr.sym) : tr.sym;
@@ -19493,10 +19580,10 @@ function ln3PieSet(by){ ln3PieBy = by==='ind' ? 'ind' : 'sym'; renderPortfolioMi
 let ln3PortRiskOpen = false;
 /* ถือครองของพอร์ต port ในบัญชี accIds (฿) · filter = เลือกเฉพาะไม้ (ใช้กับ Sat หุ้น/ETF) */
 function ln3Holdings(by, accIds, port, filter){
-  const map = new Map(), unl = new Set(); let invested = 0, cap = 0;
+  const map = new Map(), unl = new Set(); let invested = 0, cap = 0, est = false;
   acctAllStates().filter(e=>accIds.includes(e.acct.id) && e.acct.ports.includes(port)).forEach(entry=>{
     withState(entry.st, ()=>{
-      cap += portCapTHB(port);
+      cap += portCapTHB(port); if(portCapEst(port)) est = true;   /* IN1 — % rest on an allocation-cap estimate → ≈ */
       state.trades.filter(tr=>tr.status==='open' && tr.port===port && (!filter || filter(tr))).forEach(tr=>{
         const v = tr.entry * tr.qty * (tr.mult||1) * (tradeCur(tr)==='USD'?state.settings.fx:1);
         const key = by==='ind' ? getIndustryForSymbol(tr.sym) : tr.sym;
@@ -19507,6 +19594,7 @@ function ln3Holdings(by, accIds, port, filter){
   });
   const out = Array.from(map.entries()).map(([label,value])=>({label,value, notInWl:(by==='ind' && label==='ไม่ระบุ' && unl.size) ? [...unl] : null})).sort((a,b)=>b.value-a.value);
   if(cap>0 && port==='core') out.push({label:'Cash', value: Math.max(0, cap-invested), isCash:true});
+  out.est = est;
   return out;
 }
 const ln3SatStock = tr => !SAT_ASSETS.some(a=>a.key===tr.sym);
@@ -19541,9 +19629,7 @@ function set1CheckItems(){
   const items = [], accs = acctList.filter(a=>Array.isArray(a.ports));
   const capBad = [], coreBad = [], satBad = [];
   accs.forEach(a=>{
-    const st = (getBook(a.id).settings) || {}, cap = st.capital || {};
-    if(a.ports.includes('core') && !(+cap.core > 0)) capBad.push({go:'cap-core:'+a.id, t:`Core capital not set (${td3AcctName(a)})`});
-    if(a.ports.includes('satB') && !(+cap.satB > 0)) capBad.push({go:'cap-sat:'+a.id, t:`Sat capital not set (${td3AcctName(a)})`});
+    if(!(in1TotalTHB(a.id) > 0)) capBad.push({go:'snap:'+a.id, t:`No equity snapshot yet (${td3AcctName(a)})`});   /* IN1 */
     if(a.ports.includes('core')){ try{ const c = coreRiskCfg(a.id); if(!(c.riskA > 0) || !(c.riskB > 0)) coreBad.push({go:'core-risk:'+a.id, t:`Core risk not set (${td3AcctName(a)})`}); }catch(e){} }
     if(a.ports.includes('satB')){ try{ const c = satV2Cfg(a.id); if(!(c.rptMain > 0) || !(c.rptTac > 0)) satBad.push({go:'sat-risk:'+a.id, t:`Sat risk not set (${td3AcctName(a)})`}); }catch(e){} }
   });
@@ -19567,6 +19653,7 @@ function set1Refresh(){
   const sel = document.getElementById('set1Acct');
   if(sel){ sel.innerHTML = acctList.map(a=>`<option value="${escHtml(a.id)}"${a.id===acctActive ? ' selected' : ''}>${escHtml(td3AcctName(a))}</option>`).join(''); sel.closest('.f').style.display = acctList.length > 1 ? '' : 'none'; }
   const sm = document.getElementById('set1AcctSm'); if(sm) sm.textContent = acctList.map(td3AcctName).join(' · ');
+  try{ in1EqRender(); in1SatRender(); }catch(e){}
   set1ProdRender(); set1CheckRender(); try{ frRender(); }catch(e){ console.warn('frRender:', e); } try{ ln4SetRender(); }catch(e){ console.warn('ln4 set:', e); }
 }
 function set1PickAcct(id){ if(id===acctActive) return; acctSwitch(id); setTimeout(()=>{ try{ openSettings(); }catch(e){ console.warn('set1 acct:', e); } }, 0); }
@@ -19584,13 +19671,12 @@ function setGo(go){
     const open = el=>{ ln3OpenAncestors(el); };
     let target = null;
     if(kind==='prod'){ target = document.getElementById('set1PnName'); set1ProdPrefill(arg); }
-    else if(kind==='cap-sat') target = document.getElementById('sSatB');
-    else if(kind==='cap-core') target = document.getElementById('sCore');
+    else if(kind==='snap'){ try{ aw1SnapOpen(); }catch(e){} return; }   /* IN1 — equity is typed only in the snapshot sheet */
     if(!target) return;
     open(target);
     try{ target.scrollIntoView({block:'center'}); target.focus(); target.classList.add('set1flash'); setTimeout(()=>target.classList.remove('set1flash'), 1600); }catch(e){}
   };
-  if((kind==='cap-sat' || kind==='cap-core' || kind==='core-risk' || kind==='sat-risk') && arg && arg!==acctActive){ acctSwitch(arg); setTimeout(()=>{ try{ openSettings(); }catch(e){} setTimeout(run, 0); }, 0); return; }
+  if((kind==='core-risk' || kind==='sat-risk') && arg && arg!==acctActive){ acctSwitch(arg); setTimeout(()=>{ try{ openSettings(); }catch(e){} setTimeout(run, 0); }, 0); return; }
   run();
 }
 /* ── Products ── */
@@ -19878,7 +19964,7 @@ function renderPortfolioMix(){
                 [base+'_ind', withState(entry.st, ()=>computePortHoldingsByIndustry(k)), true]);
       return `<div class="mixPort" data-priv="m-port-${a.id}-${k}">
         <div class="mixPortHead"><span class="dot" style="background:${p.color}"></span><b>${escHtml(p.name)}</b>
-          <span class="cap">ทุน ฿${fmt0(capK)}</span></div>
+          <span class="cap">ทุน ${in1Approx(in1PortTHB(a.id,k).est)}฿${fmt0(capK)}</span></div>
         <div class="pierow">${mixPieBlock(base+'_sym','Stock mix')}${mixPieBlock(base+'_ind','Industry mix')}</div>
       </div>`;
     }).join('');
@@ -23968,11 +24054,7 @@ function restoreCancelled(id,A){
 /* ================= settings ================= */
 function openSettings(){
   const s = state.settings;
-  document.getElementById('sCore').value=s.capital.core;
-  const satEl = document.getElementById('sSatB');
-  satEl.dataset.raw = String(s.capital.satB);
-  satEl.value = fmtField2(s.capital.satB);   /* แสดงไม่เกิน 2 ทศนิยม (ค่าที่เก็บไม่ปัด) */
-  document.getElementById('sStrategicCash').value=s.strategicCash||0;
+  try{ in1EqRender(); in1SatRender(); }catch(e){ console.warn('in1 eq:', e); }   /* IN1 — equity is read-only here */
   { const pp = poolPctOf(s); document.getElementById('sPoolW').value = pp.winner; document.getElementById('sPoolL').value = pp.ladder; document.getElementById('sPoolS').value = pp.sat; }   /* RG2b */
   document.getElementById('sFx').value=s.fx;
   document.getElementById('sFxAuto').checked = s.fxAuto !== false;
@@ -24062,25 +24144,18 @@ async function autoFetchFxOnce(){
     schedulePersist();
   }
 }
-['sCore','sSatB','sFx'].forEach(id=>{
+['sFx'].forEach(id=>{
   document.addEventListener('input',e=>{ if(e.target.id===id) updTotal(); });
 });
-function updTotal(){
-  const core = parseFloat(document.getElementById('sCore').value)||0;
-  const b = parseFloat(document.getElementById('sSatB').value)||0;
-  const fx = parseFloat(document.getElementById('sFx').value)||0;
-  const strat = parseFloat(document.getElementById('sStrategicCash').value)||0;
-  const tot = core + b*fx + strat;
-  document.getElementById('totalHint').innerHTML =
-    `Total capital ≈ <b>฿${fmt0(tot)}</b> (฿${fmt0(core)} + $${fmt0(b)} × ${fmt2(fx)} + Strategic Cash ฿${fmt0(strat)})`;
+function updTotal(){   /* IN1 — no capital boxes any more · only the allocation-cap check */
+  const t = document.getElementById('totalHint'); if(t) t.textContent = '';
   try{ poolHintUpd(); }catch(e){}   /* RG2b */
 }
 function poolHintUpd(){
   const g = id=>document.getElementById(id), h = g('poolHint'); if(!h) return;
-  const fx = parseFloat(g('sFx').value)||1, core = parseFloat(g('sCore').value)||0, sat = (parseFloat(g('sSatB').value)||0)*(PORTS.satB.cur==='USD' ? fx : 1);
-  const total = (portOn('core') ? core : 0) + (portOn('satB') ? sat : 0), w = parseFloat(g('sPoolW').value), l = parseFloat(g('sPoolL').value), x = parseFloat(g('sPoolS').value);
-  const r = Calc.coreSize ? Calc.coreSize.poolSplit({total: total>0 ? total : 1, pct:{winner:w, ladder:l, sat:x}}) : null;
-  h.textContent = r && r.ok && total>0 ? `Momentum ฿${fmt0(r.winner)} · Compounder ฿${fmt0(r.ladder)} · Sat ฿${fmt0(r.sat)} (of ฿${fmt0(total)})` : (total>0 ? 'Pools must total 100%' : 'Set the capital above first');
+  const w = parseFloat(g('sPoolW').value), l = parseFloat(g('sPoolL').value), x = parseFloat(g('sPoolS').value);
+  const r = Calc.coreSize ? Calc.coreSize.poolSplit({total: 1, pct:{winner:w, ladder:l, sat:x}}) : null;
+  h.textContent = r && r.ok ? 'Momentum + Compounder + Sat = 100' : 'Allocation caps must total 100%';   /* IN1 — no ฿ hint (a cap is a share, not money) */
   const nt = g('poolNotice'); if(nt){
     const A = acctActive, P = state && state.settings && state.settings.pools, msgs = [];
     if(P && P.mig && !P.reviewed) msgs.push('The whole account (Core + Sat) was re-split 50 / 30 / 20 — Sat shrinks to 20%. Open positions are untouched; only new trades use the new pools. Review the split and press Save.');
@@ -24092,8 +24167,7 @@ function poolHintUpd(){
 /* ซ่อนช่องตั้งค่าที่เป็นของพอร์ตซึ่งบัญชีนี้ไม่ได้เปิดใช้ แล้วถ้าหมวดไหนไม่เหลือช่องเลย ก็ซ่อนทั้งหมวด
    (ค่าที่ซ่อนไม่ได้ถูกลบ — แค่ไม่แสดง ถ้าเปิดพอร์ตกลับมาก็เห็นค่าเดิม) */
 function acctApplyPortVisibility(){
-  [['sCore','core'],['sSatB','satB']
-  ].concat(SAT_V2_FIELDS.map(([i])=>[i,'satB'])).forEach(([id,port])=>{
+  [].concat(SAT_V2_FIELDS.map(([i])=>[i,'satB'])).forEach(([id,port])=>{
     const el = document.getElementById(id);
     const f  = el && el.closest('.f');
     if(f) f.style.display = portOn(port) ? '' : 'none';
@@ -24111,17 +24185,10 @@ function saveSettings(){
   const old = state.settings || {};
   state.settings = {
     ...old,   /* คงค่าเดิมทุก key ที่หน้านี้ไม่ได้แก้ — sizing · posSize · posTier · limits.trade · rsBench · satSetupPassRatio · brokers ฯลฯ ห้ามหายตอนกดบันทึกตั้งค่า */
-    capital:{
-      ...(old.capital || {}),   /* ถัง Option ฯลฯ — ห้ามหายตอนกดบันทึกตั้งค่า */
-      core: parseFloat(document.getElementById('sCore').value)||0,
-      satB: (()=>{   /* ไม่แก้ช่อง (ค่าในช่อง = ค่าเดิมที่ปัด 2 ตำแหน่ง) → คงค่าเดิมที่เก็บไว้ ไม่ปัดทับ */
-        const el = document.getElementById('sSatB'), raw = parseFloat(el.dataset.raw), v = parseFloat(el.value);
-        return (isFinite(raw) && v === Math.round(raw*100)/100) ? raw : (v||0);
-      })()
-    },
+    capital: old.capital,   /* IN1 — stored, never read, never edited here (kept for rollback) */
     pools: (()=>{ const w = parseFloat(document.getElementById('sPoolW').value), l = parseFloat(document.getElementById('sPoolL').value), x = parseFloat(document.getElementById('sPoolS').value);   /* RG2b */
       return Object.assign({}, old.pools || {}, {winner:w, ladder:l, sat:x, reviewed:true}); })(),
-    strategicCash: parseFloat(document.getElementById('sStrategicCash').value)||0,
+    strategicCash: old.strategicCash,   /* IN1 — kept as stored */
     fx: fxVal,
     fxAuto: document.getElementById('sFxAuto').checked,
     fxUpdatedAt: fxChanged ? new Date().toISOString() : old.fxUpdatedAt,
@@ -24457,7 +24524,6 @@ function satV2Money(accId){
   const base = sat7dAcctBase(accId), cfg = satV2Cfg(accId);
   const a = acctList.find(x=>x.id===accId) || {};
   const capc = (base.B.settings && base.B.settings.capital) || {};
-  const coreTHB = (!Array.isArray(a.ports) || a.ports.includes('core')) ? (+capc.core || 0) : 0;
   const P = poolsOf(accId), satTHB = base.cap;   /* RG2b — Main และ Tactical คิดจากถัง Sat ทั้งก้อน (mainTHB = tacTHB = satTHB) · พอร์ตรวม = ยอดบัญชี (Winner + Ladder + Sat) */
   return {fx: base.fx, cfg, coreTHB: P.winner + P.ladder, satTHB, mainTHB: satTHB, tacTHB: satTHB, totalTHB: P.winner + P.ladder + satTHB, optionTHB: +capc.option || 0, pools: P};
 }
@@ -25217,8 +25283,7 @@ function satCantSize(idea, accId){
   const lbl = sat7dLabel(asset);
   if(!productFor(asset)) return {msg:`Can't size: ${lbl} spec missing`, go:'prod:'+asset};
   const A = accId || (sat7dAccts()[0] || {}).id, acc = acctList.find(x=>x.id===A);
-  const cap = ((getBook(A).settings || {}).capital || {}).satB;
-  if(!(+cap > 0)) return {msg:`Can't size: Sat capital not set (${td3AcctName(acc || {name:A})})`, go:'cap-sat:'+A};
+  if(!(in1TotalTHB(A) > 0)) return {msg:`Can't size: No snapshot yet (${td3AcctName(acc || {name:A})})`, go:'snap:'+A};   /* IN1 — equity comes from the weekly snapshot */
   const e = +idea.entry, sl = +idea.sl;
   if(e>0 && sl>0 && e===sl) return {msg:"Can't size: Entry = SL", go:''};
   return null;

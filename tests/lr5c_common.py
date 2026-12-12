@@ -34,6 +34,9 @@ def fam_trades():
 
 def doc(with_fut=True):
     d = R1.doc_c()
+    for b_ in d["books"].values():   # IN1 — the harness clock is 2025-11-19, so doc_c's 2026-09-28 snapshot is in the future (it used to be ignored → entered-capital proxy). Use a snapshot as-of 17 Nov with Total = the old proxy (core + satB x fx).
+        st_ = b_["settings"]; cap_ = st_.get("capital") or {}; fx_ = float(st_.get("fx") or 33)
+        st_["equitySnapshots"] = [{"id": "lr5c", "bkkDate": "2025-11-17", "at": 0, "equity": float(cap_.get("core") or 0) + float(cap_.get("satB") or 0) * fx_, "confirmed": True, "kind": "weekly", "fx": fx_, "currency": "THB"}]
     d["books"]["main"]["trades"] = main_trades()
     d["books"]["fam"]["trades"] = fam_trades() if with_fut else [t for t in fam_trades() if t["sym"] != "S50"]
     return d

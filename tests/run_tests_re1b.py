@@ -28,6 +28,7 @@ def tr(**o):
 
 def doc():
     d = P38.doc38(clean=True)
+    for b_ in d["books"].values(): b_["settings"]["equitySnapshots"] = []   # IN1 — the dry-run fixture is a "no snapshot" account (the launcher would otherwise add a fixture snapshot)
     for b in d["books"].values(): b["settings"].pop("satWeekPick", None)
     m = d["books"]["main"]; f = d["books"]["fam"]
     m["trades"] = [

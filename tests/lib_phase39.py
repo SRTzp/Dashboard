@@ -62,6 +62,20 @@ import lib_phase24 as P24_
 PIN_BOTH = (__name__ == "__main__")
 
 
+AUTO_SNAP = True
+
+
+def in1_auto_snap(doc, iso):
+    """IN1 — add ONE confirmed snapshot (as-of the harness day, Total = core + satB x fx = the old proxy, so risk numbers stay identical) to every book that has no equitySnapshots key.
+    A suite that wants 'no snapshot' sets equitySnapshots = [] (explicit) or AUTO_SNAP = False."""
+    for k, b in (doc.get("books") or {}).items():
+        st = b.get("settings") if isinstance(b, dict) else None
+        if not isinstance(st, dict) or "equitySnapshots" in st: continue
+        cap = st.get("capital") or {}; fx = float(st.get("fx") or 36)
+        eq = float(cap.get("core") or 0) + float(cap.get("satB") or 0) * fx
+        if eq > 0: st["equitySnapshots"] = [{"id": "in1fx", "bkkDate": iso[:10], "at": 0, "equity": eq, "confirmed": True, "kind": "weekly", "fx": fx, "currency": "THB", "source": "fixture"}]
+
+
 def launch(pw, w, h, doc=None, cards=None, iso=CLK, clean=False, ff=None, extra=None, pick=None):
     """เหมือน P.launch แต่มี extra(page) ให้ seed เพิ่มก่อน login (watchlist/research ตามเคส)"""
     lk = {"headless": True}
@@ -89,6 +103,7 @@ def launch(pw, w, h, doc=None, cards=None, iso=CLK, clean=False, ff=None, extra=
     page.wait_for_timeout(150)
     page.evaluate("() => localStorage.setItem('bkLastBackupAt', String(Date.now()))")
     doc = doc if doc is not None else P.doc38()
+    if AUTO_SNAP: in1_auto_snap(doc, iso)   # IN1 — risk numbers come from a confirmed Equity snapshot (the entered-capital proxy is gone): fixtures that never had one get Total = their old capital
     if PIN_BOTH: P24_.pin_both_pools(doc)   # RG2b — ตรึงถัง Winner/Sat เท่าทุนเดิม (รันเป็นสคริปต์ของชุดนี้เท่านั้น)
     PK = PICK39 if pick is None else pick   # pick=False → ไม่ override (ชุด WA1+ ตั้ง pick เอง)
     if PK:   # WA1fix — Today นับเฉพาะ Asset ที่เลือกสัปดาห์นี้ (เพดาน 3): ชุดนี้ใช้ XAU · BTC · Brent (S50 ไม่ได้เลือก)
