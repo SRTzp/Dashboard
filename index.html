@@ -3221,6 +3221,7 @@ summary.divlbl .set1sm{text-transform:none;letter-spacing:0}
 .in1-eqrow{align-items:center}.in1-eqrow>span{flex:1;min-width:0;overflow-wrap:anywhere}.in1-eqsplit div{color:var(--muted);font-size:12px}
 .in1-split{margin:6px 0 2px}.in1-split>summary{cursor:pointer;color:var(--muted);font-size:12px;min-height:40px;display:flex;align-items:center;gap:6px}
 .in1-spgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.in1-sp{display:flex;flex-direction:column;gap:2px;font-size:11px;color:var(--muted)}.in1-sp input{min-height:40px;width:100%}
+.in2-sv{display:flex;align-items:center;gap:10px;margin-top:8px}.in2-savesplit{min-height:44px;min-width:44px}.in2-ok{color:var(--green,#11784e);font-size:.82rem}
 .in1-amber{margin-top:6px;color:#b45309;font-size:12px}
 .in1-lim,.in1-satrisk{align-items:center}.in1-lim>span:last-child,.in1-satrisk>span:nth-child(2){color:var(--muted)}
 @media(max-width:600px){.in1-eqrow,.in1-lim,.in1-satrisk{flex-direction:column;align-items:flex-start;gap:4px;text-align:left}.in1-spgrid{grid-template-columns:1fr}}
@@ -9410,10 +9411,23 @@ function aw1SnapRows(){
 /* IN1 — optional split (Core ฿ · Sat ฿ · Cash ฿) folded behind ✎ · must add up to Total (±฿1) or Confirm is disabled */
 function in1SplitHtml(id, due){
   const e = escHtml, sp = in1Split(in1Snap((getBookSafe(id) || {settings:{}}).settings)), v = k=>sp && sp[k] ? Number(Math.round(sp[k])).toLocaleString('en-US') : '';
-  const f = (k, lab)=>`<label class="in1-sp"><span>${lab} ฿</span><input type="text" inputmode="decimal" id="aw1Sn${k}_${e(id)}" aria-label="${lab} ${e(re1Name(id))}" value="${v(k === 'C' ? 'core' : k === 'S' ? 'sat' : 'cash')}"${due ? '' : ' readonly'} oninput="aw1SplitCheck('${e(id)}')"></label>`;
+  const f = (k, lab)=>`<label class="in1-sp"><span>${lab} ฿</span><input type="text" inputmode="decimal" id="aw1Sn${k}_${e(id)}" aria-label="${lab} ${e(re1Name(id))}" value="${v(k === 'C' ? 'core' : k === 'S' ? 'sat' : 'cash')}" oninput="aw1SplitCheck('${e(id)}')"></label>`;   /* IN2 — the split stays editable after the week's snapshot is confirmed (only Total is read-only) */
   return `<details class="in1-split" data-in1-split-det="${e(id)}"${sp ? ' open' : ''}><summary>✎ Split <small>Core ฿ · Sat ฿ · Cash ฿ (optional)</small></summary>
     <div class="in1-spgrid">${f('C', 'Core')}${f('S', 'Sat')}${f('H', 'Cash')}</div>
-    <div class="in1-amber" id="aw1SnW_${e(id)}" data-in1-splitwarn style="display:none"></div></details>`;
+    <div class="in1-amber" id="aw1SnW_${e(id)}" data-in1-splitwarn style="display:none"></div>${due ? '' : `<div class="in2-sv"><button type="button" class="ccBtn in2-savesplit" data-in2-savesplit="${e(id)}" disabled onclick="in2SplitSave('${e(id)}')">Save split</button><span class="in2-ok" data-in2-ok="${e(id)}" role="status"></span></div>`}</details>`;
+}
+/* IN2 — put/replace the split on the LATEST CONFIRMED snapshot mid-week: only snapshot.split changes (no new snapshot, no equity change, no risk event) · must add up to that snapshot's Total (±฿1) */
+function in2SplitSave(id){
+  const snap = in1Snap((getBookSafe(id) || {settings:{}}).settings); if(!snap) return false;
+  const sp = in1SplitRead(id, 'aw1Sn'), tot = +snap.equity, msg = document.getElementById('aw1SnW_' + id), ok = document.querySelector(`[data-in2-ok="${CSS.escape(id)}"]`);
+  if(!sp.filled || Math.abs(sp.sum - tot) > 1){ aw1SplitCheck(id); return false; }
+  const done = re1Write(id, S=>{ const t = (Array.isArray(S.equitySnapshots) ? S.equitySnapshots : []).find(x=>x && x.id === snap.id); if(t) t.split = {core:sp.core, sat:sp.sat, cash:sp.cash}; });
+  if(done === false){ if(msg){ msg.style.display = ''; msg.textContent = 'Not synced with the server yet — nothing saved'; } return false; }
+  if(msg){ msg.style.display = 'none'; msg.textContent = ''; }
+  if(ok) ok.textContent = '✓ Split saved';
+  const b = document.querySelector(`[data-in2-savesplit="${CSS.escape(id)}"]`); if(b) b.disabled = true;
+  try{ renderAcctBar(); }catch(x){} try{ in1EqRender(); }catch(x){} try{ todayRefresh(true); }catch(x){}
+  return true;
 }
 function in1ParseTHB(v){ const n = Number(String(v == null ? '' : v).replace(/,/g, '')); return isFinite(n) ? n : 0; }
 function in1SplitRead(acct, pfx){   /* → {filled, core, sat, cash, sum} from the sheet (or the Settings box) inputs */
@@ -9425,7 +9439,8 @@ function aw1SplitCheck(id){
   const tot = in1ParseTHB((document.getElementById('aw1SnA_' + id) || {}).value), sp = in1SplitRead(id, 'aw1Sn'), w = document.getElementById('aw1SnW_' + id), row = document.querySelector(`[data-aw1-snap-row="${CSS.escape(id)}"]`);
   const bad = sp.filled && Math.abs(sp.sum - tot) > 1;
   if(w){ w.style.display = bad ? '' : 'none'; w.textContent = bad ? `Split = ฿${fmt0(sp.sum)}, Total = ฿${fmt0(tot)}` : ''; }
-  if(row){ row.dataset.splitBad = bad ? '1' : '0'; const b = row.querySelector('[data-aw1-confirm]'); if(b) b.disabled = bad; }
+  if(row){ row.dataset.splitBad = bad ? '1' : '0'; const b = row.querySelector('[data-aw1-confirm]'); if(b) b.disabled = bad;
+    const sv = row.querySelector('[data-in2-savesplit]'); if(sv){ sv.disabled = bad || !sp.filled; const ok = row.querySelector('[data-in2-ok]'); if(ok) ok.textContent = ''; } }   /* IN2 */
   aw1SnapFoot();
 }
 function aw1SnapOpen(){
