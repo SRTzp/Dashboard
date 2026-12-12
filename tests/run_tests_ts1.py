@@ -18,7 +18,7 @@ GONE = ("crSec satRiskSec ps1Wts ps1Legacy sCrMarket sCrDdReduce sCrDdPause sCrR
         "sPsDefLadder sPsMaxLadder sPsCapLadder sPsDefWinner sPsMaxWinner sPsCapWinner sPsDefSatMain sPsDefSatTac sPsCapSat sPsTotal sPsGbAmber sPsGbRed sPsLossDd sPsLossHalf sPsLossDay sPsLossWeek "
         "sTotal sPortCore sPortSatB sV2OrSat sV2OrAsset sV2OrTot satHeatNote satHeatHint satProveTxt sSatRpt sSatRptHi sSatNewMax sSatMacroNeutral sSatMacroAgainst sSatDdReduce sSatDdPause sSatDdWeeks sSatDdRecoverR "
         "sV2RptMain sV2RptTac set1RptLive sV2MaxDd sV2SplitMain sV2SplitTac sV2CapMain sV2CapTac sV2BrkN sV2BrkDd sV2TfMain sV2TfTac sV2SetupsMain sV2SetupsTac").split()
-KEEP = "sCore sSatB sFx sPoolW sPoolL sPoolS sPsMinW sPsMinL sV2Tp1R sV2Tp1Pct sV2Tp2R sTdKey setSaveBtn".split()
+KEEP = "sFx sPoolW sPoolL sPoolS sPsMinW sPsMinL sV2Tp1R sV2Tp1Pct sV2Tp2R sTdKey setSaveBtn".split()
 
 
 def stored(page):

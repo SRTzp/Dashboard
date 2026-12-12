@@ -212,7 +212,7 @@ def run_logic(pw):
     b, page, ce, pe = launch(pw, w, h, d, {})
     try:
         st = L(page)
-        check("first run: no snapshot → Provisional basis from entered capital", st["ok"] and st["prov"] and st["week"] == 5000000, st)
+        check("first run: no snapshot → NO basis (IN1: the entered-capital proxy is gone · NO_SNAPSHOT)", (not st["ok"]) and not st["prov"] and "NO_SNAPSHOT" in (st.get("reasons") or []), st)   # IN1 — was: Provisional basis from entered capital
         js(page, "()=>openSettings()"); page.wait_for_timeout(400)
         page.fill("#re1SnA_main", "5100000"); page.locator("[data-re1-confirm=main]").click(); page.wait_for_timeout(500)
         st = L(page)
