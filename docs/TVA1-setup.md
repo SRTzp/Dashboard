@@ -11,7 +11,8 @@
    (optional `"msg":"…"` replaces the Discord text).
 8. Test: editor → run `testRelay` → expect a Discord line `XAUUSD long 2,351.20 (1H)` and a new doc in Firestore `users/<uid>/tvAlerts`.
 9. Deploy the Firestore rule below (Firebase console → Firestore → Rules).
-10. After editing the script: Deploy → Manage deployments → edit → New version (the URL stays).
+10. **TG1 evening summary** (optional): Script Properties → add `DIGEST_URL` only if the summary should go to another Discord channel than the alerts (otherwise `DISCORD_URL` is used). Run `installDigestTrigger` once from the editor (or Triggers → Add trigger → `eveningDigest` → Time-driven → Day timer → 8pm to 9pm; time zone Asia/Bangkok) and authorise. Test: run `eveningDigest` — Mon–Fri it posts, Sat/Sun it does nothing. Switch it off in the app: ⋯ › Display › Evening summary › Off.
+11. After editing the script: Deploy → Manage deployments → edit → New version (the URL stays).
 
 Note: the web app returns HTTP 200 always; a wrong key shows `{"status":403}` in the body, with no Discord post and no write.
 
@@ -25,3 +26,11 @@ match /users/{uid}/tvAlerts/{id} {
 }
 ```
 The `update` clause lets the dashboard stamp `usedBy` so an alert is never applied twice.
+
+## Firestore rule for TG1 (the dashboard writes the digest and the on/off setting)
+```
+match /users/{uid}/digest/{doc} {
+  allow read, write: if request.auth != null && request.auth.uid == uid;
+}
+```
+Without it the app works as before; the digest is simply not saved (one console warning) and the relay finds nothing to read. The relay itself reads with the owner OAuth token (rules do not apply to it). **Not deployed by the code change — add it in the Firebase console and Publish.**
