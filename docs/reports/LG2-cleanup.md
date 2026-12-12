@@ -53,4 +53,4 @@ Total: 181 classes · 350 rules removed, 14 trimmed.
 ## Before / after
 - Screenshots: Today, Plan, Watch (list, ideas, screen, ports all/core/sat), Journal, Port, Settings × 1440 + 390 = 22. 21/22 byte-identical. `watchport_all_390` differs between two runs of the OLD code itself (unstable); the second old run is byte-identical to the new code → zero pixel diff.
 - `index.html`: 3534565 → 3497719 bytes (37750 → 37321 lines).
-- Regression time: before 8125 s (XS1 full run). After: measured on the full run at the IN1 tip (see progress report).
+- Regression time: before 8125 s (XS1 full run). After: 8182 s on the full run at the IN1 tip (LG2+IN1; the added IN1 suite and jd1/xs1 included) — no measurable speed-up; the browser suites dominate.
