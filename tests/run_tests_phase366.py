@@ -69,13 +69,13 @@ def tests(pw, w, h):
         set_trades(page, [], [])
         T.go_today(page); weekend(page)
         # ── 1 order · tags · header · bar ──
-        check(f"{tag} 1 Weekend = ONE list of 8 in routine order (AU2: + wk_exec)", ids(page) == ["wk_ports", "wk_ideas", "wk_chg", "wk_exec", "wk_news", "wk_cands", "wk_impact"], ids(page))   # WK2: Overview rows, then Compounder · Momentum · Satellite cards; wk_stops = one row per port (data-wk2-stop)
+        check(f"{tag} 1 Weekend = ONE list of 8 in routine order (AU2: + wk_exec)", ids(page) == ["wk_exec", "wk_chg", "wk_ideas", "wk_news", "wk_cands", "wk_impact"] and js(page, "()=>td3WeekModel({today:thaiToday()}).items.map(i=>i.id)")[:2] == ["wk_impact", "wk_ports"] and js(page, "()=>td3WeekModel({today:thaiToday()}).N") == 8, ids(page))   # WK2b: the Port strategy row is gone (edited in each card's Next week) — the step is still the 8-step model; WK2: Overview inline items, then Compounder · Momentum · Satellite cards; wk_stops = one row per port (data-wk2-stop)
         check(f"{tag} 1 one panel only (no Overview/Core/Satellite panels)", cnt(page, "[data-td3-panels] > [data-td3-panel]") == 1 and cnt(page, '[data-td3-panel="week"]') == 1 and cnt(page, '[data-td3-panel="ov"],[data-td3-panel="core"],[data-td3-panel="sat"]') == 0)
-        tags = js(page, "()=>[...document.querySelectorAll('[data-td3-wk]')].map(e=>e.querySelector('[data-td3-gt]').innerText)")
-        check(f"{tag} 1 group tags SAT · PORTS · CORE · CORE · OVERVIEW · CORE · OVERVIEW · CORE", tags == ["PORTS", "OVERVIEW", "OVERVIEW", "CORE", "CORE", "CORE", "SAT"], tags)
-        nums = js(page, "()=>[...document.querySelectorAll('[data-td3-wk]')].map(e=>e.querySelector('.td3-ck').innerText)")
+        tags = js(page, "()=>[...document.querySelectorAll('[data-td3-wk]')].map(e=>e.querySelector('[data-td3-gt]')).filter(Boolean).map(g=>g.innerText)")   # WK2b: Overview items are inline (no group tag) — the rows left in the cards keep theirs
+        check(f"{tag} 1 group tags SAT · PORTS · CORE · CORE · OVERVIEW · CORE · OVERVIEW · CORE", tags == ["CORE", "CORE", "SAT"], tags)
+        nums = js(page, "()=>[...document.querySelectorAll('[data-td3-wk]')].map(e=>e.querySelector('.td3-ck')).filter(Boolean).map(c=>c.innerText)")   # WK2b: Overview ticks are ☐ / ✓ (change_if · New ideas); Exec is not a tick
         # stops auto-ticked (no positions) → ⑥ shows ✓
-        check(f"{tag} 1 rows numbered 1..8 (✓ when done)", nums == ["2", "5", "7", "✓", "3", "4", "1"], nums)
+        check(f"{tag} 1 rows numbered 1..8 (✓ when done)", nums == ["☐", "☐", "3", "4", "1"], nums)
         hd = txt(page, "[data-td3-panel=week] .td3-wkh")
         check(f"{tag} 1 header 'Weekend review · n/N done · ~45 min' (n/N = counted items: 2/8 — Raise stops and Execution goal (no Ready plans = met) auto-tick)", hd == "Weekend · Thu 1 Oct · review 2/8 · ~35 min left", hd)
         bar = js(page, "()=>{ const b=document.querySelector('[data-td3-bar]'); return [b.getAttribute('aria-valuenow'), b.getAttribute('aria-valuemax'), b.firstElementChild.style.width]; }")
@@ -84,7 +84,7 @@ def tests(pw, w, h):
         check(f"{tag} 1 Weekend tab badge uses the same n/N", sw == "2/8", sw)
         # ── 2 ⑤ ideas ──
         set_ideas(page, ["2026-09-20T03:00:00Z", "2026-10-05T03:00:00Z"])   # last week · next week
-        check(f"{tag} 5 ideas of other weeks are not counted → 'New ideas 0/2' · not ticked · button 'Flow ›'", "New ideas 0/2" in txt(page, '[data-td3-wk="wk_ideas"] .nm') and done(page, "wk_ideas") == "false" and txt(page, '[data-td3-wk="wk_ideas"] [data-td3-wgo]') == "Flow ›" and "Flow › Fresh → Ask why › → idea-scout" in sub(page, "wk_ideas"), [txt(page, '[data-td3-wk="wk_ideas"]')])
+        check(f"{tag} 5 ideas of other weeks are not counted → 'New ideas 0/2' · not ticked · link ›", "New ideas 0/2" in txt(page, '[data-td3-wk="wk_ideas"] .nm') and done(page, "wk_ideas") == "false" and txt(page, '[data-td3-wk="wk_ideas"] [data-td3-wgo]') == "›", [txt(page, '[data-td3-wk="wk_ideas"]')])
         set_ideas(page, ["2026-09-20T03:00:00Z", "2026-09-29T03:00:00Z", "2026-10-04T16:00:00Z", "2026-10-04T17:30:00Z"])   # Mon · Sun 23:00 ICT in · Sun 00:30 ICT next-Mon out
         check(f"{tag} 5 counts Mon–Sun (ICT) only: Mon + Sun 23:00 in, last week + Mon 00:30 ICT out → 2/2 · auto ✓", "New ideas 2/2" in txt(page, '[data-td3-wk="wk_ideas"] .nm') and done(page, "wk_ideas") == "true" and cnt(page, '[data-td3-wauto="wk_ideas"]') == 1, txt(page, '[data-td3-wk="wk_ideas"]'))
         set_ideas(page, ["2026-09-30T03:00:00Z"])
@@ -242,11 +242,11 @@ def tests(pw, w, h):
         T.go_today(page); weekend(page)
         if w == 390:
             # WK1fix: every row's text uses the width (no one-char-per-line wrap)
-            wd = js(page, "()=>[...document.querySelectorAll('[data-td3-wk]')].map(e=>{ const n=e.querySelector('.nm'); const r=n.getBoundingClientRect(); const lh=parseFloat(getComputedStyle(n).lineHeight)||16; return [e.dataset.td3Wk, Math.round(r.width), Math.round(r.height/lh), Math.round(e.getBoundingClientRect().width)]; })")
-            check(f"{tag} WK1fix 390 all 7 step rows (wk_stops = per-port rows, WK2): text block >= 55% of row width · no char-per-line wrap", len(wd) == 7 and all(x[1] >= 0.55 * x[3] and x[2] <= 8 for x in wd), wd)
+            wd = js(page, "()=>[...document.querySelectorAll('[data-wk2-card] [data-td3-wk]')].map(e=>{ const n=e.querySelector('.nm'); const r=n.getBoundingClientRect(); const lh=parseFloat(getComputedStyle(n).lineHeight)||16; return [e.dataset.td3Wk, Math.round(r.width), Math.round(r.height/lh), Math.round(e.getBoundingClientRect().width)]; })")
+            check(f"{tag} WK1fix 390 the 3 step rows left in the port cards (WK2b: change_if · New ideas · Exec are inline in the Overview line): text block >= 55% of row width · no char-per-line wrap", len(wd) == 3 and all(x[1] >= 0.55 * x[3] and x[2] <= 8 for x in wd), wd)
             # WK1fix2: tag and first word of the title share the same line top (tag never alone on its own line)
-            td = js(page, "()=>[...document.querySelectorAll('[data-td3-wk]')].map(e=>{ const g=e.querySelector('[data-td3-gt]'); const x=e.querySelector('.td3-wtx'); const rg=g.getBoundingClientRect(); const rg2=document.createRange(); const tn=[...x.childNodes].find(n=>n.nodeType===3&&n.textContent.trim()); rg2.setStart(tn, tn.textContent.search(/\\S/)); rg2.setEnd(tn, tn.textContent.search(/\\S/)+1); const rc=rg2.getBoundingClientRect(); return [e.dataset.td3Wk, Math.round(rg.top), Math.round(rc.top), Math.round(rg.bottom), Math.round(rc.bottom)]; })")
-            check(f"{tag} WK1fix2 390 all 7 step rows: tag and first title word on the same line (overlapping vertical span)", len(td) == 7 and all(x[2] < x[3] and x[4] > x[1] and abs(x[1] - x[2]) <= 8 for x in td), td)
+            td = js(page, "()=>[...document.querySelectorAll('[data-wk2-card] [data-td3-wk]')].map(e=>{ const g=e.querySelector('[data-td3-gt]'); const x=e.querySelector('.td3-wtx'); const rg=g.getBoundingClientRect(); const rg2=document.createRange(); const tn=[...x.childNodes].find(n=>n.nodeType===3&&n.textContent.trim()); rg2.setStart(tn, tn.textContent.search(/\\S/)); rg2.setEnd(tn, tn.textContent.search(/\\S/)+1); const rc=rg2.getBoundingClientRect(); return [e.dataset.td3Wk, Math.round(rg.top), Math.round(rc.top), Math.round(rg.bottom), Math.round(rc.bottom)]; })")
+            check(f"{tag} WK1fix2 390 the 3 card step rows: tag and first title word on the same line (overlapping vertical span)", len(td) == 3 and all(x[2] < x[3] and x[4] > x[1] and abs(x[1] - x[2]) <= 8 for x in td), td)
         check(f"{tag} no overflow on the Weekend list", T.ovf(page) <= 0, T.ovf(page))
     finally:
         b.close()

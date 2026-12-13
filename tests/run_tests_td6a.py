@@ -18,9 +18,9 @@ def weekend(pw, w):
     b, page, pe = V.today(pw, w, 900 if w > 600 else 844)
     try:
         week(page)
-        ids = js(page, "()=>[...document.querySelectorAll('[data-td3-wk]')].map(e=>e.dataset.td3Wk)")
+        ids = js(page, "()=>td3WeekModel({today:thaiToday()}).items.map(i=>i.id)")   # WK2b: the row is gone from the Overview (the step stays in the model and in the Next step button)
         check(f"{tag} Weekend list has 'Port strategy' (wk_ports) and no 'Pick assets' (wk_assets)", "wk_ports" in ids and "wk_assets" not in ids, ids)
-        txt = js(page, "()=>document.querySelector('[data-td3-wk=wk_ports]').innerText.replace(/\\s+/g,' ')")
+        txt = js(page, "()=>td3WeekModel({today:thaiToday()}).items.find(i=>i.id==='wk_ports').t")
         check(f"{tag} step label reads 'Port strategy'", "Port strategy" in txt and "Pick assets" not in txt, txt)
         ed = js(page, "()=>({ed:!!document.querySelector('[data-td6-ed]'), ports:[...document.querySelectorAll('[data-td6-port]')].map(e=>e.dataset.td6Port), cs:[...document.querySelectorAll('[data-td6-stance=comp] option')].map(o=>o.textContent), ms:[...document.querySelectorAll('[data-td6-stance=mom] option')].map(o=>o.textContent)})")
         check(f"{tag} editor: Compounder · Momentum · Satellite rows; stances Buy first / Add-on / Run · Selective / Bullish", ed["ed"] and ed["ports"] == ["comp", "mom", "sat"] and [x for x in ed["cs"] if x != "Pick…"] == ["Buy first", "Add-on / Run"] and [x for x in ed["ms"] if x != "Pick…"] == ["Selective", "Bullish"], ed)
@@ -37,7 +37,7 @@ def weekend(pw, w):
             nl = js(page, "()=>{ const i = document.querySelector('[data-td6-note=comp]'); i.value = 'x'.repeat(120); i.dispatchEvent(new Event('input', {bubbles:true})); return [i.maxLength, td6DraftGet().p.comp.note.length]; }")
             check(f"{tag} note ≤ 90 chars (input maxlength + store trim)", nl[0] == 90 and nl[1] == 90, nl)
             js(page, "()=>td6EdSave()"); page.wait_for_timeout(400)
-            sv = js(page, "()=>({p:td6Ports(wpWeekKey()), pick:satWeekPickList(wpWeekKey()), done:td6PortsDone(), row:document.querySelector('[data-td3-wk=wk_ports]').dataset.done})")
+            sv = js(page, "()=>({p:td6Ports(wpWeekKey()), pick:satWeekPickList(wpWeekKey()), done:td6PortsDone(), row:String(td3WeekModel({today:thaiToday()}).items.find(i=>i.id==='wk_ports').ok)})")
             p = sv["p"] or {}
             check(f"{tag} Save → weekPlan[wk].ports stored (stances · sectors · assets+dir · big move · note) and step ticks", p.get("saved") and p["comp"]["stance"] == "pullback" and p["mom"]["stance"] == "riskoff" and p["mom"]["sectors"] == ["XLP", "XLRE", "XLC"] and [a["k"] for a in p["sat"]["assets"]] == ["XAUUSD", "BTCUSD"] and p["sat"]["big"]["k"] == "XAUUSD" and p["sat"]["big"]["tf"] == "Week" and len(p["comp"]["note"]) == 90 and sv["row"] == "true", sv)
             check(f"{tag} swing assets are mirrored into satWeekPick (Plan / Sat keep working)", sv["pick"] == ["XAUUSD", "BTCUSD"], sv["pick"])
