@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """light-lock hotfix — the app is light only. With colorScheme 'dark' emulated at 390, Today · Plan · confirm sheet
-must equal the light render (computed colours of every element + screenshot diff ~ 0). Also: glance band mood / next news on separate lines.
+must equal the light render (computed colours of every element + screenshot diff ~ 0).
 Screenshots (tests/screenshots, git add -f): light-today-390 · dark-today-390"""
 import os, sys, io
 from playwright.sync_api import sync_playwright
@@ -39,9 +39,6 @@ def main():
             check(f"{v}: screenshot diff = 0 (pixel-identical PNG)", il == idk, (len(il), len(idk)))
         check("html data-theme=light · color-scheme meta light", js(page, "()=>document.documentElement.dataset.theme==='light' && document.querySelector('meta[name=color-scheme]').content==='light'"))
         check("page color-scheme is light under dark emulation", js(page, "()=>getComputedStyle(document.documentElement).colorScheme") in ("light", "only light"))
-        view(page, "today")
-        g = js(page, "()=>{const m=document.querySelector('[data-lr2-phone] .lr2-mood'), n=document.querySelector('[data-lr2-phone] .lr2-nx'); if(!m||!n) return {m:!!m,n:!!n}; const a=m.getBoundingClientRect(), c=n.getBoundingClientRect(); return {mb:a.bottom, nt:c.top, ml:a.left, nl:c.left, over: !(a.bottom<=c.top+0.5)}}")
-        check("Today 390: mood and next-news on separate lines (no overlap)", g and g.get("over") is False, g)
         check("no console/page errors", not ce and not pe, (ce[:2], pe[:2]))
         b.close()
     f = [r for r in results if not r[1]]

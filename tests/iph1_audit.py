@@ -22,7 +22,8 @@ import run_tests_e2e1 as R
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPORTS = os.path.join(HERE, "..", "docs", "reports")
 SAFE_TOP = 47
-VIEWPORTS = [(390, 844), (375, 667)]
+VIEWPORTS = [(390, 844), (375, 667), (1280, 800), (1440, 900)]   # QF1 (QA1 row 12): + the two desktop sizes
+DESKTOP_CHECKS = (1, 2, 3)   # desktop viewports (> 600 px) run only the checks that apply to a mouse layout: cut text, past the edge, overlap (no 44 px tap target / notch / phone-only checks)
 CHECK_NAMES = {1: "text cut / clipped", 2: "past the screen edge", 3: "interactive overlap", 4: "tap target < 44", 5: "sheet ✕ / safe area", 6: "> 1 dark button", 7: "label column on phone", 8: "control alone on a wrapped row"}
 MECHANICAL = (1, 2, 3, 4, 5)
 
@@ -165,7 +166,7 @@ def audit(pw, only=None, long_text=True):
         try:
             if long_text:
                 js(page, LONG_FIXTURE_JS, [LONG_TH, LONG_TICKER]); page.wait_for_timeout(300)
-            _safe_area(page)
+            if w <= 600: _safe_area(page)
             for nm, setup, kind in views():
                 if only and not re.search(only, nm): continue
                 js(page, R.RESET)
@@ -176,6 +177,7 @@ def audit(pw, only=None, long_text=True):
                     continue
                 page.wait_for_timeout(700)
                 for f in (js(page, AUDIT_JS, SAFE_TOP) or []) + (js(page, SHEET_JS, SAFE_TOP) or []):
+                    if w > 600 and f["c"] not in DESKTOP_CHECKS: continue
                     found.append({"view": nm, "w": w, "check": f["c"], "el": f["el"], "what": f["w"], "sig": "%s|%d|%s" % (nm, f["c"], re.sub(r"\d+", "#", f["el"]))})
         finally:
             b.close()
@@ -185,7 +187,7 @@ def audit(pw, only=None, long_text=True):
             b, page, pe2 = HW.open_hw(pw, w2, h2); page.set_default_timeout(5000)
             try:
                 if long_text: js(page, LONG_FIXTURE_JS, [LONG_TH, LONG_TICKER]); page.wait_for_timeout(300)
-                _safe_area(page)
+                if w2 <= 600: _safe_area(page)
                 for nm, setup in R.THAI_WATCH:
                     if only and not re.search(only, nm): continue
                     js(page, R.RESET)
@@ -193,6 +195,7 @@ def audit(pw, only=None, long_text=True):
                     except Exception: continue
                     page.wait_for_timeout(800)
                     for f in (js(page, AUDIT_JS, SAFE_TOP) or []) + (js(page, SHEET_JS, SAFE_TOP) or []):
+                        if w2 > 600 and f["c"] not in DESKTOP_CHECKS: continue
                         found.append({"view": nm, "w": w2, "check": f["c"], "el": f["el"], "what": f["w"], "sig": ""})
             finally:
                 b.close()
