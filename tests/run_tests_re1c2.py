@@ -210,7 +210,7 @@ def run_pair(pw, w, h):
         mom = float(rr["m"]); comp = float(rr["c"])
         import re as _re
         pm = _re.search(r"room ([\d.]+)%", port.split("Momentum", 1)[1]) if "Momentum" in port else None
-        pc = _re.search(r"Compounder.*?room ([\d.]+)%", port)
+        pc = _re.search(r"Core.*?room ([\d.]+)%", port)   # MP1: Compounder → Core
         check("[%s] Risk room equals the Port block of that account (Momentum, Compounder)" % tag, pm and abs(float(pm.group(1)) - mom) < 0.006 and pc and abs(float(pc.group(1)) - comp) < 0.06, [rr, port[:300]])
         js(page, "()=>switchTab('today')"); page.wait_for_timeout(400)
         det = js(page, "()=>[...document.querySelectorAll('.re2-pair details')].map(d=>d.open)")

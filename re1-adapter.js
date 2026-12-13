@@ -43,6 +43,15 @@
     CARD_NO_TRADE: 'Open card has no matching open trade row'
   };
 
+  /* MP1 — earliest of: tranche opened (ISO or date-only = 12:00 Bangkok) · working order placed-at · the Sat idea's placedAt. null when none is known. */
+  function dateMs(v) { var m = isoMs(v); return m !== null ? m : (typeof v === 'string' ? R.bkk.noonOf(v) : null); }
+  function entryAtOf(tranches, wo, placedAt) {
+    var c = [];
+    (tranches || []).forEach(function (t) { var m = dateMs(t.openedAt); if (m !== null) c.push(m); });
+    (wo || []).forEach(function (w) { if (num(w.at)) c.push(w.at); });
+    var p = dateMs(placedAt); if (p !== null) c.push(p);
+    return c.length ? Math.min.apply(null, c) : null;
+  }
   /* ── idea building ── */
   function coreTrack(c) { return (c && (c.strategy === 'L' || c.track === 'ladder')) ? 'ladder' : 'winner'; }
   function marketOf(sym, card) { return card && (card.market === 'TH' || card.market === 'US') ? card.market : (/\.BK$/i.test(String(sym || '')) ? 'TH' : null); }
@@ -132,6 +141,7 @@
         wo.push({ id: 'w:' + t.id, qty: n(t.qty), entry: n(t.entry), stop: n(t.sl), mult: mult, fx: efx, at: isoMs(placedAt) });
       });
       var idea = { id: key, account: acc.id, strategy: strategy, side: side, status: status, product: symKey(t0.sym), sym: t0.sym, tranches: tranches, exits: exits, entryFees: 0, workingOrders: wo, rowIds: rows.map(function (t) { return t.id; }) };
+      idea.entryAt = entryAtOf(tranches, wo, placedAt);   /* MP1 — when the order was placed / first filled (null = unknown: not counted as an entry) */
       if (status === 'closed') idea.closedAt = lastExit;
       if (G.card) { idea.cardId = G.card.id; idea.market = marketOf(t0.sym, G.card); }
       else idea.market = marketOf(t0.sym, null);
@@ -162,7 +172,7 @@
         if (ex && wo.length) ex.workingOrders = ex.workingOrders.concat(wo);
         return;
       }
-      var id = 'c:' + c.id, idea = { id: id, account: acc.id, strategy: track, side: 'long', status: wo.length ? 'ordered' : 'planned', product: symKey(c.ticker), sym: c.ticker, tranches: [], exits: [], entryFees: 0, workingOrders: wo,
+      var id = 'c:' + c.id, idea = { id: id, account: acc.id, strategy: track, side: 'long', status: wo.length ? 'ordered' : 'planned', product: symKey(c.ticker), sym: c.ticker, tranches: [], exits: [], entryFees: 0, workingOrders: wo, entryAt: entryAtOf([], wo, null),
         cardId: c.id, market: market, plan: { entry: n(pl.entry), stop: n(pl.stop), tp: n(pl.tp || pl.target), levels: levels.map(function (l) { return { px: n(l.px), qty: n(l.qty) }; }), starter: !!pl.starter } };
       out.push(idea); info[id] = { strategy: track, sym: c.ticker, card: c.id, cur: cur, nTranches: 0, plannedOnly: true };
     });
@@ -178,7 +188,7 @@
       var snap0 = i.ln4 && i.ln4.snap && i.ln4.snap['0'], qty = pos(n(sl.lot)) ? n(sl.lot) : (snap0 && pos(n(snap0.lot)) ? n(snap0.lot) : null), wo = [];   /* HF5 — no slot lot yet: the lot stored with the order snapshot */
       if (placed && qty !== null && mult !== null) wo.push({ id: 'w:' + i.id, qty: qty, entry: n(i.entry), stop: n(i.sl), mult: mult, fx: efx, at: isoMs(placed) });
       if (placed && (qty === null || mult === null)) miss.add('ORDER_QTY', i.id);
-      out.push({ id: id, account: acc.id, strategy: 'sat', side: i.bias === 'Short' ? 'short' : 'long', status: placed ? 'ordered' : 'planned', product: symKey(i.asset), sym: i.asset, tranches: [], exits: [], entryFees: 0, workingOrders: wo,
+      out.push({ id: id, account: acc.id, strategy: 'sat', side: i.bias === 'Short' ? 'short' : 'long', status: placed ? 'ordered' : 'planned', product: symKey(i.asset), sym: i.asset, tranches: [], exits: [], entryFees: 0, workingOrders: wo, entryAt: placed ? dateMs(placed) : null,
         plan: { entry: n(i.entry), stop: n(i.sl), tp: n(i.tp), lot: qty } });
       info[id] = { strategy: 'sat', sym: i.asset, satIdea: i.id, cur: cur, nTranches: 0, plannedOnly: true };
     });
@@ -213,7 +223,7 @@
       if (ctx.regime) { factor = R.momFactor(ctx.regime, ctx.emergencyFactor); var mp = Math.round(factor * 100); if (mp < 100) factors.push((ctx.emergencyFactor && ctx.emergencyFactor < ctx.regime.factor ? 'EMERGENCY_' : 'REGIME_') + mp); }   /* RM1: Momentum also takes min(Regime, Emergency) */
       else if (ctx.emergencyFactor && ctx.emergencyFactor < 1) { factor *= ctx.emergencyFactor; factors.push('EMERGENCY_50'); }
     } else if (i.strategy === 'ladder') {
-      /* Compounder: the Pilot (0.50% of the 1% plan) IS the 50% homework phase — the homework cap is a phase cap, never a second multiplier (RE-C1 §0).
+      /* Core: the Pilot (0.50% of the 1% plan) IS the 50% homework phase — the homework cap is a phase cap, never a second multiplier (RE-C1 §0).
          Regime factor applies to NEW entries: min(Regime, Emergency). Starter ¼ (Training ON) = half of the Pilot. */
       factors.push('PILOT_' + ctx.P.comp.pilotPct);
       if (hw === false) notes.push('thesis not done → Pilot only (no further cut)');
@@ -221,7 +231,7 @@
       if (ctx.starterOn === true) { frac = ctx.P.comp.starter * 2; factors.push('STARTER_25'); }
     }
     var rpts = base !== null ? [base] : [ctx.P.sat.stepRpt[ctx.satStepIndex], ctx.P.sat.stepRpt[ctx.satStepIndex] * ctx.P.sat.condReduced];
-    if (i.strategy === 'sat') notes.push('Satellite: Condition unknown in history → shown at 100% and 65% of the current step (' + (ctx.satStepIndex + 1) + ')');
+    if (i.strategy === 'sat') notes.push('Momentum · Lev: Condition unknown in history → shown at 100% and 65% of the current step (' + (ctx.satStepIndex + 1) + ')');
     var msPct = ctx.minStopPct(i);
     var minDist = pos(msPct) && pos(avg) ? avg * msPct / 100 : null;
     var variants = rpts.map(function (r) {
@@ -387,7 +397,7 @@
     P('# RE1 dry run — ' + rp.generatedAtBkk + ' (Asia/Bangkok)'); P('');
     P('**Read-only.** Nothing was written to Firestore or localStorage. Missing data is shown as `Unknown`, never 0. Accounts are never mixed. Policy: ' + rp.policy + '. Base currency ' + rp.baseCurrency + '.'); P('');
     rp.notes.forEach(function (t) { P('> ' + t); });
-    P('## Regime (new-entry budget modifier · Momentum + Compounder)'); P('');
+    P('## Regime (new-entry budget modifier · Momentum + Core)'); P('');
     P('- ACWI/BIL (SMA 20/50): ' + rp.regime.signals.acwi + ' · HYG/IEI (SMA 20/50): ' + rp.regime.signals.hyg + ' · oldest input date ' + (rp.regime.signals.asOf || 'Unknown'));
     P('- Modifier **' + Math.round(rp.regime.factor * 100) + '%**' + (rp.regime.fallback ? ' (fallback)' : '') + ' · fresh: ' + (rp.regime.fresh ? 'yes' : 'NO') + (rp.regime.ageDays != null ? ' (' + rp.regime.ageDays + ' calendar days old)' : '')); P('');
     rp.accounts.forEach(function (a) {
@@ -401,16 +411,16 @@
       var m = a.momentum, sb = a.satellite.budget, c = a.compounder;
       P('| Strategy | Week | Month | Notes |'); P('|---|---|---|---|');
       P('| Momentum | gross losses ' + money(m.weekGrossLoss) + ' + open ' + money(m.openExposure) + ' + working orders ' + money(m.reservedOrderRisk) + (m.money ? ' = ' + money(m.money.weekUsed) + ' / cap ' + money(m.money.weekCap) : '') + ' | ' + (m.money ? money(m.money.monthUsed) + ' / ' + money(m.money.monthCap) : 'Unknown') + ' | ammunition ' + m.ammoUsed + '/' + m.ammoMax + ' (lost ' + m.completedLossesThisWeek + ' + reserved ' + m.reservedIdeas + ') |');
-      P('| Satellite | ' + money(sb.weekUsed) + ' / ' + money(sb.weekCap) + ' (week net ' + money(sb.weeklyNet) + ') | ' + money(sb.monthUsed) + ' / ' + money(sb.monthCap) + ' | Step ' + a.satellite.step + (a.satellite.locked ? ' **LOCKED**' : '') + ' · base ' + a.satellite.baseRptPct + '% |');
-      P('| Compounder | heat ' + money(c.heatMoney) + ' = ' + f2(c.heatPctWeekStart) + '% of week-start equity (' + f2(c.heatPctCurrent) + '% of current) / cap ' + c.heatCapPct + '% | — | streak ' + c.streak + '/6' + (c.locked ? ' **LOCKED**' : '') + ' · regime ' + Math.round(c.regimeFactor * 100) + '%' + (c.regimeFresh ? '' : ' (stale)') + ' |'); P('');
-      P('### Satellite — rebuilt from history');
+      P('| Momentum · Lev | ' + money(sb.weekUsed) + ' / ' + money(sb.weekCap) + ' (week net ' + money(sb.weeklyNet) + ') | ' + money(sb.monthUsed) + ' / ' + money(sb.monthCap) + ' | Step ' + a.satellite.step + (a.satellite.locked ? ' **LOCKED**' : '') + ' · base ' + a.satellite.baseRptPct + '% |');
+      P('| Core | heat ' + money(c.heatMoney) + ' = ' + f2(c.heatPctWeekStart) + '% of week-start equity (' + f2(c.heatPctCurrent) + '% of current) / cap ' + c.heatCapPct + '% | — | streak ' + c.streak + '/6' + (c.locked ? ' **LOCKED**' : '') + ' · regime ' + Math.round(c.regimeFactor * 100) + '%' + (c.regimeFresh ? '' : ' (stale)') + ' |'); P('');
+      P('### Momentum · Lev — rebuilt from history');
       P('- Step ' + a.satellite.step + ' · locked: ' + a.satellite.locked + ' · weekly net ' + money(a.satellite.weeklyNet) + ' · attempts this week: ' + a.satellite.attemptsThisWeek + ' · weekly reset ' + new Date(a.satellite.resetAt + 7 * 3600000).toISOString().slice(0, 16).replace('T', ' ') + ' Bangkok');
       P('- Queue (active setups): ' + (a.satellite.queue.length ? a.satellite.queue.map(function (q) { return esc(q.sym) + ' [' + q.status + ']'; }).join(', ') : 'none') + (a.satellite.queueNote ? ' — ' + a.satellite.queueNote : ''));
       P('- Stale working orders (> 1 day): ' + a.satellite.staleOrders.length); P('');
       P('### Momentum');
       P('- Losing ideas this week: **' + m.completedLossesThisWeek + '** · reserved ideas: **' + m.reservedIdeas + '** · ' + (m.reasonsIfNewOrder.length ? 'a new order today would be blocked: ' + m.reasonsIfNewOrder.join(', ') : 'a new order would not be blocked by Momentum limits'));
       P('- ' + m.note); P('');
-      P('### Compounder');
+      P('### Core');
       P('- Heat ' + f2(c.heatPctWeekStart) + '% · closed cycles ' + c.cyclesClosed + ' · losing streak ' + c.streak + ' · legacy-shape cards: ' + c.legacyShapeCards.length);
       c.legacyShapeCards.forEach(function (l) { P('  - **legacy shape** ' + esc(l.sym) + ' (`' + l.id + '`): ' + l.tranches + ' tranche(s)' + (l.accelerator ? ', ' + l.accelerator + ' accelerator lot(s)' : '') + ' — ' + l.why.join(', ') + ' · left as is'); });
       P('');
@@ -530,6 +540,8 @@
     });
     var ff = src.ff || {};
     var regime = R.regimeFromFundflow(ff.demo ? null : ff, now), signals = regime.signals;   /* RM1: same shared reader as build() and every view */
+    var mp = R.mpState({ now: now, account: acctId, ideas: ideas, basis: basis, costsFor: costsFor, cfg: PA });   /* MP1 — the ONE shared Momentum state (counters · streak · half risk) */
+    if (mp.half) { PA.mom.rptPct = mp.riskPct; PA.sat.stepRpt = [mp.riskPct, mp.riskPct, mp.riskPct, mp.riskPct]; }   /* 2 losses in a row: the next trade is sized at half risk (policy copy of THIS account only) */
     var momState = basis.ok ? R.momentumState({ now: now, account: acctId, ideas: ideas, costsFor: costsFor, cfg: PA }) : null;
     var satI = ideas.filter(function (i) { return i.strategy === 'sat'; });
     var attempts = satI.filter(function (i) { return i.status === 'closed' && num(i.closedAt) && i.closedAt > 0; }).map(function (i) { return { id: i.id, closeAt: i.closedAt, net: R.ideaRealizedNet(i) }; });
@@ -549,7 +561,7 @@
     var satBud = basis.ok ? satBudL(Lx, 0) : null;
     var momChk = basis.ok ? momCheckL(Lx, { ideaId: '__none__', isAddition: true, riskMoney: 0 }) : null;
     var active = basis.ok ? R.activeSummary({ basis: basis, mom: { usageWeek: momChk.usageWeek, usageMonth: momChk.usageMonth }, sat: { usageWeek: satBud.usageWeek, usageMonth: satBud.usageMonth }, candidateRisk: 0 }) : null;
-    return { acct: acctId, P: PA, costsOn: costsOn, name: acc.name || acctId, now: now, fx: fx, S: S, ideas: ideas, info: A.info, basis: basis, emergency: emergency, eF: eF, costsFor: costsFor, regime: regime, signals: signals,
+    return { acct: acctId, P: PA, mp: mp, costsOn: costsOn, name: acc.name || acctId, now: now, fx: fx, S: S, ideas: ideas, info: A.info, basis: basis, emergency: emergency, eF: eF, costsFor: costsFor, regime: regime, signals: signals,
       mom: { state: momState, chk: momChk }, sat: { step: step, attempts: attempts, dayAtt: dayAtt, budget: satBud, stale: R.satStaleOrders(ideas, now) }, comp: { streak: streak, cycles: cycles, unlocks: unlocks, heat: heat }, active: active, rowsById: rowsById, ideasW: ideasW, ideasM: ideasM };
   }
   /* ── reason text (engine text + the concrete numbers) ── */
@@ -627,9 +639,24 @@
     }
     return R.sizeOrder(Object.assign(o, { entry: f.entry }));
   }
+  /* MP1 — the shared Momentum rules on a NEW entry (stock via sizeMomentum, lev via sizeSat). Managing a live trade / an add-on is never blocked. One reader: R.mpCheck(L.mp). */
+  function mpApply(L, m, kind, f) {
+    var mp = L && L.mp; if (!mp || !mp.ok) return m;
+    m.mp = { half: mp.half, riskPct: mp.riskPct, baseRiskPct: mp.baseRiskPct, kind: kind };
+    f = f || {};
+    var me = f.ideaId ? L.ideas.filter(function (i) { return i.id === f.ideaId; })[0] : null;
+    if (f.isAddition === true || (me && (me.status === 'ordered' || me.status === 'holding'))) return m;
+    var c = R.mpCheck(mp, { kind: kind, riskMoney: m.money });
+    if (!c) return m;
+    if (m.reasons.indexOf(c.code) < 0) { m.reasons.push(c.code); m.reasonTexts.push(c.text); } m.mpReason = c.reason; m.mpText = c.text;
+    if (c.code === 'MP_BLOCK') m.allowedQty = 0;
+    else if (m.sizing && m.qty > 0) { var uv = (f.mult > 0 ? f.mult : 1) * (f.fx > 0 ? f.fx : 1); m.allowedQty = Math.min(m.allowedQty || 0, allowedQty(c.roomMoney, m.sizing.actualDistance * uv, f.lotStep, f.minLot, m.qty)); }
+    m.blocked = true; m.ok = false; return m;
+  }
   /* ── Momentum (new order · addition · edit) ──
      f = {entry, stop, side, homeworkDone, starterOn, isFirstEntry, usedFraction, ideaId, isAddition, mult, fx, lotStep, minLot, minStopDist} */
-  function sizeMomentum(L, f) {
+  function sizeMomentum(L, f) { return mpApply(L, sizeMomentum0(L, f), 'stock', f); }
+  function sizeMomentum0(L, f) {
     var m = baseModel(L, 'winner'); m.chip = L.emergency.active ? { t: 'Emergency 50%', c: 'r' } : null;   /* the 'Homework not done' state is shown once, by the WL1 cap box under the result */
     if (!L.basis.ok) { m.reasons = L.basis.reasons.slice(); return finish(m); }
     var fr = R.entryFraction({ homeworkDone: f.homeworkDone === true || f.topUp === true, starterOn: f.starterOn === true, isFirstEntry: f.isFirstEntry !== false, usedFraction: f.usedFraction || 0 });   /* PC2 2f: a top-up is sized against the FULL budget */
@@ -671,9 +698,10 @@
     if (m.fit && m.reasons.some(function (c) { return c === 'ADDON_TOTAL_RISK' || c === 'PLAN_TOTAL_RISK'; })) m.allowedQty = 0;
     return numTexts(finish(m, { roomPct: m.room.weekPct }));
   }
-  /* ── Satellite ──
+  /* ── Momentum · Lev ──
      f = {entry, stop, tp, side, cond:{ema50,structure,mss}, product, ideaId, reentry:{…}, mult, fx, lotStep, minLot, minStopDist, levels?:[{price,splitPct}]} */
-  function sizeSat(L, f) {
+  function sizeSat(L, f) { return mpApply(L, sizeSat0(L, f), 'lev', f); }
+  function sizeSat0(L, f) {
     var m = baseModel(L, 'sat'), cond = R.satCondition(f.cond || {}), st = L.sat.step;
     m.chip = cond.status === 'full' ? { t: 'Full', c: 'g' } : cond.status === 'reduced' ? { t: 'Reduced 65%', c: 'a' } : cond.status === 'blocked' ? { t: 'Blocked', c: 'r' } : { t: 'Choose Trend', c: 'f' };
     m.condition = cond; m.step = st.step; m.reentry = false;
@@ -712,7 +740,7 @@
     m.roomLine = (m.rr != null ? 'R:R ' + f2(m.rr, 1) + ' · ' : '') + (q.reasons.length ? 'queue busy' : 'queue free') + ' · ' + (m.reentry ? 're-entry' : todayN === 0 ? '1st setup today' : 'setup ' + (todayN + 1) + ' today') + ' · week room ' + pctTxt(m.room.weekPct);
     return finish(m, { roomPct: m.room.weekPct, queue: m.queue });
   }
-  /* ── Compounder ──
+  /* ── Core ──
      f = {kind:'pilot'|'topup'|'addon', ideaId (existing idea of this ticker), thesisDone, starterOn, entry, stop, side, mult, fx, lotStep, minLot, minStopDist, legacy, levels?}
      Add-on / further buys = TOTAL-RISK rule (answers-A #16 amended): thesis + (existing tranches at current stop + working orders + new order) <= 1.00 % (0.50 % without thesis)
      of week-start equity + new order alone <= 0.50 % x min(Regime, Emergency). Entry above OR below the average entry (below = warning only). */

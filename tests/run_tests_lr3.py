@@ -115,7 +115,7 @@ def partA2(page, tag, w):
     # blocked reason = one short line, full text under More
     goto_plan(page, "main")
     bl = js(page, "()=>{ const c=document.querySelector('[data-bd-card=\"mN\"]'); const w=c.querySelector('[data-pc2-warn]'); if(!w) return null; const r=w.getBoundingClientRect(); return {t:w.innerText, title:w.title, h:Math.round(r.height), lh:parseFloat(getComputedStyle(w).lineHeight)||16}; }")
-    check(f"{tag} F3: Blocked reason is one short line ('Blocked · MMT weekly limit 4/4')", bl and bl["t"].startswith("⚠ ") and "MMT weekly limit 4/4" in bl["t"] and len(bl["t"]) <= 60 and bl["h"] <= bl["lh"] * 1.6, bl)
+    check(f"{tag} F3: Blocked reason is one short line ('Blocked · Stock weekly limit 4/4')", bl and bl["t"].startswith("⚠ ") and "Stock weekly limit 4/4" in bl["t"] and len(bl["t"]) <= 60 and bl["h"] <= bl["lh"] * 1.6, bl)
     full = bl["title"] if bl else ""   # PC2: the full engine text is the tooltip (and the drawer's amber box)
     check(f"{tag} F3: full engine text is in the tooltip / drawer", len(full) > len(bl["t"]) if bl else False, full)
 

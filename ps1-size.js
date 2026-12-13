@@ -13,9 +13,9 @@
   var EPS = 1e-9;
   /* bucket keys = the dashboard's own keys: ladder = Compounder · winner = Momentum · sat = Satellite */
   var BUCKETS = {
-    ladder: { label: 'Compounder', weight: 50, riskMin: 0.80, riskMax: 1.25, sizeMin: 10, sizeMax: 12.5, cap: 3.0 },
-    winner: { label: 'Momentum',   weight: 30, riskMin: 0.35, riskMax: 0.50, sizeMin: 6,  sizeMax: 7.5,  cap: 1.5 },
-    sat:    { label: 'Satellite',  weight: 20, riskMin: 0.10, riskMax: 0.25, sizeMin: null, sizeMax: null, cap: 0.5 }
+    ladder: { label: 'Core', weight: 50, riskMin: 0.80, riskMax: 1.25, sizeMin: 10, sizeMax: 12.5, cap: 3.0 },
+    winner: { label: 'Momentum · Stock',   weight: 30, riskMin: 0.35, riskMax: 0.50, sizeMin: 6,  sizeMax: 7.5,  cap: 1.5 },
+    sat:    { label: 'Momentum · Lev',  weight: 20, riskMin: 0.10, riskMax: 0.25, sizeMin: null, sizeMax: null, cap: 0.5 }
   };
   var TOTAL_CAP = 5.0, GB_AMBER = 8, GB_RED = 10, MAX_ROWS = 4;
 
@@ -70,7 +70,7 @@
     return e;
   }
 
-  /* ── Plan sizing (Momentum + Compounder) ──
+  /* ── Plan sizing (Momentum + Core) ──
      E · lot · maxSizePct (% of E)
      entries = [{px, riskPct}]   (1 row: riskPct omitted -> uses ideaRiskPct) · ideaRiskPct = this idea's budget (% of E) × multiplier already applied by caller
      stops   = [{px, pct}]       (1 row: full exit · 2+ rows: pct = % of shares exited, must total 100)
@@ -184,7 +184,7 @@
     return { ok: true, qty: floorLot(o.budget / (o.px - o.stop), lotOf(o.market, o.lot)) };
   }
 
-  /* ── Satellite contracts / lots ──
+  /* ── Momentum · Lev contracts / lots ──
      lots = floor( E × risk% ÷ (|entry − stop| × multiplier) , lotStep ) · single stop, full exit */
   function satLots(o) {
     o = o || {};

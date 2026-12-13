@@ -40,7 +40,7 @@ def structure(pw):
         order = js(page, "()=>[...document.querySelectorAll('[data-td6b-do],[data-td6b-market],[data-td6b-cards]')].map(e=>e.hasAttribute('data-td6b-do') ? 'do' : e.hasAttribute('data-td6b-market') ? 'market' : 'cards')")
         check(f"{t} order: Do now · Market · 3 port cards", order == ["do", "market", "cards"], order)
         cards = js(page, "()=>[...document.querySelectorAll('[data-td6b-card]')].map(e=>e.dataset.td6bCard)")
-        check(f"{t} cards: Compounder · Momentum · Satellite side by side", cards == ["comp", "mom", "sat"] and js(page, "()=>{ const r=[...document.querySelectorAll('[data-td6b-card]')].map(e=>e.getBoundingClientRect()); return r[0].top === r[1].top && r[1].top === r[2].top && r[0].right <= r[1].left + 1 && r[1].right <= r[2].left + 1; }"), cards)
+        check(f"{t} cards: Core | (Momentum header over Stock + Lev) side by side", cards == ["comp", "mom", "sat"] and js(page, "()=>{ const r=[...document.querySelectorAll('[data-td6b-card]')].map(e=>e.getBoundingClientRect()); const h=document.querySelector('[data-mp-hdr]').getBoundingClientRect(); return r[0].top === h.top && r[1].top === r[2].top && h.bottom <= r[1].top && r[0].right <= r[1].left + 1 && r[1].right <= r[2].left + 1; }   /* MP1: shared Momentum header over Stock + Lev, level with Core */"), cards)
         bars = js(page, "()=>[...document.querySelectorAll('[data-td6b-card]')].map(e=>getComputedStyle(e).borderTopColor + '|' + getComputedStyle(e).borderTopWidth)")
         check(f"{t} 3px top bar in the port colours (teal #187566 · blue #2a5bbf · purple #7b4fc4)", bars == ["rgb(24, 117, 102)|3px", "rgb(42, 91, 191)|3px", "rgb(123, 79, 196)|3px"], bars)
         # numbers: risk room in each header = re2Room
