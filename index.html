@@ -37600,6 +37600,13 @@ function wl1ClampQty(inId, inFn){
   </div>
 </div>
 <style>.uiPrefSeg button{min-height:40px;font-weight:600}.uiPrefSeg button.on-cur{background:var(--teal-dim);color:var(--teal)}.uiPrefHint{font-size:.8rem;color:var(--muted);margin-top:6px;line-height:1.4}
+
+/* VS2a — tap targets >= 44 x 44 px at 390 / 375 · the LOOK does not change: a transparent, centred hit box (::after) on the controls IPH1 check 4 flags and the IPH1 JS (iph1Hit) refuses.
+   Only controls whose 44 px box covers no other control's centre are listed (tests/run_tests_phaseVS2a.py asserts it); the tight ones stay in tests/iph1_proposed.json for VS2b. Not listed: the brand sync dot (its box is clipped by overflow:hidden; opening it changes one row of anti-aliased pixels) → VS2b. */
+@media (max-width:600px){
+:where(#cpxSave,.ccFoot .ccBtn,details.lrDef>summary,.bd-sec .bd-chk[data-bd-checks],.bd-df .go,.bd-df .bd-cx,details.pc2-fold>summary,details#cnDet>summary,[data-wl1-imp-cancel],[data-nt1-ctx-add],[data-idea-import-top]){position:relative}
+#cpxSave::after,.ccFoot .ccBtn::after,details.lrDef>summary::after,.bd-sec .bd-chk[data-bd-checks]::after,.bd-df .go::after,.bd-df .bd-cx::after,details.pc2-fold>summary::after,details#cnDet>summary::after,[data-wl1-imp-cancel]::after,[data-nt1-ctx-add]::after,[data-idea-import-top]::after{content:'';position:absolute;left:calc((100% - max(100%,44px)) / 2);top:calc((100% - max(100%,44px)) / 2);width:max(100%,44px);height:max(100%,44px);background:transparent}
+}
 </style>
 </body>
 </html>
