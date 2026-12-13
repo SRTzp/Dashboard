@@ -3313,6 +3313,15 @@ summary.divlbl .set1sm{text-transform:none;letter-spacing:0}
 .td3-pn.wk{max-width:none}.wk2 .lab{display:block;font-size:.68rem;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);font-weight:600}
 .wk2 .wk2-next{display:block;min-height:44px;margin:8px 0 4px;padding:0 16px;border-radius:10px}.wk2 .wk2-done{display:inline-flex;align-items:center;min-height:44px;margin:8px 0 4px;padding:0 14px;border-radius:10px;background:var(--surface2);color:var(--muted);font-weight:600}
 .wk2-ov{background:var(--surface2);border-radius:12px;padding:8px 12px;margin:6px 0 10px}.wk2-ov .lab{display:block;margin-bottom:4px}.wk2-ovl{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:.88rem;align-items:center}.wk2-ovi{display:inline-flex;align-items:center;gap:6px}.wk2-ov .td3-wk:first-of-type{border-top:1px solid var(--hair)}
+.wk2-tk{display:inline-flex;align-items:center;gap:4px;flex-wrap:nowrap}.wk2-tk .nm{display:inline-flex;align-items:center;gap:4px}
+.wk2-ov .wk2-tk .td3-ck{flex:none;position:relative;width:26px;height:26px;min-width:26px;min-height:26px;padding:0;font-size:.95rem;line-height:1}   /* small tick, 44 x 44 hit box (IPH1) */
+.wk2-ov .wk2-tk .td3-ck::after{content:'';position:absolute;left:-9px;top:-9px;width:44px;height:44px}
+.wk2-ovl{gap:0 12px}
+@media (max-width:600px){.wk2-ov{padding:8px 8px}.wk2-ovl{gap:0 6px;font-size:.82rem}.wk2-ov .wk2-tk .td3-ck{width:22px;height:22px;min-width:22px;min-height:22px;font-size:.85rem}.wk2-ov .wk2-tk .td3-ck::after{left:-11px;top:-11px}.wk2-tk,.wk2-tk .nm{gap:2px}}
+html body .wk2-ovl .td3-lk,html body .wk2b-todo .td3-lk{position:relative;border:0;background:none;padding:0 2px;min-width:0;min-height:26px;box-shadow:none}   /* WK2b — the links in the one Overview line / the To do line read as text; 44 x 44 hit box below */
+html body .wk2-ovl .td3-lk::after,html body .wk2b-todo .td3-lk::after{content:'';position:absolute!important;left:calc((100% - max(100%,44px)) / 2)!important;right:auto!important;top:50%!important;transform:translateY(-50%)!important;width:max(100%,44px)!important;height:max(100%,44px)!important}
+.wk2b-todo{margin:-2px 0 8px;font-size:.82rem}.wk2b-todo .td3-lk{color:var(--muted);font-weight:500;padding:0}
+.wk2b-sat{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.wk2b-pick{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0;padding:8px;border-radius:10px;background:var(--surface2)}.wk2b-pick .td3-ntbox{display:contents}
 .wk2-cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;align-items:start}
 .wk2-card{background:var(--card,var(--surface));border-radius:14px;padding:12px 14px;border-top:3px solid var(--pc);box-shadow:0 1px 2px #0000000a;min-width:0}.wk2-card.comp{--pc:#187566}.wk2-card.mom{--pc:#2a5bbf}.wk2-card.sat{--pc:#7b4fc4}
 .wk2-hd{display:block;min-height:44px;cursor:default}.wk2-h1{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}.wk2-nm{font-size:1rem}.wk2-nm.tC{color:#187566}.wk2-nm.tM{color:#2a5bbf}.wk2-nm.tS{color:#7b4fc4}.wk2-h1{flex-wrap:nowrap}.wk2-nm{flex:none}.wk2-room{margin-left:auto;font-size:.78rem;color:var(--muted);text-align:right;min-width:0}.wk2-badge,.wk2-chev,.wk2-sum{display:none}
@@ -12765,6 +12774,8 @@ function td6EdSave(){
   todayRefresh(true);
 }
 function td6DirArrow(d){ return d === 'up' ? '↑' : d === 'down' ? '↓' : '·'; }
+let wk2bPick = false;
+function wk2bPickToggle(){ wk2bPick = !wk2bPick; wk2Redraw(); }
 function td6EditorHtml(parts){
   const e = td3E, D = td6DraftGet(), p = D.p, sel = (port, cur)=>`<select class="td6-sel" data-td6-stance="${port}" aria-label="${port === 'comp' ? 'Compounder' : 'Momentum'} stance" onchange="td6EdStance('${port}', this.value)">${cur ? '' : '<option value="" selected>Pick…</option>'}${TD6_STANCE[port].map(x=>`<option value="${x[0]}"${x[0] === cur ? ' selected' : ''}>${e(x[1])}</option>`).join('')}</select>`;
   const note = port=>`<input type="text" class="td6-note" data-td6-note="${port}" maxlength="${TD6_NOTE_MAX}" value="${e(p[port].note)}" placeholder="My note (optional, ${TD6_NOTE_MAX} chars)" oninput="td6EdNote('${port}', this.value)" aria-label="${port} note">`;
@@ -12780,7 +12791,10 @@ function td6EditorHtml(parts){
     : `<select class="td6-sel" data-td6-big-add aria-label="Add Big move" onchange="td6EdBig('k', this.value)"><option value="">+ Big move…</option>${SAT_ASSETS.map(a=>`<option value="${e(a.key)}">${e(a.label)}</option>`).join('')}</select>`;
   const bc = `<div class="td6-p" data-td6-port="comp"><div class="l1"><b class="td6-c">Compounder</b>${sel('comp', p.comp.stance)}</div>${note('comp')}</div>`;
   const bm = `<div class="td6-p" data-td6-port="mom"><div class="l1"><b class="td6-m">Momentum</b>${sel('mom', p.mom.stance)}</div><div class="l2">sectors: ${secs}${p.mom.sectors.length < 6 ? `<select class="td6-sel" data-td6-sec-add aria-label="Add sector" onchange="td6EdSecAdd(this.value)"><option value="">+ add</option>${secOpts}</select>` : ''} <span class="m">(empty = top 3 hot)</span></div>${note('mom')}</div>`;
-  const bs = `<div class="td6-p" data-td6-port="sat"><div class="l1"><b class="td6-s">Satellite · Swing</b><span class="m">max ${TD6_SAT_MAX}</span></div><div class="l2">${assets}${p.sat.assets.length < TD6_SAT_MAX ? `<select class="td6-sel" data-td6-asset-add aria-label="Add swing asset" onchange="td6EdAssetAdd(this.value)"><option value="">+ asset</option>${aOpts}</select>` : ''}</div>
+  const bs = parts   /* WK2b — the Satellite card: stance pill · asset chips · '+ asset ›' (the picker opens only from there); no second heading */
+    ? `<div class="td6-p" data-td6-port="sat"><div class="l2 wk2b-sat" data-wk2b-sat><span class="pill p-n wk2b-stance" data-wk2b-stance>Swing</span>${assets}<button type="button" class="td3-lk wk2b-add" data-wk2b-asset-open aria-expanded="${!!wk2bPick}" onclick="wk2bPickToggle()">+ asset ›</button></div><!--wk2b-pick-->
+      <div class="l2">Big move (optional): ${big}</div>${note('sat')}</div>`
+    : `<div class="td6-p" data-td6-port="sat"><div class="l1"><b class="td6-s">Satellite · Swing</b><span class="m">max ${TD6_SAT_MAX}</span></div><div class="l2">${assets}${p.sat.assets.length < TD6_SAT_MAX ? `<select class="td6-sel" data-td6-asset-add aria-label="Add swing asset" onchange="td6EdAssetAdd(this.value)"><option value="">+ asset</option>${aOpts}</select>` : ''}</div>
       <div class="l2">Big move (optional): ${big}</div>${note('sat')}</div>`;
   const foot = `<div class="td6-foot"><button type="button" class="primary small" data-td6-save onclick="td6EdSave()">${D.p.saved || td6PortsDone(D.wk) ? 'Update plan ✓' : 'Save plan ✓'}</button><span class="m" data-td6-msg role="status">${e(D.msg)}</span></div>`;
   const hint = `<div class="m td6-hint">Replaces the old “pick assets for the week” step · editable mid-week from Today (✎) · Weekly Impact stays in Flow (data only).</div>`;
@@ -12925,7 +12939,7 @@ function wk2LastWeek(port, D){
   if(port === 'comp'){ if(D.add > 0) parts.push(`${D.add} add-on${D.add === 1 ? '' : 's'}`); if(D.hwTotal > 0) parts.push(`homework ${D.hwDone}/${D.hwTotal} done`); }
   if(port === 'mom' && D.skipped > 0) parts.push(`${D.skipped} skipped`);
   if(port === 'sat' && D.alerts > 0) parts.push(`alerts ${D.alerts} → ${D.entered} entered`);
-  return parts.length ? parts.join(' · ') : '<span class="m">no data this week</span>';
+  return parts.length ? parts.join(' · ') : '<span class="m">no trades last week</span>';
 }
 function wk2StopRow(it, port){
   const n = it.by[port], tot = it.need.length, dn = it.need.filter(k=>it.pok[k]).length, ok = !!it.pok[port], e = td3E;
@@ -12958,25 +12972,39 @@ function wk2GridHtml(W){
   const D = wk2Data(), held = wk2Held(), parts = td6EditorHtml(true), accts = td6bAccts(), e = td3E;
   const ntbox = (()=>{ const wkNt = td3NtHas('*'), picks = satWeekPickList(); return `<div class="td3-ntbox" data-td3-ntbox><button type="button" class="td3-lk${wkNt ? ' on' : ''}" data-td3-nt="*" aria-pressed="${wkNt}" onclick="td3NtToggle('*')">${wkNt ? '✓ ' : ''}Not trading this week</button>`
     + picks.map(k=>{ const on = td3NtHas(k); return `<button type="button" class="td3-lk${on ? ' on' : ''}" data-td3-nt="${e(k)}" aria-pressed="${on}" onclick="td3NtToggle('${e(k)}')">${e(tdLabel(k))}${on ? ' · not trading' : ''}</button>`; }).join('') + `</div>`; })();
+  const pickedK = (td6DraftGet().p.sat.assets || []).map(a=>a.k), more = SAT_ASSETS.filter(a=>!pickedK.includes(a.key)), full = pickedK.length >= TD6_SAT_MAX;
+  const pickHtml = wk2bPick ? `<div class="wk2b-pick" data-wk2b-pick>${full ? `<span class="m">max ${TD6_SAT_MAX} swing assets — remove one to add another</span>` : more.map(a=>`<button type="button" class="td3-lk wk2b-opt" data-wk2b-asset="${e(a.key)}" onclick="td6EdAssetAdd('${e(a.key)}')">+ ${e(a.label)}</button>`).join('')}${ntbox}</div>` : '';
+  parts.sat = parts.sat.replace('<!--wk2b-pick-->', pickHtml);
   const room = {}; WK2_PORTS.forEach(x=>{ let r = ''; try{ r = td6bRoom(x[0], accts); }catch(er){} room[x[0]] = r; });
   const ex = (()=>{ try{ return au2WeekExec(null); }catch(er){ return null; } })();
-  const ovItems = W.items.map((it, i)=>({it, i})).filter(o=>!WK2_STEP_PORT[o.it.id] && o.it.id !== 'wk_stops');
-  const ovBits = [];
+  const by = id=>W.items.find(x=>x.id === id), ovBits = [];
   if(D.all.nr > 0) ovBits.push(`Week <b class="${D.all.r > 0 ? 'up' : D.all.r < 0 ? 'dn' : ''}" data-wk2-weekr>${wk2Rtxt(D.all.r)}</b>`);
   if(ex && ex.y) ovBits.push(`placed ${ex.x}/${ex.y}`);
-  if(ex) ovBits.push(`Exec <b class="${ex.met ? 'up' : ''}">${ex.met ? '✓' : '✗'}</b>`);
+  if(ex) ovBits.push(`<span data-td3-wk="wk_exec" data-done="${!!ex.met}">Exec <b class="${ex.met ? 'up' : ''}">${ex.met ? '✓' : '✗'}</b></span>`);
+  /* WK2b — the cross-port steps are inline ticks in the one Overview line (same tick handler, same weekLog) */
+  const tickItem = (it, label, go, goLbl)=>{ if(!it) return ''; const ck = it.auto ? `<span class="td3-ck auto${it.ok ? ' on' : ''}" data-td3-wauto="${it.id}">${it.ok ? '✓' : '☐'}</span>` : `<button type="button" class="td3-ck${it.ok ? ' on' : ''}" data-td3-wtick="${it.id}" aria-pressed="${it.ok}" aria-label="Done: ${e(it.t)}" onclick="td3WeekTick('${it.id}')">${it.ok ? '✓' : '☐'}</button>`;
+    return `<span class="wk2-tk" data-td3-wk="${it.id}" data-done="${it.ok}"><span class="nm">${ck}<span class="td3-wtx">${label}</span></span><button type="button" class="td3-lk" data-td3-wgo="${it.id}" onclick="td3WeekGo('${go}')">${goLbl ? goLbl + ' ' : ''}›</button></span>`; };
+  ovBits.push(tickItem(by('wk_chg'), 'change_if', 'flow', 'Flow'));
+  ovBits.push(tickItem(by('wk_ideas'), td3E((by('wk_ideas') || {t:''}).t), 'flow', ''));
   const snap = `Equity snapshot <button type="button" class="td3-lk" data-wk2-snap onclick="aw1SnapOpen()">Update ›</button>`;
-  const les = `Journal${D.lessons > 0 ? ` lessons ${D.lessons}` : ''} <button type="button" class="td3-lk" data-wk2-journal onclick="switchTab('journal')">Open ›</button>`;
+  const les = `<button type="button" class="td3-lk" data-wk2-journal onclick="switchTab('journal')">Journal${D.lessons > 0 ? ` lessons ${D.lessons}` : ''} ›</button>`;
   return `<div data-wk2-grid>
-    <div class="wk2-ov" data-wk2-ov><span class="lab">Overview</span><div class="wk2-ovl">${ovBits.concat([snap, les]).map(x=>`<span class="wk2-ovi">${x}</span>`).join('')}</div>${ovItems.map(o=>td3WeekRow(o.it, o.i)).join('')}</div>
-    <div class="wk2-cols" data-td6-ed>${WK2_PORTS.map(x=>wk2CardHtml(x[0], x[1], x[2], W, D, held, parts, room[x[0]], x[0] === 'sat' ? ntbox : '')).join('')}</div>
+    <div class="wk2-ov" data-wk2-ov><span class="lab">Overview</span><div class="wk2-ovl">${ovBits.concat([snap, les]).filter(Boolean).map(x=>`<span class="wk2-ovi">${x}</span>`).join('')}</div></div>
+    <div class="wk2-cols" data-td6-ed>${WK2_PORTS.map(x=>wk2CardHtml(x[0], x[1], x[2], W, D, held, parts, room[x[0]], '')).join('')}</div>
     <div class="wk2-foot td6-ed-foot">${parts.foot}${parts.hint}</div></div>`;
 }
-function td3WeekPanelHtml(W){
+function wk2bTodoN(M){ try{ return ln4TodoGrouped(ln4TodoItems(M)).length + td5List().length; }catch(e){ return 0; } }
+function wk2bTodoOpen(){ const ov = document.getElementById('ltOverlay'); if(!ov) return; window.__wk2bSheet = true; wk2bTodoRender(); ov.classList.add('show'); }
+function wk2bTodoRender(){
+  const ov = document.getElementById('ltOverlay'), M = window.__wk2bM; if(!ov || !window.__wk2bSheet || !M) return;
+  document.getElementById('ltModal').innerHTML = `<h3>To do</h3><div data-wk2b-todolist>${ln4TodoHtml(M, true)}</div><div class="btns"><button type="button" data-wk2b-todoclose onclick="wk2bTodoClose()">Close</button></div>`;
+}
+function wk2bTodoClose(){ const ov = document.getElementById('ltOverlay'); if(ov) ov.classList.remove('show'); window.__wk2bSheet = false; todayRefresh(true); }
+function td3WeekPanelHtml(W, M){
   const pct = W.N ? Math.round(W.n / W.N * 100) : 0, e = td3E, nx = W.items.find(x=>!x.ok), left = Math.max(0, Math.round(45 * (W.N - W.n) / Math.max(1, W.N) / 5) * 5);
   let day = ''; try{ const t = thaiToday(), d = new Date(t + 'T12:00:00Z'), f = (o)=>d.toLocaleDateString('en-GB', Object.assign({timeZone:'UTC'}, o)); day = `${f({weekday:'short'})} ${f({day:'numeric'})} ${f({month:'short'})}`; }catch(er){}
   const btn = nx ? `<button type="button" class="primary wk2-next" data-wk2-nextstep onclick="wk2NextStep()">Next step: ${e(nx.t)} ›</button>` : `<span class="wk2-done" data-wk2-done>✓ Weekend done</span>`;
-  return `<div class="ln3-tdc td3-p td3-wkp wk2" data-td3-panel="week"><div class="td3-wkh"><h3>Weekend</h3><span class="m" data-td3-wkcnt>${day ? '· ' + day + ' ' : ''}· review ${W.n}/${W.N}${nx ? ` · ~${left} min left` : ''}</span></div>${btn}<div class="td3-bar" data-td3-bar role="progressbar" aria-valuemin="0" aria-valuemax="${W.N}" aria-valuenow="${W.n}"><i style="width:${pct}%"></i></div>${wk2GridHtml(W)}</div>`;
+  return `<div class="ln3-tdc td3-p td3-wkp wk2" data-td3-panel="week"><div class="td3-wkh"><h3>Weekend</h3><span class="m" data-td3-wkcnt>${day ? '· ' + day + ' ' : ''}· review ${W.n}/${W.N}${nx ? ` · ~${left} min left` : ''}</span></div>${M ? `<div class="wk2b-todo"><button type="button" class="td3-lk" data-wk2b-todo onclick="wk2bTodoOpen()">To do ${wk2bTodoN(M)} ›</button></div>` : ''}${btn}<div class="td3-bar" data-td3-bar role="progressbar" aria-valuemin="0" aria-valuemax="${W.N}" aria-valuenow="${W.n}"><i style="width:${pct}%"></i></div>${wk2GridHtml(W)}</div>`;
 }
 
 /* ── News (HIGH only · ICT · countdown < 4h) ── */
@@ -15244,8 +15272,9 @@ function td6SheetClose(){ const ov = document.getElementById('ltOverlay'); if(ov
 function ln4Html(M, W, wk){
   const status = ln4StatusHtml(M, W, wk);
   if(wk){
-    const banner = !W.complete ? `<div class="td3-inc" data-td3-incomplete>This week's review is incomplete</div>` : '';
-    return status + nt1bStatusHtml(M) + ln4TodoHtml(M, true) + banner + `<div class="td3-pn wk" data-td3-panels>${td3WeekPanelHtml(W)}</div>`;
+    /* WK2b — Weekend: no To do card (its items are the Review steps) and no red banner (review n/8 + Next step already say it); both stay in Daily / on the Weekend tab badge. A quiet 'To do n ›' line opens the same list in a sheet. */
+    try{ window.__wk2bM = M; if(window.__wk2bSheet) setTimeout(wk2bTodoRender, 0); }catch(e){}
+    return status + nt1bStatusHtml(M) + `<div class="td3-pn wk" data-td3-panels>${td3WeekPanelHtml(W, M)}</div>`;
   }
   let legacy = false; try{ legacy = localStorage.getItem('dash.td6bLegacy') === '1'; }catch(e){}   /* dev hook (like dash.td3OtherDev): the pre-TD6 Daily layout, kept only so the older suites can still check its rows */
   if(!legacy){ try{ return status + td6bDailyHtml(M); }catch(e){ console.warn('td6b daily:', e); } }   /* TD6b — Do now · Market · 3 port cards */

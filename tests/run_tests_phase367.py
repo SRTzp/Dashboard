@@ -99,12 +99,16 @@ def tests(pw, w, h):
         check(f"{tag} nothing due → line absent", nsk(page) == 0)
         # position + copy
         at(page, SAT); setup(page, wl=[("AVGO", 35)], ideas=0, stk=None, pb="2026Q4")
+        page.locator('[data-td3-tab="d"]').click(); refresh(page)   # WK2b: Saturday opens on Weekend, which has no To do card (a 'To do n ›' line opens it in a sheet) — the To do list lives in Daily
         check(f"{tag} skills sit in the To do list (LR2: side column · after Act on phone)", js(page, "()=>{ const t=document.querySelector('[data-ln4-todorow]'), s=document.querySelector('[data-lr2-side]'); return !!t && (!s || s.contains(t) || !!document.querySelector('[data-td3-panels].wk')); }"))
         js(page, "()=>{ window.__cp=[]; Object.defineProperty(navigator,'clipboard',{value:{writeText:t=>{window.__cp.push(t);return Promise.resolve()}},configurable:true}); }")
+        if not cnt(page, '[data-ln4-todo^="sk:lt:"]'):
+            page.locator('[data-ln4-todomore]').first.evaluate("e=>e.click()"); settle(page, 400)   # WK2b: this check now runs in Daily, where the skills sit behind the card's 'Other n ›' chip
         page.locator('[data-ln4-todo^="sk:lt:"]').first.evaluate("e=>e.click()"); settle(page, 400)
         cp = js(page, "()=>window.__cp.slice()")
         check(f"{tag} tapping a skill chip copies its prompt (starts with skill name) + CG1 toast", len(cp) == 1 and cp[0].startswith("living-thesis update: AVGO") and cnt(page, "#cgToast.show") == 1, cp)
-        js(page, "()=>{ ln4TodoAll=true; todayRefresh(true); }"); settle(page, 300)   # TS1b: To do chips are capped (+N ›) — expand so the idea-scout chip is in the DOM
+        js(page, "()=>{ ln4TodoAll=true; todayRefresh(true); }"); settle(page, 300)
+        if not cnt(page, '[data-ln4-todo="sk:idea"]'): page.locator('[data-ln4-todomore]').first.evaluate("e=>e.click()"); settle(page, 400)   # TS1b: To do chips are capped (+N ›) — expand so the idea-scout chip is in the DOM
         page.locator('[data-ln4-todo="sk:idea"]').evaluate("e=>e.click()"); settle(page, 400)
         cp = js(page, "()=>window.__cp.slice()")
         check(f"{tag} item tap copies that item's prompt", len(cp) == 2 and cp[1].startswith("idea-scout"), cp)

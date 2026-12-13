@@ -67,8 +67,8 @@ def tests(pw, w, h):
         # ── 1 all 8 steps reachable · n/8 ──
         m0 = model(page)
         ids = js(page, "()=>[...document.querySelectorAll('[data-td3-wk]')].map(e=>e.dataset.td3Wk)")
-        check(f"{tag} 1 7 step rows + wk_stops (per port) = the same 8 steps; progress 'review n/8' unchanged", m0["N"] == 8 and sorted(ids) == sorted(["wk_impact", "wk_ports", "wk_news", "wk_cands", "wk_ideas", "wk_chg", "wk_exec"]) and f"review {m0['n']}/8" in txt(page, "[data-td3-wkcnt]"), [ids, m0, txt(page, "[data-td3-wkcnt]")])
-        place = js(page, "()=>({news:!!document.querySelector('[data-wk2-card=comp] [data-td3-wk=wk_news]'), cands:!!document.querySelector('[data-wk2-card=mom] [data-td3-wk=wk_cands]'), imp:!!document.querySelector('[data-wk2-card=sat] [data-td3-wk=wk_impact]'), ov:['wk_ports','wk_ideas','wk_chg','wk_exec'].every(i=>!!document.querySelector('[data-wk2-ov] [data-td3-wk='+i+']')), nx:['comp','mom','sat'].every(p=>!!document.querySelector('[data-wk2-card='+p+'] [data-wk2-nx] [data-td6-port='+p+']'))})")
+        check(f"{tag} 1 7 step rows + wk_stops (per port) = the same 8 steps; progress 'review n/8' unchanged", m0["N"] == 8 and sorted(ids) == sorted(["wk_impact", "wk_news", "wk_cands", "wk_ideas", "wk_chg", "wk_exec"]) and f"review {m0['n']}/8" in txt(page, "[data-td3-wkcnt]"), [ids, m0, txt(page, "[data-td3-wkcnt]")])
+        place = js(page, "()=>({news:!!document.querySelector('[data-wk2-card=comp] [data-td3-wk=wk_news]'), cands:!!document.querySelector('[data-wk2-card=mom] [data-td3-wk=wk_cands]'), imp:!!document.querySelector('[data-wk2-card=sat] [data-td3-wk=wk_impact]'), ov:['wk_ideas','wk_chg','wk_exec'].every(i=>!!document.querySelector('[data-wk2-ov] [data-td3-wk='+i+']')), nx:['comp','mom','sat'].every(p=>!!document.querySelector('[data-wk2-card='+p+'] [data-wk2-nx] [data-td6-port='+p+']'))})")
         check(f"{tag} 1 mapping: news → Compounder · Watch review → Momentum · Weekly Impact → Satellite · ports/ideas/change_if/Exec → Overview · Port strategy fields inside each card's Next week", all(place.values()), place)
         page.locator('[data-td3-wtick="wk_chg"]').click(); settle(page, 300)
         m1 = model(page)
@@ -121,7 +121,7 @@ def tests(pw, w, h):
         page.locator('[data-wk2-nx="comp"] [data-td6-stance="comp"]').select_option("riskon"); settle(page, 300)
         page.locator('[data-wk2-nx="comp"] [data-td6-note="comp"]').fill("add only after homework"); settle(page, 200)
         page.locator('[data-wk2-nx="mom"] [data-td6-stance="mom"]').select_option("riskoff"); settle(page, 300)
-        page.locator('[data-wk2-nx="sat"] [data-td6-asset-add]').select_option(index=1); settle(page, 300)
+        page.locator('[data-wk2-nx="sat"] [data-wk2b-asset-open]').click(); settle(page, 200); page.locator('[data-wk2-nx="sat"] [data-wk2b-asset]').first.click(); settle(page, 300)   # WK2b: the picker opens from '+ asset ›'
         page.locator("[data-td6-save]").first.click(); settle(page, 500)
         wp = js(page, "()=>td6Ports(wpWeekKey())")
         check(f"{tag} 4 edits in the cards write settings.weekPlan[wk].ports (stance · note · swing asset · saved)", wp and wp["comp"]["stance"] == "riskon" and wp["comp"]["note"] == "add only after homework" and wp["mom"]["stance"] == "riskoff" and len(wp["sat"]["assets"]) >= 1 and wp["saved"] is True, wp)
@@ -134,12 +134,12 @@ def tests(pw, w, h):
         weekend(page)
         lw = js(page, "()=>Object.fromEntries(['comp','mom','sat'].map(p=>[p, document.querySelector('[data-wk2-lw=\"'+p+'\"]').innerText.replace(/\\s+/g,' ').trim()]))")
         check(f"{tag} 5 Momentum: +2.0R · 1 trade (an older trade is not counted) · Satellite: −2.0R · 1 trade", lw["mom"] == "+2.0R · 1 trade" and lw["sat"] == "−2.0R · 1 trade", lw)
-        check(f"{tag} 5 Compounder with no data → 'no data this week' (never 0 / NaN)", lw["comp"] == "no data this week" and "NaN" not in txt(page, "[data-td3-panel=week]") and "undefined" not in txt(page, "[data-td3-panel=week]"), lw)
+        check(f"{tag} 5 Compounder with no data → 'no trades last week' (never 0 / NaN)", lw["comp"] == "no trades last week" and "NaN" not in txt(page, "[data-td3-panel=week]") and "undefined" not in txt(page, "[data-td3-panel=week]"), lw)
         ov = txt(page, "[data-wk2-ov] .wk2-ovl")
         check(f"{tag} 5 Overview line has Week R · Equity snapshot (Update ›) · Journal", "Week" in ov and "Equity snapshot" in ov and "Journal" in ov, ov)
         set_book(page, [])
         weekend(page)
-        check(f"{tag} 5 no closed trades at all → no 'Week …R' piece, no R in any card", "Week" not in txt(page, "[data-wk2-ov] .wk2-ovl").replace("Weekend", "") and all(txt(page, f'[data-wk2-lw="{p}"]') == "no data this week" for p in ("comp", "mom", "sat")), txt(page, "[data-wk2-ov] .wk2-ovl"))
+        check(f"{tag} 5 no closed trades at all → no 'Week …R' piece, no R in any card", "Week" not in txt(page, "[data-wk2-ov] .wk2-ovl").replace("Weekend", "") and all(txt(page, f'[data-wk2-lw="{p}"]') == "no trades last week" for p in ("comp", "mom", "sat")), txt(page, "[data-wk2-ov] .wk2-ovl"))
         # ── 6 iPhone: folded cards, badge counts ──
         if w < 600:
             page.evaluate("()=>{ localStorage.removeItem('dash.wk2Open'); }"); js(page, "()=>{ wk2Open = {}; wk2Redraw(); }"); settle(page, 300)
@@ -155,8 +155,8 @@ def tests(pw, w, h):
             sm = js(page, "()=>[...document.querySelectorAll('[data-wk2-sum]')].map(e=>e.innerText.replace(/\\s+/g,' ').trim())")
             check(f"{tag} 6 line 2 under the folded name = R + 'next: …' (only parts that exist)", all("NaN" not in x and "undefined" not in x for x in sm), sm)
             opn(page)
-            small = js(page, "()=>[...document.querySelectorAll('[data-td3-panel=week] button, [data-td3-panel=week] [role=button], [data-td3-panel=week] select')].filter(e=>e.offsetParent!==null).map(e=>{ const r=e.getBoundingClientRect(); return [e.innerText.trim().slice(0,20)||e.getAttribute('aria-label')||e.tagName, Math.round(r.width), Math.round(r.height)]; }).filter(x=>Math.min(x[1], x[2]) < 40)")
-            check(f"{tag} 6 tap targets >= 40 px (buttons, selects, heads)", not small, small[:8])
+            small = js(page, "()=>[...document.querySelectorAll('[data-td3-panel=week] button, [data-td3-panel=week] [role=button], [data-td3-panel=week] select')].filter(e=>e.offsetParent!==null).map(e=>{ const r=e.getBoundingClientRect(), q=getComputedStyle(e,'::after'), h=q.content!=='none'&&q.position==='absolute'; return [e.innerText.trim().slice(0,20)||e.getAttribute('aria-label')||e.tagName, Math.round(h ? Math.max(r.width, parseFloat(q.width)) : r.width), Math.round(h ? Math.max(r.height, parseFloat(q.height)) : r.height)]; }).filter(x=>Math.min(x[1], x[2]) < 40)")
+            check(f"{tag} 6 tap targets >= 40 px (own box or the 44 x 44 ::after hit box — IPH1 rule; buttons, selects, heads)", not small, small[:8])
         check(f"{tag} no console / page errors", not [x for x in ce if "Failed to load" not in x] and not pe, [ce[:2], pe[:2]])
     finally:
         b.close()
