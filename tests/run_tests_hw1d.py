@@ -39,7 +39,7 @@ def run(pw, w, h):
         mi = js(page, "()=>(ltFacts(wlItemOf('ZZ')) || {}).missing") or []
         check(f"{tag} missing entry added for expected", "Expected — not in this Fact Sheet" in mi, mi)
         check(f"{tag} stored as given (track momentum)", js(page, "()=>wlItemOf('ZZ').thesis.facts.track") == "momentum")
-        check(f"{tag} toast: missing + made-for text", (toast or "").startswith("Fact Sheet updated (Q3 FY26) · missing: ") and "expected" in toast and "· made for momentum, shown as Compounder" in toast, toast)
+        check(f"{tag} toast: missing + made-for text", (toast or "").startswith("Fact Sheet updated (Q3 FY26) · missing: ") and "expected" in toast and "· made for momentum, shown as Core" in toast, toast)
         H.go(page, "ZZ", "ladder")
         if w < 1024: js(page, "()=>hw1SegSet('ZZ','mine')"); page.wait_for_timeout(150)
         check(f"{tag} page shows the Compounder layout", js(page, "()=>!!document.querySelector('[data-hw1-f=\"evidence\"]') && !document.querySelector('[data-hw1-f=\"trigger\"]')"))

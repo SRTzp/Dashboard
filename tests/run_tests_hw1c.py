@@ -40,7 +40,7 @@ def run(pw, w, h):
         js(page, "()=>ltImpSave()"); page.wait_for_timeout(400)
         after = json.loads(js(page, SNAP, "COST"))
         toast = js(page, "()=>[...document.querySelectorAll('body *')].map(e=>e.children.length?'':e.textContent).filter(t=>t.indexOf('Fact Sheet updated')===0)[0]||''")
-        check(f"{tag} toast names what changed", toast == "Fact Sheet updated (Q4 FY26) · missing: cash, exposure, more · made for momentum, shown as Compounder · your notes and the AI thesis are unchanged", toast)
+        check(f"{tag} toast names what changed", toast == "Fact Sheet updated (Q4 FY26) · missing: cash, exposure, more · made for momentum, shown as Core · your notes and the AI thesis are unchanged", toast)
         check(f"{tag} sheet closed by itself", js(page, "()=>ltImp === null && !document.getElementById('ltOverlay').classList.contains('show')"))
         keep = ["summary", "sections", "kpi", "tripwires", "evidence", "tier_inputs", "sources", "gaps", "date", "terms"]
         check(f"{tag} COST: summary/sections/kpi/tripwires/evidence untouched", all(before["th"].get(k) == after["th"].get(k) for k in keep))

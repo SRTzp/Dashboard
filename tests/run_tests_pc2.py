@@ -61,7 +61,7 @@ def board(pw, w, h):
             check(f"{tag} 2 {nm}: same 4-line card (levels · money · next step)", c and c["l1"] and c["l2"] and c["l3"] and c["nx"], c and {k: c[k] for k in ("l1", "l2", "l3", "nx")})
         # Sat entry -> target wording
         x = card(page, "xp"); ps = card(page, "ps")
-        check(f"{tag} 2a Sat long reads '#0.21 · entry 2,642 → target 2,684 · stop 2,628'", x and re.search(r"#0\.21 · entry 2,642 → target 2,684 · stop 2,628", x["l2"]), x and x["l2"])
+        check(f"{tag} 2a Sat long reads '#0.42 · entry 2,642 → target 2,684 · stop 2,628'", x and re.search(r"#0\.42 · entry 2,642 → target 2,684 · stop 2,628", x["l2"]), x and x["l2"])
         check(f"{tag} 2a Sat short reads 'entry 74,700 → target 71,000'", ps and "entry 74,700 → target 71,000" in ps["l2"], ps and ps["l2"])
         check(f"{tag} 2a no Buy/Sell leg chips on any card", not js(page, "()=>!!document.querySelector('[data-bd-card] [data-pv-leg]')") and "Buy #" not in js(page, "()=>document.querySelector('#bdBoard').innerText"))
         # blocked = amber + fix named, no red Blocked chip
@@ -427,7 +427,7 @@ def fix_checks(pw, w, h):
         check(f"{tag} fix2 Momentum next step is the short form 'Homework 0/3 · #n when done ›'" + (" and Place stays on the same line" if w >= 1280 else " (may wrap on the phone)"), re.match(r"^Homework 0/3 · #\d+ when done ›$", same["hw"]) and (w < 1280 or same["same"]), same)
         x = card(page, "xp")
         check(f"{tag} fix3 no blocked reason is cut with '…' (HF5: names the open setup)", "…" not in js(page, "()=>document.querySelector('#bdBoard').innerText") and "BTC is open with full risk · move its stop to cut risk ≥ 50% (now 0%) to open another Sat" in x["nx"], x["nx"])
-        check(f"{tag} fix4 Sat lots show 2 decimals (#0.99), data keeps full precision", "#0.99 " in (card(page, "ps")["l2"] + " ") and "#0.9911" not in js(page, "()=>document.querySelector('#bdBoard').innerText") and js(page, "()=>{ const p = posView(bdById('ps')); return p.plannedQty > 0.99 && p.plannedQty < 0.9912 && String(p.plannedQty).length > 4; }"))
+        check(f"{tag} fix4 Sat lots show 2 decimals (#1.98), data keeps full precision", "#1.98 " in (card(page, "ps")["l2"] + " ") and "#1.9822" not in js(page, "()=>document.querySelector('#bdBoard').innerText") and js(page, "()=>{ const p = posView(bdById('ps')); return p.plannedQty > 1.98 && p.plannedQty < 1.9824 && String(p.plannedQty).length > 4; }"))
         for cid in ("cN", "xp", "mA"):
             drawer(page, cid)
             r = js(page, "()=>{ const d = document.getElementById('bdDr'); const places = [...d.querySelectorAll('button')].filter(b=>/^Place\\b/.test(b.innerText.trim())).map(b=>({t:b.innerText.trim(), inFoot: !!b.closest('.bd-df')})); const foot = [...d.querySelectorAll('.bd-df button')].map(b=>b.innerText.trim()); const pri = d.querySelector('[data-bd-lvact=\"place\"].pri'); return {places, foot, bg: pri ? getComputedStyle(pri).backgroundColor : null}; }")

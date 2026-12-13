@@ -64,7 +64,7 @@ def run_desktop(pw, w, h):
         js(page, "()=>{ switchTab('watch'); wl1SegGo('ladder'); switchTab('journal'); }"); page.wait_for_timeout(200)
         js(page, "()=>switchTab('watch')"); page.wait_for_timeout(300)
         lab = js(page, SEGS)
-        check(f"{tag} A Watch segments = Ideas · Momentum · Compounder · Screen", [x.split(" ")[0] for x in lab] == ["Ideas", "Momentum", "Compounder", "Screen"], lab)
+        check(f"{tag} A Watch segments = Ideas · Momentum · Core · Screen", [x.split(" ")[0] for x in lab] == ["Ideas", "Momentum", "Core", "Screen"], lab)
         check(f"{tag} A Watch re-opens on Ideas (last was Compounder)", js(page, VIEW)[0] == "idea", js(page, VIEW))
         js(page, "()=>{ wl1SegGo('winner'); switchTab('plan'); switchTab('watch'); }"); page.wait_for_timeout(250)
         check(f"{tag} A …again after Momentum", js(page, VIEW)[0] == "idea")

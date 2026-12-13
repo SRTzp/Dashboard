@@ -106,7 +106,7 @@ def run(pw, w):
             # ───────── B · panel
             sel(page, "AAPL")
             hdr = js(page, "()=>{ const p=document.querySelector('[data-wc1-panel]'); const h=p.querySelector('.lr5-dh'), s=p.querySelector('[data-wc2-sub]'); return {l1:h.innerText.replace(/\\s+/g,' ').trim(), sub:s.innerText.trim(), sameRow:s.getBoundingClientRect().top > h.getBoundingClientRect().bottom - 2, subH:s.getBoundingClientRect().height}; }")
-            check(f"{tag} B line 1 = ticker + status + ⋯ · line 2 = 'Compounder · hold 6 m – 3 y' on its own line, one line high", hdr["l1"].startswith("AAPL Holding") and hdr["sub"] == "Compounder · hold 6 m – 3 y" and hdr["sameRow"] and hdr["subH"] < 24, hdr)
+            check(f"{tag} B line 1 = ticker + status + ⋯ · line 2 = 'Core · hold 6 m – 3 y' on its own line, one line high", hdr["l1"].startswith("AAPL Holding") and hdr["sub"] == "Core · hold 6 m – 3 y" and hdr["sameRow"] and hdr["subH"] < 24, hdr)
             ideas = lambda: js(page, "()=>({n:document.querySelectorAll('[data-wc1-panel] [data-wc2-idea]').length, old:document.querySelectorAll('[data-wc1-panel] [data-nt1-ctx], [data-wc1-panel] [data-ic1-sl]:not([data-wc2-idea-open])').length, tx:(document.querySelector('[data-wc1-panel] [data-wc2-idea]')||{innerText:''}).innerText.replace(/\\s+/g,' ').trim(), h:(document.querySelector('[data-wc1-panel] [data-wc2-idea]')||{getBoundingClientRect:()=>({height:0})}).getBoundingClientRect().height})")
             i0 = ideas()
             check(f"{tag} B 0 ideas → one row 'No ideas yet' + '+ Idea'", i0["n"] == 1 and i0["old"] == 0 and i0["tx"] == "No ideas yet + Idea", i0)

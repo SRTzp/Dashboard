@@ -32,7 +32,7 @@ def run(pw, w):
         rows = js(page, ROWS)
         check(f"{tag} Mood card has exactly 4 rows: MOOD · MARKET · HOT · MACRO", rows == ["mood", "market", "hot", "macro"], rows)
         mood = js(page, TXT, "[data-nt1b-row=mood]")
-        check(f"{tag} MOOD: [Pullback] Compounder 75% · good time to buy, then [Risk-off] Momentum 60%", mood == "MOOD Pullback Compounder 75% · good time to buy Risk-off Momentum 60%", mood)
+        check(f"{tag} MOOD: [Pullback] Core 75% · good time to buy, then [Risk-off] Momentum 60%", mood == "MOOD Pullback Core 75% · good time to buy Risk-off Momentum 60%", mood)
         pills = js(page, "()=>[document.querySelector('.nt1b-mood .pill'), document.querySelector('[data-md1-mmtpill]')].map(e=>[e.innerText, getComputedStyle(e).color])")
         check(f"{tag} MOOD pills: Pullback BLUE · Momentum's own state (Risk-off) AMBER", pills[0] == ["Pullback", "rgb(59, 79, 196)"] and pills[1][0] == "Risk-off" and pills[1][1] in ("rgb(169, 110, 6)", "rgb(154, 91, 0)"), pills)
         grp = js(page, "()=>[...document.querySelectorAll('[data-md1-g]')].map(g=>g.innerText.toLowerCase().includes('risk-off'))")
@@ -51,7 +51,7 @@ def run(pw, w):
         # ───── 2 · other market states
         state(page, -0.01, -0.01, "green", "green")
         m2 = js(page, "()=>[document.querySelector('[data-nt1b-row=mood]').innerText.replace(/\\s+/g,' ').trim(), document.querySelector('.nt1b-mood .pill').innerText, getComputedStyle(document.querySelector('.nt1b-mood .pill')).color, getComputedStyle(document.querySelector('.cp1-mk')).color, document.querySelectorAll('.cp1-mk .cp1-am').length, [...document.querySelectorAll('[data-wc1-pill]')].map(d=>getComputedStyle(d).color)]")
-        check(f"{tag} normal market: grey [Normal] Compounder 100% · Momentum 100% · SPY/SET grey · pills green", m2[0] == "MOOD Normal Compounder 100% · Momentum 100%" and m2[1] == "Normal" and m2[2] == "rgb(95, 102, 114)" and m2[4] == 0 and m2[5] == ["rgb(14, 107, 76)"] * 2 and m2[3] != "rgb(154, 91, 0)", m2)
+        check(f"{tag} normal market: grey [Normal] Core 100% · Momentum 100% · SPY/SET grey · pills green", m2[0] == "MOOD Normal Core 100% · Momentum 100%" and m2[1] == "Normal" and m2[2] == "rgb(95, 102, 114)" and m2[4] == 0 and m2[5] == ["rgb(14, 107, 76)"] * 2 and m2[3] != "rgb(154, 91, 0)", m2)
         state(page, -0.09, -0.06, "green", "green")
         m3 = js(page, "()=>[document.querySelector('[data-nt1b-row=mood]').innerText.replace(/\\s+/g,' ').trim(), getComputedStyle(document.querySelector('[data-md1-mmtpill]')).color]")
         check(f"{tag} pullback from the indexes alone: Momentum pill follows its own state (Risk-on green)", "Pullback" in m3[0] and "Risk-on Momentum 100%" in m3[0] and m3[1] in ("rgb(14, 107, 76)", "rgb(18, 128, 92)"), m3)
