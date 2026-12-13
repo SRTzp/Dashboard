@@ -91,10 +91,10 @@ def part_a(pw, w, h):
     b, page, ce, pe = P.run_with(pw, w, h, cards, trades, tab="today")
     try:
         for t in ("CMPH", "MOMH"): P.hw(page, t, False)
-        js(page, "()=>{ switchTab('today'); re1Cache = {}; todayRefresh(true); }"); page.wait_for_timeout(500)
+        js(page, "()=>{ switchTab('today'); re1Cache = {}; td6bOpen = {comp:true, mom:true, sat:true}; todayRefresh(true); }"); page.wait_for_timeout(500)   # TD6: phone Today cards fold their sections — open them
         btn = page.locator('[data-re2-btn=hw]').first
         if btn.count():
-            rs = js(page, "()=>document.querySelector('[data-re2-btn=hw]').closest('.re2-row').dataset.re2Row")
+            rs = js(page, "()=>document.querySelector('[data-re2-btn=hw]').closest('[data-re2-row]').dataset.re2Row")
             btn.click(); page.wait_for_timeout(500)
             check(f"{tag} A Today Manage row `Homework → unlocks adds ›` → Homework page ({rs})", js(page, ON_PAGE) and js(page, ON_PAGE) in str(rs), [rs, js(page, ON_PAGE)])
         else: check(f"{tag} A Today Manage row button exists", False, "no [data-re2-btn=hw]")
