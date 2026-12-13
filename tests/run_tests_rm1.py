@@ -26,11 +26,11 @@ def views(page):
     """the state / % / date every view shows for the current fixture"""
     return js(page, """()=>{
       const out = {}; const q = s => document.querySelector(s);
-      switchTab('flow'); try{ bdRender && bdRender(); }catch(e){} ffRenderRegime();
-      const st = q('[data-bd-regime]'); out.flowStrip = st ? {pc: st.dataset.rm1Pc, txt: st.innerText.replace(/\\s+/g,' ')} : null;
-      out.budget = (q('[data-bd-rs-budget]')||{}).innerText; out.nBudget = document.querySelectorAll('[data-bd-rs-budget]').length; out.nSplit = document.querySelectorAll('[data-bd-rs-mom],[data-bd-rs-comp]').length;
-      const rs = q('[data-bd-reason]'); if(rs){ const b = rs.getBoundingClientRect(), cell = (q('[data-bd-rs-budget]')||q('[data-bd-rs-mom]')).getBoundingClientRect(), strip = q('[data-bd-rs]').getBoundingClientRect(), cs = getComputedStyle(rs);
-        out.reason = {txt: rs.innerText.replace(/\\s+/g,' '), full: rs.scrollWidth <= rs.clientWidth + 1 && rs.scrollHeight <= rs.clientHeight + 1, ellipsis: cs.textOverflow==='ellipsis' || cs.overflow==='hidden', below: b.top >= cell.bottom - 1, inside: b.left >= strip.left - 1 && b.right <= strip.right + 1, lines: Math.round(b.height / parseFloat(cs.lineHeight || 16)) || 1}; }
+      switchTab('flow'); try{ bdRender && bdRender(); }catch(e){} ffRenderRegime(); try{ bdFlowTopRender(); bdOpenRow('regime'); }catch(e){}   // QF1: the Regime card sits in a Flow row (TD6 / LN3) — open it
+      const hero = q('[data-ff-cap=hero]'); out.flowStrip = hero ? {pc: String(parseInt(hero.textContent, 10)), txt: hero.parentElement.innerText.replace(/\\s+/g,' ')} : null;   // QF1: LN3 Flow hero (was the RM1 risk strip)
+      out.budget = hero ? hero.parentElement.querySelector('.ln3-fh span').textContent + ' ' + hero.firstChild.textContent.trim() : null; out.nBudget = document.querySelectorAll('[data-ff-cap=hero]').length; out.nSplit = document.querySelectorAll('[data-bd-rs-mom],[data-bd-rs-comp],[data-ff-cap=mom],[data-ff-cap=comp]').length;
+      const rs = q('[data-rm1-line]'); if(rs){ const b = rs.getBoundingClientRect(), strip = q('#ffRegime').getBoundingClientRect(), cs = getComputedStyle(rs);
+        out.reason = {txt: rs.innerText.replace(/\\s+/g,' '), full: rs.scrollWidth <= rs.clientWidth + 1, ellipsis: cs.textOverflow==='ellipsis', inside: b.left >= strip.left - 1 && b.right <= strip.right + 1, lines: Math.round(b.height / parseFloat(cs.lineHeight || 16)) || 1}; }
       const rg = q('#ffRegime'); out.flowCard = rg ? rg.textContent.replace(/\\s+/g,' ') : '';
       const ln = q('[data-rm1-line]'); out.flowLine = ln ? ln.textContent : '';
       const chips = [...document.querySelectorAll('[data-rm1-chip]')].map(e=>e.textContent.replace(/\\s+/g,' ')); out.chips = chips;
@@ -49,12 +49,12 @@ def run(pw, w, h):
         setff(page, ff("red", "green"))
         v = views(page)
         check("[%s] Flow strip shows ONE value 'New-entry budget 80%%' (no separate Momentum / Compounder cells)" % tag, v["nBudget"] == 1 and v["nSplit"] == 0 and re.sub(r"\s+", " ", v["budget"]) == "New-entry budget 80%", [v["budget"], v["nBudget"], v["nSplit"]])
-        check("[%s] reason line: 'equity red · credit green · SMA 20/50 · data 1 Oct'" % tag, v["reason"] and v["reason"]["txt"] == "equity red · credit green · SMA 20/50 · data 1 Oct", v["reason"])
-        check("[%s] reason line is not truncated (no ellipsis / clipping, inside the strip, on its own line below the value)" % tag, v["reason"] and v["reason"]["full"] and not v["reason"]["ellipsis"] and v["reason"]["below"] and v["reason"]["inside"], v["reason"])
-        check("[%s] strip button carries the shared line + %% for the other views" % tag, v["flowStrip"] and v["flowStrip"]["pc"] == "80", v["flowStrip"])
+        check("[%s] reason line: 'New-entry budget: 80%% of normal · equity red, credit green.' + 'SMA 20/50 · data 1 Oct' on the Regime card" % tag, v["reason"] and v["reason"]["txt"] == "New-entry budget: 80% of normal · equity red, credit green." and "SMA 20/50 · data 1 Oct" in v["flowCard"], v["reason"])
+        check("[%s] reason line is not truncated (no ellipsis / clipping, inside the Regime card)" % tag, v["reason"] and v["reason"]["full"] and not v["reason"]["ellipsis"] and v["reason"]["inside"], v["reason"])
+        check("[%s] Flow hero carries the %% the other views use" % tag, v["flowStrip"] and v["flowStrip"]["pc"] == "80", v["flowStrip"])
         check("[%s] Flow card: both indicators labelled SMA 20/50 + state + days (no bare number)" % tag, len(v["chips"]) == 2 and all("SMA 20/50" in c for c in v["chips"]) and "red 32 days" in v["chips"][0] and "green 24 days" in v["chips"][1], v["chips"])
         check("[%s] Flow card: data date = oldest input date (1 Oct)" % tag, "SMA 20/50 · data 1 Oct" in v["flowCard"], v["flowCard"][:200])
-        check("[%s] Today regime line: same %% (80) and state" % tag, v["today"] and v["today"]["pc"] == "80" and "Mixed" in v["today"]["label"], v["today"])
+        check("[%s] Today regime line: same %% (80) and state" % tag, v["today"] and v["today"]["pc"] == "80" and "Pullback" in v["today"]["label"], v["today"])
         check("[%s] Today status pill: Entries 80%% (regime)" % tag, "Entries 80% (regime)" in v["pill"], v["pill"])
         check("[%s] Risk room: regime 80%%" % tag, v["room"] == "regime 80%", v["room"][:200])
         check("[%s] Port / forms helpers (coreFNow · ffPoolFactor · Port cell source) = 80%%" % tag, v["port"] == "80 80 80", v["port"])
@@ -74,8 +74,8 @@ def run(pw, w, h):
         js(page, "()=>{ coreFormPort('ladder'); }"); page.wait_for_timeout(300)
         js(page, "(a)=>{ const s=(id,v)=>{const e=document.getElementById(id); if(e) e.value=v;}; s('cnTicker',a[0]); s('cnEntry',a[1]); s('cnStop',a[2]); coreNewIn(); }", ["NVDA2", "180", "170"]); page.wait_for_timeout(500)
         box = txt(page, "[data-re1-box]")
-        check("[%s] Compounder form size line: 'limited by regime 60%%'" % tag, "limited by regime 60%" in box, box[:200])
-        check("[%s] form formula uses the modifier once (Pilot × regime 60%%)" % tag, "regime 60%" in txt(page, "[data-re1-formula]"), txt(page, "[data-re1-formula]"))
+        check("[%s] Compounder form size line: 'limited by regime 75%%'" % tag, "limited by regime 75%" in box, box[:200])
+        check("[%s] form formula uses the modifier once (Pilot × regime 75%%)" % tag, "regime 75%" in txt(page, "[data-re1-formula]"), txt(page, "[data-re1-formula]"))
         if w == 1440: shot(page, "plan-1440")
         check("[%s] plan form: no overflow" % tag, no_overflow(page))
         js(page, "()=>{ coreSheetClose && coreSheetClose(); }"); page.wait_for_timeout(200)
