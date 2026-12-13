@@ -95,8 +95,28 @@ def part_desktop(pw, w, h):
         # CP1: risk-engine.js / re1-adapter.js may change ONLY for the Compounder size rule + market state (every changed line carries CP1 / compFactor / momFactor / COMP_REGIME_FACTOR / MARKET_PULLBACK_PCT / pullback) — nothing else
         import re as _re
         CP1_OK = _re.compile(r"CP1|compFactor|momFactor|COMP_REGIME_FACTOR|MARKET_PULLBACK_PCT|pullback|cBase|compF\b|\bcT\b|return \{ reasons: \[\], factor: factor, modifier: factor|^[+-]\s*$")
+        # MP1/MP3 (briefs MP1-brief.md, MP3-brief.md): risk-engine.js / re1-adapter.js may ALSO change in MP1-tagged commits (shared Momentum risk) and MP3-tagged commits (satCondition / Stage-1 setup); any other commit touching them still fails this guard
+        _mp = subprocess.run(["git", "log", "--format=%s", "origin/main..HEAD", "--", "risk-engine.js", "re1-adapter.js"], capture_output=True, text=True, cwd=os.path.join(HERE, "..")).stdout.splitlines()
+        _mp_ok = bool(_mp) and all(_s.startswith(("MP1", "MP3")) for _s in _mp)
+        def _mp_ok_f(_f):
+            _s = subprocess.run(["git", "log", "--format=%s", "origin/main..HEAD", "--", _f], capture_output=True, text=True, cwd=os.path.join(HERE, "..")).stdout.splitlines()
+            return bool(_s) and all(x.startswith(("MP1", "MP3")) for x in _s)
+        # MP1/MP3: the other sizing files (ps1-size.js, core-size.js, pos-view.js) may change DISPLAY STRINGS / comments only — masking string literals and comments, the removed and added lines must be identical (no numbers, operators or logic)
+        import re as _re2
+        def _mask(l):
+            l = l[1:].strip()
+            if l.startswith(("/*", "//", "*")): return ""
+            return _re2.sub(r"\s+", " ", _re2.sub(r"'[^']*'|\"[^\"]*\"|`[^`]*`", "S", l))
+        for _f in ("ps1-size.js", "core-size.js", "pos-view.js"):
+            if _f in gone and _mp_ok_f(_f):
+                _dl = subprocess.run(["git", "diff", "-U0", "origin/main...HEAD", "--", _f], capture_output=True, text=True, cwd=os.path.join(HERE, "..")).stdout.splitlines()
+                _rm = sorted(x for x in (_mask(l) for l in _dl if l[:1] == "-" and not l.startswith("---")) if x)
+                _ad = sorted(x for x in (_mask(l) for l in _dl if l[:1] == "+" and not l.startswith("+++")) if x)
+                if _rm == _ad: gone = [x for x in gone if x != _f]
         for _f in ("risk-engine.js", "re1-adapter.js"):
-            if _f in gone:
+            if _f in gone and _mp_ok:
+                gone = [x for x in gone if x != _f]
+            elif _f in gone:
                 dl = subprocess.run(["git", "diff", "-U0", "origin/main...HEAD", "--", _f], capture_output=True, text=True, cwd=os.path.join(HERE, "..")).stdout.splitlines()
                 ch = [l for l in dl if l[:1] in "+-" and not l.startswith(("+++", "---"))]
                 if ch and all(CP1_OK.search(l) or ("is over" in l and "limit" in l) for l in ch): gone = [x for x in gone if x != _f]
