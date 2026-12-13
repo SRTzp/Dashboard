@@ -42,7 +42,7 @@ def diff(a, b, p=""):
 
 def run(pw, w, h):
     tag = str(w)
-    b, page, ce, pe = launch(pw, w, h)
+    b, page, ce, pe = launch(pw, w, h, d=doc_c(mp_loose=False))   # MP1: no extra stored 'shared' in the fixture → 'Save with no edits' stays a true no-op check
     for acct in ("main", "fam"):
         js(page, "(a)=>{ if(acctActive!==a) acctSwitch(a); }", acct); page.wait_for_timeout(500)
         js(page, "()=>{ if(!state.settings.pools) state.settings.pools = {winner:50, ladder:30, sat:20, reviewed:true}; }")   # a fresh book gets its Pools stamped by the first Save (RG2b, by design); this test is about the removed cards

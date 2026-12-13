@@ -36,7 +36,7 @@ def cards():
 
 
 
-def doc_c(snap=True, costs=True, equity=5000000, fam_equity=10000000):
+def doc_c(snap=True, costs=True, equity=5000000, fam_equity=10000000, mp_loose=True):
     d = doc()
     for k, a in d["books"].items():
         st = a["settings"]
@@ -46,5 +46,5 @@ def doc_c(snap=True, costs=True, equity=5000000, fam_equity=10000000):
         st["fx"] = 33
     # MP1 — these RE-C fixtures hold 4 open ideas + same-day losses (the old engine's world). The NEW shared Momentum limits (3 open · 0.6% a day · 2 entries a day) would
     # block them before the thing each suite tests is reached → give the fixture generous Momentum limits (phaseMP1 tests the real defaults with its own fixtures).
-    d["books"]["main"]["settings"].setdefault("shared", {})["mp1"] = {"byAcct": {"main": {"risk": 0.4, "weekPct": 5}, "fam": {"risk": 0.3, "weekPct": 5}}, "maxOpen": 10, "maxLev": 10, "perDay": 10, "perWeek": 30}
+    if mp_loose: d["books"]["main"]["settings"].setdefault("shared", {})["mp1"] = {"byAcct": {"main": {"risk": 0.4, "weekPct": 5}, "fam": {"risk": 0.3, "weekPct": 5}}, "maxOpen": 10, "maxLev": 10, "perDay": 10, "perWeek": 30}
     return d

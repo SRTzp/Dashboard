@@ -5,7 +5,7 @@ from playwright.sync_api import sync_playwright
 from re1d_common import *
 
 def doc_sh2():
-    d = doc_c(); b = d["books"]
+    d = doc_c(mp_loose=False); b = d["books"]   # MP1: no pre-existing 'shared' (this suite tests its first-time union)
     m, f = b["main"], b["fam"]
     m["industries"] = ["Semis", "Banks"]; f["industries"] = ["banks", "Energy"]
     m["industryLinks"] = {"Semis": "https://main.example/semis"}; f["industryLinks"] = {"Semis": "https://fam.example/semis", "Energy": "https://fam.example/energy"}

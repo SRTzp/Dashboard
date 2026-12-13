@@ -88,6 +88,7 @@ def launch(pw, w, h):
         P13.T("tST", "core", "open", sym="NVDA", entry=171.4, sl=171.4, qty=10, cur="USD", date="2026-09-10"),
         P13.T("tFU", "core", "open", sym="MSFT", entry=400, sl=380, qty=5, cur="USD", date="2026-09-10"),
         P13.T("tMH", "core", "open", sym="ADBE", entry=500, sl=470, qty=10, cur="USD", date="2026-09-10")])
+    js(page, "()=>{ const S=sh(); S.mp1={byAcct:{main:{risk:0.4,weekPct:5},fam:{risk:0.3,weekPct:5}},maxOpen:10,maxLev:10,perDay:10,perWeek:30}; rk1Sync(S); re1Cache={}; }")   # MP1: these PB1b flows hold 3 open trades — generous Momentum limits so the flow under test (not the new open-3 rule) is what gets tested
     return b, page, ce, pe
 
 

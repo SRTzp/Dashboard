@@ -39,7 +39,7 @@ def partA(pw, w, h):
         js(page, "()=>bdClose()")
         # Satellite: planned row, holding without price, holding with manual Last price
         sp = js(page, "()=>{const o={}; bdItems().filter(x=>x.kind==='sat').forEach(it=>{o[it.sym]=pvRowParts(it)}); return o}")
-        check("[%s] Sat planned row = plan 0.21 lot · risk $294 · 0.20%%" % tag, sp["XAU"]["sz"] == "plan 0.21 lot" and sp["XAU"]["rk"].startswith("risk $294 · 0.20%"), sp["XAU"])
+        check("[%s] Sat planned row = plan 0.42 lot · risk $588 · 0.40%%" % tag, sp["XAU"]["sz"] == "plan 0.42 lot" and sp["XAU"]["rk"].startswith("risk $588 · 0.40%"), sp["XAU"])
         check("[%s] Sat holding without price: 'value: no live price' and open risk kept" % tag, sp["BTC"]["sz"] == "0.02 lot" and "value: no live price" in sp["BTC"]["rk"] and "open risk $20" in sp["BTC"]["rk"], sp["BTC"])
         js(page, "()=>bdOpen(bdItems().find(x=>x.sym==='BTC').id)"); page.wait_for_timeout(300)
         check("[%s] Sat drawer: manual Last price field is hidden (PV1b)" % tag, not js(page, "()=>!!document.getElementById('pvLastIn')") and "no live price" in txt(page, "[data-pv-block]"))
@@ -158,7 +158,7 @@ def partC(pw, w, h):
         # ── Planned OK (short): six numbers, valid with stop above entry
         c = card_txt(page, "ps")
         check("[%s] C: Planned Short card — Long/Short word (PV1b: now Blocked here: min stop not set in this fixture)" % tag, js(page, "()=>{const c=document.querySelector('[data-bd-card=ps]'); return c.querySelector('[data-pv-dir]').dataset.pvDir==='Short'}"), c)
-        check("[%s] C: Planned card money line — Stop · Risk · Reward · R (PV1b)" % tag, all(x in c for x in ("stop 75,000", "Risk −$297", "reward +$3.7k", "12.3R")), c)
+        check("[%s] C: Planned card money line — Stop · Risk · Reward · R (PV1b)" % tag, all(x in c for x in ("stop 75,000", "Risk −$595", "reward +$7.3k", "12.3R")), c)
         # ── Blocked: chip replaces Ready, reason, fix button names the fix, not sized
         cb = card_txt(page, "pb")
         check("[%s] C: blocked plan → amber warning with the fix named (PC2), no ⚑ Ready" % tag, js(page, "()=>{const c=document.querySelector('[data-bd-card=pb]'); return !!c.querySelector('[data-pc2-warn]') && !c.querySelector('[data-re2-ready]')}"), cb)
@@ -178,7 +178,7 @@ def partC(pw, w, h):
         hid = js(page, "()=>bdItems().find(x=>x.sym==='NVDA').id")
         ch = card_txt(page, hid)
         check("[%s] C: Holding card — stop · if stopped · value+weight · P&L (PV1b)" % tag, all(x in ch for x in ("stop 110", "If stopped −$528", "value $1.8k (1.2%)", "+$53")), ch)   # EF1b: exact money under 10k
-        check("[%s] C: holding card — Long word and homework chip" % tag, js(page, "(i)=>document.querySelector('[data-bd-card=\"'+i+'\"] [data-pv-dir]').dataset.pvDir==='Long'", hid) and "COMP" in ch)
+        check("[%s] C: holding card — Long word and homework chip" % tag, js(page, "(i)=>document.querySelector('[data-bd-card=\"'+i+'\"] [data-pv-dir]').dataset.pvDir==='Long'", hid) and "CORE" in ch)
         # ── More ▾
         js(page, "(i)=>document.querySelector('[data-bd-card=\"'+i+'\"]').click()", hid); page.wait_for_timeout(400)
         mt = js(page, "()=>{ const f = document.querySelector('[data-pc2-formulas]'); return f ? f.textContent.replace(/\\s+/g, ' ') : ''; }"); ch0 = ch

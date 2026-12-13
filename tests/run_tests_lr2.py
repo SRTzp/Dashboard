@@ -83,7 +83,7 @@ def partA(page, tag, w):
     set_regime(page, "red", "red", "fresh")
     pc = js(page, "()=>rm1Eff().pc")
     mt = sp(js(page, "()=>document.querySelector('[data-nt1b-row=mood]').innerText"))
-    check(f"{tag} A: HF7 both red → MOOD row reads Pullback · Compounder 75% · Momentum {pc}% (Risk-off only as Momentum's pill)", f"Momentum {pc}%" in mt and "Compounder 75%" in mt and "Pullback" in mt and mt.index("Risk-off") > mt.index("Compounder 75%") and mt.index("Risk-off") < mt.index("Momentum"), mt)
+    check(f"{tag} A: HF7 both red → MOOD row reads Pullback · Core 75% · Momentum {pc}% (Risk-off only as Momentum's pill)", f"Momentum {pc}%" in mt and "Core 75%" in mt and "Pullback" in mt and mt.index("Risk-off") > mt.index("Core 75%") and mt.index("Risk-off") < mt.index("Momentum"), mt)
     set_regime(page, "red", "red", "stale")
     got = js(page, "()=>{ const c = document.querySelector('[data-lr2-card=\"mood\"]'); return c ? c.dataset.rgLabel : null; }")
     check(f"{tag} A: HF7 stale data still shows Unclear (never a pullback / Risk-off claim)", got == "Unclear", got)
