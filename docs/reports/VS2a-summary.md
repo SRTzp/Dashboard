@@ -10,3 +10,6 @@
 - Screenshot diff, before (QF1 tip) vs after: **92 screens, 0 differing pixels** — 1440 and 390; Today (Daily, Weekend), Plan (all segments, Stocks, Future, drawers), Flow, Watch (list, detail, Screen, Ideas, Homework — fixture too), Journal, Port, Settings (3 sheets) and every overlay. Two earlier attempts were rejected for that reason (a `transform` centring and `overflow:visible` on the brand dot each changed anti-aliased pixels).
 - `run_tests_phaseVS2a` (in `REST`): 56 fixed controls probed on screen at 390 + 375 — each has a ≥ 44×44 box, no other control's centre inside it, free points of the box hit the control (not clipped / covered); check 4 asserts the fixed rows can't come back.
 - `run_tests_phaseIPH1` 25/0, `run_tests_e2e1` 241/241, fast checks green.
+
+## Fix found by the FULL regression
+`re1d` ("cancel sheet fits one screen" / "review sheet no overflow" at 360 + 390) failed on the VS2a tip: the `.ccFoot .ccBtn::after` hit box hung 4 px below the bottom edge of the scrolling sheet and added scroll height. Fix (CSS only): `[data-core-sheet] .ccFoot .ccBtn::after{top:calc(100% - max(100%,44px))}` — the hit box grows upwards only. `re1d`, `phaseVS2a`, `phaseIPH1` green; the 92-screen pixel diff vs the QF1 tip is still 0 px.
