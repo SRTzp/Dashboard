@@ -6297,17 +6297,20 @@ html body .lr5 .vs1-pop[hidden],html body .lr5 .wc2-pop[hidden]{display:none!imp
 .td6b-mkd{margin-top:8px;padding-top:8px;border-top:1px solid var(--vs1-hair,#eceef1)}
 .td6b-cards{display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:18px;align-items:start;margin-bottom:14px}
 /* MP1 — one shared Momentum header over the two Momentum cards (Today + Weekend) · Settings › Momentum risk card */
-.mp-mom{grid-column:2/4;display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:start;min-width:0}
+.mp-mom{grid-column:2/4;display:grid;grid-template-columns:1fr 1fr;gap:12px 18px;align-items:start;min-width:0;background:#f4f7fd;border:1px solid #d6def0;border-radius:18px;padding:10px 14px 14px}   /* MP1b — one Momentum frame; its title row is the shared header */
 .wk2-cols .mp-mom{gap:12px}
 @media (max-width:600px){.ps1Seg button{position:relative}.ps1Seg button::after{content:'';position:absolute;left:calc(50% - max(50%,22px));top:calc(50% - 22px);width:max(100%,44px);height:44px}}   /* MP1: sheet port switch keeps a 44px tap box (transparent) */
 /* MP1 — the row tags are STOCK / CORE / LEV (longer than MMT / COMP / SAT): a tighter chip + gap keeps the Plan card's first line unclipped at 1280 (IPH1 check 1) */
 html body #bdBoard .pv-card .pv-r1{gap:5px}html body #bdBoard .pv-card .pv-r1 .sc{padding:4px 4px;letter-spacing:-.03em}
-.mp-hdr{grid-column:1/3;border:1.5px solid #c9d3ea;background:#f6f8fd;border-radius:12px;padding:8px 14px;display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;font-size:13.5px;min-width:0;font-variant-numeric:tabular-nums}
+.mp-hdr{grid-column:1/3;border:0;background:none;border-radius:0;padding:0 2px;display:flex;flex-wrap:nowrap;gap:4px 10px;align-items:center;font-size:13.5px;min-width:0;white-space:nowrap;overflow:hidden;font-variant-numeric:tabular-nums}
 .mp-hdr b{font-size:14.5px}.mp-hdr .mp-nm{color:var(--port-mmt,#2a5bbf)}.mp-hdr i{font-style:normal;color:var(--muted,#8a8f98)}.mp-hdr .mut{color:var(--muted,#8a8f98)}
 .mp-l1,.mp-l2{display:contents}
 .mp-hdr .mp-ac{border:0;background:none;padding:0 2px;min-height:0;cursor:pointer;position:relative}.mp-hdr .mp-ac::after{content:'';position:absolute;left:-10px;right:-10px;top:-13px;bottom:-13px}   /* IPH1 — 44 px hit box */
-.mp-hdr .mp-st{white-space:nowrap}
-@media (max-width:1023px){.mp-mom{grid-column:auto;display:grid;grid-template-columns:minmax(0,1fr);gap:10px}.wk2-cols .mp-mom{gap:8px}.mp-hdr{grid-column:auto;display:block;font-size:13px;padding:8px 12px}.mp-l1,.mp-l2{display:block}.mp-hdr i{margin:0 5px}.mp-hdr .mp-sr{display:none}}
+.mp-hdr .mp-st{white-space:nowrap;margin-left:auto}.mp-hdr .mp-ac{color:var(--muted,#8a8f98);font-size:12.5px;white-space:nowrap}
+.td6c-nop{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;background:var(--amber-dim);color:var(--amber);font-size:12.5px;font-weight:600;white-space:nowrap}.td6c-nop .td6b-lk{color:inherit;font-weight:700}   /* MP1b — 'Weekend plan not set' ONCE, in the title row */
+.td6d-short{display:none}
+@media (max-width:600px){html body .td6b-card:not(.open) .td6d-short{display:block;margin:2px 0 4px}html body .td6d-sr{display:flex;align-items:center;gap:8px;min-height:44px;font-size:14px;min-width:0}html body .td6d-sr .sym{flex:none}html body .td6d-sr .st{flex:1 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--lr-text2,#3d434c)}html body .td6d-sr .td6c-act{flex:none;min-height:44px;padding:0 4px}html body .td6d-sr .td6d-dot{flex:none}html body .td6d-sri,html body .td6d-sre{min-height:44px}html body .td6d-idn{min-height:44px}}
+@media (max-width:1023px){.mp-mom{grid-column:auto;display:grid;grid-template-columns:minmax(0,1fr);gap:10px}.wk2-cols .mp-mom{gap:8px}.mp-hdr{grid-column:auto;display:block;font-size:13px;padding:0 2px;white-space:normal;overflow:visible}.mp-l1,.mp-l2{display:inline}.mp-hdr i{margin:0 5px}.mp-hdr .mp-st{margin-left:6px}}
 @media (min-width:1024px) and (max-width:1100px){.wk2-cols .mp-mom{grid-column:auto;display:grid;grid-template-columns:minmax(0,1fr)}.wk2-cols .mp-hdr{grid-column:auto}}
 .mp1{margin:12px 0 6px}
 .mp1-row{display:grid;grid-template-columns:190px repeat(var(--mp1n,2),minmax(0,1fr));gap:6px 12px;padding:8px 0;border-top:1px solid var(--border);align-items:start}
@@ -14569,7 +14572,7 @@ function nt1bStatusHtml(M){
 /* ═══ TD6b — Today (Daily) = Do now · Market · 3 port cards (heads from the Weekend plan). Every number the old Act / Risk-room / Mood blocks showed is reused (re2Model rows · re2Room · bdItems) — nothing recalculated here.
    Priority levels: 1 protect money · 2 time · 3 opportunity · 4 prep · 5 info ═══ */
 const TD6B_SEC = ['ideas', 'plan', 'ord', 'hold'], TD6B_SEC_LBL = {ideas:'Ideas', plan:'Planned', ord:'Ordered', hold:'Holding'}, TD6B_MAX = 3, TD6B_DO = 3;
-const TD6B_NAME = {comp:'Core', mom:'Momentum · Stock', sat:'Momentum · Lev'};
+const TD6B_NAME = {comp:'Core', mom:'Momentum · Stock', sat:'Momentum · Lev'}, TD6B_SHORT = {comp:'Core', mom:'Stock', sat:'Lev'};   /* MP1b — inside the Momentum frame the card titles are Stock / Lev; everywhere else the long names stay */
 let td6bOpen = {}, td6bMkt = false, td6bSecAll = {}, td6bTodoAll = false, td6cMineOpen = false;
 const TD6C_SEC = ['plan', 'hold', 'ord', 'ideas'];  /* TD6d — SRTp priority: Planned (execute first) → Holding (manage) → Ordered (only Filled?) → Ideas (future plans) */
 const TD6D_DOT = {plan:'a', hold:'g', ord:'b', ideas:'n'};   /* amber = to do · green = in the market · blue = waiting · grey = future */
@@ -15279,12 +15282,12 @@ function td6bHead(port, items, P){
       if(keys.length) l2 = 'leaders · ' + keys.map(k=>`${e(WL2_SHORT[k] || k)} <b>${e(by[k].sym)}</b> ${by[k].r}`).join(' · ');
     }
   }
-  if(!plan){ warn = `<span class="td6b-a" data-td6b-noplan>Weekend plan not set · <button type="button" class="td6b-lk" onclick="td3SetMode('w')">Plan ›</button></span>`; }
+  if(!plan){ warn = ''; }   /* MP1b — 'Weekend plan not set' now shows once, in the Today title row (td6cTitleHtml) */
   else if(port !== 'sat' && plan.regime && plan.regime[port] && td6DefStance(port) && plan.regime[port] !== td6DefStance(port)){ warn = `<span class="td6b-a" data-td6b-regchg>regime changed · <button type="button" class="td6b-lk" onclick="td6SheetOpen()">review ›</button></span>`; }
   const note = plan && plan[port].note ? `<div class="td6b-note" data-td6b-note>“${e(plan[port].note)}”</div>` : '';
   /* TD6d — phone: the short data line shown under the folded card name */
   let sum = '';
-  if(!plan) sum = '<span class="td6b-a">Weekend plan not set</span>';
+  if(!plan) sum = '';
   else if(port === 'sat'){ const A = plan.sat.assets, big = plan.sat.big; sum = e(`Focus ${A.length ? A.map(td6bAssetTxt).join(' · ') : 'no assets'} · TP ${(R_MARKS.sat || [2, 3]).join('–')}R · ${big ? 'big move ' + tdLabel(big.k) : 'no big move'}`); }
   else if(port === 'mom' && stance === 'riskoff') sum = l2 ? l2.replace(/^focus: /, 'strongest RS · ').replace(/ <span class="m">\([^)]*\)<\/span>/, '') : 'strongest RS';
   else sum = l2 || e(String(l1s).replace(/^[^·]+· /, ''));
@@ -15297,6 +15300,15 @@ function td6bRoom(port, accts){
   return parts.length ? `room ${parts.join(' · ')}` : '';
 }
 function td6cStr(h){ return String(h).replace(/<[^>]*>/g, ''); }
+/* MP1b — iPhone folded card = one short row per Planned / Holding / Ordered item: dot · symbol · short state (≤ 24 chars) · the SAME action as the full row (same fn). Ideas = a count line. Hidden on desktop / when the card is open. */
+function td6dShortRow(x){
+  const e = td6bE, a = td6cAct(x), it = x.it; let t = '';
+  try{ t = td6cStr(a.st && a.st.txt ? a.st.txt : (a.detail || a.l2 || '')).replace(/\s+/g, ' ').trim(); }catch(er){}
+  try{ const m = /([\d.]+)\s*R\s*(?:away|from stop)/i.exec(td6cStr(a.detail || '') + ' ' + t); if(m && /stop/i.test(td6cStr(a.detail || '') + ' ' + t)) t = m[1] + 'R from stop'; }catch(er){}
+  if(it && it.sx1b) t = (it.ref && it.ref.bias === 'Short' ? '↓' : '↑') + ' waiting alert';
+  if(t.length > 24) t = t.slice(0, 23) + '…';
+  return `<div class="td6d-sr" data-td6d-sr="${e(x.key)}" data-td6d-sec="${x.sec}"><i class="td6d-dot ${TD6D_DOT[x.sec]}" data-td6d-dot="${TD6D_DOT[x.sec]}" aria-hidden="true"></i><b class="sym">${e(x.sym)}</b><span class="st" data-td6d-st>${e(t)}</span><button type="button" class="td6c-act ${a.tone === 'a' ? 'a' : 'g'}" data-td6d-sact="${e(x.key)}" data-td6d-sk="${e(a.k || '')}" onclick="event.stopPropagation();${td6cFn(a.fn)}">${e(a.label)}</button></div>`;
+}
 function td6bCardHtml(port, items, doKeys, P, accts, warnTitle){
   const e = td6bE, mine = items.filter(x=>x.port === port);
   const secs = TD6C_SEC.map(s=>{   /* SRTp priority: Planned → Holding → Ordered → Ideas · empty sections are hidden */
@@ -15304,11 +15316,14 @@ function td6bCardHtml(port, items, doKeys, P, accts, warnTitle){
     const all = td6bSecAll[port + s], shown = all ? L : L.slice(0, TD6B_MAX), more = L.length - shown.length;
     return `<div class="td6b-sec" data-td6b-sec="${s}"><span class="lab" data-td6d-lab><i class="td6d-dot ${TD6D_DOT[s]}" data-td6d-dot="${TD6D_DOT[s]}" aria-hidden="true"></i>${TD6B_SEC_LBL[s]} <span class="m">· ${L.length}</span></span>${shown.map(x=>td6bItemHtml(x, doKeys.has(x.key))).join('')}${more > 0 ? `<button type="button" class="td6b-lk td6b-more" data-td6b-more="${port}${s}" onclick="td6bMore('${port}${s}')">+${more} ›</button>` : ''}</div>`;
   }).join('');
-  const room = td6bRoom(port, accts), open = td6dOpenGet(port);   /* TD6d — folded by default on the phone; open/closed remembered per card */
+  const room = port === 'comp' ? td6bRoom(port, accts) : '', open = td6dOpenGet(port);   /* MP1b — the room line stays on Core only (Stock + Lev share the header numbers) */   /* TD6d — folded by default on the phone; open/closed remembered per card */
   const head = td6bHead(port, mine, P), sum = td6dHeadSum, pillH = td6dHeadPill;
   const due = mine.filter(x=>td6cAct(x).tone === 'a'), dueN = due.length, dueLbl = dueN ? (due.every(x=>x.sec === 'plan') ? `${dueN} plan` : `${dueN} due`) : '';
-  const ph = `<div class="td6d-ph" data-td6d-head="${port}" role="button" tabindex="0" aria-expanded="${open}" aria-label="${TD6B_NAME[port]}" onclick="td6bFold('${port}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();td6bFold('${port}')}"><span class="td6d-p1"><b class="td6d-nm">${TD6B_NAME[port]}</b>${pillH}${dueLbl ? `<span class="td6d-badge" data-td6d-badge>${dueLbl}</span>` : ''}<span class="td6d-chev" data-td6d-chev aria-hidden="true">${open ? '▴' : '▾'}</span></span><span class="td6d-p2" data-td6d-sum>${sum}</span>${warnTitle ? `<span class="td6d-p3">${warnTitle}</span>` : ''}</div>${room ? `<div class="td6d-room" data-td6d-room>${room}</div>` : ''}`;
-  return `<section class="td6b-card ${port}${open ? ' open' : ''}" data-td6b-card="${port}">${ph}<div class="td6b-ch"><b class="td6b-nm">${TD6B_NAME[port]}${warnTitle || ''}</b><span class="sp"></span><span class="td6b-room" data-td6b-room>${room}</span><button type="button" class="td6b-fold" data-td6b-fold="${port}" aria-expanded="${open}" aria-label="Fold ${TD6B_NAME[port]}" onclick="td6bFold('${port}')">▾</button></div>${head}<div class="td6b-body" data-td6b-body>${secs || '<div class="m td6b-empty">Nothing here</div>'}</div></section>`;
+  const ph = `<div class="td6d-ph" data-td6d-head="${port}" role="button" tabindex="0" aria-expanded="${open}" aria-label="${TD6B_NAME[port]}" onclick="td6bFold('${port}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();td6bFold('${port}')}"><span class="td6d-p1"><b class="td6d-nm">${TD6B_SHORT[port]}</b>${pillH}${dueLbl ? `<span class="td6d-badge" data-td6d-badge>${dueLbl}</span>` : ''}<span class="td6d-chev" data-td6d-chev aria-hidden="true">${open ? '▴' : '▾'}</span></span><span class="td6d-p2" data-td6d-sum>${sum}</span>${warnTitle ? `<span class="td6d-p3">${warnTitle}</span>` : ''}</div>${room ? `<div class="td6d-room" data-td6d-room>${room}</div>` : ''}`;
+  const sr = TD6C_SEC.filter(s=>s !== 'ideas').map(s=>td6cSort(port, s, mine.filter(x=>x.sec === s))).reduce((a, b)=>a.concat(b), []), nId = mine.filter(x=>x.sec === 'ideas').length;
+  const idl = nId ? `<button type="button" class="td6b-lk td6d-idn" data-td6d-ideas="${port}" onclick="event.stopPropagation();td6bFold('${port}')">Ideas ${nId} ›</button>` : '';
+  const short = `<div class="td6d-short" data-td6d-short="${port}">${sr.length ? sr.map(td6dShortRow).join('') + (idl ? `<div class="td6d-sr td6d-sri">${idl}</div>` : '') : `<div class="td6d-sr td6d-sre" data-td6d-empty><span class="st">nothing planned or open</span>${idl ? ' · ' + idl : ''}</div>`}</div>`;
+  return `<section class="td6b-card ${port}${open ? ' open' : ''}" data-td6b-card="${port}">${ph}${short}<div class="td6b-ch"><b class="td6b-nm">${TD6B_SHORT[port]}${warnTitle || ''}</b><span class="sp"></span><span class="td6b-room" data-td6b-room>${room}</span><button type="button" class="td6b-fold" data-td6b-fold="${port}" aria-expanded="${open}" aria-label="Fold ${TD6B_NAME[port]}" onclick="td6bFold('${port}')">▾</button></div>${head}<div class="td6b-body" data-td6b-body>${secs || '<div class="m td6b-empty">Nothing here</div>'}</div></section>`;
 }
 function td6dOpenGet(p){ if(td6bOpen[p] !== undefined) return !!td6bOpen[p]; try{ return !!(JSON.parse(localStorage.getItem('dash.td6dOpen') || '{}')[p]); }catch(e){ return false; } }
 function td6bFold(p){
@@ -15422,7 +15437,8 @@ function td6cTitleHtml(){
   const lim = S.t !== 'Normal' ? `<button type="button" class="td6c-lim ${S.c}" data-lr2-state data-re2-state data-tw1-status title="${e(S.t + (S.cause && CAUSE[S.cause] ? ' · ' + CAUSE[S.cause] : ''))}" aria-label="${e(S.t)} — open Regime details in Flow" onclick="tw1RegimeGo()"${aw1SnapAttr(S)}><span>⚠ <span class="td6d-f">${e(lbl)}</span><span class="td6d-s">${e(lbl === 'Weekly limit' ? 'Limit' : lbl)}</span> · Fix ›</span></button>` : '';
   let exec = '', xn = 0, xa = ''; accts.forEach(a=>{ try{ if(re4Due(a)){ const ac = acctList.find(x=>x.id === a), n = re4Counted(a).length; xn += n; if(!xa) xa = a; exec += `<button type="button" class="rk r ab td6d-xd" data-re2-chip="exec" data-re4-chip data-lr2-exec="${e(a)}" title="Execution review due" onclick="re4ReviewOpen('${e(a)}')">${ac && accts.length > 1 ? lrAcctPill(ac) + ' ' : ''}${n} not taken</button>`; } }catch(err){} });
   if(xa) exec += `<button type="button" class="rk r ab td6d-xs" data-td6d-xs title="Execution review due" onclick="re4ReviewOpen('${e(xa)}')">${xn} skipped</button>`;   /* phone: ONE short chip with the total */
-  return `<span class="td6c-tr" data-td6c-title>${rtxt}${lim}${exec}</span>`;
+  let nop = ''; try{ if(!td6Ports(wpWeekKey())) nop = `<span class="td6c-nop" data-td6b-noplan>Weekend plan not set · <button type="button" class="td6b-lk" onclick="td3SetMode('w')">Plan ›</button></span>`; }catch(er){}   /* MP1b */
+  return `<span class="td6c-tr" data-td6c-title>${rtxt}${lim}${nop}${exec}</span>`;
 }
 function td6bDailyHtml(M){
   re2SameMap = null; td6cHot = null;
@@ -17598,10 +17614,10 @@ function mpHeaderHtml(){
   const k = r && r.counters; if(!k) return '';
   const e = escHtml, n1 = v=>v == null ? '—' : (Math.round(v * 10) / 10).toString(), used = k.weekPct == null ? '—' : (k.weekPct > 0.049 ? '−' + n1(k.weekPct) : '0');
   const ids = (()=>{ try{ return td6bAccts(); }catch(er){ return []; } })(), a = acctList.find(x=>x.id === r.acct);
-  const pill = ids.length > 1 && a ? `<button type="button" class="mp-ac" data-mp-acct="${e(r.acct)}" aria-label="Momentum risk account: ${e(re1Name(r.acct))} — tap to switch" onclick="mpPick('${e(ids[(ids.indexOf(r.acct) + 1) % ids.length])}')">${lrAcctPill(a)}</button>` : '';
+  const pill = ids.length > 1 && a ? `<button type="button" class="mp-ac" data-mp-acct="${e(r.acct)}" aria-label="Momentum risk account: ${e(re1Name(r.acct))} — tap to switch" onclick="mpPick('${e(ids[(ids.indexOf(r.acct) + 1) % ids.length])}')">${e(re1Name(r.acct))}</button>` : '';   /* MP1b — no M dot: the account is a plain-text switch (only with 2 accounts) */
   const st = r.streak || {};
-  const sp = st.paused ? `<span class="pill pr mp-st" data-mp-streak="pause">Paused · until ${e(st.pausedUntilDow || '')}</span>` : r.half ? `<span class="pill pa mp-st" data-mp-streak="L${st.n}">Streak L${st.n} · next ½ risk</span>` : '';
-  return `<div class="mp-hdr" data-mp-hdr data-mp-for="${e(r.acct)}"><span class="mp-l1"><b class="mp-nm">Momentum</b>${pill}<span class="mut mp-sr">shared risk</span><i>·</i><span data-mp-week>week <b>${used}</b>/${n1(k.weekLimitPct)}%</span><i>·</i><span data-mp-day>today <b>${k.entriesDay}</b>/${k.perDay}</span></span><span class="mp-l2"><span data-mp-entries>entries <b>${k.entriesWeek}</b>/${k.perWeek}</span><i>·</i><span data-mp-open>open <b>${k.open}</b>/${k.maxOpen} <span class="mut">(lev ${k.lev}/${k.maxLev})</span></span>${sp}</span></div>`;
+  const sp = st.paused ? `<span class="pill pr mp-st" data-mp-streak="pause" title="Paused · until ${e(st.pausedUntilDow || '')}">L${st.n || 3} · paused</span>` : r.half ? `<span class="pill pa mp-st" data-mp-streak="L${st.n}">L${st.n} · ½ risk</span>` : '';
+  return `<div class="mp-hdr" data-mp-hdr data-mp-for="${e(r.acct)}"><span class="mp-l1"><b class="mp-nm">Momentum</b><i>·</i><span data-mp-week>week <b>${used}</b>/${n1(k.weekLimitPct)}%</span><i>·</i><span data-mp-day>today <b>${k.entriesDay}</b>/${k.perDay}</span></span><span class="mp-l2"><span data-mp-entries>entries <b>${k.entriesWeek}</b>/${k.perWeek}</span><i>·</i><span data-mp-open>open <b>${k.open}</b>/${k.maxOpen} <span class="mut">(lev ${k.lev}/${k.maxLev})</span></span>${pill}${sp}</span></div>`;
 }
 function mpWrap(momHtml, satHtml){ return `<div class="mp-mom" data-mp-mom>${mpHeaderHtml()}${momHtml}${satHtml}</div>`; }
 /* ── Settings › Portfolio & Risk › Momentum risk (the one place to set these numbers) ── */
