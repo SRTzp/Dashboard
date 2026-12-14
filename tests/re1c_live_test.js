@@ -120,7 +120,9 @@ const spec = { mult: 1, fx: 35, lotStep: 1, minLot: 1 };
   ok('MP1 Lev full: shared 0.40% × 100%', m.step === 1 && near(m.effPct, 0.4) && /^0\.4% = $/.test(m.formula), m.formula);
   ok('lot = floor(100000 × 0.4% / (14 × 100)) = 0.28', near(m.qty, 0.28, 1e-9), m.qty);
   ok('R:R 3.0 in the room line', /R:R 3/.test(m.roomLine) && /queue free/.test(m.roomLine) && /1st setup today/.test(m.roomLine), m.roomLine);
-  const mr = A.sizeSat(L, gold({ cond: { ema50: false, structure: true } }));
+  const mr = A.sizeSat(L, gold({ cond: { ema50: false, structure: true, legacy: true } }));   // MP3: legacy:true = a trade placed before MP3 keeps the 65% rule
+  const mb = A.sizeSat(L, gold({ cond: { ema50: false, structure: true } }));
+  ok('MP3: Trend ✗ + structure → blocked (no 65%, no sizing) for new plans', mb.blocked === true && mb.qty === 0 && mb.reasons.indexOf('SAT_COND_BLOCKED') >= 0 && mb.chip.t === 'Blocked', mb);
   ok('Reduced condition: 65% applied once + nearest-target flag', near(mr.effPct, 0.26) && /× 65% = /.test(mr.formula) && mr.flags.indexOf('SAT_NEAREST_TARGET') >= 0 && mr.chip.t === 'Reduced 65%', mr);
   ok('no MSS → blocked', A.sizeSat(L, gold({ cond: { ema50: false, structure: false, mss: false } })).reasons.indexOf('SAT_COND_BLOCKED') >= 0);
   ok('R:R < 1.5 blocked', A.sizeSat(L, gold({ tp: 2650 })).reasons.indexOf('SAT_RR') >= 0);
