@@ -58,8 +58,8 @@ def part_a(pw, w):
                 os.makedirs(E.SHOTS, exist_ok=True); page.locator(f'[data-bd-card="{id}"]').screenshot(path=os.path.join(E.SHOTS, f"rx1-marks-card-{k}-{w}.png"))
         js(page, "()=>{ switchTab('today'); re2GrpAll={enter:true,check:true,manage:true}; todayRefresh(true); }"); page.wait_for_timeout(400)
         er = txt(page, '[data-re2-row="XAU"][data-re2-grp="enter"]') or ""; ec = txt(page, '[data-re2-row="CCC"][data-re2-grp="enter"]') or ""
-        satfit = "Risk −$289 · 2R 2,609 · 3R 2,592" in er if w > 600 else "Risk −$289" in er   # 390: the long Sat line cannot take the marks without a new line → hidden there (see rxFit)
-        check(f"{tag} Today Enter row · XAU 'Risk −$289 · 2R 2,609 · 3R 2,592'{'' if w > 600 else ' (390: too long for one line → marks hidden, no extra line)'} · CCC 'Risk −$216 · 5R 100 · 10R 130'", satfit and "Risk −$216 · 5R 100 · 10R 130" in ec, [er, ec])
+        satfit = "Risk −$595 · 2R 2,609 · 3R 2,592" in er if w > 600 else "Risk −$595" in er   # 390: the long Sat line cannot take the marks without a new line → hidden there (see rxFit)
+        check(f"{tag} Today Enter row · XAU 'Risk −$595 · 2R 2,609 · 3R 2,592'{'' if w > 600 else ' (390: too long for one line → marks hidden, no extra line)'} · CCC 'Risk −$216 · 5R 100 · 10R 130'", satfit and "Risk −$216 · 5R 100 · 10R 130" in ec, [er, ec])
         # ---- no extra line: card / row heights equal with the marks off ----
         h1, r1 = card_heights(page)
         js(page, "()=>{ window.__rm = JSON.parse(JSON.stringify(R_MARKS)); R_MARKS.sat.length = 0; R_MARKS.mmt.length = 0; R_MARKS.comp.length = 0; }")
@@ -76,7 +76,7 @@ def part_a(pw, w):
         js(page, "()=>{ R_MARKS.mmt.length = 0; R_MARKS.mmt.push(3, 5); }")
         js(page, "()=>{ switchTab('plan'); bdRender(); }"); page.wait_for_timeout(350)
         sat = txt(page, '[data-bd-card="s1"]') or ""
-        check(f"{tag} Sat plan card keeps the marks at both widths when the line fits ('Risk −$289 · reward +$731 · 2.5R · 2R 2,609 · 3R 2,592'); a longer set (1.5R 2,617.5) that would wrap is hidden, never a new line", "2R 2,609 · 3R 2,592" in sat, sat)
+        check(f"{tag} Sat plan card keeps the marks at both widths when the line fits ('Risk −$595 · reward +$731 · 2.5R · 2R 2,609 · 3R 2,592'); a longer set (1.5R 2,617.5) that would wrap is hidden, never a new line", "2R 2,609 · 3R 2,592" in sat, sat)
         # ---- Manage (holding) + ✓ ----
         js(page, "()=>{ R_MARKS.sat.length = 0; R_MARKS.sat.push(2, 3); }")
         pl = H.place(page, "s1"); ft = H.fill(page, "s1")

@@ -5,7 +5,7 @@
    - Every function takes plain data (time `now` = epoch ms and all state are passed in) and returns plain data. Never throws on bad input:
      missing / invalid data -> reasons[] with an UNKNOWN-style code, never a silent 0.
    - Percentages are plain numbers (0.40 = 0.40 %). Money is one account base currency; FX is fixed per snapshot and passed per tranche.
-   - Strategy keys = the dashboard's keys: winner = Momentum · sat = Satellite · ladder = Compounder.
+   - Strategy keys = the dashboard's keys: winner = Momentum · sat = Momentum · Lev · ladder = Core.
    - Result shape of every check: {allowed, reasons:[code], flags:[code], ...detail}. reasons = block a NEW risk-increasing order;
      flags = information / breach markers. Fills, reductions, exits and stop updates are never blocked (see actionPolicy / asFill).
    - Time zone is fixed Asia/Bangkok (UTC+7, no DST): day 00:00 · week Monday 00:00 · month day 1 00:00. Machine time zone is never read. */
@@ -31,14 +31,16 @@
        table[equity][credit]: green/red of ACWI/BIL (SMA 20/50) x HYG/IEI (SMA 20/50). Neutral / unavailable / stale -> fallback (never 100 %). All values + SMA periods are settings (rev 4: 100/80/80/60, fallback 80). */
     regime: { table: { green: { green: 1.0, red: 0.80 }, red: { green: 0.80, red: 0.60 } }, fallback: 0.80, freshDays: 4, smaFast: 20, smaSlow: 50 },
     active: { weeklyPct: 3.0, monthlyPct: 12.0 },
+    /* MP1 — Momentum = Stock + Lev: ONE shared risk per account (mpFor / policyFor). lossR / winR: a loss = closed at <= lossR (R), a win that clears the streak = closed at >= winR. */
+    mp: { risk: 0.40, weekPct: 1.2, maxOpen: 3, maxLev: 2, perDay: 2, perWeek: 5, lossR: -0.5, winR: 1, halfAt: 2, pauseAt: 3, halfFactor: 0.5 },
     emergency: { triggerPct: 10, recoverPct: 5, factor: 0.5, stopPct: 20, stopRecoverPct: 15 },   /* AU2: DD_STOP vs the confirmed-equity PEAK (ddStopStep) — stops at 20 %, lifts within 15 %; the 10 % half-size rule keeps its month-start basis */
     snapshot: { blockAfterDays: 14 }
   };
   /* RK1 — risk per idea (Settings). One set for both accounts. New plans only: saved plans / holdings keep their stored risk and qty.
      weekly = 4 x per-idea · monthly = 4 x weekly (so the money check and the 4-loss count stop at the same point). Sat: every step = the fixed value (the step machine + lock after the 4th loss stay). */
-  /* CP1 — Compounder buys when the market rests. ONE place for both constants.
+  /* CP1 — Core buys when the market rests. ONE place for both constants.
      MARKET_PULLBACK_PCT: SPY (US stocks) or SET (Thai stocks) this far below its 52-week high = a pullback (an opportunity, not a reason to fear).
-     COMP_REGIME_FACTOR: Compounder-only size modifier from the two regime signals (green = both green · oneRed · bothRed · fallback = stale / unknown data, never 100 %).
+     COMP_REGIME_FACTOR: Core-only size modifier from the two regime signals (green = both green · oneRed · bothRed · fallback = stale / unknown data, never 100 %).
      CP1: Momentum and Sat keep POLICY.regime (100 / 80 / 60). */
   var MARKET_PULLBACK_PCT = 7;
   var COMP_REGIME_FACTOR = { green: 1.00, oneRed: 1.00, bothRed: 0.75, fallback: 0.75 };
@@ -71,11 +73,41 @@
   }
   function riskFor(acct) { return RISK_SETS[acct] ? merge(RISK_SETS[acct], {}) : merge(RISK_DEFAULTS, {}); }
   function policyFor(acct) {
-    var P = JSON.parse(JSON.stringify(POLICY)), x = riskFor(acct);
+    var P = JSON.parse(JSON.stringify(POLICY)), x = riskFor(acct), m = mpFor(acct);
     P.comp.totalCapPct = r6(x.compTotal); P.comp.pilotPct = r6(x.compFirst); P.comp.addonPct = r6(x.compFirst);
-    P.mom.rptPct = r6(x.mom); P.mom.weeklyPct = r6(4 * x.mom); P.mom.monthlyPct = r6(16 * x.mom);
-    P.sat.stepRpt = [r6(x.sat), r6(x.sat), r6(x.sat), r6(x.sat)]; P.sat.weeklyPct = r6(4 * x.sat); P.sat.monthlyPct = r6(16 * x.sat);
+    /* MP1 — Momentum (stock) and Sat (lev) share ONE risk per trade and ONE set of loss limits per account (stored riskPerIdea.mom / .sat are no longer read) */
+    P.mp = m;
+    P.mom.rptPct = r6(m.risk); P.mom.weeklyPct = r6(m.weekPct); P.mom.monthlyPct = r6(4 * m.weekPct);
+    P.sat.stepRpt = [r6(m.risk), r6(m.risk), r6(m.risk), r6(m.risk)]; P.sat.weeklyPct = r6(m.weekPct); P.sat.monthlyPct = r6(4 * m.weekPct);
+    P.active.weeklyPct = r6(m.weekPct); P.active.monthlyPct = r6(4 * m.weekPct);
     return P;
+  }
+  /* MP1 — shared Momentum config. setMpConfig({byAcct:{acctId:{risk, weekPct}}, maxOpen, maxLev, perDay, perWeek}) stores each account's validated set (invalid / missing -> defaults).
+     day = week / 2 · month = week x 4 (the old ratios, now relative to the week). */
+  var MP_BOUNDS = { risk: [0.10, 0.60], weekPct: [0.30, 5], maxOpen: [1, 10], maxLev: [0, 10], perDay: [1, 10], perWeek: [1, 30] };
+  var MP_SETS = {}, MP_SHARED = { maxOpen: 3, maxLev: 2, perDay: 2, perWeek: 5 };
+  function mpValidate(c, accountOnly) {
+    c = c || {}; var D = POLICY.mp, e = [], v = {};
+    ['risk', 'weekPct'].concat(accountOnly ? [] : ['maxOpen', 'maxLev', 'perDay', 'perWeek']).forEach(function (k) {
+      var x = c[k] == null ? D[k] : Number(c[k]), b = MP_BOUNDS[k]; v[k] = x;
+      if (!num(x) || x < b[0] - EPS || x > b[1] + EPS) e.push({ key: k, code: 'OUT_OF_BOUNDS', min: b[0], max: b[1] });
+    });
+    if (!accountOnly) {
+      if (num(v.maxLev) && num(v.maxOpen) && v.maxLev > v.maxOpen + EPS) e.push({ key: 'maxLev', code: 'LEV_ABOVE_OPEN', min: 0, max: v.maxOpen });
+      if (num(v.perDay) && num(v.perWeek) && v.perDay > v.perWeek + EPS) e.push({ key: 'perDay', code: 'DAY_ABOVE_WEEK', min: 1, max: v.perWeek });
+    }
+    return { ok: e.length === 0, errors: e, values: v };
+  }
+  function setMpConfig(c) {
+    c = c || {}; MP_SETS = {}; var sh = mpValidate(c, false);
+    MP_SHARED = sh.ok ? { maxOpen: sh.values.maxOpen, maxLev: sh.values.maxLev, perDay: sh.values.perDay, perWeek: sh.values.perWeek } : { maxOpen: POLICY.mp.maxOpen, maxLev: POLICY.mp.maxLev, perDay: POLICY.mp.perDay, perWeek: POLICY.mp.perWeek };
+    var by = c.byAcct && typeof c.byAcct === 'object' ? c.byAcct : {};
+    Object.keys(by).forEach(function (k) { var v = mpValidate(by[k], true); MP_SETS[k] = v.ok ? { risk: v.values.risk, weekPct: v.values.weekPct } : { risk: POLICY.mp.risk, weekPct: POLICY.mp.weekPct }; });
+  }
+  function mpFor(acct) {
+    var a = MP_SETS[acct] || { risk: POLICY.mp.risk, weekPct: POLICY.mp.weekPct };
+    return { risk: a.risk, weekPct: a.weekPct, dayPct: r6(a.weekPct / 2), monthPct: r6(a.weekPct * 4), maxOpen: MP_SHARED.maxOpen, maxLev: MP_SHARED.maxLev, perDay: MP_SHARED.perDay, perWeek: MP_SHARED.perWeek,
+      lossR: POLICY.mp.lossR, winR: POLICY.mp.winR, halfAt: POLICY.mp.halfAt, pauseAt: POLICY.mp.pauseAt, halfFactor: POLICY.mp.halfFactor };
   }
   function riskDerived() { return { momWeekly: POLICY.mom.weeklyPct, momMonthly: POLICY.mom.monthlyPct, satWeekly: POLICY.sat.weeklyPct, satMonthly: POLICY.sat.monthlyPct }; }
   var STRATS = { winner: 'winner', mom: 'winner', momentum: 'winner', sat: 'sat', satellite: 'sat', ladder: 'ladder', comp: 'ladder', compounder: 'ladder' };
@@ -98,12 +130,12 @@
     MONEY_MONTH:        { kind: 'block', text: 'Monthly loss budget would be exceeded' },
     AMMO_EXHAUSTED:     { kind: 'block', text: 'Weekly Momentum ammunition (4) used or reserved' },
     AMMO_OVERSHOOT:     { kind: 'flag',  text: 'Weekly losing-idea count is above 4 (accepted, new risk restricted)' },
-    ACTIVE_WEEK:        { kind: 'block', text: 'Active (Momentum + Satellite) weekly 3% summary check exceeded' },
-    ACTIVE_MONTH:       { kind: 'block', text: 'Active (Momentum + Satellite) monthly 12% summary check exceeded' },
+    ACTIVE_WEEK:        { kind: 'block', text: 'Active (Momentum + Momentum · Lev) weekly 3% summary check exceeded' },
+    ACTIVE_MONTH:       { kind: 'block', text: 'Active (Momentum + Momentum · Lev) monthly 12% summary check exceeded' },
     COMP_VALUE_CAP:     { kind: 'block', text: 'Position value would exceed the 12.5% of account value cap' },
-    SAT_LOCKED:         { kind: 'block', text: 'Satellite locked after a loss at Step 4 until the weekly reset' },
-    SAT_QUEUE_BUSY:     { kind: 'block', text: 'Another Satellite setup still has most of its risk in this account' },
-    SAT_QUEUE_MAX:      { kind: 'block', text: 'Maximum Satellite setups are open in this account' },
+    SAT_LOCKED:         { kind: 'block', text: 'Momentum · Lev locked after a loss at Step 4 until the weekly reset' },
+    SAT_QUEUE_BUSY:     { kind: 'block', text: 'Another Momentum · Lev setup still has most of its risk in this account' },
+    SAT_QUEUE_MAX:      { kind: 'block', text: 'Maximum Momentum · Lev setups are open in this account' },
     SAT_DAILY_LIMIT:    { kind: 'block', text: 'One setup per product per day already used' },
     SAT_REENTRY_USED:   { kind: 'block', text: 'Re-entry already used today for this product' },
     SAT_REENTRY_COND:   { kind: 'block', text: 'Re-entry conditions not met' },
@@ -114,8 +146,8 @@
     SAT_STALE_ORDER:    { kind: 'flag',  text: 'Working order older than one day — still valid?' },
     SAT_BAD_ORDER:      { kind: 'block', text: 'Entry / SL / TP order invalid for the direction' },
     SAT_RR:             { kind: 'block', text: 'R:R below 1.5 or TP missing' },
-    COMP_LOCKED:        { kind: 'block', text: 'Compounder locked after six consecutive losing ticker-cycles' },
-    COMP_HEAT:          { kind: 'block', text: 'Compounder heat cap 6% would be exceeded' },
+    COMP_LOCKED:        { kind: 'block', text: 'Core locked after six consecutive losing ticker-cycles' },
+    COMP_HEAT:          { kind: 'block', text: 'Core heat cap 6% would be exceeded' },
     PLAN_TOTAL_RISK:    { kind: 'block', text: 'Total risk is over today\'s limit' },
     ADDON_THESIS:       { kind: 'block', text: 'Thesis not complete — Add-on / further buys need it' },
     ADDON_TOTAL_RISK:   { kind: 'block', text: 'Ticker total risk (existing tranches at current stop + this order) would exceed the plan limit' },
@@ -128,6 +160,8 @@
     COMP_UNLOCK_NOTE:   { kind: 'block', text: 'Unlock needs a written review note' },
     COMP_UNLOCK_CONFIRM:{ kind: 'block', text: 'Unlock needs an explicit confirm' },
     DD_STOP:            { kind: 'block', text: 'Account is 20% below its peak · new entries stopped' },
+    MP_BLOCK:           { kind: 'block', text: 'Momentum shared rule: no new entry now' },
+    MP_ROOM:            { kind: 'block', text: 'Momentum shared loss limit: not enough room for this size' },
     EMERGENCY_ON:       { kind: 'flag',  text: 'Emergency: risk factor 0.5' },
     FILL_OVER_LIMIT:    { kind: 'flag',  text: 'Actual fill exceeds a limit — accepted, new risk restricted' },
     UNKNOWN_DATA:       { kind: 'block', text: 'Required data missing' }
@@ -566,6 +600,78 @@
     return res(reasons, flags, { step: st, condition: cond, effectiveRptPct: rpt, budget: bud, usageWeek: bud.usageWeek, usageMonth: bud.usageMonth });
   }
 
+  /* ═══ 10b. MP1 — Momentum = Stock + Lev, ONE shared risk ═══
+     in = {now, account, ideas (strategy winner | sat counted; Core never), basis (snapshotBasis / liveBasis result), costsFor, cfg (a policyFor() copy)}
+     Idea fields used: status, strategy, tranches[].initialStop / entry / qty, exits, closedAt, entryAt (ms the order was placed or first filled; adapter-provided).
+     Loss limits (closed losses + open risk, wins never offset) are % of the WEEK-START Total: week = weekPct · day = week / 2 · month = week x 4.
+     Streak: loss = closed at <= -0.5R · win = closed at >= +1R · anything between neither adds nor clears. 2 in a row -> next trade at 1/2 risk until a >= 1R win ·
+     3 in a row -> no new entries for the rest of that day + the next trading day (Mon-Fri, Bangkok), then the counter is 0. */
+  function dowBkk(ms) { var i = Math.floor((ms + BKK) / DAY); return ((i + 3) % 7 + 7) % 7; }   /* 0 = Mon .. 6 = Sun */
+  var DOW_NAME = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  function mpPauseEnd(at) { var d = dayStart(at) + DAY; while (dowBkk(d) > 4) d += DAY; return d + DAY; }   /* end (exclusive) of the next trading day after the day of `at` */
+  function ideaInitialRisk(idea) {
+    var dir = dirOf(idea.side), s = 0;
+    for (var k = 0; k < (idea.tranches || []).length; k++) {
+      var t = idea.tranches[k]; if (!pos(t.initialStop) || t.initialStopUnknown === true) return null;
+      s += Math.max(0, (t.entry - t.initialStop) * dir * t.qty * trancheUV(t));
+    }
+    return s > EPS ? s : null;
+  }
+  function ideaR(idea) { var r = ideaInitialRisk(idea); return r === null ? null : ideaRealizedNet(idea) / r; }
+  function pct2(x) { return String(Math.round(x * 100) / 100); }
+  function mpState(i) {
+    var P = pol(i.cfg), M = P.mp || mpFor(i.account), now = i.now, b = i.basis, E = b && b.ok && pos(b.weekEquity) ? b.weekEquity : null;
+    var ds = dayStart(now), de = ds + DAY, ws = weekStart(now), we = ws + 7 * DAY, ms = monthStart(now), me = nextMonth(ms);
+    var all = (i.ideas || []).filter(function (x) { var k = x && x.account === i.account ? strat(x.strategy) : null; return k === 'winner' || k === 'sat'; });
+    var live = all.filter(isLive), levLive = live.filter(function (x) { return strat(x.strategy) === 'sat'; });
+    var entered = all.filter(function (x) { return (x.status === 'ordered' || x.status === 'holding' || x.status === 'closed') && num(x.entryAt); });
+    var eDay = entered.filter(function (x) { return inPeriod(x.entryAt, ds, de); }).length, eWeek = entered.filter(function (x) { return inPeriod(x.entryAt, ws, we); }).length;
+    var ex = exposures(live, i.costsFor), openRisk = ex.open + ex.reserved;
+    var wUse = realizedPeriod(all, ws, we).gross + openRisk, dUse = realizedPeriod(all, ds, de).gross + openRisk, mUse = realizedPeriod(all, ms, me).gross + openRisk;
+    var wLim = E === null ? null : E * M.weekPct / 100, dLim = wLim === null ? null : wLim / 2, mLim = wLim === null ? null : wLim * 4;
+    var closed = all.filter(function (x) { return x.status === 'closed' && closeTimeOf(x) !== null; }).map(function (x) { return { id: x.id, at: closeTimeOf(x), r: ideaR(x) }; })
+      .sort(function (a, c) { return a.at - c.at || (String(a.id) < String(c.id) ? -1 : 1); });
+    var n = 0, pausedUntil = null, pausedAt = null;
+    closed.forEach(function (c) {
+      if (c.r === null) return;   /* unknown R (no initial stop) never counts and never clears */
+      if (c.r <= M.lossR + EPS) { n++; if (n >= M.pauseAt) { pausedUntil = mpPauseEnd(c.at); pausedAt = c.at; n = 0; } }
+      else if (c.r >= M.winR - EPS) n = 0;
+    });
+    var paused = pausedUntil !== null && now < pausedUntil, half = !paused && n >= M.halfAt;
+    var riskPct = r6(half ? M.risk * M.halfFactor : M.risk);
+    var pc = function (x) { return E === null || x === null ? null : x / E * 100; };
+    return { ok: E !== null, account: i.account, E: E, M: M, baseRiskPct: r6(M.risk), riskPct: riskPct, half: half,
+      streak: { n: n, half: half, paused: paused, pausedUntil: paused ? pausedUntil : null, pausedUntilDow: paused ? DOW_NAME[dowBkk(pausedUntil - DAY)] : null, pausedAt: pausedAt },
+      counters: { weekUsed: wUse, dayUsed: dUse, monthUsed: mUse, weekLimit: wLim, dayLimit: dLim, monthLimit: mLim,
+        weekPct: pc(wUse), dayPct: pc(dUse), monthPct: pc(mUse), weekLimitPct: M.weekPct, dayLimitPct: r6(M.weekPct / 2), monthLimitPct: r6(M.weekPct * 4),
+        entriesDay: eDay, entriesWeek: eWeek, perDay: M.perDay, perWeek: M.perWeek, open: live.length, lev: levLive.length, maxOpen: M.maxOpen, maxLev: M.maxLev, openRisk: openRisk },
+      ws: ws, ds: ds, ms: ms, nextWeekStart: we };
+  }
+  /* c = {kind: 'stock' | 'lev', riskMoney?} -> null (free) | {code: 'MP_BLOCK', reason, text} | {code: 'MP_ROOM', reason, text, roomMoney}
+     Order: loss streak pause · month · week · day limits · entries per week · per day · open · lev slots. Managing open trades never calls this. */
+  function mpCheck(st, c) {
+    if (!st) return null; c = c || {}; var M = st.M, k = st.counters, lev = c.kind === 'lev';
+    var blk = function (reason, text) { return { code: 'MP_BLOCK', reason: reason, text: text }; };
+    if (st.streak.paused) return blk('pause', M.pauseAt + ' losses in a row · paused until ' + st.streak.pausedUntilDow + ' (rest of today + next trading day)');
+    if (k.weekLimit !== null) {
+      if (k.monthUsed + MEPS >= k.monthLimit) return blk('month', 'Month loss limit hit (−' + pct2(k.monthLimitPct) + '%) · new entries open next month');
+      if (k.weekUsed + MEPS >= k.weekLimit) return blk('week', 'Week loss limit hit (−' + pct2(k.weekLimitPct) + '%) · new entries open Mon');
+      if (k.dayUsed + MEPS >= k.dayLimit) return blk('day', 'Day loss limit hit (−' + pct2(k.dayLimitPct) + '%) · new entries open tomorrow');
+    }
+    if (k.entriesWeek >= M.perWeek) return blk('entriesWeek', 'Entries this week ' + k.entriesWeek + '/' + M.perWeek + ' · new entries open Mon');
+    if (k.entriesDay >= M.perDay) return blk('entriesDay', 'Entries today ' + k.entriesDay + '/' + M.perDay + ' · next entry tomorrow');
+    if (k.open >= M.maxOpen) return blk('open', 'Open trades ' + k.open + '/' + M.maxOpen + ' · close one first');
+    if (lev && k.lev >= M.maxLev) return blk('lev', 'Lev slots full (' + k.lev + '/' + M.maxLev + ') · next trade must be a stock');
+    if (k.weekLimit !== null && num(c.riskMoney) && c.riskMoney > 0) {
+      var rw = k.weekLimit - k.weekUsed, rd = k.dayLimit - k.dayUsed, rm = k.monthLimit - k.monthUsed, room = Math.min(rw, rd, rm);
+      if (room + MEPS < c.riskMoney) {
+        var w = room === rd && rd <= rw ? 'day' : room === rm && rm < rw ? 'month' : 'week';
+        return { code: 'MP_ROOM', reason: 'room', roomMoney: Math.max(0, room), text: 'Only ' + pct2(Math.max(0, room) / st.E * 100) + '% room left on the ' + w + ' loss limit · this trade risks ' + pct2(c.riskMoney / st.E * 100) + '%' };
+      }
+    }
+    return null;
+  }
+
   /* ═══ 11. Compounder ═══ */
   /* RM1 — ONE shared regime result (sizing + every view).
      signals: {acwi, hyg, asOf}  acwi / hyg = 'green' | 'red' | 'neutral' | 'unavailable' (legacy true / false / null still accepted: true = green, false = red, null = unavailable)
@@ -588,7 +694,7 @@
     var reds = (eq === 'red' ? 1 : 0) + (cr === 'red' ? 1 : 0), missing = (known ? 0 : (eq === 'green' || eq === 'red' ? 0 : 1) + (cr === 'green' || cr === 'red' ? 0 : 1));
     var fallback = !known || !dateFresh;
     var cT = COMP_REGIME_FACTOR, cBase = known ? (reds === 0 ? cT.green : reds === 1 ? cT.oneRed : cT.bothRed) : cT.fallback;
-    var compF = (known && dateFresh) ? cBase : Math.min(cBase, cT.fallback);   /* CP1 — Compounder's own modifier (Momentum keeps `factor`) */
+    var compF = (known && dateFresh) ? cBase : Math.min(cBase, cT.fallback);   /* CP1 — Core's own modifier (Momentum keeps `factor`) */
     return { reasons: [], factor: factor, compFactor: compF, modifier: factor, base: base, equity: eq, credit: cr, reds: reds, missing: missing, known: known, fresh: !!fresh, ageDays: age, asOf: typeof s.asOf === 'string' ? s.asOf.slice(0, 10) : null,
       bothGreen: eq === 'green' && cr === 'green', dateFresh: dateFresh, stale: !fresh, fallback: fallback, flags: fallback ? ['COMP_REGIME_STALE'] : [] };
   }
@@ -622,7 +728,7 @@
     if (r.fallback) return { head: 'Modifier unavailable · fallback cap ' + pc + '%', short: pc + '% fallback', reason: !r.known ? 'a signal is missing' : 'data is stale' };
     return { head: pc + '% of normal', short: pc + '%', reason: 'equity ' + r.equity + ', credit ' + r.credit };
   }
-  function compFactor(regime, emergencyF) { return Math.min(num(regime.compFactor) ? regime.compFactor : regime.factor, num(emergencyF) ? emergencyF : 1); }   /* CP1 — Compounder: min(Compounder regime modifier, Emergency), never multiplied */
+  function compFactor(regime, emergencyF) { return Math.min(num(regime.compFactor) ? regime.compFactor : regime.factor, num(emergencyF) ? emergencyF : 1); }   /* CP1 — Core: min(Core regime modifier, Emergency), never multiplied */
   function momFactor(regime, emergencyF) { return Math.min(regime.factor, num(emergencyF) ? emergencyF : 1); }   /* Momentum (RM1): min(Regime 100/80/60, Emergency) — unchanged by CP1 */
   /* CP1 — market state. m = {spy: offHi, set: offHi} (fractions, −0.09 = 9 % below the 52-week high; null / missing = unknown) · reds = how many regime signals are red (0..2).
      Pullback = the stock's index >= MARKET_PULLBACK_PCT below its high, OR one or both regime signals red. US stocks use SPY, Thai stocks use SET. */
@@ -770,7 +876,7 @@
   }
 
   return {
-    POLICY: POLICY, RISK_DEFAULTS: RISK_DEFAULTS, RISK_BOUNDS: RISK_BOUNDS, riskValidate: riskValidate, applyRisk: applyRisk, setRiskSets: setRiskSets, riskFor: riskFor, policyFor: policyFor, riskDerived: riskDerived, REASONS: REASONS, EPS: EPS,
+    POLICY: POLICY, RISK_DEFAULTS: RISK_DEFAULTS, RISK_BOUNDS: RISK_BOUNDS, riskValidate: riskValidate, applyRisk: applyRisk, setRiskSets: setRiskSets, riskFor: riskFor, policyFor: policyFor, setMpConfig: setMpConfig, mpFor: mpFor, mpValidate: mpValidate, mpState: mpState, mpCheck: mpCheck, MP_BOUNDS: MP_BOUNDS, riskDerived: riskDerived, REASONS: REASONS, EPS: EPS,
     bkk: bkk, outcome: outcome,
     resolveCosts: resolveCosts, exitCost: exitCost,
     ideaResult: ideaResult, ideaRealizedNet: ideaRealizedNet, realizedEvents: realizedEvents, netBreakevenStop: netBreakevenStop, ammoReleased: ammoReleased, rMultiple: rMultiple,

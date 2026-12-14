@@ -298,7 +298,7 @@ def part_watch(pw, w, h):
         js(page, "()=>nt1bUndoDo()"); page.wait_for_timeout(300)
         # Due filter
         chips = js(page, "()=>[...document.querySelectorAll('[data-nt1-f]')].map(b=>b.innerText.trim())")
-        check(f"{tag} W filter chips: All · Due n · Markets · Stocks · Sat · Plan", chips[0] == "All" and chips[1].startswith("Due") and chips[2:] == ["Markets", "Stocks", "Sat", "Plan"], chips)
+        check(f"{tag} W filter chips: All · Due n · Markets · Stocks · Lev · Plan", chips[0] == "All" and chips[1].startswith("Due") and chips[2:] == ["Markets", "Stocks", "Lev", "Plan"], chips)
         page.click("[data-nt1-f=due]"); page.wait_for_timeout(250)
         dr = js(page, "()=>[...document.querySelectorAll('[data-nt1-my]')].map(r=>r.dataset.nt1My)")
         check(f"{tag} W Due filter lists only due ideas (price near / check date reached / not snoozed)", set(dr) == {"avgo", "usm"}, dr)
@@ -410,7 +410,7 @@ def part_layout(pw, w, h):
         labs = js(page, "()=>[...document.querySelectorAll('[data-nt1b-status] .k')].map(e=>[e.innerText, getComputedStyle(e).fontSize, getComputedStyle(e).textTransform, getComputedStyle(e).fontFamily.split(',')[0].replace(/\"/g,''), Math.round(e.getBoundingClientRect().width)])")
         if wide: check(f"{tag} L labels: 11px uppercase Inter (no serif), 62px column", all(x[1] == "11px" and x[2] == "uppercase" and "serif" not in x[3].lower() and x[4] <= 62 for x in labs) and len(labs) == 5, labs)
         mood = js(page, TXT, "[data-nt1b-row=mood]")
-        check(f"{tag} L MOOD (MD1): Pullback pill + Compounder 75% · good time to buy, then the Momentum Risk-off pill + 60% (goal is in the title line)", mood.startswith("MOOD Pullback") and "Compounder 75%" in mood and "Momentum 60%" in mood and mood.index("Risk-off") > mood.index("Compounder") and "oal" not in mood, mood)
+        check(f"{tag} L MOOD (MD1): Pullback pill + Core 75% · good time to buy, then the Momentum Risk-off pill + 60% (goal is in the title line)", mood.startswith("MOOD Pullback") and "Core 75%" in mood and "Momentum 60%" in mood and mood.index("Risk-off") > mood.index("Core") and "oal" not in mood, mood)
         mc = js(page, "()=>[getComputedStyle(document.querySelector('.nt1b-mood .pill')).color, getComputedStyle(document.querySelector('[data-md1-mmtpill]')).color]")
         check(f"{tag} L MOOD pill colours: Pullback blue · Momentum Risk-off amber", mc[0] == "rgb(59, 79, 196)" and mc[1] in ("rgb(169, 110, 6)", "rgb(154, 91, 0)"), mc)
         L2.set_regime(page, "green", "green", "fresh")
@@ -457,7 +457,7 @@ def part_layout(pw, w, h):
         check(f"{tag} L ③ the page does not say `size limited to 50%` anywhere", "size limited to 50%" not in js(page, "()=>document.getElementById('tabToday').innerText"))
         # ---- ④ Risk room 2 lines
         rr = js(page, "()=>[...document.querySelectorAll('[data-lr2-risk] [data-lr2-room]')].map(r=>({txt:r.innerText.replace(/\\s+/g,' ').trim(), h:Math.round(r.getBoundingClientRect().height), tops:(()=>{ const t = [...r.querySelectorAll('.lr2-rl')].map(x=>Math.round(x.getBoundingClientRect().top)); return Math.max(...t) - Math.min(...t) <= 4 ? 1 : 2; })(), tip:r.title}))")
-        check(f"{tag} L ④ Risk room = one line per account (2 accounts → 2 lines, each `MMT … · SAT … · COMP …`)", len(rr) == 2 and all(x["tops"] == 1 and x["h"] <= 40 for x in rr) and "MMT" in rr[0]["txt"] and "SAT" in rr[0]["txt"] and "COMP" in rr[0]["txt"] and "SAT" in rr[1]["txt"], rr)
+        check(f"{tag} L ④ Risk room = one line per account (2 accounts → 2 lines, each `STOCK … · LEV … · CORE …`)", len(rr) == 2 and all(x["tops"] == 1 and x["h"] <= 40 for x in rr) and "STOCK" in rr[0]["txt"] and "LEV" in rr[0]["txt"] and "CORE" in rr[0]["txt"] and "LEV" in rr[1]["txt"], rr)
         check(f"{tag} L ④ the long text + regime note moved to the tooltip", all("regime" in x["tip"].lower() and "room" in x["tip"].lower() for x in rr), rr)
         if wide: check(f"{tag} L ④ Risk room card is short (two lines)", rect(page, "[data-lr2-risk]")["h"] <= 130, rect(page, "[data-lr2-risk]"))
         # ---- ⑥ every Ideas row = one real button

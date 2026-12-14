@@ -56,7 +56,7 @@ def run(pw, w, h, tag):
     check(f"{tag} ≈ disappears for that account (port money exact 10M, est false); the other account stays ≈", est1["thb"] == 10000000 and est1["est"] is False and js(page, "()=>in1PortTHB('main','core').est") is True, est1)
     js(page, "()=>coreSheetClose()"); page.wait_for_timeout(300)
     line = js(page, "()=>(document.querySelector('[data-in1-splitline=\"fam\"]')||{}).innerText||''")
-    check(f"{tag} Settings › Equity shows the split line right away: 'F: Core ฿10.0M · Sat ฿2.0M · Cash ฿3.0M'", "Core ฿10.0M" in line and "Sat ฿2.0M" in line and "Cash ฿3.0M" in line, line)
+    check(f"{tag} Settings › Equity shows the split line right away: 'F: Stocks (IBKR) ฿10.0M · Lev brokers ฿2.0M · Cash ฿3.0M' (MP1 labels)", "Stocks (IBKR) ฿10.0M" in line and "Lev brokers ฿2.0M" in line and "Cash ฿3.0M" in line, line)
     # replace the split again
     js(page, "()=>aw1SnapOpen()"); page.wait_for_timeout(300)
     js(page, "()=>{ document.querySelectorAll('[data-in1-split-det]').forEach(x=>x.open=true); }")

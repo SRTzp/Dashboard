@@ -12,7 +12,7 @@ import run_tests_lrf as LF
 import hf5_common as H
 import re1c_common as K
 
-SETUP = "()=>{ const S=sh(); S.riskPerIdea={compTotal:1,compFirst:0.5,mom:0.4,sat:0.4}; rk1Sync(S); re1Cache={}; }"
+SETUP = "()=>{ const S=sh(); S.riskPerIdea={compTotal:1,compFirst:0.5,mom:0.4,sat:0.4}; S.mp1={byAcct:{main:{risk:0.4,weekPct:1.2},fam:{risk:0.4,weekPct:1.2}},maxOpen:10,maxLev:10,perDay:10,perWeek:30}; rk1Sync(S);   /* MP1: Momentum risk is the shared setting */ re1Cache={}; }"
 
 
 def run(pw):
@@ -61,7 +61,7 @@ def run(pw):
     row = js(page, "(id)=>{ const it=bdById(id); const pv=posView(it); return pvRowsFor(it,pv).filter(r=>r[0]==='Budget') }", "t1")
     check("Plan card Budget row = ฿48,000", row and "฿48,000" in row[0][1], row)
     js(page, "()=>{ openSettings(); }"); page.wait_for_timeout(500)
-    hint = js(page, "()=>({sat:(document.querySelector('[data-rk2-mon=\"fam|sat\"]')||{}).textContent, base:(document.querySelector('[data-rk2-base=\"fam\"]')||{}).textContent})")   # RK2: the budget line moved under every box (per account)
+    hint = js(page, "()=>({sat:(document.querySelector('[data-mp1-mon=\"fam|risk\"]')||{}).textContent, base:(document.querySelector('[data-mp1-base=\"fam\"]')||{}).textContent})")   # MP1: the shared Momentum risk card   # RK2: the budget line moved under every box (per account)
     check("Settings line (FAM column) Sat = ฿48,000 · base ฿12.0M", "฿48,000" in (hint["sat"] or "") and "12.0M" in (hint["base"] or ""), hint)
     js(page, "()=>{ switchTab('today'); }")
     # 5 · saved plans unchanged when the base moves

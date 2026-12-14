@@ -84,6 +84,7 @@ def shot(page, name):
 
 def launch(pw, w, h):
     b, page, ce, pe = T.launch(pw, w, h, iso=T.NOW, picks=(), weekly=False)
+    js(page, "()=>{ const S=sh(); S.mp1={byAcct:{main:{risk:0.4,weekPct:5},fam:{risk:0.3,weekPct:5}},maxOpen:10,maxLev:10,perDay:10,perWeek:30}; rk1Sync(S); re1Cache={}; }")   # MP1: this suite places 3 plans in one day — generous Momentum limits so it keeps testing the full-size rule, not the 2/day entry cap
     js(page, "()=>{ ln4Write(o=>{ delete o.starterFeatureOff; delete o.starterOff; o.re1StarterReset = true; }); }")   # RE-C1: Training (Starter ¼) ON for tests that exercise it
     page.route(re.compile(r"investing\.com"), lambda route: route.fulfill(status=200, content_type="text/html", body="<html><body></body></html>"))
     P24.set_ff(page, {"as_of": T.NOW[:10], "ratios": {"ACWI_BIL": {"up": True}, "HYG_IEI": {"up": True}}})   # RM1: fresh against the harness clock (ff_json uses the real date)
@@ -143,7 +144,7 @@ def watch_list(pw, w, h):
         check(f"{tag} 1 status chips: Holding · Holding · Planned · No plan", [chip(page, s) for s in r] == ["Holding", "Holding", "Plan ready", "No plan"], [chip(page, s) for s in r])
         check(f"{tag} 1 cap tags: not done = 50% · done = 100%; homework text names what is missing", "Not started" in rowtxt(page, "ADBE") and "✓" in rowtxt(page, "MSFT") and "Homework 1/3" in rowtxt(page, "AMD"), [rowtxt(page, s) for s in r])
         check(f"{tag} 1 summary line: 4 stocks · 3 need homework", re.search(r"4 stocks.*3 need homework", txt(page, "[data-wl1-sum]") or "") is not None, txt(page, "[data-wl1-sum]"))
-        check(f"{tag} 1 segmented control shows counts Momentum 4 | Compounder 2", re.search(r"Mom(entum)? 4", txt(page, "[data-wl1-segs]") or "") is not None and re.search(r"Comp(ounder)? 2", txt(page, "[data-wl1-segs]") or "") is not None, txt(page, "[data-wl1-segs]"))
+        check(f"{tag} 1 segmented control shows counts Momentum 4 | Compounder 2", re.search(r"Momentum · Stock 4|Mom(entum)? 4|Stock 4", txt(page, "[data-wl1-segs]") or "") is not None and re.search(r"Core 2|Comp(ounder)? 2", txt(page, "[data-wl1-segs]") or "") is not None, txt(page, "[data-wl1-segs]"))
         js(page, "()=>wl1TrkSet('ladder')"); settle(page, 400)
         r2 = rows(page)
         check(f"{tag} 1 Compounder list: NVDA (Holding, done) before AVGO (No plan) · NVDA = 'Holding · Add-on planned' (2nd plan on the same key)", r2 == ["NVDA", "AVGO"] and chip(page, "NVDA") == "Add-on planned" and chip(page, "AVGO") == "No plan", [r2, chip(page, "NVDA")])
@@ -255,7 +256,7 @@ def imports(pw, w, h):
         lst = txt(page, "[data-wl1-imp-list]") or ""
         check(f"{tag} 3 spec example: only the WATCHLIST section is read (HANA existing, NVDA existing, formula skipped, CANDIDATE ignored)", k == ["0", "2", "1"] and "BAFS" not in lst and "EPG" not in lst and "SPY/QQQ" in lst and "formula" in lst, [k, lst])
         ta.fill("###WATCHLIST,NASDAQ:NVDA"); settle(page, 300)
-        check(f"{tag} 3 symbol already in the OTHER strategy (NVDA is Compounder, importing as Momentum) → 'already in Watch (Compounder)', not added", "already in Watch (Compounder)" in (txt(page, "[data-wl1-imp-list]") or "") and js(page, "()=>document.getElementById('wl1ImpAdd').disabled") and js(page, "()=>document.querySelector('[data-wl1-n-new]').innerText") == "0", txt(page, "[data-wl1-imp-list]"))
+        check(f"{tag} 3 symbol already in the OTHER strategy (NVDA is Compounder, importing as Momentum) → 'already in Watch (Core)', not added", "already in Watch (Core)" in (txt(page, "[data-wl1-imp-list]") or "") and js(page, "()=>document.getElementById('wl1ImpAdd').disabled") and js(page, "()=>document.querySelector('[data-wl1-n-new]').innerText") == "0", txt(page, "[data-wl1-imp-list]"))
         ta.fill("###WATCHLIST,SET:HANA,NASDAQ:NVDA,SPY/QQQ,###CANDIDATE,SET:BAFS,SET:EPG"); settle(page, 300)
         check(f"{tag} 3 preview shows 3 equal tiles + 'Add' disabled when nothing is new", js(page, "()=>document.querySelectorAll('[data-wl1-imp-counts] > div').length") == 3 and js(page, "()=>document.getElementById('wl1ImpAdd').disabled"), "")
         r = js(page, "()=>wl1ParseTv('###WATCHLIST,SET:HANA,###CANDIDATE,SET:BAFS,SET:EPG', 'winner').items.map(x=>x.tok)")
@@ -270,9 +271,9 @@ def imports(pw, w, h):
         check(f"{tag} 3 formulas / bare symbols / unsupported exchange / bad symbol → skipped with a reason; NYSE:BRK.B accepted", [x["tok"] for x in r["items"]] == ["NYSE:BRK.B"] and len(r["skipped"]) == 5 and all(x["reason"] for x in r["skipped"]), r)
         ta.fill("###WATCHLIST,SET:AAA,NASDAQ:BBB,SET:HANA,SPY/QQQ,###CANDIDATE,SET:ZZZ"); settle(page, 300)
         k = js(page, "()=>[document.querySelector('[data-wl1-n-new]').innerText, document.querySelector('[data-wl1-n-in]').innerText, document.querySelector('[data-wl1-n-skip]').innerText]")
-        check(f"{tag} 3 preview counts new / already in / skipped = 2 / 1 / 1; button 'Add 2 to Momentum'", k == ["2", "1", "1"] and txt(page, "#wl1ImpAdd") == "Add 2 to Momentum", [k, txt(page, "#wl1ImpAdd")])
+        check(f"{tag} 3 preview counts new / already in / skipped = 2 / 1 / 1; button 'Add 2 to Momentum'", k == ["2", "1", "1"] and txt(page, "#wl1ImpAdd") == "Add 2 to Momentum · Stock", [k, txt(page, "#wl1ImpAdd")])
         page.locator("[data-wl1-imp-seg='ladder']").click(); settle(page, 200)
-        check(f"{tag} 3 strategy switch → 'Add 2 to Compounder'", txt(page, "#wl1ImpAdd") == "Add 2 to Compounder", txt(page, "#wl1ImpAdd"))
+        check(f"{tag} 3 strategy switch → 'Add 2 to Compounder'", txt(page, "#wl1ImpAdd") == "Add 2 to Core", txt(page, "#wl1ImpAdd"))
         before = wl_db(page)
         page.locator("#wl1ImpAdd").click(); settle(page, 800)
         ids_ = wl_ids(page); db = wl_db(page)

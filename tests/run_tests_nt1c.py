@@ -59,7 +59,7 @@ def part_watch(pw, w, h):
             check(f"{tag} 2 {seg}: header is ONE line (no wrap)", m["oneLine"] and m["hh"] <= 80, m)
             check(f"{tag} 2 {seg}: chips live in the top row of the list card, not in the header", m["inList"] and m["chipsInList"] and not m["chipsInHead"] and m["ltTop"] <= 2, m)
             if seg == "my":
-                check(f"{tag} 2 my: list top row = All · Due · Markets · Stocks · Sat · Plan + ⌕ (NT1d: + Idea is in the title row)", all(x in m["ltTxt"] for x in ("All", "Due", "Markets", "Stocks", "Sat", "Plan", "⌕")) and "+ Idea" not in m["ltTxt"] and "⌕" not in m["headTxt"], m)   # NT1d v6: + Idea moves to the title row
+                check(f"{tag} 2 my: list top row = All · Due · Markets · Stocks · Lev · Plan + ⌕ (NT1d: + Idea is in the title row)", all(x in m["ltTxt"] for x in ("All", "Due", "Markets", "Stocks", "Lev", "Plan", "⌕")) and "+ Idea" not in m["ltTxt"] and "⌕" not in m["headTxt"], m)   # NT1d v6: + Idea moves to the title row
                 ia = js(page, "()=>{ const b = document.querySelector('[data-nt1-new]'), h = document.querySelector('[data-lr5-head]'); const r = b.getBoundingClientRect(); return [h.contains(b), r.right <= innerWidth + 1, r.left >= 0]; }")
                 check(f"{tag} 2 + Idea sits in the title row (header stays one line) and inside the viewport", all(ia), ia)
                 page.click("[data-nt1-find]"); page.wait_for_timeout(200)

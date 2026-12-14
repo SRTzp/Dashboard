@@ -90,8 +90,8 @@ def run_viewport(pw, width, height, label):
     page.evaluate("() => { openTradeEdit('t_satb_test'); }")
     page.wait_for_timeout(50)
     head3a = page.evaluate("() => ({t: document.getElementById('teHead').innerText.replace(/\\s+/g,' '), sel: document.querySelectorAll('#teOverlay select#tPort, #teHead select, #teHead input').length})")
-    check(f"[{BROWSER_ENGINE}/{label}] แก้ไม้ satB เดิม: หัวหน้าต่างแก้ไม้แสดง Port = 'Sat' (ไม่มี satA/Satellite.B) และไม่มีช่องเปลี่ยน Port",
-          "Sat" in head3a["t"] and "Satellite" not in head3a["t"] and "Sat.B" not in head3a["t"] and head3a["sel"] == 0, json.dumps(head3a, ensure_ascii=False))
+    check(f"[{BROWSER_ENGINE}/{label}] แก้ไม้ satB เดิม: หัวหน้าต่างแก้ไม้แสดง Port = 'Momentum · Lev' (ไม่มี satA/Satellite.B) และไม่มีช่องเปลี่ยน Port",
+          "Momentum · Lev" in head3a["t"] and "Satellite" not in head3a["t"] and "Sat.B" not in head3a["t"] and head3a["sel"] == 0, json.dumps(head3a, ensure_ascii=False))
     page.evaluate("() => saveTradeEdit()")
     page.wait_for_timeout(50)
     cur3a = page.evaluate("() => state.trades.find(t=>t.id==='t_satb_test').port")
@@ -119,8 +119,8 @@ def run_viewport(pw, width, height, label):
         jPortShort: (typeof jPortShort === 'function') ? null : 'jPortShort not in scope (closure) - skip',
       })
     """)
-    check(f"[{BROWSER_ENGINE}/{label}] PORTS.satB.name === 'Sat' (key ในข้อมูลยังเป็น satB)",
-          label_checks["portsName"] == "Sat", str(label_checks["portsName"]))
+    check(f"[{BROWSER_ENGINE}/{label}] PORTS.satB.name === 'Momentum · Lev' (MP1; key ในข้อมูลยังเป็น satB)",
+          label_checks["portsName"] == "Momentum · Lev", str(label_checks["portsName"]))
 
     # ---- SAT_ASSETS / SAT7D_ASSETS merge: single source of truth, shapes preserved for old call sites ----
     merge_check = page.evaluate("""

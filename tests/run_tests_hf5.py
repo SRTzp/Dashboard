@@ -96,7 +96,7 @@ def part_b(pw):
             check(f"{t} filled XAU gets ONE Manage row, plan BTC none", len(rows) == 1 and rows[0]["sym"] == "XAU", rows)
             r = rows[0]
             check(f"{t} row: Short + Holding, two buttons Price › / Move stop ›", r["dir"] == "Short" and "Holding" in r["txt"] and r["btns"] == ["Price ›", "Move stop ›"], r)
-            check(f"{t} line 2 'Entry 2,643 · Stop 2,660 · TP 2,600 · #0.17 · risk $289', no (−x%) yet", "Entry 2,643 · Stop 2,660 · TP 2,600 · #0.17 · risk $289" in r["txt"] and "(−" not in r["txt"], r["txt"])
+            check(f"{t} line 2 'Entry 2,643 · Stop 2,660 · TP 2,600 · #0.35 · risk $595', no (−x%) yet", "Entry 2,643 · Stop 2,660 · TP 2,600 · #0.35 · risk $595" in r["txt"] and "(−" not in r["txt"], r["txt"])
             check(f"{t} no price → amber line + amber border", "No price yet · add it to see P&L" in r["txt"] and r["amber"], r)
             hdr = js(page, "()=>document.querySelector('[data-re2-col=\"manage\"] [data-re2-n]').innerText.trim()")
             check(f"{t} Manage header counts the holding (1)", hdr == "1", hdr)
@@ -120,7 +120,7 @@ def part_b(pw):
             ok = js(page, "()=>({sheet:!!document.querySelector('.core-sheet'), lp: sat7dIdea('x1').lastPx})")
             check(f"{t} Enter saves lastPx {{v, at}} and closes", not ok["sheet"] and ok["lp"] and ok["lp"]["v"] == 2621 and ok["lp"]["at"], ok)
             r = js(page, ROWS)[0]
-            check(f"{t} with price: 'Last 2,621 (date time) · +1.3R · +$374', border not amber", "Last 2,621 (" in r["txt"] and "+1.3R · +$374" in r["txt"] and not r["amber"], r["txt"])
+            check(f"{t} with price: 'Last 2,621 (date time) · +1.3R · +$770', border not amber", "Last 2,621 (" in r["txt"] and "+1.3R · +$770" in r["txt"] and not r["amber"], r["txt"])
             clr = js(page, "()=>{ const e=document.querySelector('[data-hf5-pl]'); return e && getComputedStyle(e).color; }")
             check(f"{t} profit is green", clr in ("rgb(14, 107, 76)",), clr)
             # Move stop: wrong side of price refused
@@ -131,11 +131,11 @@ def part_b(pw):
             check(f"{t} Short stop below the last price 2,621 refused, message names it", er["dis"] and "2,621" in er["err"] and "wrong side" in er["err"], er)
             js(page, "()=>{ const el=document.getElementById('csStop'); el.value='2650'; re1SatStopIn(); }")
             pv = js(page, "()=>document.getElementById('hf5Prev').innerText.replace(/\\s+/g,' ').trim()")
-            check(f"{t} live preview 'risk $289 → $119 (−59%)'", pv.startswith("risk $289 → $119 (−59%)"), pv)
+            check(f"{t} live preview 'risk $595 → $245 (−59%)'", pv.startswith("risk $595 → $245 (−59%)"), pv)
             if SHOTS_ON and w == 390: H.shot(page, "movestop-sheet")
             js(page, "()=>re1SatStopSave()"); page.wait_for_timeout(500)
             r = js(page, ROWS)[0]
-            check(f"{t} saved: row shows Stop 2,650 · risk $119 (−59%) + ✓ allowed line", "Stop 2,650" in r["txt"] and "risk $119 (−59%)" in r["txt"] and "✓ risk cut ≥ 50% · new Sat setup allowed" in r["txt"], r["txt"])
+            check(f"{t} saved: row shows Stop 2,650 · risk $245 (−59%) + ✓ allowed line", "Stop 2,650" in r["txt"] and "risk $245 (−59%)" in r["txt"] and "✓ risk cut ≥ 50% · new Sat setup allowed" in r["txt"], r["txt"])
             st = js(page, "()=>{ const i=sat7dIdea('x1'); const a=pb2AcctOf(i); const t=getBook(a).trades.filter(x=>x.id===i.accts[a].trade_id)[0]; return {plan:i.sl, trade:t.sl, log:(i.log||[]).map(x=>x.txt)}; }")
             check(f"{t} Save wrote plan stop + trade stop + log 'Stop moved 2,660 → 2,650'", st["plan"] == 2650 and st["trade"] == 2650 and "Stop moved 2,660 → 2,650" in st["log"], st)
             if SHOTS_ON: H.shot(page, "manage-%d" % w)
@@ -162,7 +162,7 @@ def part_c(pw):
         check("[C] Last price button → the Price sheet (field exists)", js(page, "()=>!!document.getElementById('hf5Px')"))
         js(page, "()=>{ const i=document.getElementById('hf5Px'); i.value='2621'; hf5PriceIn(); hf5PriceSave(); }"); page.wait_for_timeout(400)
         txt = js(page, "()=>{ const c=document.querySelector('[data-bd-card=\"x1\"]'); return c ? c.innerText.replace(/\\s+/g,' ') : ''; }")
-        check("[C] saved price shows on the plan card, button gone", "+$374" in txt and "Add a last price" not in txt, txt[:200])
+        check("[C] saved price shows on the plan card, button gone", "+$770" in txt and "Add a last price" not in txt, txt[:200])
         js(page, "()=>{ switchTab('today'); todayRefresh(true); }"); page.wait_for_timeout(300)
         r = js(page, ROWS)
         check("[C] …and on Today", r and "Last 2,621" in r[0]["txt"], r)

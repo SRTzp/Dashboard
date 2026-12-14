@@ -38,7 +38,7 @@ def run(pw, w):
         # ───── C · Mood card: normal market
         set_state(page, -0.02, -0.03)
         m = js(page, MOOD)
-        check(f"{tag} C normal (MD1): MOOD 'Normal Compounder 100% · Momentum 100%' (grey) · MARKET 'SPY −2% · SET −3%' numbers only", any(x == "MOOD Normal Compounder 100% · Momentum 100%" for x in m) and any(x.startswith("MARKET SPY −2% · SET −3%") and "from high" not in x for x in m) and not any("Pullback" in x for x in m), m)
+        check(f"{tag} C normal (MD1): MOOD 'Normal Core 100% · Momentum 100%' (grey) · MARKET 'SPY −2% · SET −3%' numbers only", any(x == "MOOD Normal Core 100% · Momentum 100%" for x in m) and any(x.startswith("MARKET SPY −2% · SET −3%") and "from high" not in x for x in m) and not any("Pullback" in x for x in m), m)
         check(f"{tag} C normal: no Compounder group", js(page, "()=>document.querySelectorAll('[data-cp1-group]').length") == 0)
         sm = js(page, "()=>{ const e=document.querySelector('[data-cp1-sum]'); return e ? e.innerText.replace(/\\s+/g,' ').trim() : null; }")
         check(f"{tag} C normal: ONE summary line at the bottom of Act — 'COMPOUNDER · 1 in buy zone · show ›'", sm == "COMPOUNDER · 1 in buy zone · show ›", sm)
@@ -55,7 +55,7 @@ def run(pw, w):
         check(f"{tag} C SPY −6.9% → no pullback", js(page, "()=>document.querySelectorAll('[data-cp1-group]').length") == 0 and not any("Pullback" in x for x in js(page, MOOD)))
         set_state(page, -0.07, -0.01)
         m = js(page, MOOD)
-        check(f"{tag} C SPY −7.0% → pullback: Mood 'Pullback' + 'Compounder 100%'", any("Pullback" in x and "Compounder 100%" in x for x in m), m)
+        check(f"{tag} C SPY −7.0% → pullback: Mood 'Pullback' + 'Core 100%'", any("Pullback" in x and "Core 100%" in x for x in m), m)
         tips = js(page, "()=>[...document.querySelectorAll('[data-wc1-pill]')].map(d=>d.innerText.trim())")
         check(f"{tag} C pullback (MD1): MARKET 'SPY −7% · SET −1%' + two dots, tooltips 'HYG/IEI green · Nd' / 'ACWI/BIL green · Nd'", any(x.startswith("MARKET") and "SPY" in x and "−7%" in x and "SET −1%" in x for x in m) and len(tips) == 2 and tips[0].startswith("Credit green") and tips[1].startswith("Equity green"), [m, tips])
         # SET only → Thai stocks only
@@ -65,16 +65,16 @@ def run(pw, w):
         # ───── C · regime signals
         set_state(page, -0.01, -0.01, "green", "red")
         m = js(page, MOOD)
-        check(f"{tag} C exactly one red signal → pullback, Compounder size stays 100%", any("Pullback" in x and "Compounder 100%" in x for x in m) and js(page, "()=>document.querySelectorAll('[data-cp1-group]').length") == 1, m)
+        check(f"{tag} C exactly one red signal → pullback, Core size stays 100%", any("Pullback" in x and "Core 100%" in x for x in m) and js(page, "()=>document.querySelectorAll('[data-cp1-group]').length") == 1, m)
         set_state(page, -0.01, -0.01, "red", "red")
         m = js(page, MOOD)
-        check(f"{tag} C HF7 both red alone (indexes flat) → Pullback, 'Compounder 75% · Momentum 60%', group shown", any("Pullback" in x and "Compounder 75%" in x and "Momentum 60%" in x for x in m) and js(page, "()=>document.querySelectorAll('[data-cp1-group]').length") == 1, m)
+        check(f"{tag} C HF7 both red alone (indexes flat) → Pullback, 'Core 75% · Momentum 60%', group shown", any("Pullback" in x and "Core 75%" in x and "Momentum 60%" in x for x in m) and js(page, "()=>document.querySelectorAll('[data-cp1-group]').length") == 1, m)
         cg = js(page, "()=>[(document.querySelector('[data-md1-g=comp]')||{}).innerText||'', (document.querySelector('[data-md1-g=mmt]')||{}).innerText||'', (document.querySelector('[data-nt1b-row=market]')||{}).innerText||'']")
         check(f"{tag} C MD1 'Risk-off' appears ONLY as Momentum's pill (never in the Compounder group or MARKET)", "risk-off" not in cg[0].lower() and "risk-off" in cg[1].lower() and "Momentum" in cg[1] and "60%" in cg[1] and "risk-off" not in cg[2].lower(), cg)
         check(f"{tag} C HF7 both red → To do has the pullback nudge", js(page, "()=>document.body.innerText.includes('Market pullback')"))
         set_state(page, -0.09, -0.06, "red", "red")
         m = js(page, MOOD)
-        check(f"{tag} C both red + SPY −9% → Compounder 75% · Momentum 60%", any("Compounder 75%" in x and "Momentum 60%" in x for x in m), m)
+        check(f"{tag} C both red + SPY −9% → Core 75% · Momentum 60%", any("Core 75%" in x and "Momentum 60%" in x for x in m), m)
         # HF7 · market doc missing → regime alone decides; "SPY — (no data yet)" once
         js(page, "()=>{ cp1Mk = null; re1Cache = {}; todayRefresh(true); }"); page.wait_for_timeout(400)
         m = js(page, MOOD)
@@ -82,7 +82,7 @@ def run(pw, w):
         # ───── C · Act group order + buttons
         set_state(page, -0.09, -0.06)
         r = js(page, ROWS); g = js(page, GRP)
-        check(f"{tag} C group header 'COMPOUNDER FIRST · market pullback · 2 to look at', above Enter", g.upper().startswith("COMPOUNDER FIRST MARKET PULLBACK · 2 TO LOOK AT") and js(page, "()=>{ const a=document.querySelector('[data-cp1-group]'), e=document.querySelector('[data-re2-col=\"enter\"]'); return !e || !!(a.compareDocumentPosition(e) & Node.DOCUMENT_POSITION_FOLLOWING); }"), g)
+        check(f"{tag} C group header 'CORE FIRST · market pullback · 2 to look at', above Enter", g.upper().startswith("CORE FIRST MARKET PULLBACK · 2 TO LOOK AT") and js(page, "()=>{ const a=document.querySelector('[data-cp1-group]'), e=document.querySelector('[data-re2-col=\"enter\"]'); return !e || !!(a.compareDocumentPosition(e) & Node.DOCUMENT_POSITION_FOLLOWING); }"), g)
         check(f"{tag} C rows: 1 in buy zone (COST) → 2 near the 40-wk avg (MSFT)", [x["sym"] for x in r] == ["COST", "MSFT"] and [x["k"] for x in r] == ["zone", "near"], r)
         check(f"{tag} C row 1 'Now 905 · zone 880–920 · 40-wk avg 912 (−1%) · homework ✓' + dark 'Make plan ›'", "Now 905 · zone 880–920" in r[0]["t"] and "40-wk avg 912 (−1%)" in r[0]["t"] and "homework ✓" in r[0]["t"] and r[0]["btn"] == "Make plan ›" and r[0]["dark"], r[0])
         check(f"{tag} C row 2 near the avg: 'Now 402 · 40-wk avg 398 (+1%) · no zone set · homework 1 of 3' + white 'Homework ›'", "Now 402" in r[1]["t"] and "398 (+1%)" in r[1]["t"] and "no zone set" in r[1]["t"] and "homework 1 of 3" in r[1]["t"] and r[1]["btn"] == "Homework ›" and not r[1]["dark"], r[1])
@@ -121,7 +121,7 @@ def run(pw, w):
         # ───── C · To do nudge
         set_state(page, -0.09, -0.06)
         td = js(page, "()=>[...document.querySelectorAll('[data-ln4-todo=\"cp1:hw\"]')].map(e=>({t:e.innerText.replace(/\\s+/g,' ').trim(), c:e.dataset.ln4C}))")
-        check(f"{tag} C pullback → To do 'Market pullback · finish homework on 2 Compounder stocks ›' (amber)", len(td) == 1 and td[0]["t"].startswith("Market pullback · finish homework on 2 Compounder stocks (") and td[0]["c"] == "a", td)
+        check(f"{tag} C pullback → To do 'Market pullback · finish homework on 2 Core stocks ›' (amber)", len(td) == 1 and td[0]["t"].startswith("Market pullback · finish homework on 2 Core stocks (") and td[0]["c"] == "a", td)
         nm = js(page, "()=>cp1HwList().map(it=>wl1Bare(it.ticker))")
         check(f"{tag} C HF7 ONE Compounder homework row in To do, every name listed, no '…', wraps", len(td) == 1 and len(nm) == 2 and all(n in td[0]["t"] for n in nm) and "…" not in td[0]["t"] and js(page, "()=>{ const t=document.querySelector('[data-ln4-todo=cp1\\\\:hw] .t'); return !!t && getComputedStyle(t).whiteSpace === 'normal'; }") and js(page, "()=>[...document.querySelectorAll('[data-ln4-todorow] .lr2-ti')].filter(e=>/adds locked|homework not done/.test(e.innerText)).length") == 0, [td, nm])
         shot(page, "today-pullback", w)
@@ -131,7 +131,7 @@ def run(pw, w):
         js(page, "()=>wl5FilterSet('all')")
         set_state(page, -0.02, -0.03)
         td = js(page, "()=>[...document.querySelectorAll('[data-ln4-todo=\"cp1:hw\"]')].map(e=>e.innerText.replace(/\\s+/g,' ').trim())")
-        check(f"{tag} C HF7 normal market → still ONE row, 'Compounder homework · 2 stocks (names) ›', no 'Market pullback'", len(td) == 1 and td[0].startswith("Compounder homework · 2 stocks (") and all(n in td[0] for n in nm) and "Market pullback" not in td[0], td)
+        check(f"{tag} C HF7 normal market → still ONE row, 'Core homework · 2 stocks (names) ›', no 'Market pullback'", len(td) == 1 and td[0].startswith("Core homework · 2 stocks (") and all(n in td[0] for n in nm) and "Market pullback" not in td[0], td)
         # ───── wording
         set_state(page, -0.09, -0.06)
         txt = " | ".join(js(page, MOOD) + [js(page, GRP)])
@@ -199,7 +199,7 @@ def run(pw, w):
             cut = js(page, "()=>[...document.querySelectorAll('[data-cp1-group] *, [data-nt1b-row=\"mood\"] *, [data-nt1b-row=\"market\"] *')].filter(e=>e.getClientRects().length && /…|\\.\\.\\./.test(e.childNodes.length===1 && e.firstChild.nodeType===3 ? e.firstChild.nodeValue : '')).map(e=>e.innerText)")
             check(f"{tag} E no '…' in the Compounder group or the Mood lines", not cut, cut)
             m = js(page, MOOD)
-            check(f"{tag} E (MD1) Mood rows: 'Pullback · Compounder 100% … Momentum n%' + MARKET 'SPY −9% · SET −6%'", any("Pullback" in x and "Compounder 100%" in x and "Momentum" in x for x in m) and any(x.startswith("MARKET SPY −9% · SET −6%") for x in m), m)
+            check(f"{tag} E (MD1) Mood rows: 'Pullback · Core 100% … Momentum n%' + MARKET 'SPY −9% · SET −6%'", any("Pullback" in x and "Core 100%" in x and "Momentum" in x for x in m) and any(x.startswith("MARKET SPY −9% · SET −6%") for x in m), m)
             clip = js(page, "()=>[...document.querySelectorAll('[data-cp1-group] .num, [data-cp1-group] .l1')].filter(e=>e.scrollWidth > e.clientWidth + 1).map(e=>e.innerText)")
             check(f"{tag} E nothing runs past the card edge", not clip, clip)
             shot(page, "today-pullback", w)

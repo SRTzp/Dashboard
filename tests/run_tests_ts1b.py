@@ -85,7 +85,7 @@ def ports(pw, w, h):
         check(f"{tag} C2: CSS variables --port-sat / --port-mmt / --port-comp (+ bg) defined", css == want, css)
         check(f"{tag} C2: port text contrast >= 4.5:1 on white AND on the tinted fill (TD6a: COMP #187566)", all(contrast(rgb(css[i]), (255, 255, 255)) >= 4.5 and contrast(rgb(css[i]), rgb(css[i + 1])) >= 4.5 for i in (0, 2, 4)), [[round(contrast(rgb(css[i]), (255, 255, 255)), 2), round(contrast(rgb(css[i]), rgb(css[i + 1])), 2)] for i in (0, 2, 4)])
         rws = js(page, """()=>[...document.querySelectorAll('[data-re2-row]')].map(r=>{ const t=r.querySelector('.tag'); return {sym:r.dataset.re2Row, port:r.dataset.port, tag:t.innerText.trim(), tagPort:t.dataset.port, col:getComputedStyle(t).color, bg:getComputedStyle(t).backgroundColor, bar:getComputedStyle(r).boxShadow}; })""")
-        ok = bool(rws) and all(r["port"] == r["tagPort"] == r["tag"] for r in rws)
+        ok = bool(rws) and all(r["port"] == r["tagPort"] and r["tag"] == {"MMT": "STOCK", "COMP": "CORE", "SAT": "LEV"}[r["port"]] for r in rws)   # MP1: visible tag text STOCK / CORE / LEV, data-port keys unchanged
         exp = {"SAT": "rgb(123, 79, 196)", "MMT": "rgb(42, 91, 191)", "COMP": "rgb(24, 117, 102)"}
         check(f"{tag} C2: Today › Act rows — tag chip + 3 px left bar use the port colour", ok and all(r["col"] == exp[r["port"]] and exp[r["port"]] in r["bar"] and "3px" in r["bar"] for r in rws), rws)
         seen = sorted({r["port"] for r in rws})

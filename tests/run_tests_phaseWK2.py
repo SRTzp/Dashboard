@@ -58,7 +58,7 @@ def tests(pw, w, h):
         # ── layout ──
         cards = js(page, "()=>[...document.querySelectorAll('[data-wk2-card]')].map(e=>{ const r=e.getBoundingClientRect(); return [e.dataset.wk2Card, Math.round(r.left), Math.round(r.top), Math.round(r.width)]; })")
         if w >= 1000:
-            check(f"{tag} L 1440: three port cards side by side (same top), equal widths, nothing wider than the screen", [c[0] for c in cards] == ["comp", "mom", "sat"] and cards[0][2] == cards[1][2] and abs(cards[0][2] - cards[2][2]) <= 2 and cards[0][1] < cards[1][1] < cards[2][1], cards)
+            check(f"{tag} L 1440: three port cards side by side (Core | Momentum header over Stock + Lev), equal widths, nothing wider than the screen", [c[0] for c in cards] == ["comp", "mom", "sat"] and cards[0][3] == cards[1][3] and abs(cards[0][3] - cards[2][3]) <= 2 and cards[1][2] == cards[2][2] and cards[0][2] <= cards[1][2] and cards[0][1] < cards[1][1] < cards[2][1], cards)   # MP1: the shared Momentum header sits above the two Momentum cards (their top is lower than Core by the header; Momentum Stock + Lev share one top)
             check(f"{tag} L 1440: top borders Compounder teal · Momentum blue · Satellite purple (3 px)", js(page, "()=>['comp','mom','sat'].map(p=>{ const s=getComputedStyle(document.querySelector('[data-wk2-card=\"'+p+'\"]')); return [s.borderTopWidth, s.borderTopColor]; })") == [["3px", "rgb(24, 117, 102)"], ["3px", "rgb(42, 91, 191)"], ["3px", "rgb(123, 79, 196)"]])
         else:
             ph = js(page, "()=>[...document.querySelectorAll('[data-wk2-card]')].map(e=>e.className.includes('open'))")

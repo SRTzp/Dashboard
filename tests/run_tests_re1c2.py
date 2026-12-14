@@ -74,7 +74,7 @@ def run_viewport(pw, w, h):
     b, page, ce, pe = launch(pw, w, h)
     try:
         st = txt(page, "[data-lr2-room=main] [data-re2-strip]")
-        check("[%s] strip Normal: green state + MMT / SAT / COMP values" % tag, "Normal" in st and js(page, "()=>document.querySelector('[data-re2-state]').classList.contains('g')") and ("MMT" in st and "SAT" in st and "COMP" in st if w > 560 else True), st)
+        check("[%s] strip Normal: green state + STOCK / LEV / CORE values" % tag, "Normal" in st and js(page, "()=>document.querySelector('[data-re2-state]').classList.contains('g')") and ("STOCK" in st and "LEV" in st and "CORE" in st if w > 560 else True), st)
         check("[%s] no event data → no event chip" % tag, js(page, "()=>!document.querySelector('[data-re2-evchip]')"))
         check("[%s] old status text removed from the top card (no risk line / port chip)" % tag, js(page, "()=>!document.querySelector('[data-ln4-status] [data-ln4-risk], [data-ln4-status] [data-ln4-portpill]')"))
         check("[%s] To do + Daily/Weekend untouched above Act" % tag, js(page, "()=>!!document.querySelector('[data-td3-sw]') && !!document.querySelector('[data-ln4-status]')"))
@@ -82,9 +82,9 @@ def run_viewport(pw, w, h):
         # states via the engine result (display layer reads it)
         cases = [
             ("Half size", "C.emergency = Object.assign({}, L.emergency, {active:true})", "a", None),
-            ("Locked MMT", "C.mom = {state:Object.assign({}, L.mom.state, {ammoUsed:4}), chk:L.mom.chk}", "r", "MMT locked"),
-            ("Locked SAT", "C.sat = Object.assign({}, L.sat, {step:Object.assign({}, L.sat.step, {locked:true})})", "r", "SAT locked"),
-            ("Locked COMP", "C.comp = Object.assign({}, L.comp, {streak:Object.assign({}, L.comp.streak, {locked:true})})", "r", "COMP locked"),
+            ("Locked MMT", "C.mom = {state:Object.assign({}, L.mom.state, {ammoUsed:4}), chk:L.mom.chk}", "r", "STOCK locked"),
+            ("Locked SAT", "C.sat = Object.assign({}, L.sat, {step:Object.assign({}, L.sat.step, {locked:true})})", "r", "LEV locked"),
+            ("Locked COMP", "C.comp = Object.assign({}, L.comp, {streak:Object.assign({}, L.comp.streak, {locked:true})})", "r", "CORE locked"),
             ("Snapshot due", "C.basis = Object.assign({}, L.basis, {confirmedThisWeek:false})", "a", None),
             ("Snapshot stale", "C.basis = {ok:false, reasons:['SNAPSHOT_STALE']}", "r", None),
         ]
@@ -94,7 +94,7 @@ def run_viewport(pw, w, h):
             nm = txt(page, "[data-re2-state]")
             cl = js(page, "()=>document.querySelector('[data-re2-state]').className")
             ok = (col in cl.split()) and ((name.split()[0] == "Locked" and nm == "Locked") or (name == "Half size" and nm == "Half size") or (name == "Snapshot due" and nm == "Snapshot due") or (name == "Snapshot stale" and nm == "Snapshot stale"))
-            if chip: ok = ok and (chip in txt(page, "[data-lr2-room=main] [data-re2-strip]")) and js(page, "(k)=>document.querySelector('[data-re2-chip=\"'+k+'\"]').classList.contains('r')", chip.split()[0].lower())
+            if chip: ok = ok and (chip in txt(page, "[data-lr2-room=main] [data-re2-strip]")) and js(page, "(k)=>document.querySelector('[data-re2-chip=\"'+k+'\"]').classList.contains('r')", {"stock": "mmt", "lev": "sat", "core": "comp"}[chip.split()[0].lower()])   # MP1: chip words are STOCK / LEV / CORE (data-re2-chip keys unchanged)
             check("[%s] strip %s → %s %s" % (tag, name, "red" if col == "r" else "amber", ("+ chip '" + chip + "'") if chip else ""), ok, [nm, cl, txt(page, "[data-lr2-room=main] [data-re2-strip]")])
             if w == 1440 and name == "Locked SAT": shot(page, "locked-1440")
             if w == 390 and name == "Locked SAT": shot(page, "locked-390")
@@ -210,7 +210,7 @@ def run_pair(pw, w, h):
         mom = float(rr["m"]); comp = float(rr["c"])
         import re as _re
         pm = _re.search(r"room ([\d.]+)%", port.split("Momentum", 1)[1]) if "Momentum" in port else None
-        pc = _re.search(r"Compounder.*?room ([\d.]+)%", port)
+        pc = _re.search(r"Core.*?room ([\d.]+)%", port)   # MP1: Compounder → Core
         check("[%s] Risk room equals the Port block of that account (Momentum, Compounder)" % tag, pm and abs(float(pm.group(1)) - mom) < 0.006 and pc and abs(float(pc.group(1)) - comp) < 0.06, [rr, port[:300]])
         js(page, "()=>switchTab('today')"); page.wait_for_timeout(400)
         det = js(page, "()=>[...document.querySelectorAll('.re2-pair details')].map(d=>d.open)")

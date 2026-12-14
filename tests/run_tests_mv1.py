@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""MV1 — A Move to Compounder / Move to Momentum (⋯ menu) · B Screen desktop without the Company column + short-name tooltip · C one dark button per area (docs/briefs/MV1-brief.md).
+"""MV1 — A Move to Core / Move to Momentum (⋯ menu) · B Screen desktop without the Company column + short-name tooltip · C one dark button per area (docs/briefs/MV1-brief.md).
 Run: python3 tests/run_tests_mv1.py   (MV1_SHOTS=1 writes docs/screenshots/mv1-*.png)"""
 import sys, os
 from playwright.sync_api import sync_playwright
@@ -38,9 +38,9 @@ def part_a(pw, w):
         js(page, "()=>{ const col = wlCol(); col.doc('GE').update({focus:true, note:'keep me'}); col.doc('BRK-B').set({ticker:'BRK-B', market:'US', port:'core', note:'', added_at:'2026-10-01T00:00:00Z', exch:'NYSE'}); col.doc('BRK.B').set({ticker:'BRK.B', market:'US', port:'core', note:'', added_at:'2026-10-01T00:00:00Z', exch:'NYSE', ladder_watch:true, ladder_watch_set:true}); }"); page.wait_for_timeout(500)
         menu(page, "GE")
         m = mv(page)
-        check(f"{tag} 1 Momentum No-plan stock: item 'Move to Compounder' + 'Keeps notes, homework and alerts'", m and m["t"] == "Move to Compounder Keeps notes, homework and alerts" and not m["off"], m)
+        check(f"{tag} 1 Momentum No-plan stock: item 'Move to Core' + 'Keeps notes, homework and alerts'", m and m["t"] == "Move to Core Keeps notes, homework and alerts" and not m["off"], m)
         order = js(page, "()=>[...document.querySelectorAll('[data-lr5-det] .ltMenu > *')].map(e=>e.getAttribute('role') === 'separator' ? '|' : (e.innerText || '').split('\\n')[0].trim())")
-        ie, im, ia = order.index("Edit"), order.index("Move to Compounder"), order.index("Archive…")
+        ie, im, ia = order.index("Edit"), order.index("Move to Core"), order.index("Archive…")
         check(f"{tag} 1 order: Edit → Move to … → … → divider → Archive (Remove)", ie < im < ia and order[ia - 1] == "|", order)
         if w <= 600:
             g = js(page, "()=>{ const e = document.querySelector('[data-lr5-det] .ltMenu'), r = e.getBoundingClientRect(); return {pos:getComputedStyle(e).position, bottom:Math.round(window.innerHeight - r.bottom), w:Math.round(r.width), rows:[...e.querySelectorAll('[role=menuitem]')].map(x=>Math.round(x.getBoundingClientRect().height))}; }")
@@ -51,7 +51,7 @@ def part_a(pw, w):
         # blocked rows
         for s, why in (("AAPL", "Holding"), ("AVGO", "Planned")):
             menu(page, s); m = mv(page)
-            check(f"{tag} 2 {why} ({s}): grey, not clickable, 'Has a plan · change it in Plan ›'", m and m["off"] and m["why"] == "plan" and m["t"] == "Move to Compounder Has a plan · change it in Plan ›", m)
+            check(f"{tag} 2 {why} ({s}): grey, not clickable, 'Has a plan · change it in Plan ›'", m and m["off"] and m["why"] == "plan" and m["t"] == "Move to Core Has a plan · change it in Plan ›", m)
             js(page, "()=>document.querySelector('[data-lr5-det] [data-mv1-move]').click()"); page.wait_for_timeout(200)
             check(f"{tag} 2 {s}: clicking the grey item changes nothing", trk(page, s) == "winner" and not toast(page))
             if s == "AVGO":
@@ -62,7 +62,7 @@ def part_a(pw, w):
                 js(page, "()=>{ switchTab('watch'); wlSetView('wl'); }"); page.wait_for_timeout(400)
         # duplicate
         menu(page, "BRK-B"); m = mv(page)
-        check(f"{tag} 3 ticker already in Compounder → grey 'Already in Compounder'", m and m["off"] and m["why"] == "dup" and m["t"].endswith("Already in Compounder"), m)
+        check(f"{tag} 3 ticker already in Core → grey 'Already in Core'", m and m["off"] and m["why"] == "dup" and m["t"].endswith("Already in Core"), m)
         # move GE
         js(page, "()=>wlOpen('GE', '')"); page.wait_for_timeout(200)
         before = js(page, "()=>wlRowsView().rows.map(r=>r.sym)"); i = before.index("GE"); exp = before[i + 1] if i + 1 < len(before) else before[i - 1]
@@ -70,7 +70,7 @@ def part_a(pw, w):
         js(page, "()=>document.querySelector('[data-lr5-det] [data-mv1-move]').click()"); page.wait_for_timeout(500)
         d = doc(page, "GE")
         check(f"{tag} 4 one tap, no confirm: GE is Compounder now (one field + movedAt)", trk(page, "GE") == "ladder" and d.get("ladder_watch") is True and isinstance(d.get("movedAt"), str) and len(d["movedAt"]) > 10, d)
-        check(f"{tag} 4 toast 'Moved GE to Compounder · Undo'", toast(page) == "Moved GE to Compounder Undo", toast(page))
+        check(f"{tag} 4 toast 'Moved GE to Core · Undo'", toast(page) == "Moved GE to Core Undo", toast(page))
         check(f"{tag} 4 no dialog opened", js(page, "()=>!document.querySelector('[data-ux3-dlg]')"))
         check(f"{tag} 4 stays on Momentum and selects the next row ({exp})", js(page, "()=>wl1Trk") == "winner" and js(page, "()=>wlSel") == exp, [js(page, "()=>wlSel"), exp])
         check(f"{tag} 4 GE left the Momentum list", "GE" not in js(page, "()=>wlRowsView().rows.map(r=>r.sym)"))
@@ -82,9 +82,9 @@ def part_a(pw, w):
         # Compounder → Momentum
         js(page, "()=>wl1TrkSet('ladder')"); page.wait_for_timeout(300)
         menu(page, "COST"); m = mv(page)
-        check(f"{tag} 6 Compounder: item reads 'Move to Momentum'", m and m["t"] == "Move to Momentum Keeps notes, homework and alerts" and not m["off"], m)
+        check(f"{tag} 6 Core: item reads 'Move to Momentum · Stock'", m and m["t"] == "Move to Momentum · Stock Keeps notes, homework and alerts" and not m["off"], m)
         js(page, "()=>document.querySelector('[data-lr5-det] [data-mv1-move]').click()"); page.wait_for_timeout(500)
-        check(f"{tag} 6 COST moved to Momentum · toast · stays on Compounder", trk(page, "COST") == "winner" and toast(page) == "Moved COST to Momentum Undo" and js(page, "()=>wl1Trk") == "ladder", toast(page))
+        check(f"{tag} 6 COST moved to Momentum · toast · stays on Core", trk(page, "COST") == "winner" and toast(page) == "Moved COST to Momentum · Stock Undo" and js(page, "()=>wl1Trk") == "ladder", toast(page))
         js(page, "()=>document.querySelector('[data-ux3-undo]').click()"); page.wait_for_timeout(400)
         check(f"{tag} 6 Undo puts COST back in Compounder", trk(page, "COST") == "ladder")
         # toast closes by itself after 6 s
@@ -115,7 +115,7 @@ def part_d(pw, w):
         def typed(txt):
             page.fill("[data-wl1-imp-text]", txt); page.wait_for_timeout(150); return imp_state(page)
         r = typed("NVDA")
-        check(f"{tag} 2 'NVDA' -> 1 new US · button 'Add 1 to Momentum'", r["n"] == "1" and "NVDA" in r["list"] and r["btn"] == "Add 1 to Momentum" and "not in the US list" not in r["list"], r)
+        check(f"{tag} 2 'NVDA' -> 1 new US · button 'Add 1 to Momentum · Stock'", r["n"] == "1" and "NVDA" in r["list"] and r["btn"] == "Add 1 to Momentum · Stock" and "not in the US list" not in r["list"], r)
         r = typed("PTT.BK")
         mk = js(page, "()=>{ const R = wl1ParseTv('PTT.BK', 'winner'); return [R.items[0].market, R.items[0].ticker, R.items[0].exch]; }")
         check(f"{tag} 2 'PTT.BK' -> TH (SET)", r["n"] == "1" and mk == ["TH", "PTT.BK", "SET"], [r, mk])
@@ -143,7 +143,7 @@ def part_d(pw, w):
         js(page, "()=>wl1ImpTrk('ladder')"); page.wait_for_timeout(100)
         page.set_input_files("[data-wl1-imp-file]", os.path.join(HERE, "fixtures", "tv-screener.csv")); page.wait_for_timeout(500)
         r = imp_state(page)
-        check(f"{tag} 5 CSV fixture: 7 new + 1 already in (AMD) · quoted commas OK · button 'Add 7 to Compounder'", r["n"] == "7" and r["inn"] == "1" and r["btn"] == "Add 7 to Compounder" and "ADI" in r["list"] and "Analog" not in r["list"], r)
+        check(f"{tag} 5 CSV fixture: 7 new + 1 already in (AMD) · quoted commas OK · button 'Add 7 to Core'", r["n"] == "7" and r["inn"] == "1" and r["btn"] == "Add 7 to Core" and "ADI" in r["list"] and "Analog" not in r["list"], r)
         if w > 600: shot(page, "add-csv", full_page=False)
         else: shot(page, "add-csv-390", full_page=False)
         cases = js(page, r"""()=>{ const g = (t)=>{ const R = wl1ParseCsv(t, 'winner'); return R.err || R.items.map(x=>x.tok + '/' + x.market).join(',') + '|' + R.skipped.length; };

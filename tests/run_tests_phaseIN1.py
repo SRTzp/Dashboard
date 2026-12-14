@@ -11,7 +11,7 @@ import re1c_common as K
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 OPEN = "()=>{ serverConfirmed = true; stateFromServer = true; re1Cache={}; openSettings(); const s=document.getElementById('ps1Sec'); if(s) s.open=true; }"
-SAT_SET = "(v)=>{ const S=sh(); S.riskPerIdea={compTotal:1,compFirst:0.5,mom:0.4,sat:v}; rk1Sync(S); re1Cache={}; }"
+SAT_SET = "(v)=>{ const S=sh(); S.mp1={byAcct:{main:{risk:0.4,weekPct:v},fam:{risk:0.3,weekPct:v}}}; rk1Sync(S); re1Cache={}; }"   # MP1: the loss limits are the shared Momentum week limit (day = ÷2 · month = ×4)
 
 
 def sheet_rows(page):
@@ -20,6 +20,7 @@ def sheet_rows(page):
 
 def run(pw, w, h, tag):
     d = K.doc_c(equity=5000000, fam_equity=15000000)
+    d["books"]["main"]["settings"]["shared"].pop("mp1", None); d["books"]["main"]["settings"]["pools"] = {"winner": 50, "ladder": 30, "sat": 20, "reviewed": True}   # MP1: real defaults · old pools stored
     for a in d["books"].values(): a["settings"]["equitySnapshots"][0]["bkkDate"] = "2026-09-21"   # last week → both accounts are due in the sheet
     b, page, ce, pe = launch(pw, w, h, d=d, c=LF.cards_today())
     js(page, "()=>{ window.prompt=(m,dd)=>String(dd); }")
@@ -31,11 +32,13 @@ def run(pw, w, h, tag):
     line = js(page, "()=>(document.querySelector('[data-in1-eqline]')||{}).innerText||''")
     check(f"{tag} equity line = snapshot totals (M ฿5.0M · F ฿15.0M)", "5.0M" in line and "15.0M" in line, line)
     check(f"{tag} no split yet → no split line", js(page, "()=>document.querySelectorAll('[data-in1-splitline]').length") == 0)
-    lbl = js(page, "()=>(document.querySelector('[data-pool-block] label')||{}).innerText||''")
-    hint = js(page, "()=>(document.getElementById('poolHint')||{}).innerText||''")
-    check(f"{tag} 'Pools %' renamed 'Allocation caps %' + helper, no ฿ pool hint", "Allocation caps %" in lbl and "max per port, not risk" in lbl and "฿" not in hint, [lbl, hint])
-    pools = js(page, "()=>['sPoolW','sPoolL','sPoolS'].map(i=>+document.getElementById(i).value)")
-    check(f"{tag} same stored values (50 / 30 / 20)", pools == [50, 30, 20], pools)
+    lbl = js(page, "()=>(document.querySelector('[data-mp1-row=caps] .mp1-lab')||{}).innerText||''")
+    hint = js(page, "()=>(document.querySelector('[data-mp1-hint]')||{}).innerText||''")
+    check(f"{tag} MP1: 'Allocation caps %' now Core · Momentum (2 caps) with the 'not risk' helper, no ฿ pool hint", "Allocation caps %" in lbl and "Core" in lbl and "Momentum" in lbl and "not risk" in hint and "฿" not in hint, [lbl, hint])
+    pools = js(page, "()=>[['main','core'],['main','mom'],['fam','core'],['fam','mom']].map(k=>+document.getElementById('mp1_'+k[0]+'_'+k[1]).value)")
+    check(f"{tag} MP1 caps: MAIN 60 / 40 · FAM 70 / 30 (new defaults, not derived from the old 50 / 30 / 20)", pools == [60, 40, 70, 30], pools)
+    old = js(page, "()=>{ const p=getBook('main').settings.pools; return p && [p.winner,p.ladder,p.sat]; }")
+    check(f"{tag} the old stored pools (50 / 30 / 20) stay untouched for rollback", old == [50, 30, 20], old)
     # 2 · Update › opens the sheet
     js(page, "()=>document.querySelector('[data-in1-update]').click()"); page.wait_for_timeout(400)
     rows = sheet_rows(page)
@@ -57,7 +60,7 @@ def run(pw, w, h, tag):
     check(f"{tag} valid split saved on the snapshot (Core 10M · Sat 2M · Cash 3M, Total unchanged)", saved == {"core": 10000000, "sat": 2000000, "cash": 3000000} and js(page, "()=>in1Snap(getBook('fam').settings).equity") == 15000000, saved)
     js(page, "()=>coreSheetClose()")
     sp = js(page, "()=>(document.querySelector('[data-in1-splitline=\"fam\"]')||{}).innerText||''")
-    check(f"{tag} Settings shows the split: 'F: Core ฿10.0M · Sat ฿2.0M · Cash ฿3.0M'", "Core ฿10.0M" in sp and "Sat ฿2.0M" in sp and "Cash ฿3.0M" in sp, sp)
+    check(f"{tag} Settings shows the split: 'F: Stocks (IBKR) ฿10.0M · Lev brokers ฿2.0M · Cash ฿3.0M' (MP1 labels, same keys)", "Stocks (IBKR) ฿10.0M" in sp and "Lev brokers ฿2.0M" in sp and "Cash ฿3.0M" in sp, sp)
     # 4 · risk numbers use Total only (same Total → same numbers; split / capital / pools never move them)
     r1 = js(page, "()=>JSON.stringify(hf9Budget('fam'))")
     js(page, "()=>{ const s=getBook('fam').settings; s.capital={core:1,satB:2}; s.strategicCash=3; s.pools={winner:10,ladder:10,sat:80,reviewed:true}; re1Cache={}; }")
@@ -79,11 +82,11 @@ def run(pw, w, h, tag):
     check(f"{tag} ≈ before each estimated % with the tooltip; none when exact", est["n"] == 2 and est["tip"] == "estimated from allocation caps — add a split in the Equity snapshot for exact" and est["none"] == 0, est)
     # 6 · automatic Sat loss limits
     js(page, OPEN); page.wait_for_timeout(300)
-    lim = js(page, "()=>({l:(document.getElementById('in1Limits')||{}).innerText||'', r:(document.getElementById('in1SatRisk')||{}).innerText||'', fn:in1SatLimits('main')})")
-    check(f"{tag} limits = 2x / 4x / 16x of Sat % (0.4 → 0.8 / 1.6 / 6.4) · shown read-only for M and F", lim["fn"]["day"] == 0.8 and lim["fn"]["week"] == 1.6 and lim["fn"]["month"] == 6.4 and "1.6%" in lim["l"] and "0.40%" in lim["r"], lim)
-    js(page, SAT_SET, 0.25); js(page, "()=>{ openSettings(); }"); page.wait_for_timeout(300)
-    lim = js(page, "()=>({l:(document.getElementById('in1Limits')||{}).innerText||'', fn:in1SatLimits('main')})")
-    check(f"{tag} changing the RK2 Sat % updates the limits (0.25 → 0.5 / 1.0 / 4.0)", lim["fn"]["day"] == 0.5 and lim["fn"]["week"] == 1.0 and lim["fn"]["month"] == 4.0 and "week 1%" in lim["l"].replace("1.0%", "1%"), lim)
+    lim = js(page, "()=>({r:(document.getElementById('in1SatRisk')||{}).innerText||'', fn:in1SatLimits('main')})")
+    check(f"{tag} MP1 limits = week 1.2 · day = week ÷ 2 = 0.6 · month = week × 4 = 4.8 · risk shown read-only for M and F", lim["fn"]["day"] == 0.6 and lim["fn"]["week"] == 1.2 and lim["fn"]["month"] == 4.8 and "0.40%" in lim["r"] and "0.30%" in lim["r"], lim)
+    js(page, SAT_SET, 1.0); js(page, "()=>{ openSettings(); }"); page.wait_for_timeout(300)
+    lim = js(page, "()=>({fn:in1SatLimits('main')})")
+    check(f"{tag} changing the week limit updates the limits (1.0 → 0.5 / 1.0 / 4.0)", lim["fn"]["day"] == 0.5 and lim["fn"]["week"] == 1.0 and lim["fn"]["month"] == 4.0, lim)
     # 7 · no snapshot → "No snapshot yet · Set ›", never the old boxes
     js(page, "()=>{ getBook('fam').settings.equitySnapshots=[]; re1Cache={}; openSettings(); }"); page.wait_for_timeout(300)
     t = js(page, "()=>({l:(document.querySelector('[data-in1-eqline]')||{}).innerText||'', pm:in1PortTHB('fam','core'), tot:in1TotalTHB('fam')})")

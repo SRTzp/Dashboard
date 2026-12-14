@@ -45,8 +45,8 @@ def run(pw, w, h):
             check(f"{tag} C2: '+N more ›' opens the rest of the group", n2 > 2, n2)
             # blocked row sits behind '+N more ›' on the phone — it stays open for the checks below
         blk = js(page, "()=>{ const r = document.querySelector('.re2-row[data-re2-row=\"NVDA\"]'); if(!r) return null; const b = r.querySelector('[data-re2-btn=\"place\"]'); return {chip:(r.querySelector('.lrf-blk')||{}).innerText||'', line:(r.querySelector('.lrf-blkline')||{}).innerText||'', btnShown: !!b && b.getClientRects().length > 0, hasBtn: !!b}; }")
-        check(f"{tag} C2: blocked row = 'Blocked' chip + short reason (MMT weekly limit 4/4), no visible Place button", blk and blk["chip"] == "Blocked" and "MMT weekly limit 4/4" in blk["line"] and not blk["btnShown"], blk)
-        if w > 600: check(f"{tag} C2: desktop blocked line reads 'Blocked · MMT weekly limit 4/4'", blk and blk["line"].replace("\n", " ").startswith("Blocked · MMT weekly limit 4/4"), blk)
+        check(f"{tag} C2: blocked row = 'Blocked' chip + short reason (Stock weekly limit 4/4), no visible Place button", blk and blk["chip"] == "Blocked" and "Stock weekly limit 4/4" in blk["line"] and not blk["btnShown"], blk)
+        if w > 600: check(f"{tag} C2: desktop blocked line reads 'Blocked · Stock weekly limit 4/4'", blk and blk["line"].replace("\n", " ").startswith("Blocked · Stock weekly limit 4/4"), blk)
         nw = js(page, "()=>[...document.querySelectorAll('.lr2-mood b, .lr2-c .big' + (innerWidth <= 600 ? ', .re2-main .num' : ''))].filter(e=>e.getClientRects().length).map(e=>({t:e.innerText.slice(0,20), ws:getComputedStyle(e).whiteSpace, h:Math.round(e.getBoundingClientRect().height)}))")
         nw = js(page, "()=>[...document.querySelectorAll('.nt1b-mood .pill')].filter(e=>e.getClientRects().length).map(e=>({t:e.innerText.slice(0,20), ws:getComputedStyle(e).whiteSpace, h:Math.round(e.getBoundingClientRect().height)}))")
         check(f"{tag} C2: the mood pill does not wrap (NT2c: Act line 2 may wrap on the phone)", nw and all(x["ws"] == "nowrap" for x in nw), nw)
