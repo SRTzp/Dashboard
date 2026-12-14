@@ -6298,7 +6298,7 @@ html body .lr5 .vs1-pop[hidden],html body .lr5 .wc2-pop[hidden]{display:none!imp
 .td6b-cards{display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:18px;align-items:start;margin-bottom:14px}
 /* MP1 — one shared Momentum header over the two Momentum cards (Today + Weekend) · Settings › Momentum risk card */
 .mp-mom{grid-column:2/4;display:grid;grid-template-columns:1fr 1fr;gap:12px 18px;align-items:start;min-width:0;background:#f4f7fd;border:1px solid #d6def0;border-radius:18px;padding:10px 14px 14px}   /* MP1b — one Momentum frame; its title row is the shared header */
-.wk2-cols .mp-mom{gap:12px}
+.wk2-cols .mp-mom{gap:12px;background:none;border:0;border-radius:0;padding:0}   /* MP1b: the frame is Today only — the Weekend plan keeps three equal cards */
 @media (max-width:600px){.ps1Seg button{position:relative}.ps1Seg button::after{content:'';position:absolute;left:calc(50% - max(50%,22px));top:calc(50% - 22px);width:max(100%,44px);height:44px}}   /* MP1: sheet port switch keeps a 44px tap box (transparent) */
 /* MP1 — the row tags are STOCK / CORE / LEV (longer than MMT / COMP / SAT): a tighter chip + gap keeps the Plan card's first line unclipped at 1280 (IPH1 check 1) */
 html body #bdBoard .pv-card .pv-r1{gap:5px}html body #bdBoard .pv-card .pv-r1 .sc{padding:4px 4px;letter-spacing:-.03em}
@@ -17618,7 +17618,7 @@ function mpHeaderHtml(){
   const pill = ids.length > 1 && a ? `<button type="button" class="mp-ac" data-mp-acct="${e(r.acct)}" aria-label="Momentum risk account: ${e(re1Name(r.acct))} — tap to switch" onclick="mpPick('${e(ids[(ids.indexOf(r.acct) + 1) % ids.length])}')">${e(re1Name(r.acct))}</button>` : '';   /* MP1b — no M dot: the account is a plain-text switch (only with 2 accounts) */
   const st = r.streak || {};
   const sp = st.paused ? `<span class="pill pr mp-st" data-mp-streak="pause" title="Paused · until ${e(st.pausedUntilDow || '')}">L${st.n || 3} · paused</span>` : r.half ? `<span class="pill pa mp-st" data-mp-streak="L${st.n}">L${st.n} · ½ risk</span>` : '';
-  return `<div class="mp-hdr" data-mp-hdr data-mp-for="${e(r.acct)}"><span class="mp-l1"><b class="mp-nm">Momentum</b><i>·</i><span data-mp-week>week <b>${used}</b>/${n1(k.weekLimitPct)}%</span><i>·</i><span data-mp-day>today <b>${k.entriesDay}</b>/${k.perDay}</span></span><span class="mp-l2"><span data-mp-entries>entries <b>${k.entriesWeek}</b>/${k.perWeek}</span><i>·</i><span data-mp-open>open <b>${k.open}</b>/${k.maxOpen} <span class="mut">(lev ${k.lev}/${k.maxLev})</span></span>${pill}${sp}</span></div>`;
+  return `<div class="mp-hdr" data-mp-hdr data-mp-for="${e(r.acct)}"><span class="mp-l1"><b class="mp-nm">Momentum</b>${pill}<i>·</i><span data-mp-week>week <b>${used}</b>/${n1(k.weekLimitPct)}%</span><i>·</i><span data-mp-day>today <b>${k.entriesDay}</b>/${k.perDay}</span></span><span class="mp-l2"><span data-mp-entries>entries <b>${k.entriesWeek}</b>/${k.perWeek}</span><i>·</i><span data-mp-open>open <b>${k.open}</b>/${k.maxOpen} <span class="mut">(lev ${k.lev}/${k.maxLev})</span></span>${sp}</span></div>`;
 }
 function mpWrap(momHtml, satHtml){ return `<div class="mp-mom" data-mp-mom>${mpHeaderHtml()}${momHtml}${satHtml}</div>`; }
 /* ── Settings › Portfolio & Risk › Momentum risk (the one place to set these numbers) ── */
