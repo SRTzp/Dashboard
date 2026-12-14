@@ -46,6 +46,7 @@ def run(pw, w):
         else:
             check(f"{t} Core, Stock, Lev folded by default", q["open"] == 0)
             check(f"{t} short rows: state ≤ 24 chars, row ≥ 44px, action ≥ 44px", len(q["shorts"]) > 0 and all(len(s["st"]) <= 24 and s["h"] >= 44 and s["bh"] >= 44 for s in q["shorts"]), str(q["shorts"][:3]))
+            check(f"{t} each short row has the SAME action as its full row (rows past '+n more' have no twin)", js(page, "()=>[...document.querySelectorAll('[data-td6d-sr]')].filter(r=>r.dataset.td6dSr).every(r=>{ const f = document.querySelector('[data-td6b-act=\\\"' + r.dataset.td6dSr + '\\\"]'); const b = r.querySelector('button'); return b && (!f || f.innerText.trim() === b.innerText.trim() && f.getAttribute('onclick').replace(/^event.stopPropagation\\(\\);/, '') === b.getAttribute('onclick').replace(/^event.stopPropagation\\(\\);/, '')); })"))
             check(f"{t} empty card says 'nothing planned or open'", any("nothing planned or open" in x for x in q["empties"]), str(q["empties"]))
             js(page, "()=>td6bFold('mom')"); page.wait_for_timeout(300)
             check(f"{t} ▾ opens Stock; remembered after a refresh", js(page, "()=>{ const o = !!document.querySelector('[data-td6b-card=mom].open'); todayRefresh(true); return o && !!document.querySelector('[data-td6b-card=mom].open') && !document.querySelector('[data-td6b-card=sat].open'); }"))

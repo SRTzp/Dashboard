@@ -40,12 +40,12 @@ def structure(pw):
         order = js(page, "()=>[...document.querySelectorAll('[data-td6b-do],[data-td6b-market],[data-td6b-cards]')].map(e=>e.hasAttribute('data-td6b-do') ? 'do' : e.hasAttribute('data-td6b-market') ? 'market' : 'cards')")
         check(f"{t} order: Do now · Market · 3 port cards", order == ["do", "market", "cards"], order)
         cards = js(page, "()=>[...document.querySelectorAll('[data-td6b-card]')].map(e=>e.dataset.td6bCard)")
-        check(f"{t} cards: Core | (Momentum header over Stock + Lev) side by side", cards == ["comp", "mom", "sat"] and js(page, "()=>{ const r=[...document.querySelectorAll('[data-td6b-card]')].map(e=>e.getBoundingClientRect()); const h=document.querySelector('[data-mp-hdr]').getBoundingClientRect(); return r[0].top === h.top && r[1].top === r[2].top && h.bottom <= r[1].top && r[0].right <= r[1].left + 1 && r[1].right <= r[2].left + 1; }   /* MP1: shared Momentum header over Stock + Lev, level with Core */"), cards)
+        check(f"{t} cards: Core | (Momentum header over Stock + Lev) side by side", cards == ["comp", "mom", "sat"] and js(page, "()=>{ const r=[...document.querySelectorAll('[data-td6b-card]')].map(e=>e.getBoundingClientRect()); const h=document.querySelector('[data-mp-hdr]').getBoundingClientRect(), f=document.querySelector('[data-mp-mom]').getBoundingClientRect(); return Math.abs(r[0].top - f.top) <= 2 && h.top >= f.top &&  r[1].top === r[2].top && h.bottom <= r[1].top && r[0].right <= r[1].left + 1 && r[1].right <= r[2].left + 1; }   /* MP1b: the Momentum frame (header = its title row) is level with Core */"), cards)
         bars = js(page, "()=>[...document.querySelectorAll('[data-td6b-card]')].map(e=>getComputedStyle(e).borderTopColor + '|' + getComputedStyle(e).borderTopWidth)")
         check(f"{t} 3px top bar in the port colours (teal #187566 · blue #2a5bbf · purple #7b4fc4)", bars == ["rgb(24, 117, 102)|3px", "rgb(42, 91, 191)|3px", "rgb(123, 79, 196)|3px"], bars)
         # numbers: risk room in each header = re2Room
-        rm = js(page, "()=>{ const f = v=>(Math.round(v * 100) / 100).toString(); const a = td6bAccts(), out = {}; ['comp','mom','sat'].forEach(p=>{ const want = a.map(x=>{ const R = re2Room(x); return R ? f(R[p].room) + '/' + f(R[p].cap) + '%' : null; }).filter(Boolean); out[p] = [document.querySelector('[data-td6b-card='+p+'] [data-td6b-room]').textContent, want]; }); return out; }")
-        check(f"{t} each card header shows that port's risk room (same numbers as re2Room)", all(all(w in v[0] for w in v[1]) and v[1] for v in rm.values()), rm)
+        rm = js(page, "()=>{ const f = v=>(Math.round(v * 100) / 100).toString(); const a = td6bAccts(), out = {}; ['comp','mom','sat'].forEach(p=>{ const want = a.map(x=>{ const R = re2Room(x); return R ? f(R[p].room) + '/' + f(R[p].cap) + '%' : null; }).filter(Boolean); out[p] = [document.querySelector('[data-td6b-card='+p+'] [data-td6b-room]').textContent, want]; }); return out; }")   # MP1b: only Core keeps a room line
+        check(f"{t} each card header shows that port's risk room (same numbers as re2Room)", all(all(w in v[0] for w in v[1]) and v[1] for k, v in rm.items() if k == 'comp') and rm['mom'][0] == '' and rm['sat'][0] == '', rm)
         check(f"{t} TD6c: Risk room card + Details fold are gone (risk room lives in each card header)", js(page, "()=>!document.querySelector('[data-lr2-risk], [data-td6b-details]')"))
         check(f"{t} TD6c: To do is ONE line under the cards", js(page, "()=>{ const e = document.querySelector('[data-td6c-todo]'); const c = document.querySelector('[data-td6b-cards]'); return !!e && !!c && e.getBoundingClientRect().top >= c.getBoundingClientRect().bottom - 1 && e.querySelector('.td6c-tl').getBoundingClientRect().height < 60; }"))
         # no scroll
@@ -121,7 +121,7 @@ def plan_states(pw):
     b, page, pe = boot(pw, 1440)
     t = "[1440 plan]"
     try:
-        check(f"{t} no weekend plan → amber 'Weekend plan not set · Plan ›' on every card", js(page, "()=>document.querySelectorAll('[data-td6b-noplan]').length") == 3, "")
+        check(f"{t} no weekend plan → ONE amber 'Weekend plan not set · Plan ›' chip in the title row (MP1b)", js(page, "()=>document.querySelectorAll('[data-td6b-noplan]').length") == 1 and js(page, "()=>!!document.querySelector('[data-td6c-title] [data-td6b-noplan]')"), "")
         check(f"{t} no plan → regime default stance still shown (never blank)", js(page, "()=>!!document.querySelector('[data-td6b-card=comp] [data-td6b-l1] .t').textContent"), "")
         js(page, "()=>{ document.querySelector('[data-td6b-noplan] .td6b-lk').click(); }"); page.wait_for_timeout(300)
         check(f"{t} 'Plan ›' opens the Weekend view", js(page, "()=>td3Mode") == "w", js(page, "()=>td3Mode"))
