@@ -93,7 +93,7 @@ def new_sat_plan(page, w, j, asset_idx, buy, acct, entry, sl, tp, ema=True, st=T
     PENDING.clear(); PENDING.update(asset=js(page, "()=>pb2.a"), entry=float(entry), sl=float(sl), tp=float(tp))
     page.wait_for_timeout(150)
     ok &= click(page, f"[data-pb2-tg=\"ema\"][data-v=\"{1 if ema else 0}\"]", "EMA50", j)[0]
-    ok &= click(page, f"[data-pb2-tg=\"str\"][data-v=\"{1 if st else 0}\"]", "Structure", j)[0]
+    if st: ok &= click(page, "[data-mp3-act=\"range\"]", "Structure action", j)[0]   # MP3: Stage 1 = Trend ✓ + a structure action (Save stays off without one)
     return ok
 
 

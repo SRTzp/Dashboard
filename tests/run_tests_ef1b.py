@@ -79,7 +79,7 @@ def run(pw, w, h):
         check("[%s] 2 Save of a counter-trend plan: no 'Save as counter trend?' confirm" % tag, not has(page, "[data-ln4-cs-ok]") and not has(page, ".ln4-cs"))
         check("[%s] 2 plan saved (sheet closed)" % tag, not has(page, "[data-pb2-save]"))
         t = js(page, "()=>{const c=document.querySelector('[data-bd-card=xp1]'); return c? c.innerText.replace(/\\s+/g,' ') : ''}")
-        check("[%s] 2 amber 'Counter trend' tag stays on the card" % tag, "Counter trend" in t, t)
+        check("[%s] 2 MP3: the old counter-trend plan is no longer a trade — the card says 'Not a setup', no 'Counter trend' tag" % tag, "Not a setup" in t and "Counter trend" not in t, t)
         check("[%s] 2 ln4CounterAsk / pb2CounterAsk no longer reached by Save" % tag, js(page, "()=>{ let hit=0; const a=window.ln4CounterAsk; window.ln4CounterAsk=()=>{hit++}; try{ satV3SaveReadyAccounts('xp1'); }catch(e){} window.ln4CounterAsk=a; return hit===0; }"))
     finally:
         b.close()

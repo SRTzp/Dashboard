@@ -30988,7 +30988,7 @@ function pvSatBlockOf(i){
   const B = (why, k, btn)=>({why, k, btn:btn || '', code:k});
   if(i && !i.v2) return B('Old plan · read-only', 'v1', 'Copy to new plan ›');   /* AU1 (D3) — pre-v2 plans are never sized; the engine sizes v2 plans only */
   { const w = sdWrongOf(i); if(w) return B(w.why, 'side', w.btn); }   /* SD1 */
-  try{ if(ln4VerifyOf(i).blocked) return B(pc.msg || 'Blocked by trend rule', 'trend'); }catch(e){}
+  try{ if(ln4VerifyOf(i).blocked) return B(pc.msg || 'Blocked by trend rule', 'trend', mp3Needs(i) ? 'Needs setup check ›' : ''); }catch(e){}   /* MP3 */
   if(c){
     if(c.carryBlock) return B('Carried from last week', 'carry', 'Use this week ›');
     if(c.unpickBlock) return B('Not picked this week', 'unpick', 'Add to week ›');
@@ -31593,6 +31593,7 @@ function bdFix(id, k){
   const it = bdById(id); if(!it) return;
   if(k === 'side'){ sdFlip(id); return; }   /* SD1 */
   if(k === 'queue'){ hf5QueueGo(id); return; }   /* HF5 */
+  if(k === 'trend' && it.kind === 'sat'){ mp3Check(id); return; }   /* MP3 — an older plan that is not Trend ✓ + a structure action */
   bdSnap(id);
   if(it.kind === 'sat'){ ln4Fix(id, k, 'sat'); return; }
   try{ coreNewOpen(it.ref.acct, {mode:'editw', id}); }catch(e){ console.warn('bd fix:', e); return; }
