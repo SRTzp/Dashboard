@@ -6376,6 +6376,13 @@ html body .td6b-it .btn:not(.pri),html body .td6b-it .btn:not(.pri) span{color:v
 .sx1-dir button.on.sx1-buy{background:var(--green-dim);color:var(--green)}
 .sx1-dir button.on.sx1-sell{background:var(--red-dim);color:var(--red)}
 .sx1-hint{font-size:12.5px;color:var(--muted);margin:6px 0 2px}
+.mp3-k{font-size:12.5px;font-weight:700;color:var(--muted);margin:10px 0 4px}.mp3-acts{display:flex;flex-direction:column;gap:6px}
+.mp3-act{display:flex;align-items:center;gap:8px;min-height:40px;padding:6px 10px;border:1.5px solid var(--border,#d6dbe6);border-radius:10px;background:var(--card,#fff);font:inherit;font-size:14px;text-align:left;cursor:pointer}
+.mp3-act i{font-style:normal;width:20px;height:20px;border:1.5px solid var(--muted);border-radius:5px;display:inline-flex;align-items:center;justify-content:center;font-size:13px;flex:none}
+.mp3-act.on{border-color:var(--green);background:var(--green-dim)}.mp3-act.on i{background:var(--green);border-color:var(--green);color:#fff}
+.mp3-line{font-size:13.5px;font-weight:700;margin:10px 0 2px}.mp3-line.ok{color:var(--green)}.mp3-line.no{color:var(--red)}
+.mp1-row[data-mp1-row="tp"] .crErr{color:var(--amber)}.mp3-tp{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center}
+@media (max-width:600px){.mp3-act{min-height:44px}}
 .sx1-ct{display:inline-block;font-size:11.5px;font-weight:700;color:var(--amber);background:var(--amber-dim);border-radius:999px;padding:1px 8px;margin-left:6px;white-space:nowrap}
 .sx1-hint .sx1-ct{margin-left:0}
 .sx1-l{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:600}.sx1-l i{text-transform:none;letter-spacing:0;font-style:normal;font-weight:400}
@@ -15452,7 +15459,14 @@ function ln4SetupN(idea){ const ck = Array.isArray(idea && idea.setup_ck) ? idea
    ✓✓ 100% · EMA ✗ / Str ✓ 60% + nearest-target warning · EMA ✓ / Str ✗ → MSS question: Yes = Counter trend @ MSS 60% · No/blank = Blocked ·
    ✗✗ → MSS question: Yes = Reversal @ MSS 60% + warning · No/blank = Blocked. Every reduced size = ONE factor (SAT_RED_FAC), never stacked. */
 const SAT_RED_FAC = 0.65;   /* RE-C1 — Condition factor (engine POLICY.sat.condReduced) */
-function ln4VerifyOf(idea){
+function ln4VerifyOf(idea){   /* MP3 — with-trend only: ✓✓ = full · anything else = blocked. A placed / closed trade keeps the pre-MP3 answer (ln4VerifyLegacy). */
+  if(mp3Placed(idea)) return ln4VerifyLegacy(idea);
+  const b = v=>(v === true || v === false) ? v : null, ema = b(idea && idea.ema50_ok), st = b(idea && idea.structure_ok);
+  if(ema === null || st === null) return {ok:false, fac:1, counter:false, key:'none', unset:true, ask:false, warn:false, tag:'', ema, st, mss:null};
+  if(ema && st) return {ok:true, fac:1, counter:false, key:'clear', ask:false, warn:false, tag:'', ema, st, mss:null};
+  return {ok:false, fac:1, counter:false, key:'blocked', ask:false, warn:false, tag:'', blocked:true, ema, st, mss:null};
+}
+function ln4VerifyLegacy(idea){
   const b = v=>(v === true || v === false) ? v : null;
   const ema = b(idea && idea.ema50_ok), st = b(idea && idea.structure_ok), mss = b(idea && idea.mss);
   if(ema === null || st === null) return {ok:false, fac:1, counter:false, key:'none', unset:true, ask:false, warn:false, tag:'', ema, st, mss};
@@ -17591,6 +17605,7 @@ function mp1FormRead(){
   const out = {byAcct:{}, caps:{}, shared:{}}, v = id=>{ const el = document.getElementById(id); return !el || el.value === '' ? NaN : parseFloat(el.value); };
   mp1Acts().forEach(a=>{ out.byAcct[a.id] = {risk:v(mp1Id(a.id, 'risk')), weekPct:v(mp1Id(a.id, 'week'))}; out.caps[a.id] = {core:v(mp1Id(a.id, 'core')), mom:v(mp1Id(a.id, 'mom'))}; });
   ['maxOpen', 'maxLev', 'perDay', 'perWeek'].forEach(k=>{ out.shared[k] = v('mp1_' + k); });
+  out.tp = {s1:v('mp1_tpS1'), s2:v('mp1_tpS2'), l1:v('mp1_tpL1'), l2:v('mp1_tpL2')};   /* MP3 */
   return out;
 }
 function mp1FormDirty(){ if(mp1Snap == null) return false; try{ return JSON.stringify(mp1FormRead()) !== mp1Snap; }catch(e){ return false; } }
@@ -17610,12 +17625,14 @@ function mp1FormFill(){
     + row('dm', '<span class="mut">Day · Month</span>', a=>`<span class="sub" data-mp1-dm="${e(a.id)}"></span>`)
     + one('open', 'Max open · of which lev', `${box('mp1_maxOpen', 'Max open trades', '')}<span class="mut"> · </span>${box('mp1_maxLev', 'Max lev trades', '')}<span class="mut"> same for both accounts</span>${err(['mp1_maxOpen', 'mp1_maxLev'])}`)
     + one('entries', 'New entries · day / week', `${box('mp1_perDay', 'New entries per day', '')}<span class="mut"> / </span>${box('mp1_perWeek', 'New entries per week', '')}<span class="mut"> same for both accounts</span>${err(['mp1_perDay', 'mp1_perWeek'])}`)
+    + one('tp', 'TP (R, ½ each)', `<span class="mp3-tp" data-mp3-tp><span class="mut">Stock</span> ${box('mp1_tpS1', 'Stock TP1 in R', 'R')}<span class="mut">/</span>${box('mp1_tpS2', 'Stock TP2 in R', 'R')}<span class="mut">Lev</span> ${box('mp1_tpL1', 'Lev TP1 in R', 'R')}<span class="mut">/</span>${box('mp1_tpL2', 'Lev TP2 in R', 'R')}</span>${err(['mp1_tpS1', 'mp1_tpS2', 'mp1_tpL1', 'mp1_tpL2'])}`)
     + one('streak', 'Losing streak', `<span class="sub" data-mp1-streak>2 in a row → ½ risk until a ≥1R win · 3 in a row → pause rest of day + next trading day · loss = closed ≤ −0.5R</span>`)
     + row('caps', 'Allocation caps % <span class="mut">(Core · Momentum)</span>', a=>`<span class="mp1-pair">${box(mp1Id(a.id, 'core'), 'Core cap · ' + re1Name(a.id))}${box(mp1Id(a.id, 'mom'), 'Momentum cap · ' + re1Name(a.id))}</span><span class="rk2-mon num" data-mp1-mon="${e(a.id)}|caps"></span>${err([mp1Id(a.id, 'core'), mp1Id(a.id, 'mom')])}`);
   const cfg = mp1Cfg(mp1Raw()), set = (id, v)=>{ const el = document.getElementById(id); if(el) el.value = v == null ? '' : String(v); };
   list.forEach(a=>{ const c = cfg.byAcct[a.id] || {risk:MP1_DEF.risk, weekPct:MP1_DEF.weekPct}, cp = mpCapsOf((getBook(a.id) || {}).settings || {}, a.id);
     set(mp1Id(a.id, 'risk'), c.risk.toFixed(2)); set(mp1Id(a.id, 'week'), +(+c.weekPct).toFixed(2)); set(mp1Id(a.id, 'core'), cp.core); set(mp1Id(a.id, 'mom'), cp.mom); });
   ['maxOpen', 'maxLev', 'perDay', 'perWeek'].forEach(k=>set('mp1_' + k, cfg[k]));
+  { const s = mp3Tp('stock'), l = mp3Tp('lev'); set('mp1_tpS1', s[0]); set('mp1_tpS2', s[1]); set('mp1_tpL1', l[0]); set('mp1_tpL2', l[1]); }   /* MP3 */
   try{ mp1Snap = JSON.stringify(mp1FormRead()); }catch(er){ mp1Snap = null; }
   mp1Derived();
 }
@@ -17628,6 +17645,10 @@ function mp1FormErrs(){   /* → {inputId: text} · out of bounds = inline messa
     const c = f.caps[a.id], ok = v=>Number.isFinite(v) && v >= 0 && v <= 100;
     if(!ok(c.core)) er[mp1Id(a.id, 'core')] = 'Use 0–100'; if(!ok(c.mom)) er[mp1Id(a.id, 'mom')] = 'Use 0–100';
     if(ok(c.core) && ok(c.mom) && Math.abs(c.core + c.mom - 100) > 1e-9) er[mp1Id(a.id, 'mom')] = `Core + Momentum must total 100 (now ${Math.round((c.core + c.mom) * 100) / 100})`;
+  });
+  [['S', f.tp.s1, f.tp.s2], ['L', f.tp.l1, f.tp.l2]].forEach(p=>{   /* MP3 — TP2 > TP1 ≥ 1.5 */
+    if(!(Number.isFinite(p[1]) && p[1] >= MP3_TP_MIN)) er['mp1_tp' + p[0] + '1'] = 'TP1 must be at least ' + MP3_TP_MIN + 'R';
+    if(!(Number.isFinite(p[2]) && p[2] > (Number.isFinite(p[1]) ? p[1] : 0))) er['mp1_tp' + p[0] + '2'] = 'TP2 must be above TP1';
   });
   RiskEngine.mpValidate(Object.assign({}, f.shared), false).errors.filter(x=>['maxOpen', 'maxLev', 'perDay', 'perWeek'].includes(x.key)).forEach(x=>{ er['mp1_' + x.key] = x.code === 'LEV_ABOVE_OPEN' ? 'Lev can’t be above max open' : x.code === 'DAY_ABOVE_WEEK' ? 'Per day can’t be above per week' : pc(B[x.key][0], B[x.key][1]); });
   return er;
@@ -17650,7 +17671,7 @@ function mp1Save(){   /* shared.mp1 only when a field changed · caps into each 
   if(Object.keys(mp1FormErrs()).length) return;
   const f = mp1FormRead(), S = sh(), old = mp1Raw(S) || {}, keep = old.byAcct && typeof old.byAcct === 'object' ? old.byAcct : {}, by = {};
   mp1Acts().forEach(a=>{ by[a.id] = {risk:+f.byAcct[a.id].risk.toFixed(2), weekPct:+f.byAcct[a.id].weekPct.toFixed(2)}; });
-  S.mp1 = Object.assign({}, old, {byAcct:Object.assign({}, keep, by)}, f.shared);
+  S.mp1 = Object.assign({}, old, {byAcct:Object.assign({}, keep, by)}, f.shared, {tp:{stock:[f.tp.s1, f.tp.s2], lev:[f.tp.l1, f.tp.l2]}});
   const was = (()=>{ try{ return JSON.parse(mp1Snap || '{}').caps || {}; }catch(e){ return {}; } })();
   mp1Acts().forEach(a=>{   /* an account's caps are written only if ITS two inputs changed */
     const B = getBook(a.id); if(!B || !B.settings) return; const c = f.caps[a.id];
@@ -27032,7 +27053,7 @@ const satV2Fl = (x, step) => Math.round(Math.floor(x / step + 1e-9) * step * 1e8
 function satV2Tps(idea, accId){
   const cfg = satV2Cfg(accId), e = +idea.entry, s = +idea.sl, sv = satV2Sleeve(idea);
   const dir = idea.bias==='Short' ? -1 : 1, dist = (e>0 && s>0) ? Math.abs(e - s) : 0;
-  if(idea.sx1 === true && +idea.tp > 0 && +idea.tp2 > 0) return {tp1:+idea.tp, tp2:+idea.tp2, pct:50, r1:2, r2:3};   /* SX1 — TP1 2R + TP2 3R, ½ each */
+  if(idea.sx1 === true && +idea.tp > 0 && +idea.tp2 > 0) return {tp1:+idea.tp, tp2:+idea.tp2, pct:50, r1:(Array.isArray(idea.tp_r) && +idea.tp_r[0] > 0 ? +idea.tp_r[0] : 2), r2:(Array.isArray(idea.tp_r) && +idea.tp_r[1] > 0 ? +idea.tp_r[1] : 3)};   /* SX1 / MP3 — TP1 + TP2, ½ each; the R multiples are the ones saved when Stage 2 was placed (tp_r) */
   if(sv==='tactical'){
     if(!(dist>0)) return {tp1:null, tp2:null, pct:cfg.tp1Pct, r1:cfg.tp1R, r2:cfg.tp2R};
     const rd = x => Math.round(x*1e6)/1e6;
@@ -27087,7 +27108,7 @@ function satV2PlanCalc(idea, accId, f2c){
         if(!(e2px > 0)) e2o.err = 'Enter entry 2'; else if(idea.bias==='Short' ? e2px >= s : e2px <= s) e2o.err = 'Entry 2 must be on the same side of SL';
         else { levels = [{price:e, splitPct:(1 - sh) * 100}, {price:e2px, splitPct: sh * 100}]; mi2 = ps1MinInfo(accId, idea.asset, e2px, s); }
       }
-      m = Re1Adapter.sizeSat(L, {entry:e, stop:s, tp:+idea.tp, side: idea.bias==='Short' ? 'short' : 'long', cond:{ema50: idea.ema50_ok, structure: idea.structure_ok, mss: idea.mss}, product: re1DryKey(idea.asset), newsPct: newsSizePctNow(),
+      m = Re1Adapter.sizeSat(L, {entry:e, stop:s, tp:+idea.tp, side: idea.bias==='Short' ? 'short' : 'long', cond:{ema50: idea.ema50_ok, structure: idea.structure_ok, mss: idea.mss, legacy: mp3Placed(idea)}, product: re1DryKey(idea.asset), newsPct: newsSizePctNow(),
         ideaId: (idea.id && idea.id !== '__pb2') ? ('s:' + idea.id) : undefined, reentry: rc, mult: cc.contract, fx, lotStep: cc.lotStep, minLot: cc.minLot, minStopDist: mi1 ? mi1.minDist : undefined, levels});
       if(m.qty > 0){
         if(levels && m.levels){ lot = m.levels[0].qty; lotDeal = m.qty; e2o.ok = m.levels.every(x=>x.qty > 0); if(e2o.ok) Object.assign(e2o, {lot1:m.levels[0].qty, lot2:m.levels[1].qty, d1:dist, d2:Math.abs(+idea.entry2 - s), avg:m.avgEntry}); else { e2o.err = 'Too small to split — use 1 entry'; lot = null; lotDeal = null; } }
@@ -30870,6 +30891,7 @@ function nearEntry(pct){ return pct != null && isFinite(pct) && Math.abs(pct) <=
 function bdPill(it, force){
   const id = it.id, q = s=>String(s).replace(/'/g, "\\'"), r = it.row || {}, bad = r.bad;
   if(it.status === 'plan'){
+    if(it.kind === 'sat' && mp3Needs(it.ref)) return {t:'Needs setup check ›', cls:'fx', fn:`mp3Check('${q(id)}')`, k:'fix'};   /* MP3 — an unplaced older plan that fails Trend ✓ + action */
     if(it.sx1b) return {t:'Alert hit ›', cls:'p', fn:`ex2AlertHit('${q(id)}')`, k:'alert'};   /* SX1 */
     if(it.sd) return {t:it.sd.btn, cls:'fx', fn:`sdFlip('${q(id)}')`, k:'place', dis:true, title:it.sd.why, sd:it.sd};   /* SD1 */
     if(it.inc) return {t:'Complete ›', cls:'', fn:`bdComplete('${q(id)}')`, k:'complete'};
@@ -33059,7 +33081,7 @@ function pb2Calc(i, accId){
   const vf = ln4VerifyOf(i), rc = (+i.entry > 0 && +i.sl > 0 && +i.tp > 0) ? satRrCheck(i) : null;
   if(rc && rc.rr != null) out.rr = satRrFmt(rc.rr);
   if(vf.unset){ out.label = 'Choose trend'; out.col = 'f'; return out; }
-  if(vf.blocked){ out.label = 'Blocked'; out.col = 'r'; out.msg = vf.mssBlank ? 'Answer the MSS question' : 'Not an MSS'; return out; }
+  if(vf.blocked){ out.label = 'Blocked'; out.col = 'r'; out.msg = vf.mssBlank ? 'Answer the MSS question' : vf.ask ? 'Not an MSS' : 'Not a setup · trend ✓ + a structure action'; return out; }
   out.label = vf.tag ? vf.tag + ' · 65%' : (vf.fac < 1 ? 'Size 65%' : 'Size 100%'); out.col = vf.fac < 1 ? 'a' : 'g';
   try{
     if(!accId) return out;
@@ -33092,15 +33114,15 @@ function pb2OpenType(){
 function pb2OpenAsset(key, opt){   /* create (or edit when a plan exists) for one asset — straight to the form */
   const ex = pb2ExistingIdea(key); if(ex){ pb2OpenEdit(ex.id, opt && opt.focus, true); return; }
   if(bdPopOpen()) pb2 = null;
-  pb2 = {step:2, a:key, id:null, direct:!!(opt && opt.direct), dir:sx1FocusDir(key) || 'Buy', acct:pb2AcctOf(null), entry:'', sl:'', tp:'', last:'', ema:null, str:null, mss:null, err:'', sx1:true, zone:'', note:'', manual:true};
+  pb2 = {step:2, a:key, id:null, direct:!!(opt && opt.direct), dir:sx1FocusDir(key) || 'Buy', acct:pb2AcctOf(null), entry:'', sl:'', tp:'', last:'', ema:null, str:null, mss:null, acts:[], err:'', sx1:true, zone:'', note:'', manual:true};
   pb2Render(true);
 }
-function pb2OpenEdit(id, focus, direct){
+function pb2OpenEdit(id, focus, direct, s1){   /* s1 = MP3 'Needs setup check ›' / Stage 1 edit */
   const i = sat7dIdea(id); if(!i) return;
   const v = ln4VerifyOf(i);
   if(bdPopOpen()) pb2 = null;
   const n = x=>(+x > 0 ? String(+x) : '');
-  pb2 = {step:2, a:i.asset, id, direct:direct !== false, dir:pb2Side(i), acct:pb2AcctOf(i), entry:n(i.entry), sl:n(i.sl), tp:n(i.tp), last:n(i.lastPx && i.lastPx.v), ema:v.ema, str:v.st, mss:v.st === false ? v.mss : null, err:'', focus:focus || '', manual:true, sx1:sx1Bias(i), zone:i.sx1_zone || '', note:i.sx1_note || ''};
+  pb2 = {step:2, a:i.asset, id, direct:direct !== false, dir:pb2Side(i), acct:pb2AcctOf(i), entry:n(i.entry), sl:n(i.sl), tp:n(i.tp), last:n(i.lastPx && i.lastPx.v), ema:v.ema, str:v.st, mss:v.st === false ? v.mss : null, acts:mp3Tags(i), err:'', focus:focus || '', manual:true, sx1:sx1Bias(i) || !!s1, s1keep:!!s1 && !sx1Bias(i), zone:i.sx1_zone || '', note:i.sx1_note || ''};
   pb2Render(true);
 }
 function pb2Back(){
@@ -33124,7 +33146,7 @@ function pb2Pick(n){
   const L = pb2Assets(), a = L[n]; if(!a) return;
   if(a.plan){ pb2OpenEdit(a.plan.id, '', false); return; }
   const na = pb2 && pb2.nacct, ac = (na && sat7dAccts().some(x=>x.id === na)) ? na : pb2AcctOf(null);   /* LR1 — Momentum · Lev opens with the chosen account's slot */
-  pb2 = {step:2, a:a.key, id:null, direct:false, dir:sx1FocusDir(a.key) || 'Buy', acct:ac, entry:'', sl:'', tp:'', ema:null, str:null, mss:null, err:'', sx1:true, zone:'', note:'', manual:true}; pb2Render(true);
+  pb2 = {step:2, a:a.key, id:null, direct:false, dir:sx1FocusDir(a.key) || 'Buy', acct:ac, entry:'', sl:'', tp:'', ema:null, str:null, mss:null, acts:[], err:'', sx1:true, zone:'', note:'', manual:true}; pb2Render(true);
 }
 /* ── rendering ── */
 function lrfPlaceHd(it, title){   /* LR-F B — drag handle · 'Place order' + symbol + port tag · bordered ✕ (Back stays in the DOM, hidden) */
@@ -33168,7 +33190,7 @@ function pb2InputsHtml(){
 }
 function pb2TmpIdea(){
   const s = pb2, base = s.id ? sat7dIdea(s.id) : null;
-  return Object.assign({}, base || {}, {id:s.id || '__pb2', v3:true, v2:true, sleeve:base ? satV2Sleeve(base) : 'main', asset:s.a, bias:s.dir === 'Sell' ? 'Short' : 'Long', entry:pb2Num(s.entry), sl:pb2Num(s.sl), tp:pb2Num(s.tp), ema50_ok:s.ema, structure_ok:s.str, mss:s.str === false ? s.mss : null, accts:(base && base.accts) || {}, week:(base && base.week) || wpWeekKey(), tf:(base && base.tf) || '4H'});
+  return Object.assign({}, base || {}, {id:s.id || '__pb2', v3:true, v2:true, sleeve:base ? satV2Sleeve(base) : 'main', asset:s.a, bias:s.dir === 'Sell' ? 'Short' : 'Long', entry:pb2Num(s.entry), sl:pb2Num(s.sl), tp:pb2Num(s.tp), ema50_ok:s.ema, structure_ok:s.sx1 ? ((s.acts || []).length > 0 ? true : (s.ema === null ? null : false)) : s.str, mss:s.sx1 ? null : (s.str === false ? s.mss : null), accts:(base && base.accts) || {}, week:(base && base.week) || wpWeekKey(), tf:(base && base.tf) || '4H'});
 }
 function box_sd(bad){ document.querySelectorAll('[data-pb2-save]').forEach(b=>{ b.disabled = !!bad; }); }
 function pb2Refresh(){
@@ -33257,7 +33279,7 @@ function pb2Save(draft){
   if(!pb2 || pb2.step !== 2) return;
   if(!draft){ const t0 = pb2TmpIdea(); if(sdWrongOf(t0)) return; }   /* SD1 — Save plan stays off until the levels match the side (a draft may keep them) */
   if(!pb2.id && re4Due(pb2.acct)) return;   /* RE-D §6 — Execution review due for the selected account */
-  if(pb2.sx1){ pb2SaveDo(false); return; }   /* SX1 — a bias plan has no prices to check */
+  if(pb2.sx1){ if(!mp3Ok(pb2.ema, pb2.acts)) return; pb2SaveDo(false); return; }   /* SX1 — a bias plan has no prices to check · MP3 — Trend ✓ + ≥ 1 action */
   const i = pb2TmpIdea();
   if(!(i.entry > 0 || i.sl > 0 || i.tp > 0)){ pb2.err = 'Enter Entry · SL · TP first'; pb2Refresh(); return; }
   pb2SaveDo(draft);
@@ -33272,7 +33294,7 @@ function pb2SaveDo(draft){
   const patch = {asset:s.a, bias:i.bias, entry:i.entry, sl:i.sl, tp:i.tp, ema50_ok:V.ema, structure_ok:V.st, mss:V.st === false ? V.mss : null, pb_acct:s.acct || null, pb2:true, wrongSide:!!sdWrongOf(i), updated_at:now};   /* SD1 — a wrong-side draft is flagged; it never reaches Today / Place */
   if(s.sx1) Object.assign(patch, sx1Patch(s));   /* SX1 — bias plan */
   /* PV1b — Last price field hidden: lastPx is never read or written by this save */
-  const txt = s.sx1 ? `Bias plan · ${s.dir === 'Sell' ? 'Sell ↓' : 'Buy ↑'}${patch.sx1_zone ? ' · zone ' + patch.sx1_zone : ''}${patch.sx1_counter ? ' · counter-trend' : ''}` : `Levels · Entry ${i.entry ? td3Num(i.entry) : '—'} · SL ${i.sl ? td3Num(i.sl) : '—'} · TP ${i.tp ? td3Num(i.tp) : '—'}`;
+  const txt = s.sx1 ? (s.s1keep ? 'Setup checked · ' : `Bias plan · ${s.dir === 'Sell' ? 'Sell ↓' : 'Buy ↑'} · `) + (s.acts || []).map(mp3Short).join(' + ') + (patch.sx1_zone ? ' · zone ' + patch.sx1_zone : '') : `Levels · Entry ${i.entry ? td3Num(i.entry) : '—'} · SL ${i.sl ? td3Num(i.sl) : '—'} · TP ${i.tp ? td3Num(i.tp) : '—'}`;
   let id = s.id;
   if(id){
     const it = bdById(id);
@@ -33524,8 +33546,34 @@ function pb2Filled(id){
 /* ═══ SX1 — Momentum · Lev in 2 stages · Stage 1 = bias plan (no prices) · Stage 2 = alert hit → Entry + SL → TP1 2R + TP2 3R (½ each) → Mark placed ═══
    Bias plan = a Sat idea with sx1:true and no entry. Fields: bias · pb_acct · EMA50 / Structure · sx1_zone (text `low – high`) · sx1_note · sx1_counter (against the Weekend focus).
    It lives until the end of the week (or Drop): the EX2 2-day age rule does NOT apply to it — only an Alert hit (manual or TVA1) opens the price sheet. */
-const SX1_MARKS = [2, 3];   /* TP1 / TP2 in R (R_MARKS.sat) · 50 % each */
+/* MP3 — TP in R per type (Settings › Momentum risk › 'TP (R, ½ each)'): stored shared.mp1.tp = {stock:[tp1,tp2], lev:[tp1,tp2]}. Defaults Stock 3R / 4R · Lev 2R / 3R. Valid = TP2 > TP1 ≥ 1.5. Stage 2 reads it at placing time and writes the levels + tp_r into the plan; a placed order is never rewritten. */
+const MP3_TP_DEF = {stock:[3, 4], lev:[2, 3]}, MP3_TP_MIN = 1.5;
+function mp3TpOk(a, b){ return Number.isFinite(a) && Number.isFinite(b) && a >= MP3_TP_MIN && b > a; }
+function mp3Tp(kind){
+  const k = kind === 'stock' ? 'stock' : 'lev'; let r = null;
+  try{ const t = (mp1Raw() || {}).tp; r = t && t[k]; }catch(e){}
+  return Array.isArray(r) && mp3TpOk(+r[0], +r[1]) ? [+r[0], +r[1]] : MP3_TP_DEF[k].slice();
+}
+function sx1Mk(){ return mp3Tp(SX1 && SX1.stock ? 'stock' : 'lev'); }   /* TP1 / TP2 in R · 50 % each */
 function sx1Bias(i){ return !!(i && i.sx1 === true && !(+i.entry > 0)); }
+/* ═══ MP3 — ONE 2-stage flow for Momentum · Stock and Momentum · Lev, with-trend only.
+   Stage 1 (Daily · no prices): Trend (EMA50) ✓ + ≥ 1 Structure action → idea.setup = {trend:true, acts:['ema50','range','vp','gap']} + setup_at; ema50_ok = trend · structure_ok = acts.length > 0.
+   Trend ✓ + ≥ 1 action = full size; anything else = not a setup (no 65 %, no MSS, no counter-trend). Stage 2 (Alert hit ›) = Entry + SL only, TP auto from Settings (mp3Tp).
+   Old data: a placed / closed trade keeps its stored condition (ln4VerifyOf returns the pre-MP3 answer for it); an unplaced plan that fails the rule shows 'Needs setup check ›' (opens Stage 1, nothing is deleted or rewritten). ═══ */
+const MP3_ACTS = [['ema50', 'Break EMA50'], ['range', 'Break price range'], ['vp', 'Break VP range (mode)'], ['gap', 'Gap up on surprise']];
+const mp3Actions = stock=>MP3_ACTS.filter(a=>stock || a[0] !== 'gap');
+const mp3ActLbl = k=>{ const a = MP3_ACTS.find(x=>x[0] === k); return a ? a[1] : k; };
+const mp3Short = k=>({ema50:'Break EMA50', range:'Break range', vp:'Break VP', gap:'Gap up'})[k] || k;
+function mp3Ok(trend, acts){ return trend === true && Array.isArray(acts) && acts.length > 0; }
+function mp3Line(trend, acts){
+  if(mp3Ok(trend, acts)) return {ok:true, txt:'✓ Setup OK · Trend + ' + acts.map(mp3ActLbl).join(' + ') + ' · full size'};
+  return {ok:false, txt:'Not a setup · ' + (trend !== true ? 'trend must be ✓ (no counter-trend trades)' : 'pick at least 1 action')};
+}
+function mp3Placed(i){ try{ return !!(i && ((i.ln4 && i.ln4.placedAt) || i.status === 'closed' || (i.accts && Object.keys(i.accts).some(a=>i.accts[a] && i.accts[a].trade_id)))); }catch(e){ return false; } }
+function mp3Needs(i){ try{ return !!(i && !mp3Placed(i) && !ln4VerifyOf(i).ok); }catch(e){ return false; } }
+function mp3Tags(i){ return i && i.setup && Array.isArray(i.setup.acts) ? i.setup.acts.slice() : []; }
+function mp3Check(id){ try{ pb2OpenEdit(id, '', true, true); }catch(e){ console.warn('mp3 check:', e); } }
+function pb2Act(k){ if(!pb2) return; const a = pb2.acts || (pb2.acts = []), j = a.indexOf(k); if(j >= 0) a.splice(j, 1); else a.push(k); pb2.err = ''; pb2Refresh(); }
 function sx1FocusDir(asset){   /* the Weekend Port strategy focus for this asset → 'Buy' | 'Sell' | null */
   try{ const P = td6Ports(), a = P && P.sat.assets.find(x=>x.k === asset); return a && a.dir ? (a.dir === 'up' ? 'Buy' : 'Sell') : null; }catch(e){ return null; }
 }
@@ -33542,8 +33590,8 @@ function sx1FormHtml(){
   return `<div data-pb2-step="form" data-sx1-form>${pb2Hd(pb2Label(pb2.a), true)}<div id="sx1Top"></div><div id="sx1Tr"></div>
     <label class="sx1-f"><span class="sx1-l">Zone <i>(optional)</i></span><input type="text" inputmode="decimal" autocomplete="off" data-sx1-zone placeholder="2,330 – 2,350" value="${e(pb2.zone || '')}" oninput="pb2.zone=this.value"></label>
     <label class="sx1-f"><span class="sx1-l">Note <i>(optional)</i></span><input type="text" autocomplete="off" data-sx1-note placeholder="wait pullback to zone" value="${e(pb2.note || '')}" oninput="pb2.note=this.value"></label>
-    <div class="pb2-ft sx1-sv"><button type="button" class="go" data-pb2-cancel onclick="bdPopClose()">Cancel</button><button type="button" class="go p" data-enter-primary data-pb2-save data-sx1-save onclick="pb2Save(false)">Save · wait for alert</button></div>
-    <div class="sx1-sub">No Entry / SL / TP yet — they come at the alert.</div></div>`;
+    <div class="pb2-ft sx1-sv"><button type="button" class="go" data-pb2-cancel onclick="bdPopClose()">Cancel</button><button type="button" class="go p" data-enter-primary data-pb2-save data-sx1-save onclick="pb2Save(false)">${pb2.s1keep ? 'Save setup' : 'Save · wait for pullback alert'}</button></div>
+    <div class="sx1-sub">${pb2.s1keep ? 'Entry / SL / TP stay as they are.' : 'No Entry / SL / TP yet — they come at the alert.'}</div></div>`;
 }
 function sx1Refresh(){
   const top = document.getElementById('sx1Top'), tr = document.getElementById('sx1Tr'); if(!top || !tr || !pb2) return;
@@ -33552,14 +33600,18 @@ function sx1Refresh(){
   top.innerHTML = `<div class="sx1-r"><span class="sx1-dir" role="group" data-pb2-seg>${dir('Buy')}${dir('Sell')}</span>${A.length > 1 ? pb2Seg(A.map(x=>[x.id, td3AcctName(x).toUpperCase()]), pb2.acct, 'pb2Set_acct', 'pb2-acct') : ''}</div>`
     + (fd ? `<div class="sx1-hint" data-sx1-hint>from Weekend focus: ${e(sat7dLabel(pb2.a))} <span class="${fd === 'Buy' ? 'ex2b-up' : 'ex2b-dn'}">${sx1Arrow(fd)}</span>${counter ? ' · <span class="sx1-ct" data-sx1-counter>counter-trend</span>' : ''}</div>` : '');
   const tg = k=>`<span class="pb2-tg" role="group"><button type="button" class="${pb2[k] === true ? 'yes' : ''}" aria-pressed="${pb2[k] === true}" data-pb2-tg="${k}" data-v="1" onclick="pb2Tg('${k}',true)">✓</button><button type="button" class="${pb2[k] === false ? 'no' : ''}" aria-pressed="${pb2[k] === false}" data-pb2-tg="${k}" data-v="0" onclick="pb2Tg('${k}',false)">✗</button></span>`;
-  tr.innerHTML = `<div class="pb2-trow" data-pb2-trend><span class="pb2-k"><span class="pb2-lf">TREND HTF</span><span class="pb2-ls">HTF</span></span><span class="pb2-p"><span>EMA50</span>${tg('ema')}</span><span class="pb2-p"><span class="pb2-lf">Structure</span><span class="pb2-ls">Struct.</span>${tg('str')}</span></div>`
-    + (V.ask ? `<div class="pb2-q" data-pb2-mss><b>Is this entry an MSS on the higher TF?</b>${pb2Seg([['1', 'Yes'], ['0', 'No']], pb2.mss === true ? '1' : pb2.mss === false ? '0' : '', 'pb2Mss', 'pb2-mss')}</div>` : '');
-  document.querySelectorAll('[data-pb2-save]').forEach(b=>{ b.disabled = false; });
+  const acts = pb2.acts || [], ln = mp3Line(pb2.ema, acts);
+  tr.innerHTML = `<div class="mp3-k">1 · Trend (EMA50, Daily)</div><div class="pb2-trow" data-pb2-trend><span class="pb2-p"><span>EMA50</span>${tg('ema')}</span></div>
+    <div class="mp3-k">2 · Structure action (Daily) · pick 1 or more</div><div class="mp3-acts" data-mp3-acts>${mp3Actions(!!pb2.stock).map(a=>`<button type="button" class="mp3-act${acts.indexOf(a[0]) >= 0 ? ' on' : ''}" role="checkbox" aria-checked="${acts.indexOf(a[0]) >= 0}" data-mp3-act="${a[0]}" onclick="pb2Act('${a[0]}')"><i>${acts.indexOf(a[0]) >= 0 ? '✓' : ''}</i>${bdE(a[1])}</button>`).join('')}</div>
+    <div class="mp3-line ${ln.ok ? 'ok' : 'no'}" data-mp3-line data-mp3-ok="${ln.ok ? 1 : 0}">${bdE(ln.txt)}</div>`;
+  document.querySelectorAll('[data-pb2-save]').forEach(b=>{ b.disabled = !ln.ok; });
   try{ ex2bArrows(top); }catch(x){}
 }
 function sx1Patch(s){
   const fd = sx1FocusDir(s.a), z = String(s.zone || '').trim(), n = String(s.note || '').trim();
-  return {sx1:true, sx1_zone:z || null, sx1_note:n || null, sx1_counter:!!(fd && fd !== s.dir), entry:null, sl:null, tp:null, tp2:null};
+  const setup = {setup:{trend:true, acts:(s.acts || []).slice()}, setup_at:new Date().toISOString(), ema50_ok:true, structure_ok:true, mss:null};   /* MP3 */
+  if(s.s1keep) return setup;   /* an older plan that already has prices: only the setup is written */
+  return Object.assign({sx1:true, sx1_zone:z || null, sx1_note:n || null, sx1_counter:!!(fd && fd !== s.dir), entry:null, sl:null, tp:null, tp2:null}, setup);
 }
 /* ── Stage 2 · alert hit → price sheet ── */
 let SX1 = null;
@@ -33575,15 +33627,15 @@ function sx1Open(it, mode){
 function sx1Calc(){
   const s = SX1, i0 = sat7dIdea(s.id) || {}, sell = i0.bias === 'Short', e = pb2Num(s.entry), sl = pb2Num(s.sl);
   const side = e > 0 && sl > 0 && e !== sl ? (sell ? sl > e : sl < e) : null;
-  const mk = side ? rxCalc('sat', e, sl, sell ? 'short' : 'long').map(m=>({n:m.n, px:Math.round(m.px * 1e6) / 1e6})) : [];
+  const mk = side ? sx1Mk().map(n=>({n, px:Math.round((e + (sell ? -1 : 1) * n * Math.abs(e - sl)) * 1e6) / 1e6})) : [];
   const tmp = Object.assign({}, i0, {sx1:true, entry:e || null, sl:sl || null, tp:mk[0] ? mk[0].px : null, tp2:mk[1] ? mk[1].px : null});
   const o = {i:tmp, sell, e, sl, side, mk, msg:'', blk:null, ok:false, c:null, lot:null, h1:null, h2:null};
   if(e > 0 && sl > 0 && side === false){ o.msg = `SL must be ${sell ? 'above' : 'below'} Entry for ${sell ? 'Sell' : 'Buy'}`; return o; }
   if(!(side && mk.length === 2)) return o;
   const acc = pb2AcctOf(i0), M = pb2Model(tmp); o.M = M;
   const c = pb2Calc(tmp, acc); o.c = c; o.acc = acc;
-  if(M.need.indexOf('EMA50 + Structure') >= 0){ o.msg = 'Trend not set'; o.fix = `<button type="button" class="pv-fixbtn" data-sx1-fix onclick="ex2Close();pb2OpenEdit('${bdE(s.id)}','Trend',true)">Edit plan ›</button>`; return o; }
-  if(M.blocked){ o.msg = 'Blocked by trend rule'; return o; }
+  if(M.need.indexOf('EMA50 + Structure') >= 0){ o.msg = 'Trend not set'; o.fix = `<button type="button" class="pv-fixbtn" data-sx1-fix onclick="SX1=null;ex2Close();mp3Check('${bdE(s.id)}')">Needs setup check ›</button>`; return o; }
+  if(M.blocked){ o.msg = 'Not a setup · trend ✓ + a structure action'; o.fix = `<button type="button" class="pv-fixbtn" data-sx1-fix onclick="SX1=null;ex2Close();mp3Check('${bdE(s.id)}')">Needs setup check ›</button>`; return o; }
   if(M.issues.length){ o.msg = M.issues[0] === 'wrong side' ? 'Levels on the wrong side' : M.issues[0]; return o; }
   if(M.need.length){ o.msg = 'Needs ' + M.need.join(' · '); return o; }
   const bl = re1SatBlocks(c);
@@ -33603,10 +33655,10 @@ function sx1LiveHtml(){
   const q = v=>v != null ? ' · #' + satLot2(v) : '';
   const t1 = o.mk[0], t2 = o.mk[1];
   let risk = null, rew = null, pct = null;
-  if(o.ok && o.c.risk != null){ risk = o.c.risk; const dist = Math.abs(o.e - o.sl); rew = risk * (SX1_MARKS[0] * o.h1 + SX1_MARKS[1] * o.h2) / o.lot; try{ const B = lr3Base(o.acc); if(B > 0 && o.c.c && o.c.c.v2) pct = o.c.c.v2.actualTHB / B * 100; }catch(x){} }
+  if(o.ok && o.c.risk != null){ risk = o.c.risk; const dist = Math.abs(o.e - o.sl); rew = risk * (sx1Mk()[0] * o.h1 + sx1Mk()[1] * o.h2) / o.lot; try{ const B = lr3Base(o.acc); if(B > 0 && o.c.c && o.c.c.v2) pct = o.c.c.v2.actualTHB / B * 100; }catch(x){} }
   const tile = (lab, val, sub, cls, at)=>`<div class="sx1-tile"><span class="sx1-l">${lab}</span><b class="num ${cls || ''}" ${at || ''}>${val}</b><span class="sx1-ts num">${sub}</span></div>`;
-  const rAvg = o.ok ? ((SX1_MARKS[0] * o.h1 + SX1_MARKS[1] * o.h2) / o.lot).toFixed(1) + 'R avg' : '';
-  return `<div class="sx1-tps" data-sx1-tps>${tile('TP1 · ½', t1 ? big(t1.px) : '—', `<span class="up">${SX1_MARKS[0]}R</span>${o.ok ? q(o.h1) : ''}`, '', 'data-sx1-tp1')}${tile('TP2 · ½', t2 ? big(t2.px) : '—', `<span class="up">${SX1_MARKS[1]}R</span>${o.ok ? q(o.h2) : ''}`, '', 'data-sx1-tp2')}</div>
+  const rAvg = o.ok ? ((sx1Mk()[0] * o.h1 + sx1Mk()[1] * o.h2) / o.lot).toFixed(1) + 'R avg' : '';
+  return `<div class="sx1-tps" data-sx1-tps>${tile('TP1 · ½', t1 ? big(t1.px) : '—', `<span class="up">${sx1Mk()[0]}R</span>${o.ok ? q(o.h1) : ''}`, '', 'data-sx1-tp1')}${tile('TP2 · ½', t2 ? big(t2.px) : '—', `<span class="up">${sx1Mk()[1]}R</span>${o.ok ? q(o.h2) : ''}`, '', 'data-sx1-tp2')}</div>
   <div class="sx1-tps sx1-t3" data-sx1-tiles>${tile('Size', o.ok ? '#' + satLot2(o.lot) : '—', o.ok ? (pct != null ? ps1R2(pct) + '% risk' : e(unit)) : '', '', 'data-sx1-size')}${tile('Risk', risk != null ? '−' + sx1Money(risk, cur) : '—', o.ok ? td3Num(Math.abs(o.e - o.sl)) + ' pts' : '', 'dn', 'data-sx1-risk')}${tile('Reward', rew != null ? '+' + sx1Money(rew, cur) : '—', rAvg, 'up', 'data-sx1-reward')}</div>
   ${o.msg ? `<div class="bd-m hf3-blk sx1-msg" data-sx1-msg role="alert"><span>⚠ ${e(o.msg)}</span>${o.fix ? `<span class="hf3-fix">${o.fix}</span>` : ''}</div>` : ''}
   <div class="sx1-q">Setup ready on Execution TF?</div>
@@ -33646,8 +33698,8 @@ function sx1Mark(){
   const s = SX1; if(!s) return; const o = sx1Calc(); if(!o.ok) return;
   const it = bdById(s.id), i = sat7dIdea(s.id); if(!it || !i) return;
   const z = sx1ZoneParse(i.sx1_zone), ck = [s.ck[0] != null ? s.ck[0] : !!(z && o.e >= z.lo - 1e-9 && o.e <= z.hi + 1e-9), !!s.ck[1], !!s.ck[2], !!s.ck[3]];
-  const patch = {entry:o.e, sl:o.sl, tp:o.mk[0].px, tp2:o.mk[1].px, sx1_ck:ck, updated_at:new Date().toISOString()};
-  const txt = `Levels · Entry ${td3Num(o.e)} · SL ${td3Num(o.sl)} · TP1 ${td3Num(patch.tp)} (2R) · TP2 ${td3Num(patch.tp2)} (3R)`;
+  const R = sx1Mk(), patch = {entry:o.e, sl:o.sl, tp:o.mk[0].px, tp2:o.mk[1].px, tp_r:R, sx1_ck:ck, updated_at:new Date().toISOString()};
+  const txt = `Levels · Entry ${td3Num(o.e)} · SL ${td3Num(o.sl)} · TP1 ${td3Num(patch.tp)} (${R[0]}R) · TP2 ${td3Num(patch.tp2)} (${R[1]}R)`;
   try{ bdWriteWithLog(it, patch, 'edit', txt); }catch(x){ sat7dWrite('satIdeas', i.id, patch); }
   Object.assign(i, patch); re1Cache = {};
   SX1 = null; ex2bQuick(it.id);

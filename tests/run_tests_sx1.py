@@ -29,7 +29,7 @@ def new_plan(page, asset, d=None, zone='', note='', ema=True, st=True):
     """Stage 1 the way the form does: open, optional side, trend, zone / note, Save."""
     js(page, "(a)=>pb2OpenAsset(a)", asset); page.wait_for_timeout(250)
     if d: js(page, "(d)=>pb2Set_dir(d)", d)
-    js(page, "([e, s])=>{ pb2.ema = e; pb2.str = s; pb2Refresh(); }", [ema, st])
+    js(page, "([e, s])=>{ pb2.ema = e; pb2.str = s; pb2.acts = s ? ['ema50'] : []; pb2Refresh(); }", [ema, st])   # MP3: Stage 1 = Trend ✓ + a structure action
     js(page, "([z, n])=>{ pb2.zone = z; pb2.note = n; }", [zone, note])
     js(page, "()=>pb2Save(false)"); page.wait_for_timeout(500)
     return js(page, "(a)=>{ const l = (satIdeasList || []).filter(i=>i && i.asset === a && i.sx1).sort((x, y)=>String(y.created_at).localeCompare(String(x.created_at)))[0]; return l ? l.id : null; }", asset)
@@ -44,7 +44,7 @@ def run(pw, w):
         # ---------- Stage 1 · form
         js(page, "()=>pb2OpenAsset('XAUUSD')"); page.wait_for_timeout(300)
         f = js(page, "()=>{ const p = document.querySelector('[data-sx1-form]'); if(!p) return null; const bs = [...p.querySelectorAll('[data-pb2-dir]')].map(x=>({d:x.dataset.pb2Dir, on:x.classList.contains('on'), h:Math.round(x.getBoundingClientRect().height), c:getComputedStyle(x.querySelector('b')).color, arrow:x.querySelector('b').innerText})); return {prices:p.querySelectorAll('[data-pb2-in]').length, tp:!!p.querySelector('[data-pb2-in=\"tp\"]'), bs, zone:!!p.querySelector('[data-sx1-zone]'), note:!!p.querySelector('[data-sx1-note]'), save:(p.querySelector('[data-pb2-save]') || {}).innerText, hint:(p.querySelector('[data-sx1-hint]') || {}).innerText || '', trend:!!p.querySelector('[data-pb2-trend]'), over:document.documentElement.scrollWidth > innerWidth}; }")
-        check(f"{t} Stage 1 form: no Entry / SL / TP inputs; Zone + Note (optional); button 'Save · wait for alert'", f and f["prices"] == 0 and f["zone"] and f["note"] and f["save"] == "Save · wait for alert" and f["trend"], f)
+        check(f"{t} Stage 1 form: no Entry / SL / TP inputs; Zone + Note (optional); button 'Save · wait for pullback alert'", f and f["prices"] == 0 and f["zone"] and f["note"] and f["save"] == "Save · wait for pullback alert" and f["trend"], f)
         check(f"{t} Direction = big Buy ↑ / Sell ↓ control, ≥ 44px, arrows coloured, prefilled Buy from the Weekend focus (XAU ↑)", f and [x["d"] for x in f["bs"]] == ["Buy", "Sell"] and f["bs"][0]["on"] and not f["bs"][1]["on"] and all(x["h"] >= 44 for x in f["bs"]) and f["bs"][0]["c"] != f["bs"][1]["c"] and f["bs"][0]["arrow"] == "↑" and f["bs"][1]["arrow"] == "↓", f)
         check(f"{t} Hint shows the weekend focus; no counter-trend tag while it matches", "Weekend focus" in f["hint"] and "counter-trend" not in f["hint"], f["hint"])
         js(page, "()=>pb2Set_dir('Sell')"); page.wait_for_timeout(120)
@@ -143,10 +143,11 @@ def run(pw, w):
         check(f"{t} SL on the wrong side → message, Mark placed off", l["msg"] and "SL must be above" in l["msg"] and l["mark"] is False, l)
         close_all(page)
         # ---------- no trend → fix link
-        s3 = idea(page, new_plan(page, "S50", "Buy", ema=None, st=None))
+        s3 = idea(page, new_plan(page, "S50", "Buy"))
+        js(page, "(id)=>{ const i = sat7dIdea(id), p = {ema50_ok:null, structure_ok:null, setup:null}; sat7dWrite('satIdeas', id, p); Object.assign(i, p); re1Cache = {}; todayRefresh(true); }", s3["id"])   # MP3: an older bias plan saved before Stage 1 had the trend / action (cannot be created any more)
         js(page, "(id)=>ex2AlertHit(id)", s3["id"]); page.wait_for_timeout(300)
         typ(page, "entry", "800"); typ(page, "sl", "790"); l = live(page)
-        check(f"{t} Trend not set → clear line + Edit plan ›, Mark placed off", l["msg"] and "Trend not set" in l["msg"] and "Edit plan" in l["msg"] and l["mark"] is False, l)
+        check(f"{t} Trend not set → clear line + Needs setup check ›, Mark placed off", l["msg"] and "Trend not set" in l["msg"] and "Needs setup check" in l["msg"] and l["mark"] is False, l)
         close_all(page)
         # ---------- old plan with prices unchanged
         H.mk(page, "old1", "BTCUSD", "Long", created_at="2026-12-04T01:00:00Z"); page.wait_for_timeout(300)
