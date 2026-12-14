@@ -84,6 +84,7 @@ def shot(page, name):
 
 def launch(pw, w, h):
     b, page, ce, pe = T.launch(pw, w, h, iso=T.NOW, picks=(), weekly=False)
+    js(page, "()=>{ const S=sh(); S.mp1={byAcct:{main:{risk:0.4,weekPct:5},fam:{risk:0.3,weekPct:5}},maxOpen:10,maxLev:10,perDay:10,perWeek:30}; rk1Sync(S); re1Cache={}; }")   # MP1: this suite places 3 plans in one day — generous Momentum limits so it keeps testing the full-size rule, not the 2/day entry cap
     js(page, "()=>{ ln4Write(o=>{ delete o.starterFeatureOff; delete o.starterOff; o.re1StarterReset = true; }); }")   # RE-C1: Training (Starter ¼) ON for tests that exercise it
     page.route(re.compile(r"investing\.com"), lambda route: route.fulfill(status=200, content_type="text/html", body="<html><body></body></html>"))
     P24.set_ff(page, {"as_of": T.NOW[:10], "ratios": {"ACWI_BIL": {"up": True}, "HYG_IEI": {"up": True}}})   # RM1: fresh against the harness clock (ff_json uses the real date)
