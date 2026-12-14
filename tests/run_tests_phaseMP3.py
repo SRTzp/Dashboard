@@ -147,6 +147,21 @@ def run(pw, w):
         c3 = card(page, "ANET"); pl = c3["plan"]
         check(f"{t} Place order › writes the plan (entry 120 · stop 116 · tp 132 · tp2 136 · tp_r [3, 4] · t1 50 %) and opens the existing Place sheet", pl["entry"] == 120 and pl["stop"] == 116 and pl["tp"] == 132 and pl["tp2"] == 136 and pl["tp_r"] == [3, 4] and pl["t1"] == {"m": "pct", "v": 50} and js(page, "()=>!!pb2 && pb2.step === 'cplace' && !!document.getElementById('bdPop')"), [pl])
         close_all(page)
+        # ---------- (9) Journal · win rate + Avg R per setup tag and per type
+        close_all(page)
+        js(page, "(id)=>{ coreBuy1Open(id); }", c["id"]); page.wait_for_timeout(300)
+        js(page, "()=>{ const set = (i, v)=>{ const e = document.getElementById(i); e.value = v; e.dispatchEvent(new Event('input', {bubbles:true})); }; set('cbPx', '120'); set('cbQty', '10'); set('cbStop', '116'); coreBuy1Save(); }"); page.wait_for_timeout(500)
+        tg = js(page, "()=>{ const t = (getBook('main').trades || []).find(x=>x.sym === 'ANET'); return t ? t.setupTags || null : 'no trade'; }")
+        check(f"{t} A stock fill carries the Stage 1 tags onto the trade (Journal keeps them)", tg == ["ema50", "gap"], tg)
+        js(page, '''()=>{ window.__jt = [
+          {id:'j1', status:'closed', port:'satB', sym:'XAUUSD', bias:'Long', entry:100, qty:1, sl:98, sl0:98, exitPrice:104, exitDate:'2026-09-30', closedAt:'2026-09-30T05:00:00.000Z', mult:1, date:'2026-09-29', cur:'USD', setupTags:['ema50', 'range']},
+          {id:'j2', status:'closed', port:'satB', sym:'XAUUSD', bias:'Long', entry:100, qty:1, sl:98, sl0:98, exitPrice:98, exitDate:'2026-09-30', closedAt:'2026-09-30T05:00:00.000Z', mult:1, date:'2026-09-29', cur:'USD', setupTags:['range']},
+          {id:'j3', status:'closed', port:'core', sym:'ANET', bias:'Long', entry:100, qty:10, sl:96, sl0:96, exitPrice:108, exitDate:'2026-09-30', closedAt:'2026-09-30T05:00:00.000Z', mult:1, date:'2026-09-29', cur:'USD', setupTags:['ema50', 'gap']}]; }''')
+        grp = js(page, "()=>{ const g = {}; jSetupGroups(window.__jt).forEach(x=>{ g[x.label] = [x.n, Math.round(x.winRate), x.avgR === null ? null : Math.round(x.avgR * 100) / 100]; }); return g; }")
+        check(f"{t} Journal groups by setup tag (a multi-tag trade counts in each) and by type", grp.get("Break EMA50", [])[:1] == [2] and grp.get("Break price range", [])[:1] == [2] and grp.get("Gap up on surprise", [])[:1] == [1] and grp.get("Type · Lev", [])[:1] == [2] and "Type · Stock" in grp, grp)
+        check(f"{t} Win rate / Avg R per tag: range = 1 win + 1 loss → 50 % · EMA50 = lev win (+2R) + stock win → 100 %", grp["Break price range"][1] == 50 and grp["Break EMA50"][1] == 100 and grp["Break price range"][2] is not None, grp)
+        js(page, "()=>{ renderJournalSetup(window.__jt); }")
+        check(f"{t} The Journal Setup list shows the tag rows", js(page, "()=>!!document.querySelector('[data-setup=\"Break EMA50\"]') && !!document.querySelector('[data-setup=\"Type · Lev\"]')"))
         # ---------- (7) old 1-stage stock plan
         old = js(page, "()=>{ const it = bdItems().find(x=>x.kind === 'core' && x.sym === 'NVDA' && x.status === 'plan'); return it ? {pill:bdPill(it, true).t, sx1b:!!it.sx1b, inc:it.inc} : null; }")
         check(f"{t} Old 1-stage stock plan (NVDA Entry 100) is unchanged: 'Place ›', not a Stage 1 row", old and old["pill"] == "Place ›" and not old["sx1b"], old)

@@ -18804,6 +18804,7 @@ function coreBuy1Save(){
   const t = makeTradeObject({id:tid, date:d.date, sym:c.ticker, port:'core', bias:'Long', entry:d.px, sl:d.stop, qty:d.qty, mult:1,
     cur: d.mk==='TH' ? 'THB' : 'USD', status:'open', fromCard:true});
   if(c.plan && c.plan.ft) t.fastTrack = true;   /* PS1b §8 — Journal keeps a Fast-track tag */
+  if(c.setup && Array.isArray(c.setup.acts) && c.setup.acts.length) t.setupTags = c.setup.acts.slice();   /* MP3 — Stage 1 tags → Journal stats per tag */
   try{ const fl = re1FillFlags(c, d.qty, d.px, d.stop); if(fl.length) t.re1Flags = fl; }catch(e){}   /* RE-C1 — fill accepted, breaches flagged */
   B.trades.push(t);
   saveBook(A);
@@ -19155,6 +19156,7 @@ const J_SETUP_LABEL = {acc:'Acc/Dist', pp:'PP'};
 function jSetupGroups(list){
   const g = new Map();
   const add = (label, t) => { if(!g.has(label)) g.set(label, []); g.get(label).push(t); };
+  const mp3 = list.some(t=>Array.isArray(t.setupTags) && t.setupTags.length);   /* MP3 — Stage 1 setup tags: win rate + Avg R by tag, and by type (Stock · Lev) */
   list.forEach(t=>{
     let labels = [];
     if(t.port==='satB'){
@@ -19162,8 +19164,10 @@ function jSetupGroups(list){
       const known = satV3SetupsFor(t.sym) || [];
       labels = ids.map(id=>{ const f = known.find(s=>s.id===id); return f ? f.name : String(id); });
     } else if(t.setup==='acc' || t.setup==='pp') labels = [J_SETUP_LABEL[t.setup]];
+    if(Array.isArray(t.setupTags) && t.setupTags.length) labels = labels.concat(t.setupTags.map(mp3ActLbl));
     if(!labels.length) labels = ['Unspecified'];
     [...new Set(labels)].forEach(l=>add(l, t));
+    if(mp3){ const k = t.port === 'satB' ? 'Type · Lev' : (t.port === 'core' && jBucketOf(t) === 'winner' ? 'Type · Stock' : ''); if(k) add(k, t); }
   });
   return [...g.entries()].map(([label, ts])=>{
     const n = ts.length, wins = ts.filter(t=>pnlOutcome(t)==='win').length;
@@ -27185,6 +27189,7 @@ function satV2SaveSlot(ideaId, accId, offplanAcct){
   if(re1Fl.length) t.re1Flags = re1Fl.slice(0, 6);   /* RE-C1 — breach flags (accepted fill) */
   if(idea.ln4 && idea.ln4.reentry === true) t.reentry = true;
   if(c.ps1) t.ps1 = {E: c.ps1.E, riskPct: c.ps1.def, riskTHB: v.riskTHB, verifyFac: c.verify ? c.verify.fac : 1};
+  { const tg = mp3Tags(idea); if(tg.length) t.setupTags = tg; }   /* MP3 — the Stage 1 tags go with the trade (Journal stats per tag) */
   if(c.verify && c.verify.counter) t.counterTrend = true;   /* LN4 §4d */
   if(c.verify && c.verify.ask && c.verify.ok){ t.counterTrend = true; t.trendTag = c.verify.tag; }   /* PB1b — Journal tags: Counter trend @ MSS · Reversal @ MSS */
   B.trades.push(t);
