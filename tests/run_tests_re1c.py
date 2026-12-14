@@ -306,9 +306,11 @@ def run_logic(pw):
     try:
         st = L(page)
         check("Satellite: a stopped-out loss moves to Step 2", st["step"] == 2, st)
-        m = js(page, """()=>{ const L=re1L('main'); const f={entry:2642,stop:2628,tp:2684,side:'long',cond:{ema50:false,structure:true},product:'EURUSD',mult:100,fx:1,lotStep:0.01,minLot:0.01};
+        m = js(page, """()=>{ const L=re1L('main'); const f={entry:2642,stop:2628,tp:2684,side:'long',cond:{ema50:false,structure:true,legacy:true},product:'EURUSD',mult:100,fx:1,lotStep:0.01,minLot:0.01};
            const m=Re1Adapter.sizeSat(L,f); return {formula:m.formula, eff:m.effPct, chip:m.chip.t, room:m.roomLine, reasons:m.reasons} }""")
         check("Lev result: '0.4% × 65% = 0.26%' (MP1: shared 0.40, no Step label) and Reduced chip", "0.4% × 65% =" in m["formula"] and abs(m["eff"] - 0.26) < 1e-9 and m["chip"] == "Reduced 65%", m)
+        m3 = js(page, """()=>{ const L=re1L('main'); const m=Re1Adapter.sizeSat(L,{entry:2642,stop:2628,tp:2684,side:'long',cond:{ema50:false,structure:true},product:'EURUSD',mult:100,fx:1,lotStep:0.01,minLot:0.01}); return {chip:m.chip.t, reasons:m.reasons} }""")
+        check("MP3: the same plan without legacy (a NEW plan) is Blocked — no 65 % path", m3["chip"] == "Blocked" and "SAT_COND_BLOCKED" in m3["reasons"], m3)
         check("Sat room line: R:R · queue free · setup count · week room", "R:R 3" in m["room"] and "queue free" in m["room"] and "week room" in m["room"], m["room"])
         m2 = js(page, """()=>{ const L=re1L('main'); return Re1Adapter.sizeSat(L,{entry:2642,stop:2628,tp:2684,side:'long',cond:{ema50:true,structure:true},product:'XAUUSD',mult:100,fx:1,lotStep:0.01,minLot:0.01}).reasons }""")
         check("same product, same day after a stop-out: re-entry needs the one-tap confirm", "SAT_REENTRY_COND" in m2, m2)
