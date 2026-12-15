@@ -43,8 +43,8 @@ def run(pw, w, h):
             check(f"{tag} B: % of household — stock rows + cash = 100 ±0.5 and never above 100.5", abs(s - 100) <= 0.5 and s <= 100.5, (s, pcts, cash))
             check(f"{tag} B: 'at cost' wording — card 'Total value · at cost' and column 'Value · at cost'", js(page, "()=>document.querySelector('[data-lr5c-card=\"total\"] .lbl').textContent.trim()") == "Total value · at cost" and "Value · at cost" in js(page, "()=>document.querySelector('.lr5c-tbl thead').textContent"))
         # open risk = Today's (same function) and the card shows each account's own value
-        risk = js(page, "()=>({m:re1Pct(lr2OpenRisk('main')), f:re1Pct(lr2OpenRisk('fam')), card:document.querySelector('[data-lr5c-riskleg]').innerText.replace(/\\s+/g,' '), cap:RiskEngine.POLICY.active.weeklyPct})")
-        check(f"{tag} B: open risk — each account's own % of {risk['cap']}% (never combined)", risk["m"] in risk["card"] and risk["f"] in risk["card"] and risk["card"].count("of 3%") == 2, risk)
+        risk = js(page, "()=>({m:re1Pct(lr2OpenRisk('main'),3), f:re1Pct(lr2OpenRisk('fam'),3), card:document.querySelector('[data-lr5c-riskleg]').innerText.replace(/\\s+/g,' '), cap:mpWeekCap('main')})")
+        check(f"{tag} B: open risk — each account's own % of {risk['cap']}% (never combined)", risk["m"] in risk["card"] and risk["f"] in risk["card"] and risk["card"].count("of %s%%" % risk["cap"]) == 2, risk)
         # futures = Today's
         lev = js(page, "()=>document.querySelector('[data-lr5c-lev=\"fam\"]').innerText.trim()")
         js(page, "()=>switchTab('today')"); page.wait_for_timeout(600)

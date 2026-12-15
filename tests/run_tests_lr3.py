@@ -43,14 +43,14 @@ def board(page): return js(page, "()=>({sum: (document.querySelector('[data-bd-s
 def partA(page, tag, w):
     goto_plan(page, "main")
     b = board(page)
-    check(f"{tag} A: header = N planned · N ordered · N holding · open risk X% / 3% (phone, LR-F: 'Open risk X% / 3% · closest to entry first')", re.search(r"^\d+ planned · \d+ ordered · \d+ holding · open risk [\d.]+% / 3%$", b["sum"]) is not None or (w <= 600 and re.search(r"^Open risk [\d.]+% / 3% · closest to entry first$", b["sum"]) is not None), b["sum"])
+    check(f"{tag} A: header = N planned · N ordered · N holding · week risk X% / cap (VS2c wording; phone: 'Week risk X% / cap · closest to entry first')", re.search(r"^\d+ planned · \d+ ordered · \d+ holding · week risk [\d.]+% / [\d.]+%$", b["sum"]) is not None or (w <= 600 and re.search(r"^Week risk [\d.]+% / [\d.]+% · closest to entry first$", b["sum"]) is not None), b["sum"])
     check(f"{tag} A: chips All · MMT · COMP · SAT with port dots", b["chips"] == ["all", "MMT", "COMP", "SAT"] and js(page, "()=>document.querySelectorAll('.bd-chip .bd-dot').length") == 3, b["chips"])
     # open risk = Today's per-account value
-    mine = js(page, "()=>re1Pct(lr2OpenRisk('main'))"); today = js(page, "()=>{ switchTab('today'); todayRefresh(true); const e=document.querySelector('[data-lr2-orisk]'); return e ? e.innerText.replace(/\\s+/g,' ') : ''; }")
+    mine = js(page, "()=>re1Pct(lr2OpenRisk('main'),3)"); today = js(page, "()=>{ switchTab('today'); todayRefresh(true); const e=document.querySelector('[data-lr2-orisk]'); return e ? e.innerText.replace(/\\s+/g,' ') : ''; }")
     page.wait_for_timeout(300); goto_plan(page, "main")
     check(f"{tag} A: open risk on the board ({mine}) equals Today's Act header value", mine in b["sum"] and mine in today, [mine, b["sum"], today])
     js(page, "()=>{ lr2OpenRisk = a=>0.5; bdRender(); }"); page.wait_for_timeout(150)
-    check(f"{tag} A: header reads lr2OpenRisk (single source)", "isk 0.50% / 3%" in txt(page, "[data-bd-sum]") or "isk 0.5% / 3%" in txt(page, "[data-bd-sum]"), txt(page, "[data-bd-sum]"))
+    check(f"{tag} A: header reads lr2OpenRisk (single source)", any(("isk 0.5%% / %s%%" % c) in txt(page, "[data-bd-sum]") or ("isk 0.50%% / %s%%" % c) in txt(page, "[data-bd-sum]") for c in [js(page, "()=>mpWeekCap('main')")]), txt(page, "[data-bd-sum]"))
     # active account only
     check(f"{tag} A: Main board shows Main plans only (no Family-only ZZZ / BBB.BK)", "mN" in b["cards"] and "fM" not in b["cards"] and "fC" not in b["cards"], b["cards"])
     # columns 5:3:4
@@ -113,9 +113,10 @@ def partA2(page, tag, w):
     check(f"{tag} F1: no ฿ left in the sheet text", "฿" not in txt(page, "[data-ef-core-place]"), txt(page, "[data-ef-core-place]"))
     js(page, "()=>{ bdPopClose(); }")
     # blocked reason = one short line, full text under More
+    js(page, "()=>{ const S=sh(); S.mp1.perWeek=4; S.mp1.perDay=4; rk1Sync(S); re1Cache={}; }")   # BL1: MP2 gates by the shared weekly entries (4 ideas held = 4/4)
     goto_plan(page, "main")
     bl = js(page, "()=>{ const c=document.querySelector('[data-bd-card=\"mN\"]'); const w=c.querySelector('[data-pc2-warn]'); if(!w) return null; const r=w.getBoundingClientRect(); return {t:w.innerText, title:w.title, h:Math.round(r.height), lh:parseFloat(getComputedStyle(w).lineHeight)||16}; }")
-    check(f"{tag} F3: Blocked reason is one short line ('Blocked · Stock weekly limit 4/4')", bl and bl["t"].startswith("⚠ ") and "Stock weekly limit 4/4" in bl["t"] and len(bl["t"]) <= 60 and bl["h"] <= bl["lh"] * 1.6, bl)
+    check(f"{tag} F3: Blocked reason is one short line ('Blocked · Entries this week 4/4')", bl and bl["t"].startswith("⚠ ") and "Entries this week 4/4" in bl["t"] and len(bl["t"]) <= 60 and bl["h"] <= bl["lh"] * 1.6, bl)
     full = bl["title"] if bl else ""   # PC2: the full engine text is the tooltip (and the drawer's amber box)
     check(f"{tag} F3: full engine text is in the tooltip / drawer", len(full) > len(bl["t"]) if bl else False, full)
 

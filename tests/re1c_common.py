@@ -36,7 +36,7 @@ def cards():
 
 
 
-def doc_c(snap=True, costs=True, equity=5000000, fam_equity=10000000, mp_loose=True):
+def doc_c(snap=True, costs=True, equity=5000000, fam_equity=10000000, mp_loose=True, mp_week=None):
     d = doc()
     for k, a in d["books"].items():
         st = a["settings"]
@@ -46,5 +46,8 @@ def doc_c(snap=True, costs=True, equity=5000000, fam_equity=10000000, mp_loose=T
         st["fx"] = 33
     # MP1 — these RE-C fixtures hold 4 open ideas + same-day losses (the old engine's world). The NEW shared Momentum limits (3 open · 0.6% a day · 2 entries a day) would
     # block them before the thing each suite tests is reached → give the fixture generous Momentum limits (phaseMP1 tests the real defaults with its own fixtures).
-    if mp_loose: d["books"]["main"]["settings"].setdefault("shared", {})["mp1"] = {"byAcct": {"main": {"risk": 0.4, "weekPct": 5}, "fam": {"risk": 0.3, "weekPct": 5}}, "maxOpen": 10, "maxLev": 10, "perDay": 10, "perWeek": 30}
+    if mp_loose: d["books"]["main"]["settings"].setdefault("shared", {})["mp1"] = {"version": 2, "byAcct": {"main": {"risk": 0.4, "levRisk": 0.4, "weekPct": 5}, "fam": {"risk": 0.3, "levRisk": 0.3, "weekPct": 5}}, "maxOpen": 10, "maxLev": 10, "perDay": 10, "perWeek": 30}
+    # BL1 — MP2 gates new entries only by the shared Momentum ledger (the legacy 'ammunition 4' rule no longer applies while Momentum limits are active). A fixture that tests 'the weekly limit is reached'
+    # sets it here: perWeek = mp_week, so the 4 ideas these fixtures hold fill it exactly ('Entries this week 4/4').
+    if mp_loose and mp_week: d["books"]["main"]["settings"]["shared"]["mp1"].update(perWeek=mp_week, perDay=min(10, mp_week))   # perDay must not exceed perWeek, else Settings validation falls back to defaults
     return d

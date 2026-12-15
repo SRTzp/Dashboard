@@ -18,7 +18,7 @@ import re1c_common as K
 
 HERE = os.path.dirname(os.path.abspath(__file__)); SHOTS = os.path.join(HERE, "screenshots"); os.makedirs(SHOTS, exist_ok=True)
 FLAT = {"compTotal": 1.2, "compFirst": 0.6, "mom": 0.5, "sat": 0.25}
-BY = "()=>{ const S=sh(); S.riskPerIdea={byAcct:{main:{compTotal:1,compFirst:0.5,mom:0.4,sat:0.25}, fam:{compTotal:1,compFirst:0.5,mom:0.4,sat:0.40}}}; S.mp1={byAcct:{main:{risk:0.25,weekPct:1.0},fam:{risk:0.40,weekPct:1.6}},maxOpen:10,maxLev:10,perDay:10,perWeek:30}; rk1Sync(S); re1Cache={}; }"
+BY = "()=>{ const S=sh(); S.riskPerIdea={byAcct:{main:{compTotal:1,compFirst:0.5,mom:0.4,sat:0.25}, fam:{compTotal:1,compFirst:0.5,mom:0.4,sat:0.40}}}; S.mp1={version:2,byAcct:{main:{risk:0.25,levRisk:0.25,weekPct:1.0},fam:{risk:0.40,levRisk:0.40,weekPct:1.6}},maxOpen:10,maxLev:10,perDay:10,perWeek:30}; rk1Sync(S); re1Cache={}; }"
 POL = "(a)=>{ const P=RiskEngine.policyFor(a); return {tot:P.comp.totalCapPct, first:P.comp.pilotPct, mom:P.mom.rptPct, sat:P.sat.stepRpt[0], satW:P.sat.weeklyPct, satM:P.sat.monthlyPct}; }"
 
 
@@ -32,28 +32,28 @@ def migration(pw):
         LF.today(page)
         js(page, "()=>{ const S=sh(); S.riskPerIdea = %s; rk1Sync(S); re1Cache={}; }" % json.dumps(FLAT))
         m, f = js(page, POL, "main"), js(page, POL, "fam")
-        check("1 flat RK1 set -> MAIN keeps Core (1.2 / 0.6) · MP1: Momentum Stock + Lev = shared 0.40", near(m["tot"], 1.2) and near(m["first"], 0.6) and near(m["mom"], 0.40) and near(m["sat"], 0.40), m)
-        check("1 flat RK1 set -> FAM equal Core · MP1: Momentum Stock + Lev = shared FAM default 0.30", near(f["tot"], 1.2) and near(f["first"], 0.6) and near(f["mom"], 0.30) and near(f["sat"], 0.30), f)
+        check("1 flat RK1 set -> MAIN keeps Core (1.2 / 0.6) · MP2: Momentum Stock 0.40 · Lev 0.25 (own default)", near(m["tot"], 1.2) and near(m["first"], 0.6) and near(m["mom"], 0.40) and near(m["sat"], 0.25), m)
+        check("1 flat RK1 set -> FAM equal Core · MP2: Momentum Stock 0.40 · Lev 0.25 (FAM defaults)", near(f["tot"], 1.2) and near(f["first"], 0.6) and near(f["mom"], 0.40) and near(f["sat"], 0.25), f)
         check("1 MP1: Momentum limits = week 1.2% · month = 4 x week (both accounts)", near(m["satW"], 1.2) and near(m["satM"], 4.8) and near(f["satW"], 1.2) and near(f["satM"], 4.8), [m, f])
         check("1 migration is read-time: nothing written to the store", js(page, "()=>sh().riskPerIdea") == FLAT, js(page, "()=>sh().riskPerIdea"))
         js(page, "()=>{ rk1Sig=''; rk1Sync(); re1Cache={}; }")
         check("1 second sync / load changes nothing", js(page, POL, "main") == m and js(page, POL, "fam") == f)
         # save from Settings -> byAcct, then the user's own FAM value (0.30) is never re-seeded
         js(page, "()=>{ serverConfirmed = true; stateFromServer = true; openSettings(); const s=document.getElementById('ps1Sec'); if(s) s.open=true; }"); page.wait_for_timeout(400)
-        check("1 Settings (Momentum risk card) shows MAIN 0.40 and FAM 0.30 (the defaults)", js(page, "()=>[document.getElementById('mp1_main_risk').value, document.getElementById('mp1_fam_risk').value]") == ["0.40", "0.30"])
+        check("1 Settings (Momentum risk card) shows Stock risk MAIN 0.40 and FAM 0.40 (the MP2 defaults)", js(page, "()=>[document.getElementById('mp1_main_risk').value, document.getElementById('mp1_fam_risk').value]") == ["0.40", "0.40"])
         page.fill("#mp1_fam_risk", "0.25"); page.wait_for_timeout(100); page.click("#setSaveBtn"); page.wait_for_timeout(500)
         st = js(page, "()=>sh().riskPerIdea"); mp = js(page, "()=>sh().mp1")
         check("1 Save: Core set untouched (still the stored flat set — nothing written when only Momentum changed) · shared.mp1.byAcct holds each account's own Momentum risk", st == FLAT and mp and mp["byAcct"]["fam"]["risk"] == 0.25 and mp["byAcct"]["main"]["risk"] == 0.4, [st, mp])
         js(page, "()=>{ rk1Sig=''; rk1Sync(); re1Cache={}; }")
-        check("1 reload after Save: FAM Momentum stays 0.25 (never re-seeded) · MAIN 0.40", near(js(page, POL, "fam")["sat"], 0.25) and near(js(page, POL, "fam")["mom"], 0.25) and near(js(page, POL, "main")["sat"], 0.40))
+        check("1 reload after Save: FAM Stock risk stays 0.25 (never re-seeded) · MAIN Stock 0.40 · Lev defaults 0.25", near(js(page, POL, "fam")["mom"], 0.25) and near(js(page, POL, "fam")["sat"], 0.25) and near(js(page, POL, "main")["mom"], 0.40) and near(js(page, POL, "main")["sat"], 0.25))
         # absent store -> defaults, FAM Sat 0.40 seed
         js(page, "()=>{ delete sh().riskPerIdea; delete sh().mp1; rk1Sig=''; rk1Sync(); re1Cache={}; }")
         m, f = js(page, POL, "main"), js(page, POL, "fam")
-        check("1 no stored set: Core 1.00 / 0.50 · Momentum Stock + Lev = MAIN 0.40 · FAM 0.30", near(m["tot"], 1) and near(m["first"], .5) and near(m["mom"], .4) and near(m["sat"], .4) and near(f["sat"], .3) and near(f["mom"], .3), [m, f])
+        check("1 no stored set: Core 1.00 / 0.50 · Momentum Stock 0.40 · Lev 0.25 (both accounts)", near(m["tot"], 1) and near(m["first"], .5) and near(m["mom"], .4) and near(m["sat"], .25) and near(f["sat"], .25) and near(f["mom"], .4), [m, f])
         # a 3rd account gets its own column + defaults
         js(page, "()=>{ acctList.push({id:'x3', name:'Third', ports:ACCT_PORT_KEYS.slice()}); rk1Sig=''; rk1Sync(); re1Cache={}; openSettings(); document.getElementById('ps1Sec').open=true; }"); page.wait_for_timeout(400)
         cols = js(page, "()=>({heads:[...document.querySelectorAll('[data-rk2-head]')].map(e=>e.getAttribute('data-rk2-head')), vals:['compTotal','compFirst'].map(k=>document.getElementById('rk2_x3_'+k).value).concat([document.getElementById('mp1_x3_risk').value]), pol: RiskEngine.policyFor('x3').sat.stepRpt[0]})")
-        check("1 3rd account: own column with default values (Core 1.00 / 0.50 · Momentum 0.40), no FAM default", cols["heads"] == ["main", "fam", "x3"] and cols["vals"] == ["1.00", "0.50", "0.40"] and near(cols["pol"], 0.4), cols)
+        check("1 3rd account: own column with default values (Core 1.00 / 0.50 · Momentum 0.40), no FAM default", cols["heads"] == ["main", "fam", "x3"] and cols["vals"] == ["1.00", "0.50", "0.40"] and near(cols["pol"], 0.25), cols)
         check("1 no page errors", not pe, pe[:2])
     finally:
         b.close()
@@ -116,7 +116,7 @@ def money(pw):
         # saving: the other account's engine numbers do not move
         page.click("#setSaveBtn"); page.wait_for_timeout(500)
         f2, m2 = js(page, "()=>hf9Budget('fam')"), js(page, "()=>hf9Budget('main')")
-        check("2 after Save FAM Stock + Lev ฿30,000 (shared) · Main Stock + Lev ฿30,000 (shared)", near(f2["sat"]["money"], 30000) and near(f2["mom"]["money"], 30000) and near(m2["mom"]["money"], 30000) and near(m2["sat"]["money"], 30000), [f2, m2])
+        check("2 after Save FAM Stock ฿30,000 · Main Stock ฿30,000; Lev risk (own) unchanged: FAM ฿60,000 · Main ฿12,500", near(f2["mom"]["money"], 30000) and near(m2["mom"]["money"], 30000) and near(f2["sat"]["money"], 60000) and near(m2["sat"]["money"], 12500), [f2, m2])
         check("5 no console / page errors", not ce and not pe, [ce[:2], pe[:2]])
     finally:
         b.close()
@@ -140,7 +140,7 @@ def plans(pw):
         check("4 Main XAUUSD sized: 0 < risk <= 12,500", r and 0 < r["money"] <= 12500 + 1e-6, r)
         snap = "()=>JSON.stringify({ideas:(satIdeasList||[]).map(i=>[i.id,i.entry,i.sl,i.tp,i.accts]), cards:(coreCardsList||[]).map(c=>[c.id,c.plan,c.lots]), trades:Object.keys(acctBooks||{}).map(k=>[k,(acctBooks[k].trades||[]).map(t=>[t.id,t.qty,t.entry,t.sl])])})"
         before = js(page, snap)
-        js(page, "()=>{ const S=sh(); S.riskPerIdea={byAcct:{main:{compTotal:1.5,compFirst:0.7,mom:0.6,sat:0.40}, fam:{compTotal:0.5,compFirst:0.5,mom:0.2,sat:0.10}}}; S.mp1={byAcct:{main:{risk:0.40,weekPct:1.0},fam:{risk:0.10,weekPct:1.6}},maxOpen:10,maxLev:10,perDay:10,perWeek:30}; rk1Sync(S); re1Cache={}; }")
+        js(page, "()=>{ const S=sh(); S.riskPerIdea={byAcct:{main:{compTotal:1.5,compFirst:0.7,mom:0.6,sat:0.40}, fam:{compTotal:0.5,compFirst:0.5,mom:0.2,sat:0.10}}}; S.mp1={version:2,byAcct:{main:{risk:0.40,levRisk:0.40,weekPct:1.0},fam:{risk:0.10,levRisk:0.10,weekPct:1.6}},maxOpen:10,maxLev:10,perDay:10,perWeek:30}; rk1Sync(S); re1Cache={}; }")
         after = js(page, snap)
         check("4 saved plans / holdings / trades identical before and after a risk change", before == after)
         f = js(page, "()=>hf9Budget('fam')")

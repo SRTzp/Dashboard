@@ -31438,7 +31438,7 @@ const MP_WHY_RE = /^((Week|Day|Month) loss limit hit|Entries (today|this week) \
 function lr3ShortWhy(why, it){
   const w = String(why || '').trim();
   if(/^Wrong side:/.test(w)) return w;   /* SD1 — the full sentence is the line */
-  if(MP_WHY_RE.test(w)) return w;   /* MP1 — the shared Momentum reasons are already ONE short line */
+  if(MP_WHY_RE.test(w)) return w.replace(/\s+—\s+Allowed now[^]*$/i, '');   /* MP1 — the shared Momentum reasons are already ONE short line · BL1: the engine's ' — Allowed now #0 (plan has #36)' tail stays in the tooltip, never on the card line (CLEAN1: no 'allowed' when 0) */
   let m = /Weekly Momentum ammunition \((\d+)\)/i.exec(w); if(m) return `Stock weekly limit ${m[1]}/${m[1]}`;
   m = /Weekly (Momentum · Lev|Sat)[^(]*\((\d+)\)/i.exec(w); if(m) return `Lev weekly limit ${m[2]}/${m[2]}`;
   m = /^(.*?)(?: — | · |: |\. )/.exec(w); let t = (m ? m[1] : w).replace(/\s*\(.*$/, '').trim();
