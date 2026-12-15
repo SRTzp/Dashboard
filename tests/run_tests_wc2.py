@@ -100,8 +100,8 @@ def run(pw, w):
             check(f"{tag} A ⓘ popover holds the legend (−6% / −21% / −42% · new high)", all(x in pt for x in ["−6%", "−21%", "−42%", "new high"]), pt)
             page.keyboard.press("Escape"); page.wait_for_timeout(200)
             check(f"{tag} A Esc closes the popover", js(page, "()=>document.querySelector('[data-wc2-pop]').hidden"))
-            ft = js(page, """()=>{ const f=document.querySelector('[data-wc2-foot]'), l=document.querySelector('.wc2-list').getBoundingClientRect(), r=f.getBoundingClientRect(), a=f.querySelector('summary').getBoundingClientRect(), k=f.querySelector('[data-wc2-keys]').getBoundingClientRect(); return {txt:f.innerText.replace(/\\s+/g,' ').trim(), bottom:Math.abs(l.bottom-r.bottom)<=2, left:a.left<k.left, kr:k.right}; }""")
-            check(f"{tag} A footer pinned at the card bottom: 'Archived (0) ›' left · '↑↓ move · Enter = homework' right", ft["bottom"] and ft["left"] and ft["txt"].startswith("Archived (0)") and ft["txt"].endswith("↑↓ move · Enter = homework"), ft)
+            ft = js(page, """()=>{ const f=document.querySelector('[data-wc2-foot]'), l=document.querySelector('.wc2-list').getBoundingClientRect(), r=f.getBoundingClientRect(), a=f.querySelector('summary'), k=f.querySelector('[data-wc2-keys]').getBoundingClientRect(); return {txt:f.innerText.replace(/\\s+/g,' ').trim(), bottom:Math.abs(l.bottom-r.bottom)<=2, empty:!a, kr:k.right}; }""")
+            check(f"{tag} Footer keeps shortcuts and hides empty archive", ft["bottom"] and ft["empty"] and "Archived (0)" not in ft["txt"] and ft["txt"].endswith("↑↓ move · Enter = homework"), ft)
             shot(page, "list-1440")
             # ───────── B · panel
             sel(page, "AAPL")

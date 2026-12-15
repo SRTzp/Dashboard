@@ -6539,6 +6539,80 @@ html body .td6b-sec .td6c-row,html body .td6b-sec .td6b-it.td6b-rich,html body .
   html body .td6b-card .td6b-hd{margin:2px 0 4px}
   html body .td6b-card .td6b-hd .td6b-l1 .pill,html body .td6b-card .td6b-hd [data-td6b-l2]{display:none!important}
 }
+/* VS2c · direction, task bar, calendar and watchlist */
+html body :is(#tabToday,#tabPlan) :is([data-vs-side], [data-pv-dir],.lr2-dir){
+ display:inline-flex;align-items:center;gap:3px;vertical-align:middle;white-space:nowrap;
+ font-size:12px;font-weight:650;line-height:1.4;padding:2px 6px;border-radius:6px;
+ color:#096541;background:#e3f5eb
+}
+html body :is(#tabToday,#tabPlan) :is([data-vs-side="Short"],[data-pv-dir="Short"],.lr2-dir.sh){color:#a22632;background:#fce9ec}
+html body :is(#tabToday,#tabPlan) :is([data-vs-side],[data-pv-dir],.lr2-dir)::before{content:"↑";font-weight:700}
+html body :is(#tabToday,#tabPlan) :is([data-vs-side="Short"],[data-pv-dir="Short"],.lr2-dir.sh)::before{content:"↓"}
+html body #tabToday .td6c-tl .td6c-tc{padding-inline:8px;border-radius:7px}
+html body #tabToday .td6c-tl .td6c-tc:is(:hover,[aria-expanded=true]){background:#eff2f6;color:#223c57}
+html body #tabToday .td6c-tl .td6c-sep{display:none}
+html body #tabToday .td6c-tl .lab{width:auto;margin-right:6px}
+html body #tabToday .td6c-tl .vs-clear{color:#627064;font-size:13px}
+html body .vs-cal-empty,html body #tabWatch .vs-filter{display:flex;align-items:center;flex-wrap:wrap;gap:4px 12px;font-size:13px;color:#586373}
+html body .vs-cal-empty button,html body #tabWatch .vs-filter button{margin-left:auto;cursor:pointer;font:inherit;font-weight:600;border:none;border-radius:8px;background:#eef3f9;color:#244f7b;padding:6px 10px}
+html body #tabWatch .vs-filter{padding-bottom:8px;border-bottom:1px solid #e9edf2}
+html body .lr4-day.vs-current>b{color:#1d5d99}
+html body .lr4-evc{white-space:normal;overflow-wrap:anywhere}
+html body .lr4-evc.hi{border-left:3px solid #bc4450}
+html body .lr4-evc.md{border-left:3px solid #ba7b18}
+@media(min-width:1024px){
+ html body #tabWatch .wc2-foot:not(:has(.lr5-arch)) .wc2-keys{position:static;margin:0 20px 0 auto;height:34px}
+}
+@media(max-width:1023px){
+ html body #tabWatch .wc2-foot:not(:has(.lr5-arch)){display:none}
+ html body #tabWatch .lr5 .lr5-find:has([data-lr5-q]){display:flex;order:10;flex:1 1 100%;height:44px;min-width:0;box-sizing:border-box}
+ html body #tabWatch .lr5 .lr5-find [data-lr5-q]{flex:1;font-size:16px}
+ html body #tabToday .td6c-tl{gap:2px 4px}
+ html body #tabToday .td6c-tl .td6c-tc{white-space:normal;overflow-wrap:anywhere;text-align:left}
+ html body .vs-cal-empty button,html body #tabWatch .vs-filter button{min-height:44px}
+}
+html body #tabWatch .lr5 .lr5-find:focus-within{outline:2px solid #4479ab;outline-offset:1px}
+/* VS2 — compact Today plan and holding metrics */
+html body #tabToday .td6b-cards .vs2-plan .vs2-vals{
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:stretch;
+  gap:0;margin:3px 0 5px;padding:5px 0;background:#f3f5f7;border-radius:9px;
+  min-width:0;font-variant-numeric:tabular-nums
+}
+html body #tabToday .td6b-cards .vs2-plan .vs2-vals>span{
+  display:flex;flex-direction:column;justify-content:center;min-width:0;
+  padding:0 8px;border-left:1px solid #dfe3e8;line-height:1.25
+}
+html body #tabToday .td6b-cards .vs2-plan .vs2-vals>span:first-child{border-left:0}
+html body #tabToday .td6b-cards .vs2-vals small{font-size:11px;color:#66707c;font-weight:500;white-space:nowrap}
+html body #tabToday .td6b-cards .vs2-vals b{font-size:14px;font-weight:650;letter-spacing:-.02em;white-space:nowrap}
+html body #tabToday .td6b-cards .vs2-vals em{font-size:12px;font-style:normal;font-weight:450;color:#66707c}
+html body #tabToday .td6b-cards .vs2-hold .vs2-prices{
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:center;
+  gap:4px;margin:2px 0 3px;min-width:0;font-variant-numeric:tabular-nums
+}
+html body #tabToday .td6b-cards .vs2-prices>span{display:flex;align-items:baseline;gap:4px;min-width:0;white-space:nowrap}
+html body #tabToday .td6b-cards .vs2-prices>span:nth-child(2){justify-content:center}
+html body #tabToday .td6b-cards .vs2-prices>span:last-child{justify-content:flex-end}
+html body #tabToday .td6b-cards .vs2-prices small{font-size:11px;color:#69727d}
+html body #tabToday .td6b-cards .vs2-prices b{font-size:13px;font-weight:600}
+html body #tabToday .td6b-cards .vs2-qty,html body #tabToday .td6b-cards .vs2-meta{font-size:11.5px;color:#66707c}
+html body #tabToday .td6b-cards .vs2-meta{margin-top:1px}
+@media(max-width:600px){
+ html body #tabToday .td6b-cards .td6d-sr:has(.vs2-vals),html body #tabToday .td6b-cards .td6d-sr:has(.vs2-prices){flex-wrap:wrap}
+ html body #tabToday .td6b-cards .td6d-sr .vs2-vals,html body #tabToday .td6b-cards .td6d-sr .vs2-prices{flex:0 0 100%;width:100%;min-width:0}
+ html body #tabToday .td6b-cards .vs2-plan .vs2-vals{padding:5px 0}
+ html body #tabToday .td6b-cards .vs2-plan .vs2-vals>span{padding:0 7px}
+}
+html body #tabToday .td6b-cards .vs2-meta{display:block;font-size:12px;overflow-wrap:anywhere}
+html body #tabToday .td6b-cards .vs2-plan .td6d-sep{display:none}
+html body #tabToday .td6b-cards :is(.vs2-plan,.vs2-hold) .l1{flex-wrap:wrap;row-gap:2px;white-space:normal}
+html body #tabToday .td6b-cards .vs2-prices>span{flex-wrap:wrap;white-space:normal;row-gap:0}
+html body #tabToday .td6b-cards :is(.vs2-prices,.vs2-vals) b{overflow-wrap:anywhere;white-space:normal}
+html body #tabToday .td6b-cards :is(.vs2-prices,.vs2-vals)>span:nth-child(2) b{color:var(--red,#ad4139)}
+html body #tabToday .td6b-cards .td6d-sr:is(.vs2-plan,.vs2-hold){flex-wrap:wrap;row-gap:0;padding-bottom:4px}
+html body #tabToday .td6b-cards .td6d-sr:is(.vs2-plan,.vs2-hold) .st{overflow-wrap:anywhere}
+html body #tabToday .td6b-cards .td6d-sr :is(.vs2-qty,.td6c-dir){white-space:nowrap}
+html body #tabToday .td6b-cards .td6d-sr :is(.vs2-vals,.vs2-prices){box-sizing:border-box}
 </style>
 </head>
 <body>
@@ -6747,7 +6821,7 @@ html body .td6b-sec .td6c-row,html body .td6b-sec .td6b-it.td6b-rich,html body .
       <div class="lr4-calh">
         <div class="lr4-seg" role="tablist" aria-label="Calendar or quarter"><button type="button" class="on" role="tab" aria-selected="true" data-lr4-tab="cal" onclick="lr4CalTab('cal')">Economic calendar</button><button type="button" role="tab" aria-selected="false" data-lr4-tab="macro" onclick="lr4CalTab('macro')">Macro quarter<span class="lr4-miss" data-lr4-qmiss hidden></span></button></div>
         <span class="sp"></span>
-        <span class="lr4-calnote" data-lr4-calnote>US · HIGH + MED · Thai time</span>
+        <span class="lr4-calnote" data-lr4-calnote>Weekly Impact &amp; news · Thai time</span>
         <a class="lr4-lnk" data-lr4-inv href="https://www.investing.com/economic-calendar/" target="_blank" rel="noopener">Investing.com ↗</a>
       </div>
       <div class="lr4-calbody" id="lr4CalGrid" data-lr4-grid></div>
@@ -6759,7 +6833,7 @@ html body .td6b-sec .td6c-row,html body .td6b-sec .td6b-it.td6b-rich,html body .
     <button type="button" class="lr4-mrow" data-lr4-macrow aria-expanded="false" onclick="lr4MacroRow()"><b>Macro quarter</b><small data-lr4-qmiss2></small><span class="sp"></span><i>›</i></button>
   </div>
 
-  <details class="lr4-det" id="lr4Det" data-lr4-det><summary><b>Details</b><small>Regime · Weekly Impact · RRG list · manual boards · log</small><i>▾</i></summary>
+  <details class="lr4-det" id="lr4Det" data-lr4-det><summary><b>Flow tools</b><small>Regime · Weekly Impact · RRG · Manual boards · Log</small><i>▾</i></summary>
   <div class="bd-dg" data-bd-more>
     <div class="bd-dcol">
       <details class="panel bd-dd" data-bd-row="regime"><summary><b>Regime details</b><small>ACWI/BIL · HYG/IEI · QE mode</small><i>›</i></summary><div class="bd-dbody">
@@ -14206,7 +14280,7 @@ let ln4TodoGrp = '', ln4LtAll = false, ln4WidePrev = null;
 function ln4Wide(){ try{ return window.innerWidth >= 900; }catch(e){ return false; } }
 function ln4LtToggle(){ ln4LtAll = !ln4LtAll; todayRefresh(true); }
 function ln4TodoMore(){ ln4TodoAll = !ln4TodoAll; todayRefresh(true); }
-function ln4TodoGroup(g){ ln4TodoGrp = ln4TodoGrp === g ? '' : g; todayRefresh(true); }
+function ln4TodoGroup(g){ td6bTodoAll = false; ln4TodoGrp = ln4TodoGrp === g ? '' : g; todayRefresh(true); }
 /* LN4b — same kind of skill/task = ONE chip ("living-thesis · 7 stocks ›" opens the list) */
 function ln4TodoGrouped(L){
   const out = [], seen = {}, rank = {r:0, a:1, g:2};
@@ -14886,7 +14960,7 @@ function td6cAct(x){
   return (x._a = a);
 }
 /* TD6d — order ticket for Planned / Ordered rows: '#0.31 @ 59,350 · SL 59,720 · TP 58,610 (2R) · −฿3.9k' (Sat TP shows its R in grey · Momentum '3R 176' · Compounder '5R 97.5' · risk last, red) — every number from the saved plan */
-function td6dTicket(it, pv, qty, entry, M, tail){
+function td6dTicket(it, pv, qty, entry, M, tail, todayRow){
   const e = td6bE, k = t=>`<span class="td6d-k">${t}</span>`, n = v=>td3Num(v), A = [], B = [];   /* phone: line A = size @ entry · SL · line B = target · risk (·  waiting n d) */
   A.push(`${qty > 0 ? '#' + pvQtyTxt(qty, pv) + ' ' : ''}@ ${n(entry)}`.trim());
   const sl = +it.sl, dir = pv.dir === 'short' ? -1 : 1, u = entry > 0 && sl > 0 ? dir * (entry - sl) : 0;
@@ -14897,6 +14971,12 @@ function td6dTicket(it, pv, qty, entry, M, tail){
   }
   if(pv.plannedRisk > 0) B.push(`<span class="td6b-r">−${e(M(pv.plannedRisk))}</span>`);
   if(tail) B.push(e(tail));
+  if(todayRow && entry > 0 && sl > 0 && qty > 0){
+    todayRow._vs2Ticket = {
+      metrics:'<span class="td6d-ta vs2-vals" data-td6d-ta>'+vs2Metric('Entry',vs2Price(entry))+vs2Metric('SL',vs2Price(sl))+vs2Metric('Size',vs2Size(qty,pv))+'</span>',
+      meta:B.length ? '<span class="td6d-sep"> · </span><span class="td6d-tb" data-td6d-tb>'+B.join(' · ')+'</span>' : ''
+    };
+  }
   return `<span class="td6d-ta" data-td6d-ta>${A.join(' · ')}</span>${B.length ? `<span class="td6d-sep"> · </span><span class="td6d-tb" data-td6d-tb>${B.join(' · ')}</span>` : ''}`;
 }
 function td6cActBd(x){
@@ -14904,7 +14984,8 @@ function td6cActBd(x){
   const M = v=>pvMoney(pv, v) || '';
   const nx = (pv.legs || []).filter(l=>!l.out && !l.done)[0];
   const buy = nx ? `${nx.side === 'Sell' ? 'sell' : 'buy'} #${nx.qty > 0 ? pvQtyTxt(nx.qty, pv) : '—'} @ ${td3Num(nx.px)}` : (it.entry > 0 ? `entry ${td3Num(it.entry)}` : '');
-  const tk = ()=>{ try{ return it.entry > 0 || nx ? td6dTicket(it, pv, nx ? nx.qty : 0, nx ? nx.px : it.entry, M) : e(buy); }catch(er){ return e(buy); } };
+  x._vs2Pv = pv;
+  const tk = ()=>{ try{ return it.entry > 0 || nx ? td6dTicket(it, pv, nx ? nx.qty : 0, nx ? nx.px : it.entry, M, null, x) : e(buy); }catch(er){ return e(buy); } };
   const plRisk = pv.plannedRisk > 0 ? ` · <span class="td6b-r">−${e(M(pv.plannedRisk))}</span>` : '';
   const acT = (()=>{ try{ if(acctList.length < 2) return ''; const a = acctList.find(y=>y.id === lr2AcctOf(it)); return a ? lrAcctTag(a) : ''; }catch(er){ return ''; } })();
   if(it.status === 'plan'){
@@ -14947,22 +15028,22 @@ function td6cActBd(x){
     if(rs.k === 'tp2') return out({label:'Close rest ›', tone:'a', fn:`rxCloseRest('${id}')`, k:'', attr:' data-rx-closerest', l2:`TP2 ${e(td3Num(rs.tp2))} hit`, detail:`TP2 ${td3Num(rs.tp2)} hit`, dn:11});
     if(rs.k === 'runner' && rs.x && rs.x.stopTo > 0 && rs.t && rs.t.stopConfirmed !== true && Math.abs(+rs.t.sl - rs.x.stopTo) < 1e-9) return out({label:'Move stop ›', tone:'a', fn:`re1SatStopOpen('${id}')`, k:'', attr:' data-hf5-btn="stop"', l2:`new stop ${e(td3Num(rs.x.stopTo))}`, detail:`new stop ${td3Num(rs.x.stopTo)}`, dn:12});
     let tp = ''; try{ if(rs.tp1 && pv.price > 0 && pv.rUnit > 0){ const d = (sh ? pv.price - rs.tp1 : rs.tp1 - pv.price) / pv.rUnit; if(d >= 0) tp = `${d.toFixed(1)}R to TP1`; } }catch(er){}
-    return out({label:'Manage ›', tone:'g', fn:open, k:'manage', l2:[stp, tp ? `<span class="b">${e(tp)}</span>` : loss].filter(Boolean).join(' · '), detail:'', dn:null});
+    return out({label:'Manage ›', tone:'g', fn:open, k:'manage', vs2Detail:loss, l2:[stp, tp ? `<span class="b">${e(tp)}</span>` : loss].filter(Boolean).join(' · '), detail:'', dn:null});
   }
   if(o && o.k === 'stop'){
     const m = /→\s*([\d.,]+)/.exec(o.why || '');
     return out({label:'Move stop ›', tone:'a', fn:o.fn, k:'stop', l2:m ? `new stop ${e(m[1])}` : 'stop should move', detail:m ? `new stop ${m[1]}` : 'move stop', dn:12});
   }
-  if(o && o.k === 'addon' && !o.dis) return out({label:'Add-on ›', tone:'a', fn:o.fn, k:'addon', l2:`add-on allowed${base ? ' · ' + base : ''}`, detail:'add-on allowed', dn:16});
+  if(o && o.k === 'addon' && !o.dis) return out({label:'Add-on ›', tone:'a', fn:o.fn, k:'addon', vs2Detail:['add-on allowed',loss,nxt].filter(Boolean).join(' · '), l2:`add-on allowed${base ? ' · ' + base : ''}`, detail:'add-on allowed', dn:16});
   if(o && o.k === 'review') return out({label:'Review ›', tone:'a', fn:o.fn, k:'review', l2:e(o.why || ''), detail:'tripwire', dn:14});
   if(o && o.k === 'hw'){
     const w = wlItemOf(it.sym), h = w ? td6cHw(w) : {n:0, t:3};
-    return out({label:'Homework ›', tone:'a', fn:o.fn, k:'hw', l2:[held, stp, loss, nxt, 'adds locked'].filter(Boolean).join(' · '), detail:`homework ${h.n}/${h.t}`, dn:50});
+    return out({label:'Homework ›', tone:'a', fn:o.fn, k:'hw', vs2Detail:[loss,nxt,'adds locked'].filter(Boolean).join(' · '), l2:[held, stp, loss, nxt, 'adds locked'].filter(Boolean).join(' · '), detail:`homework ${h.n}/${h.t}`, dn:50});
   }
-  if(o && o.k === 'addon' && o.dis) return out({label:'Manage ›', tone:'g', fn:open, k:'manage', l2:e(o.why || base), detail:'', dn:null});
+  if(o && o.k === 'addon' && o.dis) return out({label:'Manage ›', tone:'g', fn:open, k:'manage', vs2Detail:o.why ? e(o.why) : [loss,nxt].filter(Boolean).join(' · '), l2:e(o.why || base), detail:'', dn:null});
   const R = it.R != null ? `<span class="${it.R >= 0 ? 'td6b-g' : 'td6b-r'}">${it.R >= 0 ? '+' : '−'}${Math.abs(it.R).toFixed(1)}R</span>` : '';
   const sc = ms && ms.next ? `⅓ at ${ms.next.n}R ${td3Num(ms.next.px)}` : '';
-  return out({label:'Manage ›', tone:'g', fn:open, k:'manage', l2:ms ? [held, R, e(sc)].filter(Boolean).join(' · ') : base, detail:'', dn:null});
+  return out({label:'Manage ›', tone:'g', fn:open, k:'manage', vs2Detail:(ms ? [R,e(sc)] : [loss,nxt]).filter(Boolean).join(' · '), l2:ms ? [held, R, e(sc)].filter(Boolean).join(' · ') : base, detail:'', dn:null});
 }
 function td6cActIdea(x){
   const e = td6bE, sym = td6cQ(x.sym);
@@ -15232,6 +15313,78 @@ function td6dTitle(x){   /* the idea's short title (sub-grey, line 1 when it fit
     t = String(t || '').trim(); return t && t.toUpperCase() !== String(x.sym).toUpperCase() ? t : '';
   }catch(er){ return ''; }
 }
+/* VS2b · Today only. Keep action routing, sizing and plan/position sources unchanged. */
+function vs2Direction(x){
+  const it = x.it;
+  if(!it || !(it.kind === 'sat' || it.s1)) return '';
+  const bias = it.ref?.bias;
+  if(bias === 'Long' || bias === 'Short') return bias;
+  return x._vs2Pv?.dir === 'short' ? 'Short' : x._vs2Pv?.dir === 'long' ? 'Long' : '';
+}
+function vs2Metric(label, value){
+  return `<span><small>${label}</small> <b>${td6bE(value)}</b></span>`;
+}
+function vs2Size(qty, pv){
+  return qty > 0 ? pvQtyTxt(qty, pv) + (pv.unit === 'lot' ? ' lot' : ' sh') : '—';
+}
+function vs2Price(n){
+  return n > 0 && Number.isFinite(+n) ? (+n).toLocaleString('en-US', {maximumFractionDigits:8}) : '—';
+}
+function vs2Holding(it, pv, a){
+  const sat = it.kind === 'sat', legs = pv.legs || [];
+  const sold = legs.filter(l=>l.out && l.done).reduce((n,l)=>n + (+l.qty || 0),0);
+  // Position view supplies net lots for Lev; stock fills are gross.
+  const qty = pv.heldQty - (sat ? 0 : sold);
+  const target = legs.find(l=>l.out && !l.done && l.px > 0);
+  let goal = target && target.px, label = 'TP';
+  if(sat){
+    const rs = rxSatState(it,pv);
+    if(rs.k === 'runner' || rs.k === 'tp2'){ goal = rs.tp2; label = 'TP2'; }
+    else if(sold > 0) goal = null;
+    else if(rs.tp1){ goal = rs.tp1; label = rs.tp2 ? 'TP1' : 'TP'; }
+  }else{
+    const ms = mt1State(it);
+    if(ms && ms.show){ goal = ms.next && ms.next.px; label = 'Next'; }
+    else if(sold > 0 && (!it.ref.plan || !(it.ref.plan.tp2 > 0) || goal !== +it.ref.plan.tp2)) goal = null;
+  }
+  const manual = sat || pv.priceSrc === 'manual';
+  const stamp = pv.priceAt ? (sat ? hf5When(pv.priceAt) : String(pv.priceAt).slice(0,10)) : '';
+  const old = pv.price > 0 && (!stamp || (sat ? pv.stale : mt1StaleDays(stamp,thaiToday()) > 3));
+  const date = pv.price > 0 ? (old ? 'Stale · ' : '') + (stamp || 'Undated') : 'No price';
+  const metrics = '<span class="vs2-prices">' + vs2Metric(manual ? 'Last' : 'Close',vs2Price(pv.price))
+    + vs2Metric('SL',vs2Price(pv.stop)) + vs2Metric(label,vs2Price(goal)) + '</span>';
+  const info = []; let distance = '';
+  if(old || !(pv.price > 0)) info.push('<span class="td6b-a">'+td6bE(date)+'</span>');
+  else info.push(td6bE(date));
+  if(!old && a.k === 'stop-near' && pv.rUnit > 0 && pv.stop > 0 && pv.price > 0){
+    const dist = (pv.dir === 'short' ? -1 : 1) * (pv.price - pv.stop) / pv.rUnit;
+    distance = Math.abs(dist).toFixed(1)+'R '+(dist < 0 ? 'past' : 'from')+' stop';
+    info.push('<strong class="td6b-r">'+distance+'</strong>');
+  }
+  if(!old && goal > 0 && pv.price > 0 && pv.rUnit > 0 && a.k !== 'stop-near'){
+    const away = (pv.dir === 'short' ? -1 : 1) * (goal - pv.price) / pv.rUnit;
+    if(away >= 0 && away <= 0.5 && a.k !== 'mt1') info.push('<strong>'+away.toFixed(1)+'R to '+label+'</strong>');
+  }
+  // Preserve existing action-specific instructions and loss amounts.
+  let detail = a.l2 || '';
+  if(a.k === 'stop-near') detail = pv.stopPnl < -0.5 ? '<span class="td6b-r">−'+td6bE(pvMoney(pv,Math.abs(pv.stopPnl)))+'</span>' : '';
+  else if(a.vs2Detail != null) detail = a.vs2Detail;
+  if(detail) info.push(detail);
+  return {cls:'vs2-hold',qty:'<span class="vs2-qty">'+td6bE(vs2Size(qty,pv))+'</span>',metrics,
+    meta:'<span class="vs2-meta">'+info.join(' · ')+'</span>',date,distance};
+}
+function vs2Row(x,a){
+  const it=x.it;
+  if(!it || !x._vs2Pv || it.sx1b || a.blocked) return null;
+  if(x._vs2) return x._vs2;
+  try{
+    const pv=x._vs2Pv;
+    if(it.status==='hold') return x._vs2=vs2Holding(it,pv,a);
+    if(it.status!=='plan' || !x._vs2Ticket) return null;
+    const t=x._vs2Ticket;
+    return x._vs2={cls:'vs2-plan',qty:'',metrics:t.metrics,meta:t.meta};
+  }catch(err){ console.warn('Today metrics:',err); return null; }
+}
 function td6bItemHtml(x, inDo){
   const e = td6bE, it = x.it, a = td6cAct(x), acc = it ? acctList.find(y=>y.id === it.acct) : null;
   const dot = acc && acctList.length > 1 ? `<span class="dot${bdFam(it.acct) ? ' f' : ''}">${bdFam(it.acct) ? 'F' : 'M'}</span>` : '';
@@ -15239,9 +15392,11 @@ function td6bItemHtml(x, inDo){
   let ttl = ''; if(x.sec === 'ideas') ttl = td6dTitle(x);
   let pill = a.pill || '';
   if(!pill && x.sec === 'ideas' && x.port === 'comp' && x.w){ try{ if(cp1Rel(x.w).near) pill = '<span class="pill pb">Near 40-wk</span>'; }catch(er){} }
-  const dir = (it && (it.kind === 'sat' || it.s1) ? `<span class="td6c-dir" data-hf5-dir>${it.sx1b ? (it.ref.bias === 'Short' ? '↓' : '↑') : (it.ref.bias === 'Short' ? 'Short' : 'Long')}</span>${it.sx1b && it.ref.sx1_counter ? '<span class="sx1-ct" data-sx1-counter>counter-trend</span>' : ''}` : '') + (a.st ? `<span class="ex2-st ${a.st.tone}" data-ex2-st>${e(a.st.txt)}</span>` : '');
+  const direction = vs2Direction(x);
+  const dir = (['Long','Short'].includes(direction) ? `<span class="td6c-dir" data-hf5-dir data-vs-side="${direction}">${direction}</span>${it.sx1b && it.ref.sx1_counter ? '<span class="sx1-ct" data-sx1-counter>counter-trend</span>' : ''}` : '') + (a.st ? `<span class="ex2-st ${a.st.tone}" data-ex2-st>${e(a.st.txt)}</span>` : '');
   const click = it ? ` role="button" tabindex="0" onclick="${a.ex2 === 'sat' ? 'ex2DecideOpen' : 'bdOpen'}('${td6cQ(it.id)}')"` : '';
-  return `<div class="td6b-it td6c-row" data-td6b-it="${e(x.key)}" data-td6b-lvl="${a.dn == null ? 9 : Math.floor(a.dn / 10)}"${td6bAttr(x)}${click}><div class="l1"><b class="sym">${e(x.sym)}</b>${dot}${dir}${ttl ? `<span class="td6c-ttl" data-td6d-ttl>${e(ttl)}</span>` : ''}${pill}${key && x.sec !== 'ideas' ? `<span class="td6c-key" data-td6c-key>${e(key)}</span>` : ''}<span class="act">${td6cBtn(x, a)}</span></div><div class="l2" data-td6c-l2>${x.sec === 'ideas' && key ? `<span class="td6c-key" data-td6c-key>${e(key)}</span>${a.l2 ? ' · ' : ''}` : ''}${a.l2}</div></div>`;
+  const v = vs2Row(x,a);
+  return `<div class="td6b-it td6c-row${v ? ' '+v.cls : ''}" data-td6b-it="${e(x.key)}" data-td6b-lvl="${a.dn == null ? 9 : Math.floor(a.dn / 10)}"${td6bAttr(x)}${click}><div class="l1"><b class="sym">${e(x.sym)}</b>${dot}${dir}${v ? v.qty : ''}${ttl ? `<span class="td6c-ttl" data-td6d-ttl>${e(ttl)}</span>` : ''}${pill}${key && x.sec !== 'ideas' ? `<span class="td6c-key" data-td6c-key>${e(key)}</span>` : ''}<span class="act">${td6cBtn(x, a)}</span></div><div class="l2" data-td6c-l2>${x.sec === 'ideas' && key ? `<span class="td6c-key" data-td6c-key>${e(key)}</span>${a.l2 ? ' · ' : ''}` : ''}${v ? v.metrics+v.meta : a.l2}</div></div>`;
 }
 /* ── card head ── */
 const TD6B_L1 = {
@@ -15306,9 +15461,18 @@ function td6dShortRow(x){
   try{ t = td6cStr(a.st && a.st.txt ? a.st.txt : (a.detail || a.l2 || '')).replace(/\s+/g, ' ').trim(); }catch(er){}
   try{ const m = /([\d.]+)\s*R\s*(?:away|from stop)/i.exec(td6cStr(a.detail || '') + ' ' + t); if(m && /stop/i.test(td6cStr(a.detail || '') + ' ' + t)) t = m[1] + 'R from stop'; }catch(er){}
   t = t.replace(/\s*·\s*#\d+.*$/, '');
-  if(it && it.sx1b) t = (it.ref && it.ref.bias === 'Short' ? '↓' : '↑') + ' waiting alert';
+  if(it && it.sx1b) t = 'waiting alert';
   if(t.length > 24) t = t.slice(0, 23) + '…';
-  return `<div class="td6d-sr" data-td6d-sr="${e(x.key)}" data-td6d-sec="${x.sec}"><i class="td6d-dot ${TD6D_DOT[x.sec]}" data-td6d-dot="${TD6D_DOT[x.sec]}" aria-hidden="true"></i><b class="sym">${e(x.sym)}</b><span class="st" data-td6d-st>${e(t)}</span><button type="button" class="td6c-act ${a.tone === 'a' ? 'a' : 'g'}" data-td6d-sact="${e(x.key)}" data-td6d-sk="${e(a.k || '')}" onclick="event.stopPropagation();${td6cFn(a.fn)}">${e(a.label)}</button></div>`;
+  const v = vs2Row(x,a);
+  if(v && v.cls==='vs2-hold') t = a.k==='stop-near' ? v.distance : a.k==='manage' ? v.date : t;
+  const acc = v && acctList.length > 1 && it.acct ? '<span class="vs2-qty">'+(bdFam(it.acct) ? 'F' : 'M')+'</span>' : '';
+  if(v && v.cls==='vs2-plan' && !a.st) t = 'Planned';
+  if(v && v.date === 'No price') t = v.date;
+  if(v && v.date && v.date.startsWith('Stale')) t = 'Stale · check price';
+  const direction = vs2Direction(x);
+  const side = ['Long','Short'].includes(direction) ? `<span class="td6c-dir" data-hf5-dir data-vs-side="${direction}">${direction}</span>` : '';
+  if(t.length > 24) t = t.slice(0, 23) + '…';
+  return `<div class="td6d-sr${v ? ' '+v.cls : ''}" data-td6d-sr="${e(x.key)}" data-td6d-sec="${x.sec}"><i class="td6d-dot ${TD6D_DOT[x.sec]}" data-td6d-dot="${TD6D_DOT[x.sec]}" aria-hidden="true"></i><b class="sym">${e(x.sym)}</b>${acc}${side}${v ? v.qty : ''}<span class="st" data-td6d-st>${e(t)}</span><button type="button" class="td6c-act ${a.tone === 'a' ? 'a' : 'g'}" data-td6d-sact="${e(x.key)}" data-td6d-sk="${e(a.k || '')}" onclick="event.stopPropagation();${td6cFn(a.fn)}">${e(a.label)}</button>${v ? v.metrics : ''}</div>`;
 }
 function td6bCardHtml(port, items, doKeys, P, accts, warnTitle){
   const e = td6bE, mine = items.filter(x=>x.port === port);
@@ -15377,7 +15541,7 @@ function td6bDoNowHtml(doNow){
 /* ═══ TD6c — To do line (one line under the cards): Comp homework 4 › · living-thesis 6 › · News 0 › + Exec 2/2 ✓ · groups open a small list under the line ═══ */
 function td6cNewsN(){ try{ const d = stkLatest(); if(d && !stkIsRead(d.id)){ const rc = stkReadCount(d); return rc[1] - rc[0]; } }catch(e){} return 0; }
 function td6cTodoHtml(M){
-  const e = td6bE; let L = []; try{ L = ln4TodoGrouped(ln4TodoItems(M)); }catch(er){ console.warn('td6c todo:', er); }
+  const e = td6bE; let L = [], unavailable = false; try{ L = ln4TodoGrouped(ln4TodoItems(M)); }catch(er){ unavailable = true; console.warn('td6c todo:', er); }
   const mine = td5List(), cls = x=>x.c === 'r' ? 'r' : x.c === 'a' ? 'a' : 'g';
   const chip = x=>{
     const t = x.grp === 'ft' ? 'Comp homework ' + x.items.reduce((n, y)=>n + (y.gn || 1), 0) : x.grp === 'lt' ? 'living-thesis ' + x.items.reduce((n, y)=>n + (y.gn || 1), 0) : x.grp ? x.t.replace(/ · /, ' ') : x.t;
@@ -15394,9 +15558,14 @@ function td6cTodoHtml(M){
   const nn = td6cNewsN(), ex = (()=>{ try{ return ln4Exec(); }catch(er){ return {x:0, y:0}; } })();
   const mineOpen = td6cMineOpen || td5Open || td5EditId;
   const minePanel = mineOpen ? `<div class="td6c-tp td6c-mine" data-td6c-minelist>${td5AddRow()}${mine.map(m=>td5Row({id:m.id, t:m.t})).join('')}</div>` : '';
-  return `<section class="td6c-todo" data-ln4-todorow data-td6c-todo aria-label="To do"><div class="td6c-tl"><span class="lab">To do</span>${vis.map(chip).join('<span class="td6c-sep">·</span>')}${rest.length ? `${vis.length ? '<span class="td6c-sep">·</span>' : ''}<button type="button" class="td6c-tc a" data-ln4-todomore aria-expanded="${!!otherOpen}" onclick="td6bTodoMore()">Other ${rest.length} ›</button>` : ''}${vis.length ? '<span class="td6c-sep">·</span>' : ''}<button type="button" class="td6c-tc ${nn > 0 ? 'a' : 'g'}" data-td6c-news onclick="${nn > 0 ? 'stkOpenView()' : "switchTab('flow')"}">News ${nn}${nn > 0 ? ' ›' : ''}</button><span class="td6c-sep">·</span><button type="button" class="td6c-tc g" data-td6c-mine aria-expanded="${!!mineOpen}" onclick="td6cMineToggle()">Mine ${mine.length} ›</button>${td5Plus(mine.length)}<span class="sp"></span>${ex.y ? `<button type="button" class="td6c-ex ${ex.x >= ex.y ? 'ok' : ''}" data-ln4-exec onclick="ln4ExecTip()">Exec ${ex.x}/${ex.y}${ex.x >= ex.y ? ' ✓' : ''}</button>` : ''}</div>${panel}${minePanel}</section>`;
+  const tasks = vis.map(chip);
+  if(unavailable) tasks.push('<span class="td6b-r">Tasks unavailable</span>');
+  if(rest.length) tasks.push(`<button type="button" class="td6c-tc a" data-ln4-todomore aria-expanded="${!!otherOpen}" onclick="td6bTodoMore()">Other ${rest.length} ›</button>`);
+  if(nn > 0) tasks.push(`<button type="button" class="td6c-tc a" data-td6c-news onclick="stkOpenView()">News ${nn} ›</button>`);
+  if(mine.length) tasks.push(`<button type="button" class="td6c-tc g" data-td6c-mine aria-expanded="${!!mineOpen}" onclick="td6cMineToggle()">Mine ${mine.length} ›</button>`);
+  return `<section class="td6c-todo" data-ln4-todorow data-td6c-todo aria-label="To do"><div class="td6c-tl"><span class="lab">To do</span>${tasks.join('') || '<span class="vs-clear">No pending tasks</span>'}${td5Plus(mine.length)}<span class="sp"></span>${ex.y ? `<button type="button" class="td6c-ex ${ex.x >= ex.y ? 'ok' : ''}" data-ln4-exec onclick="ln4ExecTip()">Exec ${ex.x}/${ex.y}${ex.x >= ex.y ? ' ✓' : ''}</button>` : ''}</div>${panel}${minePanel}</section>`;
 }
-function td6bTodoMore(){ td6bTodoAll = !td6bTodoAll; todayRefresh(true); }
+function td6bTodoMore(){ ln4TodoGrp = ''; td6bTodoAll = !td6bTodoAll; todayRefresh(true); }
 function td6cMineToggle(){ td6cMineOpen = !td6cMineOpen; if(!td6cMineOpen){ td5Open = false; td5EditId = ''; } todayRefresh(true); }
 /* ═══ IPH1 — phone hit areas: every small control gets a 44×44 touch area drawn by ::before/::after (no layout change). Phone only; skips elements that clip (overflow:hidden) or already use both pseudo-elements. ═══ */
 const IPH1_SEL = 'button, a[href], summary, [role=button], select, input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([type=range]), textarea, [onclick]';
@@ -21022,16 +21191,16 @@ function renderWatchlist(){
   const full = !!wl5FullSym && wl5FullSym === wlSel;
   const trkAll = A.wl.filter(r=>r.item && r.item.archived !== true && wl1TrkOf(r.item) === wl1Trk);
   const filt = trkAll.length > 0 && (wl5Filter !== 'all' || String(wl5Q).trim());
-  const empty = wlStoreErr ? 'Could not load the watchlist' : filt ? `No stocks match — <button type="button" class="lr5-lnk" data-lr5-clear onclick="wl5Q='';wl5FilterSet('all')">clear search and filter</button>` : `No ${wl1Trk==='ladder' ? 'Core' : 'Momentum · Stock'} stocks yet — use + Add stock to import your TradingView WATCHLIST.`;
+  const empty = wlStoreErr ? 'Could not load the watchlist' : filt ? 'No stocks match' : `No ${wl1Trk==='ladder' ? 'Core' : 'Momentum · Stock'} stocks yet — use + Add stock to import your TradingView WATCHLIST.`;
   const legend = rows.some(r=>ideaRels(r.sym).length) ? '<div class="ideaLegend" data-idea-legend>▲ benefits · ▼ loses · ? to check</div>' : '';
   const rsLegend = '';   /* VS1 B4 — the RS legend moved behind ⓘ on the RS · high header (vs1PopHtml) */
   const wc2 = wl1Trk === 'ladder' && !full && !hw1On();   /* WC2 — Core: legend behind ⓘ, Archived + keys hint pinned at the card bottom, card + panel fill the viewport */
   if(wc2 && rs2.state === 'idle'){ try{ rs2Load(); }catch(e){} }   /* the Screen data job carries the next-earnings dates (WC2 C) */
-  const list = wc2 ? `<section class="panel wlList lr5-list wc2-list" aria-label="Core watchlist"><div class="wlListHead">${wl1NoticeHtml()}${status}</div>
+  const list = wc2 ? `<section class="panel wlList lr5-list wc2-list" aria-label="Core watchlist"><div class="wlListHead">${wl1NoticeHtml()}${status}${vsWatchFilter(rows.length,trkAll.length)}</div>
     <div class="wlListBody" id="wlListBody">${ux3ClOn() ? ux3ClBar(rows) : ''}<div class="lr5-tbl">${wl5TableHead()}<div class="wlRows">${wl5RowsHtml(rows) || `<div class="empty">${empty}</div>`}</div></div>${ux3ClOn() ? ux3ClFoot() : ''}</div>
     <div class="wc2-pop" data-wc2-pop hidden role="dialog" aria-label="What the colours mean">${wc2PopHtml()}</div>
     <div class="wc2-foot" data-wc2-foot>${wl5ArchHtml(A)}<span class="wc2-keys" data-wc2-keys>↑↓ move · Enter = homework</span></div></section>`
-    : `<section class="panel wlList lr5-list" aria-label="${wl1Trk==='ladder' ? 'Core' : 'Momentum · Stock'} watchlist"><div class="wlListHead">${wl1NoticeHtml()}${status}</div>
+    : `<section class="panel wlList lr5-list" aria-label="${wl1Trk==='ladder' ? 'Core' : 'Momentum · Stock'} watchlist"><div class="wlListHead">${wl1NoticeHtml()}${status}${vsWatchFilter(rows.length,trkAll.length)}</div>
     <div class="wlListBody" id="wlListBody">${ux3ClOn() ? ux3ClBar(rows) : ''}<div class="lr5-tbl">${wl5TableHead()}<div class="wlRows">${wl5RowsHtml(rows) || `<div class="empty">${empty}</div>`}</div></div>${ux3ClOn() ? ux3ClFoot() : ''}${rsLegend}${wl5ArchHtml(A)}${legend}</div>
     <div class="wc2-pop" data-wc2-pop hidden role="dialog" aria-label="What the RS colours mean">${vs1PopHtml()}</div></section>`;
 
@@ -32462,7 +32631,7 @@ function hf5SatRow(it){
   const pill = rs.k === 'tp1' ? `<span class="hf5-pill rx-pa" data-rx-pill="tp1">TP1 reached</span>` : rs.k === 'tp2' ? `<span class="hf5-pill rx-pa" data-rx-pill="tp2">TP2 reached</span>` : rs.k === 'runner' ? `<span class="hf5-pill" data-rx-pill="runner">Runner</span>` : `<span class="hf5-pill">Holding</span>`;
   const mvBtn = rs.k === 'tp1' ? `<button type="button" class="btn o" data-hf5-btn="exit50" onclick="event.stopPropagation();rxExit50Open('${id}')">Exit 50% ›</button>` : `<button type="button" class="btn o" data-hf5-btn="stop" onclick="event.stopPropagation();re1SatStopOpen('${id}')">Move stop ›</button>`;
   return `<div class="row re2-row hf5-r${rs.k === 'tp1' || rs.k === 'tp2' ? ' rx-am' : ''}" data-port="SAT" data-hf5-row="${e(it.sym)}" data-re2-grp="manage" data-re2-id="${e(it.id)}" data-lr2-acct="${e(lr2AcctOf(it))}"${has ? '' : ' data-hf5-noprice'} role="button" tabindex="0" onclick="bdOpen('${id}')">
-    <div class="re2-main"><div class="l1"><b>${e(it.sym)}</b><span class="tag" data-port="SAT">LEV</span>${lr2RowPill(it)}<span class="hf5-dir" data-hf5-dir>${sh ? 'Short' : 'Long'}</span>${pill}</div>
+    <div class="re2-main"><div class="l1"><b>${e(it.sym)}</b><span class="tag" data-port="SAT">LEV</span>${lr2RowPill(it)}<span class="hf5-dir" data-hf5-dir data-vs-side="${sh ? 'Short' : 'Long'}">${sh ? 'Short' : 'Long'}</span>${pill}</div>
     <div class="num hf5-l" data-hf5-l2>${l2}</div><div class="num hf5-l" data-hf5-l3>${l3}</div>${rxLine}${ok}</div>
     <div class="re2-btns"><button type="button" class="btn o" data-hf5-btn="price" onclick="event.stopPropagation();hf5PriceOpen('${id}')">Price ›</button>${mvBtn}</div></div>`;
 }
@@ -32518,7 +32687,7 @@ function mt1Row(it, s){
     if(last && +last.stopTo > 0 && s.t.stopConfirmed !== true && Math.abs(+s.t.sl - +last.stopTo) < 1e-9) l3 = `<div class="num hf5-l rx-l" data-mt1-line="brk"><span class="hf5-am">⚠ Move the stop to ${e(td3Num(+last.stopTo))} at your broker · <button type="button" class="rx-lnk" data-mt1-done onclick="event.stopPropagation();mt1StopDone('${id}')">Done ›</button></span></div>`;
   }
   return `<div class="row re2-row hf5-r${am ? ' rx-am' : ''}" data-port="MMT" data-mt1-row="${e(it.sym)}" data-re2-row="${e(it.sym)}" data-re2-grp="manage" data-re2-id="${e(it.id)}" data-lr2-acct="${e(it.acct || tdHome() || '')}" role="button" tabindex="0" onclick="bdOpen('${id}')">
-    <div class="re2-main"><div class="l1"><b>${e(it.sym)}</b><span class="tag" data-port="MMT">STOCK</span>${lr2RowPill(it)}<span class="hf5-dir">${sh ? 'Short' : 'Long'}</span>${pill}</div>
+    <div class="re2-main"><div class="l1"><b>${e(it.sym)}</b><span class="tag" data-port="MMT">STOCK</span>${lr2RowPill(it)}<span class="hf5-dir" data-vs-side="${sh ? 'Short' : 'Long'}">${sh ? 'Short' : 'Long'}</span>${pill}</div>
     <div class="num hf5-l" data-mt1-l2>${l2}</div>${l3}</div>
     <div class="re2-btns">${btn}</div></div>`;
 }
@@ -34159,9 +34328,11 @@ function lr4Events(){
 }
 function lr4CalGridHtml(vertical){
   const e = bdE, mon = wiCurMon(), evs = lr4Events(), DN = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
+  if(!evs.length) return `<div class="vs-cal-empty" data-lr4-wkgrid data-lr4-evn="0"><span>No events loaded for this week</span><button type="button" onclick="this.closest('.lr4-sheet')?.remove();wiOpenPaste()">Import Weekly Impact</button></div>`;
+  const today = thaiToday();
   const col = (d, i)=>{
     const day = Calc.wiAddDays(mon, i), list = evs.filter(x=>x.day === day);
-    return `<div class="lr4-day" data-lr4-day="${day}"><b>${DN[i]} ${+day.split('-')[2]}</b>${list.length ? list.map(x=>`<span class="lr4-evc ${x.tier === 'HIGH' ? 'hi' : x.tier === 'MED' ? 'md' : 'lo'} num" data-lr4-evc="${e(x.id)}">${x.hm ? e(x.hm) + ' ' : ''}<b>${e(x.title.slice(0, 28))}</b> · ${x.tier}</span>`).join('') : '<span class="none">—</span>'}</div>`;
+    return `<div class="lr4-day${day === today ? ' vs-current' : ''}" data-lr4-day="${day}"><b>${day === today ? 'Today · ' : ''}${DN[i]} ${+day.split('-')[2]}</b>${list.length ? list.map(x=>`<span class="lr4-evc ${x.tier === 'HIGH' ? 'hi' : x.tier === 'MED' ? 'md' : 'lo'} num" data-lr4-evc="${e(x.id)}">${x.hm ? e(x.hm) + ' ' : ''}<b>${e(x.title)}</b> · ${x.tier}</span>`).join('') : '<span class="none">—</span>'}</div>`;
   };
   return `<div class="lr4-wkgrid${vertical ? ' v' : ''}" data-lr4-wkgrid data-lr4-evn="${evs.length}">${DN.map(col).join('')}</div>`;
 }
@@ -34174,7 +34345,7 @@ function lr4CalRender(){
   try{ const mm = pbLoaded && !pbErr ? pbMain() : null, cq = Calc.pbQuarterOf(new Date()); q = 'Q' + cq.slice(-1); miss = pbLoaded && !pbErr && (!mm || (mm.status === 'active' && mm.quarter && mm.quarter < cq)); }catch(x){}
   document.querySelectorAll('[data-lr4-qmiss]').forEach(c=>{ c.hidden = !miss; c.textContent = miss ? ' · ' + q + ' missing' : ''; });
   document.querySelectorAll('[data-lr4-qmiss2]').forEach(c=>{ c.textContent = miss ? q + ' missing' : ''; });
-  document.querySelectorAll('[data-lr4-calcount]').forEach(c=>{ c.textContent = n + ' this week'; });
+  document.querySelectorAll('[data-lr4-calcount]').forEach(c=>{ c.textContent = n ? n + ' this week' : 'No events loaded'; });
   const card = document.getElementById('lr4Cal'); if(card){ card.dataset.lr4Show = lr4Tab; card.classList.toggle('macro-open', lr4MacroOpen); }
   document.querySelectorAll('[data-lr4-tab]').forEach(b=>{ const on = b.getAttribute('data-lr4-tab') === lr4Tab; b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); });
   const cb = document.getElementById('lr4CalGrid'), mb = document.querySelector('[data-lr4-macro]'), note = document.querySelector('[data-lr4-calnote]'), inv = document.querySelector('[data-lr4-inv]');
@@ -34189,7 +34360,7 @@ function lr4CalGo(){
 }
 function lr4CalSheet(){
   document.querySelectorAll('.lr4-sheet').forEach(n=>n.remove());
-  document.body.insertAdjacentHTML('beforeend', UI.sheet(`<div class="lr4-sh2" data-lr4-sheet><div class="hd"><b>Economic calendar</b><a class="lr4-lnk lr4-inv-s" href="https://www.investing.com/economic-calendar/" target="_blank" rel="noopener">Investing.com ↗</a><span class="sp"></span><button type="button" class="lr4-x" data-lr4-sheetx aria-label="Close" onclick="document.querySelectorAll('.lr4-sheet').forEach(n=>n.remove())">×</button></div><div class="hd2"><span class="m">US · HIGH + MED · Thai time</span></div>${lr4CalGridHtml(true)}</div>`).replace('ui-sheet-backdrop', 'ui-sheet-backdrop lr4-sheet'));
+  document.body.insertAdjacentHTML('beforeend', UI.sheet(`<div class="lr4-sh2" data-lr4-sheet><div class="hd"><b>Economic calendar</b><a class="lr4-lnk lr4-inv-s" href="https://www.investing.com/economic-calendar/" target="_blank" rel="noopener">Investing.com ↗</a><span class="sp"></span><button type="button" class="lr4-x" data-lr4-sheetx aria-label="Close" onclick="document.querySelectorAll('.lr4-sheet').forEach(n=>n.remove())">×</button></div><div class="hd2"><span class="m">Weekly Impact &amp; news · Thai time</span></div>${lr4CalGridHtml(true)}</div>`).replace('ui-sheet-backdrop', 'ui-sheet-backdrop lr4-sheet'));
   const el = document.body.lastElementChild; if(el) el.addEventListener('click', ev=>{ if(ev.target === el) el.remove(); });
 }
 function bdMacroHtml(){ try{ tw1TipHide(); }catch(e){} return lr4HeadHtml() + lr4GlanceHtml() + bdMacroSecHtml() + lr4RrgHtml(); }
@@ -34828,6 +34999,11 @@ function wl5Counts(all){
 }
 const WL5_IC_SORT = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4v16M7 20l-3-3M7 20l3-3M17 20V4M17 4l-3 3M17 4l3 3"></path></svg>';
 const WL5_IC_FILT = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h18l-7 8v6l-4 2v-8z"></path></svg>';
+function vsWatchFilter(shown,total){
+  if(!total || (wl5Filter === 'all' && !String(wl5Q).trim())) return '';
+  const name = wl5Filter === 'all' ? '' : (WL5_FILTERS.find(x=>x[0]===wl5Filter)||[])[1];
+  return `<div class="vs-filter"><span role="status">${shown} of ${total}${name ? ' · '+escHtml(name) : ''}</span><button type="button" data-lr5-clear onclick="wl5Q='';wl5FilterSet('all')">Clear filters</button></div>`;
+}
 function wl5Pickers(all){
   const c = wl5Counts(all), e = escHtml;
   const so = WL5_SORTS.map(([k, n])=>`<option value="${k}"${wl5Sort === k ? ' selected' : ''}>${n}</option>`).join('');
@@ -36910,6 +37086,7 @@ function rs2Render(host){
 function wl5ArchTog(el){ wlArchOpen = !!el.open; }
 function wl5ArchHtml(A){
   const L = wl1ArchRows(A), e = escHtml;
+  if(!L.length) return '';
   const rows = L.map(r=>{ const it = r.item, d = String(it.archived_at || '').slice(0, 10), rs = String(it.archived_reason || '').trim();
     return `<div class="wl1-arch-r" data-wl1-arch-row="${e(r.sym)}"><b>${e(wl1Bare(r.sym))}</b><span class="d">${d ? e(wl1ArchDate(d)) : '—'}</span><span class="rs" title="${e(rs)}">${rs ? e(rs) : '—'}</span><button type="button" class="btn sm" data-wl-restore onclick="event.stopPropagation();wlRestore('${e(it.ticker)}')">Restore</button><button type="button" class="btn sm" data-wl-delforever onclick="event.stopPropagation();wlDeleteItem('${e(it.ticker)}')">Delete forever</button></div>`; }).join('');
   return `<details class="wl1-arch lr5-arch" data-wl1-arch${wlArchOpen ? ' open' : ''} ontoggle="wl5ArchTog(this)"><summary class="wl1-arch-b" data-wl1-arch-toggle>Archived (${L.length})</summary>
