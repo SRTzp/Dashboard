@@ -336,7 +336,9 @@ const costsOf = () => C;
 // ═══ X · extra rules ═══
 {
   // Satellite condition table
-  const c = (e, s, m) => R.satCondition({ ema50: e, structure: s, mss: m });
+  const c = (e, s, m) => R.satCondition({ ema50: e, structure: s, mss: m, legacy: true });   // MP3: the old table = legacy:true (trades placed before MP3)
+  const n = (e, s, m) => R.satCondition({ ema50: e, structure: s, mss: m });   // MP3: with-trend only
+  eq(n(true, true).factor, 1, 'MP3 ✓✓ → full'); eq(n(true, true).isFull, true, 'MP3 ✓✓ isFull'); [[false, true], [true, false, 'yes'], [false, false, 'yes'], [true, false, 'no'], [false, false, null]].forEach(x => { eq(n(x[0], x[1], x[2]).status, 'blocked', 'MP3 ' + JSON.stringify(x) + ' blocked (no 65% / MSS / reversal)'); eq(n(x[0], x[1], x[2]).factor, null, 'MP3 ' + JSON.stringify(x) + ' no factor'); });
   eq(c(true, true).factor, 1, 'X ✓✓ → 100%'); eq(c(false, true).factor, 0.65, 'X ✗✓ → 65%'); has(c(false, true), 'SAT_NEAREST_TARGET', 'X ✗✓ nearest-target warning');
   eq(c(true, false, 'yes').label, 'Counter trend @ MSS', 'X ✓✗ + MSS Yes'); eq(c(true, false, 'yes').factor, 0.65, 'X counter 65%'); eq(c(false, false, 'yes').label, 'Reversal @ MSS', 'X ✗✗ + MSS Yes'); has(c(false, false, 'yes'), 'SAT_NEAREST_TARGET', 'X reversal warning');
   has(c(true, false, 'no'), 'SAT_COND_BLOCKED', 'X ✓✗ MSS No blocked'); has(c(false, false, null), 'SAT_COND_BLOCKED', 'X ✗✗ MSS blank blocked'); has(c(false, false, 'no'), 'SAT_COND_BLOCKED', 'X ✗✗ MSS No blocked');

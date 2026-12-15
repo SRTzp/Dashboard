@@ -34,3 +34,11 @@ match /users/{uid}/digest/{doc} {
 }
 ```
 Without it the app works as before; the digest is simply not saved (one console warning) and the relay finds nothing to read. The relay itself reads with the owner OAuth token (rules do not apply to it). **Not deployed by the code change — add it in the Firebase console and Publish.**
+
+## MP3 — alerts for stocks as well as Lev assets
+The dashboard now matches a `tvAlerts` row to **any open Stage 1 plan** (Momentum · Stock or Momentum · Lev) by **symbol + side**:
+- the symbol is compared after dropping an exchange prefix (`NASDAQ:ANET` → `ANET`) and ignoring case (`anet` = `ANET`); Lev assets keep their existing names (`XAUUSD`, `BTCUSDT`, `BRENT`, `S50…`);
+- stock plans are long-only, so only `long` / `buy` alerts match them;
+- an alert from before the plan's setup was saved never matches; one alert hits each plan once (`usedBy` is stamped as before).
+**The relay does not change** — in TradingView set the alert on the **1H pullback** with the same message format, e.g. `{"sym":"{{exchange}}:{{ticker}}","side":"long","price":{{close}},"tf":"{{interval}}","key":"<your KEY>"}`. A stock needs no entry in any list: having a Stage 1 plan for the ticker is enough.
+When the alert matches, the plan's row turns into **Alert hit ›**, which opens Stage 2 (Entry + SL; TP1 / TP2 are added from Settings › Momentum risk › *TP (R, ½ each)*).

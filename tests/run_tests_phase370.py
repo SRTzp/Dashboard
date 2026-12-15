@@ -114,8 +114,8 @@ def run(pw):
         js(page, "([i])=>{ switchTab('plan'); td3SatOpen(i, ''); }", [iid]); settle(page, 700)   # PB1b: the Sat form is the popup form
         js(page, "()=>{ pb2.ema=true; pb2.str=false; pb2.mss=true; pb2Refresh(); }"); settle(page, 200)
         scan(page, tag, "sat-form", "#pb2Body")
-        order = js(page, "()=>{ const q=s=>{const e=document.querySelector(s); return e?Math.round(e.getBoundingClientRect().top):-1}; return [q('[data-pb2-seg]'), q('[data-pb2-prices]'), q('[data-pb2-trend]'), q('[data-pb2-mss]'), q('[data-pb2-size]'), q('[data-pb2-rem]'), q('[data-pb2-draft]')]; }")
-        check(f"{tag} sat-form: Buy|Sell → Entry/SL/TP → Trend → MSS → size → reminder → Save (one column, top to bottom)", all(x > 0 for x in order) and order == sorted(order), order)
+        order = js(page, "()=>{ const q=s=>{const e=document.querySelector(s); return e?Math.round(e.getBoundingClientRect().top):-1}; return [q('[data-pb2-seg]'), q('[data-pb2-prices]'), q('[data-pb2-trend]'), q('[data-pb2-size]'), q('[data-pb2-rem]'), q('[data-pb2-draft]')]; }")
+        check(f"{tag} sat-form: Buy|Sell → Entry/SL/TP → Trend → size → reminder → Save (one column, top to bottom)", all(x > 0 for x in order) and order == sorted(order), order)
         w_ = js(page, "()=>{ const b=document.getElementById('pb2Body'), br=b.getBoundingClientRect(); const tr=document.querySelector('.pb2-trow').getBoundingClientRect(), sz=document.querySelector('[data-pb2-size]').getBoundingClientRect(); return {fit:b.scrollWidth<=b.clientWidth+1, inside:[...b.querySelectorAll('*')].every(e=>e.getBoundingClientRect().right<=br.right+1), trendH:Math.round(tr.height), sizeInside:sz.right<=br.right+1}; }")
         check(f"{tag} sat-form: nothing wider than the sheet · Trend row stays on one line · size box inside", w_["fit"] and w_["inside"] and w_["trendH"] < 50 and w_["sizeInside"], w_)
         check(f"{tag} sat-form: no Setup chips / ✓ all / checkboxes / account rows from the old inline form", js(page, "()=>document.querySelectorAll('#bdPop .pf-chip, #bdPop [data-ln4-all], #bdPop input[type=checkbox], #bdPop .ln1-sz').length") == 0)

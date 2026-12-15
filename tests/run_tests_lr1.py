@@ -161,9 +161,9 @@ def run(pw, w, h):
         # Main + Momentum → Main / US / USD
         js(page, "()=>pb2OpenType()"); page.wait_for_timeout(200)
         js(page, "()=>document.querySelector('[data-bd-opt=S]').click()"); page.wait_for_timeout(450)
-        st = js(page, "()=>({acct:coreNew.acct, mk:[...document.querySelectorAll('[data-lr-mkt].on')].map(b=>b.dataset.lrMkt), pill:document.querySelector('[data-lr-acct-pill]').innerText.replace(/\\s+/g,' ').trim()})")
-        check(f"{tag} 3: Main + Momentum → Main / US / USD, pill 'M Main'", st["acct"] == "main" and st["mk"] == ["US"] and st["pill"].startswith("M Main"), st)
-        js(page, "()=>coreSheetClose()")
+        st = js(page, "()=>({acct:pb2.acct, stock:!!pb2.stock, on:[...document.querySelectorAll('[data-pb2-acct].on')].map(b=>b.dataset.pb2Acct)})")
+        check(f"{tag} 3: Main + Momentum → the Stage 1 stock sheet opens with Main selected (MP3)", st["acct"] == "main" and st["stock"] and st["on"] == ["main"], st)
+        js(page, "()=>{ bdPopClose(); coreSheetClose(); }")
         # Satellite opens with the chosen account's slot
         js(page, "()=>pb2OpenType()"); page.wait_for_timeout(200)
         js(page, "()=>document.querySelector('[data-lr-nacct=fam]').click()"); page.wait_for_timeout(150)
