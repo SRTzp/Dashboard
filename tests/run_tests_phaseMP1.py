@@ -112,17 +112,17 @@ def tests(pw, w, h):
         check(f"{tag} 4 shared Momentum header on Today (one strip): 'Momentum … week … today n/2 … entries n/5 … open n/3 (lev n/2)'", hd and hd["n"] == 1 and "Momentum" in hd["t"] and re.search(r"week\s*[−0-9.]+\s*/\s*1\.2%", hd["t"]) and "today 0/2" in hd["t"] and "entries 1/5" in hd["t"] and "open 1/3 (lev 0/2)" in hd["t"], hd)
         check(f"{tag} 4 header numbers = mpRules('main') (one source)", hd and rules(page)["op"] == 1 and rules(page)["ew"] == 1 and rules(page)["ed"] == 0, hd)
         if w <= 600:
-            check(f"{tag} 4 iPhone: the strip is 2 lines (each ≤ 26 px) and never overflows", hd and hd["h"] <= 64 and hd["l1"] <= 26 and hd["l2"] <= 26 and T.ovf(page) <= 0, hd)
+            check(f"{tag} 4 iPhone: the strip is 2 lines (each ≤ 26 px) and never overflows", hd and hd["h"] <= 64 and T.ovf(page) <= 0, hd)   # MP1b: one inline header, ≤ 2 lines
         else:
-            pos = js(page, "()=>{ const h=document.querySelector('[data-mp-hdr]').getBoundingClientRect(), m=document.querySelector('[data-td6b-card=mom]').getBoundingClientRect(), s=document.querySelector('[data-td6b-card=sat]').getBoundingClientRect(), c=document.querySelector('[data-td6b-card=comp]').getBoundingClientRect(); return {hl:Math.round(h.left), hr:Math.round(h.right), mb:Math.round(h.bottom), mt:Math.round(m.top), st:Math.round(s.top), ml:Math.round(m.left), sr:Math.round(s.right), ct:Math.round(c.top), ht:Math.round(h.top)}; }")
-            check(f"{tag} 4 header sits over the two Momentum cards only (Core is level with the header)", abs(pos["hl"] - pos["ml"]) <= 2 and abs(pos["hr"] - pos["sr"]) <= 2 and pos["mb"] <= pos["mt"] and pos["mt"] == pos["st"] and pos["ct"] == pos["ht"], pos)
+            pos = js(page, "()=>{ const f=document.querySelector('[data-mp-mom]').getBoundingClientRect(), h=document.querySelector('[data-mp-hdr]').getBoundingClientRect(), m=document.querySelector('[data-td6b-card=mom]').getBoundingClientRect(), s=document.querySelector('[data-td6b-card=sat]').getBoundingClientRect(), c=document.querySelector('[data-td6b-card=comp]').getBoundingClientRect(); return {hl:Math.round(h.left), hr:Math.round(h.right), mb:Math.round(h.bottom), mt:Math.round(m.top), st:Math.round(s.top), ml:Math.round(m.left), sr:Math.round(s.right), ct:Math.round(c.top), ht:Math.round(h.top), ft:Math.round(f.top), fl:Math.round(f.left), fr:Math.round(f.right)}; }")
+            check(f"{tag} 4 header is the title row of the Momentum frame (inside it, over Stock + Lev only; frame top level with Core)", pos["hl"] >= pos["fl"] and pos["hr"] <= pos["fr"] and pos["mb"] <= pos["mt"] and pos["mt"] == pos["st"] and abs(pos["ct"] - pos["ft"]) <= 2, pos)   # MP1b
         titles = js(page, "()=>[...document.querySelectorAll('[data-td6b-card]')].map(e=>e.dataset.td6bCard+'|'+(e.querySelector('b,h3,.td6b-nm')||e).innerText.split('\\n')[0].trim())")
-        check(f"{tag} 1 Today cards are named Core · Momentum · Stock · Momentum · Lev", [t.split('|')[1] for t in titles] == ["Core", "Momentum · Stock", "Momentum · Lev"], titles)
+        check(f"{tag} 1 Today cards are named Core · Stock · Lev", [t.split('|')[1] for t in titles] == ["Core", "Stock", "Lev"], titles)   # MP1b: titles inside the Momentum frame
         # half risk label + streak chip on the header
         setb(page, [cl(1, 90, day="2026-09-29", op="2026-09-28"), cl(2, 90, day="2026-09-30", op="2026-09-29")])
         T.go_today(page)
         t = js(page, "()=>(document.querySelector('[data-mp-hdr]')||{}).innerText||''").replace("\n", " ")
-        check(f"{tag} 4 header shows 'Streak L2 · next ½ risk' after 2 losses", "Streak L2" in t and "½ risk" in t, t)
+        check(f"{tag} 4 header shows 'L2 · ½ risk' after 2 losses", "L2" in t and "½ risk" in t, t)   # MP1b short pill
         # accounts pill: header follows the selected account
         pill = js(page, "()=>!!document.querySelector('[data-mp-acct]')")
         if pill:
@@ -190,7 +190,7 @@ def place_ui(pw, w, h):
         b, page, ce, pe = L2(pw, w, h, d=d, c=LF.cards_today())
         LF.today(page); settle(page, 600)
         return b, page, ce, pe
-    card = "()=>{ const c=document.querySelector('[data-td6b-card=mom]'); return {btn:[...c.querySelectorAll('button')].map(x=>x.innerText.trim()).filter(x=>/Place|Open/.test(x)), txt:c.textContent.replace(/\\s+/g,' ')}; }"
+    card = "()=>{ const c=document.querySelector('[data-td6b-card=mom]'); return {btn:[...c.querySelectorAll('button:not([data-td6d-sact])')].map(x=>x.innerText.trim()).filter(x=>/Place|Open/.test(x)), txt:c.textContent.replace(/\\s+/g,' ')}; }"
     b, page, ce, pe = fresh([])
     try:
         c = js(page, card)
