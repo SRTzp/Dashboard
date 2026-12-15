@@ -4458,7 +4458,7 @@ a.rh-tk{color:inherit;text-decoration:none}a.rh-tk:hover{text-decoration:underli
 .lr5-x{width:44px;height:44px;margin:-8px -8px -8px 0;border:0;background:none;font:400 28px/1 var(--lr-sans);color:var(--lr-ink);cursor:pointer;border-radius:10px}
 .lr5-sheet .ui-sheet{max-height:88vh;overflow:auto}
 /* EX2 — Not placed · Check broker · Decide sheets (desktop 480px · phone full-screen with ✕) */
-.ex2-st{font-size:12px;font-weight:500;color:var(--mut,#8a8f98);white-space:nowrap;min-width:0}.ex2-st.a{color:var(--amb,#9a5b00);font-weight:600}
+.ex2-st{font-size:12px;font-weight:500;color:var(--mut,#8a8f98);white-space:nowrap;min-width:0}.ex2-st.a,html body .td6d-sr .st.ex2-st.a{color:var(--amb,#9a5b00);font-weight:600}
 .ex2-sheet .ui-sheet{max-width:480px;width:min(94vw,480px);max-height:88vh;overflow:auto;box-sizing:border-box}
 .ex2-in{display:flex;flex-direction:column;gap:6px;min-width:0;color:var(--ink,#1a1c21)}
 .ex2-h{display:flex;align-items:center;min-height:44px}.ex2-h b{font-size:17px}.ex2-x{margin-left:auto;width:44px;height:44px;margin-right:-8px;border:0;background:none;font-size:18px;cursor:pointer;border-radius:10px;color:inherit}
@@ -6539,6 +6539,164 @@ html body .td6b-sec .td6c-row,html body .td6b-sec .td6b-it.td6b-rich,html body .
   html body .td6b-card .td6b-hd{margin:2px 0 4px}
   html body .td6b-card .td6b-hd .td6b-l1 .pill,html body .td6b-card .td6b-hd [data-td6b-l2]{display:none!important}
 }
+/* VS2c · direction, task bar, calendar and watchlist */
+html body :is(#tabToday,#tabPlan) :is([data-vs-side], [data-pv-dir],.lr2-dir){
+ display:inline-flex;align-items:center;gap:3px;vertical-align:middle;white-space:nowrap;
+ font-size:12px;font-weight:650;line-height:1.4;padding:2px 6px;border-radius:6px;
+ color:#096541;background:#e3f5eb
+}
+html body :is(#tabToday,#tabPlan) :is([data-vs-side="Short"],[data-pv-dir="Short"],.lr2-dir.sh){color:#a22632;background:#fce9ec}
+html body :is(#tabToday,#tabPlan) :is([data-vs-side],[data-pv-dir],.lr2-dir)::before{content:"↑";font-weight:700}
+html body :is(#tabToday,#tabPlan) :is([data-vs-side="Short"],[data-pv-dir="Short"],.lr2-dir.sh)::before{content:"↓"}
+html body #tabToday .td6c-tl .td6c-tc{padding-inline:8px;border-radius:7px}
+html body #tabToday .td6c-tl .td6c-tc:is(:hover,[aria-expanded=true]){background:#eff2f6;color:#223c57}
+html body #tabToday .td6c-tl .td6c-sep{display:none}
+html body #tabToday .td6c-tl .lab{width:auto;margin-right:6px}
+html body #tabToday .td6c-tl .vs-clear{color:#627064;font-size:13px}
+html body .vs-cal-empty,html body #tabWatch .vs-filter{display:flex;align-items:center;flex-wrap:wrap;gap:4px 12px;font-size:13px;color:#586373}
+html body .vs-cal-empty button,html body #tabWatch .vs-filter button{margin-left:auto;cursor:pointer;font:inherit;font-weight:600;border:none;border-radius:8px;background:#eef3f9;color:#244f7b;padding:6px 10px}
+html body #tabWatch .vs-filter{padding-bottom:8px;border-bottom:1px solid #e9edf2}
+html body .lr4-day.vs-current>b{color:#1d5d99}
+html body .lr4-evc{white-space:normal;overflow-wrap:anywhere}
+html body .lr4-evc.hi{border-left:3px solid #bc4450}
+html body .lr4-evc.md{border-left:3px solid #ba7b18}
+@media(min-width:1024px){
+ html body #tabWatch .wc2-foot:not(:has(.lr5-arch)) .wc2-keys{position:static;margin:0 20px 0 auto;height:34px}
+}
+@media(max-width:1023px){
+ html body #tabWatch .wc2-foot:not(:has(.lr5-arch)){display:none}
+ html body #tabWatch .lr5 .lr5-find:has([data-lr5-q]){display:flex;order:10;flex:1 1 100%;height:44px;min-width:0;box-sizing:border-box}
+ html body #tabWatch .lr5 .lr5-find [data-lr5-q]{flex:1;font-size:16px}
+ html body #tabToday .td6c-tl{gap:2px 4px}
+ html body #tabToday .td6c-tl .td6c-tc{white-space:normal;overflow-wrap:anywhere;text-align:left}
+ html body .vs-cal-empty button,html body #tabWatch .vs-filter button{min-height:44px}
+}
+html body #tabWatch .lr5 .lr5-find:focus-within{outline:2px solid #4479ab;outline-offset:1px}
+/* VS2 — compact Today plan and holding metrics */
+html body #tabToday .td6b-cards .vs2-plan .vs2-vals{
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:stretch;
+  gap:0;margin:3px 0 5px;padding:5px 0;background:#f3f5f7;border-radius:9px;
+  min-width:0;font-variant-numeric:tabular-nums
+}
+html body #tabToday .td6b-cards .vs2-plan .vs2-vals>span{
+  display:flex;flex-direction:column;justify-content:center;min-width:0;
+  padding:0 8px;border-left:1px solid #dfe3e8;line-height:1.25
+}
+html body #tabToday .td6b-cards .vs2-plan .vs2-vals>span:first-child{border-left:0}
+html body #tabToday .td6b-cards .vs2-vals small{font-size:11px;color:#66707c;font-weight:500;white-space:nowrap}
+html body #tabToday .td6b-cards .vs2-vals b{font-size:14px;font-weight:650;letter-spacing:-.02em;white-space:nowrap}
+html body #tabToday .td6b-cards .vs2-vals em{font-size:12px;font-style:normal;font-weight:450;color:#66707c}
+html body #tabToday .td6b-cards .vs2-hold .vs2-prices{
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:center;
+  gap:4px;margin:2px 0 3px;min-width:0;font-variant-numeric:tabular-nums
+}
+html body #tabToday .td6b-cards .vs2-prices>span{display:flex;align-items:baseline;gap:4px;min-width:0;white-space:nowrap}
+html body #tabToday .td6b-cards .vs2-prices>span:nth-child(2){justify-content:center}
+html body #tabToday .td6b-cards .vs2-prices>span:last-child{justify-content:flex-end}
+html body #tabToday .td6b-cards .vs2-prices small{font-size:11px;color:#69727d}
+html body #tabToday .td6b-cards .vs2-prices b{font-size:13px;font-weight:600}
+html body #tabToday .td6b-cards .vs2-qty,html body #tabToday .td6b-cards .vs2-meta{font-size:11.5px;color:#66707c}
+html body #tabToday .td6b-cards .vs2-meta{margin-top:1px}
+@media(max-width:600px){
+ html body #tabToday .td6b-cards .td6d-sr:has(.vs2-vals),html body #tabToday .td6b-cards .td6d-sr:has(.vs2-prices){flex-wrap:wrap}
+ html body #tabToday .td6b-cards .td6d-sr .vs2-vals,html body #tabToday .td6b-cards .td6d-sr .vs2-prices{flex:0 0 100%;width:100%;min-width:0}
+ html body #tabToday .td6b-cards .vs2-plan .vs2-vals{padding:5px 0}
+ html body #tabToday .td6b-cards .vs2-plan .vs2-vals>span{padding:0 7px}
+}
+html body #tabToday .td6b-cards .vs2-meta{display:block;font-size:12px;overflow-wrap:anywhere}
+html body #tabToday .td6b-cards .vs2-plan .td6d-sep{display:none}
+html body #tabToday .td6b-cards :is(.vs2-plan,.vs2-hold) .l1{flex-wrap:wrap;row-gap:2px;white-space:normal}
+html body #tabToday .td6b-cards .vs2-prices>span{flex-wrap:wrap;white-space:normal;row-gap:0}
+html body #tabToday .td6b-cards :is(.vs2-prices,.vs2-vals) b{overflow-wrap:anywhere;white-space:normal}
+html body #tabToday .td6b-cards :is(.vs2-prices,.vs2-vals)>span:nth-child(2) b{color:var(--red,#ad4139)}
+html body #tabToday .td6b-cards .td6d-sr:is(.vs2-plan,.vs2-hold){flex-wrap:wrap;row-gap:0;padding-bottom:4px}
+html body #tabToday .td6b-cards .td6d-sr:is(.vs2-plan,.vs2-hold) .st{overflow-wrap:anywhere}
+html body #tabToday .td6b-cards .td6d-sr :is(.vs2-qty,.td6c-dir){white-space:nowrap}
+html body #tabToday .td6b-cards .td6d-sr :is(.vs2-vals,.vs2-prices){box-sizing:border-box}
+/* Dashboard VS2c · paste at the end of the first style block. */
+:root {
+  --dm-ease: cubic-bezier(.2,0,0,1);
+  --dm-tap: 150ms;
+  --dm-fade: 170ms;
+  --dm-enter: 200ms;
+}
+@keyframes dmReveal { from {opacity: .86} to {opacity: 1} }
+@keyframes dmVeil { from {opacity: 0} to {opacity: 1} }
+@keyframes dmSurface {
+  from {transform: translateY(5px); opacity: .94}
+  to {transform: translateY(0); opacity: 1}
+}
+
+/* Values and colour-coded states update immediately. */
+.newsRow input,.newsRow select,.f input,.f select,
+.heatbar .loss,.heatbar .open,.heatbar .plan,.ffNeedle,.ffQeBar,
+tbody tr,.setsec>summary.divlbl,.indLinked,.dragHandle,
+.wlnote[contenteditable="true"],html body .lr5 .hw1-fld.hw2-hl {
+  transition: none;
+}
+button,.chip,.railbtn,.tabbtn,.wlCollapseBtn,.starRow .star,
+.acSwB,.mp-hdr .mp-ac {
+  transition: transform var(--dm-tap) var(--dm-ease),
+              opacity var(--dm-tap) var(--dm-ease);
+}
+:is(.acSwB,.mp-ac,.tabbtn,.railbtn,.btn):enabled:active {
+  transform: translateY(1px);
+  opacity: .86;
+}
+:is(.acSwB,.mp-ac,.tabbtn,.railbtn,.btn):focus-visible {
+  outline: 2px solid #246899;
+  outline-offset: 2px;
+}
+.acSwD,.acSwB .lr-acc.lrD,.acSwB .acSwL.p,.privEye,
+.td-rz::after,.nt1-rz::after,html body .ux3-rz::after,
+html body .nt1b-rd,.ng1-ov {
+  transition: opacity var(--dm-tap) var(--dm-ease);
+}
+.starRow .star:hover {transform:none}
+.acctSec.flash,.acSwB.on .acSwL {
+  animation: dmReveal var(--dm-fade) var(--dm-ease);
+}
+.tabSlideIn {animation: dmReveal var(--dm-fade) var(--dm-ease)}
+/* Keep the page and fixed controls stationary on narrow screens. */
+@media (max-width:480px) {
+  .tabSlideIn {animation:none}
+  .tabbtn.on {animation:dmReveal var(--dm-tap) var(--dm-ease)}
+}
+.overlay.show,.ui-sheet-backdrop {
+  animation: dmVeil var(--dm-fade) var(--dm-ease);
+}
+.overlay.show > .modal,.ui-sheet-backdrop > .ui-sheet {
+  animation: dmSurface var(--dm-enter) var(--dm-ease);
+  overscroll-behavior-y: contain;
+}
+.cgToast {
+  transition: opacity var(--dm-fade) var(--dm-ease),
+              transform var(--dm-fade) var(--dm-ease);
+}
+.cgToast:not(.show) {transform:translate(-50%,4px)}
+.sd-toast,.wtNote {transition: opacity var(--dm-fade) var(--dm-ease)}
+.td3-toast {animation: dmVeil var(--dm-fade) var(--dm-ease)}
+/* Leave native scrolling, sticky cells and pinch zoom intact. */
+.tablewrap,.wlListBody,.lr5-list {scroll-behavior:auto}
+.tablewrap {overscroll-behavior-x:contain}
+.tablewrap td,.vs2-vals,.vs2-prices {font-variant-numeric:tabular-nums}
+#tabFlow .lr4-fig [data-lr4-sec] > polyline {
+  transition: opacity var(--dm-fade) var(--dm-ease);
+}
+@media (hover:hover) and (pointer:fine) {
+  #tabFlow .lr4-fig svg:has([data-lr4-sec]:hover)
+  [data-lr4-sec]:not(:hover) > polyline {opacity:.48}
+}
+.ln4-setrow input[type=checkbox]::after {
+  transition:transform var(--dm-tap) var(--dm-ease);
+}
+.ln4-setrow input[type=checkbox]:checked::after {left:3px;transform:translateX(16px)}
+@media (prefers-reduced-motion:reduce) {
+  *,*::before,*::after {transition:none!important;animation:none!important}
+  :is(.acSwB,.mp-ac,.tabbtn,.railbtn,.btn):enabled:active {transform:none}
+  .cgToast:not(.show) {transform:translate(-50%,0)}
+}
+
 </style>
 </head>
 <body>
@@ -6747,7 +6905,7 @@ html body .td6b-sec .td6c-row,html body .td6b-sec .td6b-it.td6b-rich,html body .
       <div class="lr4-calh">
         <div class="lr4-seg" role="tablist" aria-label="Calendar or quarter"><button type="button" class="on" role="tab" aria-selected="true" data-lr4-tab="cal" onclick="lr4CalTab('cal')">Economic calendar</button><button type="button" role="tab" aria-selected="false" data-lr4-tab="macro" onclick="lr4CalTab('macro')">Macro quarter<span class="lr4-miss" data-lr4-qmiss hidden></span></button></div>
         <span class="sp"></span>
-        <span class="lr4-calnote" data-lr4-calnote>US · HIGH + MED · Thai time</span>
+        <span class="lr4-calnote" data-lr4-calnote>Weekly Impact &amp; news · Thai time</span>
         <a class="lr4-lnk" data-lr4-inv href="https://www.investing.com/economic-calendar/" target="_blank" rel="noopener">Investing.com ↗</a>
       </div>
       <div class="lr4-calbody" id="lr4CalGrid" data-lr4-grid></div>
@@ -6759,7 +6917,7 @@ html body .td6b-sec .td6c-row,html body .td6b-sec .td6b-it.td6b-rich,html body .
     <button type="button" class="lr4-mrow" data-lr4-macrow aria-expanded="false" onclick="lr4MacroRow()"><b>Macro quarter</b><small data-lr4-qmiss2></small><span class="sp"></span><i>›</i></button>
   </div>
 
-  <details class="lr4-det" id="lr4Det" data-lr4-det><summary><b>Details</b><small>Regime · Weekly Impact · RRG list · manual boards · log</small><i>▾</i></summary>
+  <details class="lr4-det" id="lr4Det" data-lr4-det><summary><b>Flow tools</b><small>Regime · Weekly Impact · RRG · Manual boards · Log</small><i>▾</i></summary>
   <div class="bd-dg" data-bd-more>
     <div class="bd-dcol">
       <details class="panel bd-dd" data-bd-row="regime"><summary><b>Regime details</b><small>ACWI/BIL · HYG/IEI · QE mode</small><i>›</i></summary><div class="bd-dbody">
@@ -7005,7 +7163,7 @@ html body .td6b-sec .td6c-row,html body .td6b-sec .td6b-it.td6b-rich,html body .
       <div class="crErr" data-err-for="sPoolS"></div><div class="hint" id="poolHint" data-pool-hint></div><div class="ccWarn" id="poolNotice" data-pool-notice style="display:none"></div>
     </div>
     <div class="mp1 rk1" data-mp1-card data-re1-keep>
-      <div class="rk1-h"><b>Momentum risk</b><span class="rk1-m">· Stock + Lev share every limit</span></div>
+      <div class="rk1-h"><b>Momentum risk</b><span class="rk1-m">· Stock + Lev share account limits</span></div>
       <div data-mp1-grid></div>
       <div class="hint" data-mp1-hint></div>
     </div>
@@ -7784,8 +7942,8 @@ html body .td6b-sec .td6c-row,html body .td6b-sec .td6b-it.td6b-rich,html body .
        table[equity][credit]: green/red of ACWI/BIL (SMA 20/50) x HYG/IEI (SMA 20/50). Neutral / unavailable / stale -> fallback (never 100 %). All values + SMA periods are settings (rev 4: 100/80/80/60, fallback 80). */
     regime: { table: { green: { green: 1.0, red: 0.80 }, red: { green: 0.80, red: 0.60 } }, fallback: 0.80, freshDays: 4, smaFast: 20, smaSlow: 50 },
     active: { weeklyPct: 3.0, monthlyPct: 12.0 },
-    /* MP1 — Momentum = Stock + Lev: ONE shared risk per account (mpFor / policyFor). lossR / winR: a loss = closed at <= lossR (R), a win that clears the streak = closed at >= winR. */
-    mp: { risk: 0.40, weekPct: 1.2, maxOpen: 3, maxLev: 2, perDay: 2, perWeek: 5, lossR: -0.5, winR: 1, halfAt: 2, pauseAt: 3, halfFactor: 0.5 },
+    /* MP1 — Momentum = Stock + Lev: type-specific risk with shared limits per account (mpFor / policyFor). lossR / winR: a loss = closed at <= lossR (R), a win that clears the streak = closed at >= winR. */
+    mp: { risk: 0.40, levRisk: 0.25, weekPct: 1.2, maxOpen: 3, maxLev: 2, perDay: 2, perWeek: 6, lossR: -0.5, winR: 1, halfAt: 2, pauseAt: 3, halfFactor: 0.5 },
     emergency: { triggerPct: 10, recoverPct: 5, factor: 0.5, stopPct: 20, stopRecoverPct: 15 },   /* AU2: DD_STOP vs the confirmed-equity PEAK (ddStopStep) — stops at 20 %, lifts within 15 %; the 10 % half-size rule keeps its month-start basis */
     snapshot: { blockAfterDays: 14 }
   };
@@ -7828,22 +7986,22 @@ html body .td6b-sec .td6c-row,html body .td6b-sec .td6b-it.td6b-rich,html body .
   function policyFor(acct) {
     var P = JSON.parse(JSON.stringify(POLICY)), x = riskFor(acct), m = mpFor(acct);
     P.comp.totalCapPct = r6(x.compTotal); P.comp.pilotPct = r6(x.compFirst); P.comp.addonPct = r6(x.compFirst);
-    /* MP1 — Momentum (stock) and Sat (lev) share ONE risk per trade and ONE set of loss limits per account (stored riskPerIdea.mom / .sat are no longer read) */
+    /* MP1 — Momentum (stock) and Sat (lev) have separate rates and ONE set of loss limits per account (stored riskPerIdea.mom / .sat are no longer read) */
     P.mp = m;
     P.mom.rptPct = r6(m.risk); P.mom.weeklyPct = r6(m.weekPct); P.mom.monthlyPct = r6(4 * m.weekPct);
-    P.sat.stepRpt = [r6(m.risk), r6(m.risk), r6(m.risk), r6(m.risk)]; P.sat.weeklyPct = r6(m.weekPct); P.sat.monthlyPct = r6(4 * m.weekPct);
+    P.sat.stepRpt = [0,1,2,3].map(function () { return r6(m.levRisk); }); P.sat.weeklyPct = r6(m.weekPct); P.sat.monthlyPct = r6(4 * m.weekPct);
     P.active.weeklyPct = r6(m.weekPct); P.active.monthlyPct = r6(4 * m.weekPct);
     return P;
   }
-  /* MP1 — shared Momentum config. setMpConfig({byAcct:{acctId:{risk, weekPct}}, maxOpen, maxLev, perDay, perWeek}) stores each account's validated set (invalid / missing -> defaults).
+  /* MP2 — maxLev stores the common per-type limit for compatibility. setMpConfig({byAcct:{acctId:{risk, levRisk, weekPct}}, maxOpen, maxLev, perDay, perWeek}) stores each account's validated set (invalid / missing -> defaults).
      day = week / 2 · month = week x 4 (the old ratios, now relative to the week). */
-  var MP_BOUNDS = { risk: [0.10, 0.60], weekPct: [0.30, 5], maxOpen: [1, 10], maxLev: [0, 10], perDay: [1, 10], perWeek: [1, 30] };
-  var MP_SETS = {}, MP_SHARED = { maxOpen: 3, maxLev: 2, perDay: 2, perWeek: 5 };
+  var MP_BOUNDS = { levRisk: [0.10, 0.60], risk: [0.10, 0.60], weekPct: [0.30, 5], maxOpen: [1, 10], maxLev: [0, 10], perDay: [1, 10], perWeek: [1, 30] };
+  var MP_SETS = {}, MP_SHARED = { maxOpen: 3, maxLev: 2, perDay: 2, perWeek: 6 };
   function mpValidate(c, accountOnly) {
     c = c || {}; var D = POLICY.mp, e = [], v = {};
-    ['risk', 'weekPct'].concat(accountOnly ? [] : ['maxOpen', 'maxLev', 'perDay', 'perWeek']).forEach(function (k) {
+    ['risk', 'levRisk', 'weekPct'].concat(accountOnly ? [] : ['maxOpen', 'maxLev', 'perDay', 'perWeek']).forEach(function (k) {
       var x = c[k] == null ? D[k] : Number(c[k]), b = MP_BOUNDS[k]; v[k] = x;
-      if (!num(x) || x < b[0] - EPS || x > b[1] + EPS) e.push({ key: k, code: 'OUT_OF_BOUNDS', min: b[0], max: b[1] });
+      if (!num(x) || (['perWeek','perDay','maxOpen','maxLev'].indexOf(k) >= 0 && x !== Math.floor(x)) || x < b[0] - EPS || x > b[1] + EPS) e.push({ key: k, code: 'OUT_OF_BOUNDS', min: b[0], max: b[1] });
     });
     if (!accountOnly) {
       if (num(v.maxLev) && num(v.maxOpen) && v.maxLev > v.maxOpen + EPS) e.push({ key: 'maxLev', code: 'LEV_ABOVE_OPEN', min: 0, max: v.maxOpen });
@@ -7855,11 +8013,11 @@ html body .td6b-sec .td6c-row,html body .td6b-sec .td6b-it.td6b-rich,html body .
     c = c || {}; MP_SETS = {}; var sh = mpValidate(c, false);
     MP_SHARED = sh.ok ? { maxOpen: sh.values.maxOpen, maxLev: sh.values.maxLev, perDay: sh.values.perDay, perWeek: sh.values.perWeek } : { maxOpen: POLICY.mp.maxOpen, maxLev: POLICY.mp.maxLev, perDay: POLICY.mp.perDay, perWeek: POLICY.mp.perWeek };
     var by = c.byAcct && typeof c.byAcct === 'object' ? c.byAcct : {};
-    Object.keys(by).forEach(function (k) { var v = mpValidate(by[k], true); MP_SETS[k] = v.ok ? { risk: v.values.risk, weekPct: v.values.weekPct } : { risk: POLICY.mp.risk, weekPct: POLICY.mp.weekPct }; });
+    Object.keys(by).forEach(function (k) { var v = mpValidate(by[k], true); MP_SETS[k] = v.ok ? v.values : POLICY.mp; });
   }
   function mpFor(acct) {
-    var a = MP_SETS[acct] || { risk: POLICY.mp.risk, weekPct: POLICY.mp.weekPct };
-    return { risk: a.risk, weekPct: a.weekPct, dayPct: r6(a.weekPct / 2), monthPct: r6(a.weekPct * 4), maxOpen: MP_SHARED.maxOpen, maxLev: MP_SHARED.maxLev, perDay: MP_SHARED.perDay, perWeek: MP_SHARED.perWeek,
+    var a = MP_SETS[acct] || POLICY.mp;
+    return { risk: a.risk, levRisk: a.levRisk, maxStock: MP_SHARED.maxLev, weekPct: a.weekPct, dayPct: r6(a.weekPct / 2), monthPct: r6(a.weekPct * 4), maxOpen: MP_SHARED.maxOpen, maxLev: MP_SHARED.maxLev, perDay: MP_SHARED.perDay, perWeek: MP_SHARED.perWeek,
       lossR: POLICY.mp.lossR, winR: POLICY.mp.winR, halfAt: POLICY.mp.halfAt, pauseAt: POLICY.mp.pauseAt, halfFactor: POLICY.mp.halfFactor };
   }
   function riskDerived() { return { momWeekly: POLICY.mom.weeklyPct, momMonthly: POLICY.mom.monthlyPct, satWeekly: POLICY.sat.weeklyPct, satMonthly: POLICY.sat.monthlyPct }; }
@@ -8374,9 +8532,9 @@ html body .td6b-sec .td6c-row,html body .td6b-sec .td6b-it.td6b-rich,html body .
     return s > EPS ? s : null;
   }
   function ideaR(idea) { var r = ideaInitialRisk(idea); return r === null ? null : ideaRealizedNet(idea) / r; }
-  function pct2(x) { return String(Math.round(x * 100) / 100); }
+  function pct2(x) { return String(Math.round(x * 1000) / 1000); }
   function mpState(i) {
-    var P = pol(i.cfg), M = P.mp || mpFor(i.account), now = i.now, b = i.basis, E = b && b.ok && pos(b.weekEquity) ? b.weekEquity : null;
+    var M = i.cfg && i.cfg.mp || mpFor(i.account), now = i.now, b = i.basis, E = b && b.ok && pos(b.weekEquity) ? b.weekEquity : null;
     var ds = dayStart(now), de = ds + DAY, ws = weekStart(now), we = ws + 7 * DAY, ms = monthStart(now), me = nextMonth(ms);
     var all = (i.ideas || []).filter(function (x) { var k = x && x.account === i.account ? strat(x.strategy) : null; return k === 'winner' || k === 'sat'; });
     var live = all.filter(isLive), levLive = live.filter(function (x) { return strat(x.strategy) === 'sat'; });
@@ -8396,28 +8554,32 @@ html body .td6b-sec .td6c-row,html body .td6b-sec .td6b-it.td6b-rich,html body .
     var paused = pausedUntil !== null && now < pausedUntil, half = !paused && n >= M.halfAt;
     var riskPct = r6(half ? M.risk * M.halfFactor : M.risk);
     var pc = function (x) { return E === null || x === null ? null : x / E * 100; };
-    return { ok: E !== null, account: i.account, E: E, M: M, baseRiskPct: r6(M.risk), riskPct: riskPct, half: half,
+    return { ok: E !== null, account: i.account, E: E, M: M, baseRiskPct: r6(M.risk), riskPct: riskPct, levRiskPct: r6(M.levRisk * (half ? M.halfFactor : 1)), half: half,
       streak: { n: n, half: half, paused: paused, pausedUntil: paused ? pausedUntil : null, pausedUntilDow: paused ? DOW_NAME[dowBkk(pausedUntil - DAY)] : null, pausedAt: pausedAt },
       counters: { weekUsed: wUse, dayUsed: dUse, monthUsed: mUse, weekLimit: wLim, dayLimit: dLim, monthLimit: mLim,
         weekPct: pc(wUse), dayPct: pc(dUse), monthPct: pc(mUse), weekLimitPct: M.weekPct, dayLimitPct: r6(M.weekPct / 2), monthLimitPct: r6(M.weekPct * 4),
-        entriesDay: eDay, entriesWeek: eWeek, perDay: M.perDay, perWeek: M.perWeek, open: live.length, lev: levLive.length, maxOpen: M.maxOpen, maxLev: M.maxLev, openRisk: openRisk },
+        entriesDay: eDay, entriesWeek: eWeek, perDay: M.perDay, perWeek: M.perWeek, open: live.length, stock: live.length - levLive.length, maxStock: M.maxLev, lev: levLive.length, maxOpen: M.maxOpen, maxLev: M.maxLev, openRisk: openRisk },
       ws: ws, ds: ds, ms: ms, nextWeekStart: we };
   }
   /* c = {kind: 'stock' | 'lev', riskMoney?} -> null (free) | {code: 'MP_BLOCK', reason, text} | {code: 'MP_ROOM', reason, text, roomMoney}
      Order: loss streak pause · month · week · day limits · entries per week · per day · open · lev slots. Managing open trades never calls this. */
+  function mpRate(st, kind) {
+    return kind === 'lev' ? {riskPct: st.levRiskPct, baseRiskPct: st.M.levRisk} : {riskPct: st.riskPct, baseRiskPct: st.M.risk};
+  }
   function mpCheck(st, c) {
     if (!st) return null; c = c || {}; var M = st.M, k = st.counters, lev = c.kind === 'lev';
     var blk = function (reason, text) { return { code: 'MP_BLOCK', reason: reason, text: text }; };
-    if (st.streak.paused) return blk('pause', M.pauseAt + ' losses in a row · paused until ' + st.streak.pausedUntilDow + ' (rest of today + next trading day)');
+    if (!c.adding && st.streak.paused) return blk('pause', M.pauseAt + ' losses in a row · paused until ' + st.streak.pausedUntilDow + ' (rest of today + next trading day)');
     if (k.weekLimit !== null) {
       if (k.monthUsed + MEPS >= k.monthLimit) return blk('month', 'Month loss limit hit (−' + pct2(k.monthLimitPct) + '%) · new entries open next month');
       if (k.weekUsed + MEPS >= k.weekLimit) return blk('week', 'Week loss limit hit (−' + pct2(k.weekLimitPct) + '%) · new entries open Mon');
       if (k.dayUsed + MEPS >= k.dayLimit) return blk('day', 'Day loss limit hit (−' + pct2(k.dayLimitPct) + '%) · new entries open tomorrow');
     }
-    if (k.entriesWeek >= M.perWeek) return blk('entriesWeek', 'Entries this week ' + k.entriesWeek + '/' + M.perWeek + ' · new entries open Mon');
-    if (k.entriesDay >= M.perDay) return blk('entriesDay', 'Entries today ' + k.entriesDay + '/' + M.perDay + ' · next entry tomorrow');
-    if (k.open >= M.maxOpen) return blk('open', 'Open trades ' + k.open + '/' + M.maxOpen + ' · close one first');
-    if (lev && k.lev >= M.maxLev) return blk('lev', 'Lev slots full (' + k.lev + '/' + M.maxLev + ') · next trade must be a stock');
+    if (!c.adding && k.entriesWeek >= M.perWeek) return blk('entriesWeek', 'Entries this week ' + k.entriesWeek + '/' + M.perWeek + ' · new entries open Mon');
+    if (!c.adding && k.entriesDay >= M.perDay) return blk('entriesDay', 'Entries today ' + k.entriesDay + '/' + M.perDay + ' · next entry tomorrow');
+    if (!c.adding && k.open >= M.maxOpen) return blk('open', 'Open trades ' + k.open + '/' + M.maxOpen + ' · close one first');
+    if (!c.adding && !lev && k.stock >= k.maxStock) return blk('stock', 'Stock slots full (' + k.stock + '/' + k.maxStock + ')');
+    if (!c.adding && lev && k.lev >= M.maxLev) return blk('lev', 'Lev slots full (' + k.lev + '/' + M.maxLev + ') · next trade must be a stock');
     if (k.weekLimit !== null && num(c.riskMoney) && c.riskMoney > 0) {
       var rw = k.weekLimit - k.weekUsed, rd = k.dayLimit - k.dayUsed, rm = k.monthLimit - k.monthUsed, room = Math.min(rw, rd, rm);
       if (room + MEPS < c.riskMoney) {
@@ -8632,7 +8794,7 @@ html body .td6b-sec .td6c-row,html body .td6b-sec .td6b-it.td6b-rich,html body .
   }
 
   return {
-    POLICY: POLICY, RISK_DEFAULTS: RISK_DEFAULTS, RISK_BOUNDS: RISK_BOUNDS, riskValidate: riskValidate, applyRisk: applyRisk, setRiskSets: setRiskSets, riskFor: riskFor, policyFor: policyFor, setMpConfig: setMpConfig, mpFor: mpFor, mpValidate: mpValidate, mpState: mpState, mpCheck: mpCheck, MP_BOUNDS: MP_BOUNDS, riskDerived: riskDerived, REASONS: REASONS, EPS: EPS,
+    POLICY: POLICY, RISK_DEFAULTS: RISK_DEFAULTS, RISK_BOUNDS: RISK_BOUNDS, riskValidate: riskValidate, applyRisk: applyRisk, setRiskSets: setRiskSets, riskFor: riskFor, policyFor: policyFor, setMpConfig: setMpConfig, mpFor: mpFor, mpValidate: mpValidate, mpState: mpState, mpRate: mpRate, mpCheck: mpCheck, MP_BOUNDS: MP_BOUNDS, riskDerived: riskDerived, REASONS: REASONS, EPS: EPS,
     bkk: bkk, outcome: outcome,
     resolveCosts: resolveCosts, exitCost: exitCost,
     ideaResult: ideaResult, ideaRealizedNet: ideaRealizedNet, realizedEvents: realizedEvents, netBreakevenStop: netBreakevenStop, ammoReleased: ammoReleased, rMultiple: rMultiple,
@@ -8930,6 +9092,9 @@ html body .td6b-sec .td6c-row,html body .td6b-sec .td6b-it.td6b-rich,html body .
       var ideas = A.ideas, wk0 = R.bkk.weekStart(now), mo0 = R.bkk.monthStart(now);
       var live = ideas.filter(function (i) { return i.status === 'holding' || i.status === 'ordered'; });
 
+      var shared = R.mpState({now:now,account:acc.id,ideas:basis.ok ? fxIdeas(ideas,A.fx,basis.weekFx) : ideas,basis:basis,costsFor:costsFor,cfg:PB});
+      applyRates(PB, shared);
+      out.mp = shared;
       // Satellite state from history
       var satI = ideas.filter(function (i) { return i.strategy === 'sat'; });
       var attempts = satI.filter(function (i) { return i.status === 'closed' && num(i.closedAt) && i.closedAt > 0; }).map(function (i) { return { id: i.id, closeAt: i.closedAt, net: R.ideaRealizedNet(i) }; });
@@ -8941,7 +9106,7 @@ html body .td6b-sec .td6c-row,html body .td6b-sec .td6b-it.td6b-rich,html body .
       var queue = satI.filter(function (i) { return i.status === 'ordered' || i.status === 'holding'; });
       var satBud = R.satBudgetCheck({ basis: basis, now: now, account: acc.id, ideas: ideas, costsFor: costsFor, candidateRisk: 0, cfg: PB });
       out.satellite = { step: step.step, locked: step.locked, weeklyNet: step.weeklyNet, baseRptPct: step.baseRptPct, resetAt: step.resetAt, attemptsThisWeek: step.trace.length, trace: step.trace,
-        queue: queue.map(function (i) { return { id: i.id, sym: i.sym, status: i.status }; }), activeSetups: queue.length, queueNote: queue.length > 1 ? 'more than one active setup (legacy) — nothing is cancelled' : '',
+        queue: queue.map(function (i) { return { id: i.id, sym: i.sym, status: i.status }; }), activeSetups: queue.length, queueNote: queue.length > PB.mp.maxLev ? 'above the Lev limit — nothing is cancelled' : '',
         todayAttempts: dayAtt.filter(function (a) { return R.bkk.dayKey(a.startAt) === R.bkk.dayKey(now); }).map(function (a) { return { id: a.id, product: a.product, status: a.status, net: a.net }; }),
         budget: pickBudget(satBud, 'sat'), staleOrders: R.satStaleOrders(ideas, now) };
 
@@ -8949,7 +9114,7 @@ html body .td6b-sec .td6c-row,html body .td6b-sec .td6b-it.td6b-rich,html body .
       var mom = R.momentumState({ now: now, account: acc.id, ideas: ideas, costsFor: costsFor, cfg: PB });
       var momChk = R.momentumCheck({ now: now, account: acc.id, basis: basis, ideas: ideas, costsFor: costsFor, candidate: { ideaId: '__none__', isAddition: true, riskMoney: 0 }, cfg: PB });
       out.momentum = { completedLossesThisWeek: mom.completedLosses, reservedIdeas: mom.reservedIdeas.length, reservedIds: mom.reservedIdeas, ammoUsed: mom.ammoUsed, ammoMax: R.POLICY.mom.ammo,
-        weekGrossLoss: mom.weekGross, monthGrossLoss: mom.monthGross, openExposure: mom.open, reservedOrderRisk: mom.reserved, money: momChk.money || null, unknownCostIdeas: mom.unknown.length, reasonsIfNewOrder: momChk.reasons, flags: momChk.flags,
+        weekGrossLoss: mom.weekGross, monthGrossLoss: mom.monthGross, openExposure: mom.open, reservedOrderRisk: mom.reserved, money: momChk.money || null, unknownCostIdeas: mom.unknown.length, reasonsIfNewOrder: !basis.ok ? basis.reasons : (R.mpCheck(shared,{kind:'stock'}) ? ['MP_BLOCK'] : []), flags: momChk.flags,
         note: 'costs not recorded: no reservation can be released (Option C needs a known net-breakeven)' };
 
       // Compounder
@@ -9021,6 +9186,11 @@ html body .td6b-sec .td6c-row,html body .td6b-sec .td6b-it.td6b-rich,html body .
           var h2 = R.compHeat(fxIdeas(others, A.fx, basis.weekFx), acc.id, costsFor, basis.weekEquity, basis.currentEquity); if (risk !== null && h2.money + risk > basis.weekEquity * R.POLICY.comp.heatCapPct / 100 + 1e-7) r.push('COMP_HEAT');
           f = f.concat(regime.flags);
         }
+        if (basis.ok && i.status === 'planned' && (i.strategy === 'winner' || i.strategy === 'sat')) {
+          r = r.filter(function (x) { return ['AMMO_EXHAUSTED','MONEY_WEEK','MONEY_MONTH'].indexOf(x) < 0; });
+          var gate = R.mpCheck(shared, {kind:i.strategy === 'sat' ? 'lev' : 'stock',riskMoney:risk});
+          if (gate) r.push(gate.code);
+        }
         if (basis.ok && ddStopNow) r.unshift('DD_STOP');
         if (r.length) blocked.push({ id: i.id, sym: i.sym, strategy: i.strategy, status: i.status, reasons: Array.from(new Set(r)), flags: Array.from(new Set(f)), candidateRisk: risk });
       });
@@ -9060,8 +9230,10 @@ html body .td6b-sec .td6c-row,html body .td6b-sec .td6b-it.td6b-rich,html body .
       P('### Exposure and budget usage (this week / month)');
       var m = a.momentum, sb = a.satellite.budget, c = a.compounder;
       P('| Strategy | Week | Month | Notes |'); P('|---|---|---|---|');
-      P('| Momentum | gross losses ' + money(m.weekGrossLoss) + ' + open ' + money(m.openExposure) + ' + working orders ' + money(m.reservedOrderRisk) + (m.money ? ' = ' + money(m.money.weekUsed) + ' / cap ' + money(m.money.weekCap) : '') + ' | ' + (m.money ? money(m.money.monthUsed) + ' / ' + money(m.money.monthCap) : 'Unknown') + ' | ammunition ' + m.ammoUsed + '/' + m.ammoMax + ' (lost ' + m.completedLossesThisWeek + ' + reserved ' + m.reservedIdeas + ') |');
-      P('| Momentum · Lev | ' + money(sb.weekUsed) + ' / ' + money(sb.weekCap) + ' (week net ' + money(sb.weeklyNet) + ') | ' + money(sb.monthUsed) + ' / ' + money(sb.monthCap) + ' | Step ' + a.satellite.step + (a.satellite.locked ? ' **LOCKED**' : '') + ' · base ' + a.satellite.baseRptPct + '% |');
+      var k = a.mp.counters;
+      P('| Momentum · Stock + Lev | ' + money(k.weekUsed) + ' / ' + money(k.weekLimit) + ' | ' + money(k.monthUsed) + ' / ' + money(k.monthLimit) + ' | day ' + money(k.dayUsed) + ' / ' + money(k.dayLimit) + ' · entries ' + k.entriesDay + '/' + k.perDay + ' today, ' + k.entriesWeek + '/' + k.perWeek + ' this week |');
+      P('| Momentum · Stock | ' + a.mp.riskPct + '% per trade | shared | open ' + k.stock + '/' + k.maxStock + ' |');
+      P('| Momentum · Lev | ' + a.mp.levRiskPct + '% per trade | shared | open ' + k.lev + '/' + k.maxLev + ' · Step ' + a.satellite.step + (a.satellite.locked ? ' **LOCKED**' : '') + ' |');
       P('| Core | heat ' + money(c.heatMoney) + ' = ' + f2(c.heatPctWeekStart) + '% of week-start equity (' + f2(c.heatPctCurrent) + '% of current) / cap ' + c.heatCapPct + '% | — | streak ' + c.streak + '/6' + (c.locked ? ' **LOCKED**' : '') + ' · regime ' + Math.round(c.regimeFactor * 100) + '%' + (c.regimeFresh ? '' : ' (stale)') + ' |'); P('');
       P('### Momentum · Lev — rebuilt from history');
       P('- Step ' + a.satellite.step + ' · locked: ' + a.satellite.locked + ' · weekly net ' + money(a.satellite.weeklyNet) + ' · attempts this week: ' + a.satellite.attemptsThisWeek + ' · weekly reset ' + new Date(a.satellite.resetAt + 7 * 3600000).toISOString().slice(0, 16).replace('T', ' ') + ' Bangkok');
@@ -9190,8 +9362,8 @@ html body .td6b-sec .td6c-row,html body .td6b-sec .td6b-it.td6b-rich,html body .
     });
     var ff = src.ff || {};
     var regime = R.regimeFromFundflow(ff.demo ? null : ff, now), signals = regime.signals;   /* RM1: same shared reader as build() and every view */
-    var mp = R.mpState({ now: now, account: acctId, ideas: ideas, basis: basis, costsFor: costsFor, cfg: PA });   /* MP1 — the ONE shared Momentum state (counters · streak · half risk) */
-    if (mp.half) { PA.mom.rptPct = mp.riskPct; PA.sat.stepRpt = [mp.riskPct, mp.riskPct, mp.riskPct, mp.riskPct]; }   /* 2 losses in a row: the next trade is sized at half risk (policy copy of THIS account only) */
+    var mp = R.mpState({ now: now, account: acctId, ideas: basis.ok ? fxIdeas(ideas, fx, basis.weekFx) : ideas, basis: basis, costsFor: costsFor, cfg: PA });   /* MP1 — the ONE shared Momentum state (counters · streak · half risk) */
+    applyRates(PA, mp);   /* 2 losses in a row: the next trade is sized at half risk (policy copy of THIS account only) */
     var momState = basis.ok ? R.momentumState({ now: now, account: acctId, ideas: ideas, costsFor: costsFor, cfg: PA }) : null;
     var satI = ideas.filter(function (i) { return i.strategy === 'sat'; });
     var attempts = satI.filter(function (i) { return i.status === 'closed' && num(i.closedAt) && i.closedAt > 0; }).map(function (i) { return { id: i.id, closeAt: i.closedAt, net: R.ideaRealizedNet(i) }; });
@@ -9210,7 +9382,8 @@ html body .td6b-sec .td6c-row,html body .td6b-sec .td6b-it.td6b-rich,html body .
     var ideasM = basis.ok ? fxIdeas(ideas, fx, basis.monthFx) : ideas, Lx = { now: now, acct: acctId, basis: basis, costsFor: costsFor, ideasW: ideasW, ideasM: ideasM, P: PA };
     var satBud = basis.ok ? satBudL(Lx, 0) : null;
     var momChk = basis.ok ? momCheckL(Lx, { ideaId: '__none__', isAddition: true, riskMoney: 0 }) : null;
-    var active = basis.ok ? R.activeSummary({ basis: basis, mom: { usageWeek: momChk.usageWeek, usageMonth: momChk.usageMonth }, sat: { usageWeek: satBud.usageWeek, usageMonth: satBud.usageMonth }, candidateRisk: 0 }) : null;
+    var active = basis.ok ? R.activeSummary({basis: Object.assign({},basis,{monthEquity:basis.weekEquity}), cfg: PA,
+      mom:{usageWeek:mp.counters.weekUsed,usageMonth:mp.counters.monthUsed},sat:{}}) : null;
     return { acct: acctId, P: PA, mp: mp, costsOn: costsOn, name: acc.name || acctId, now: now, fx: fx, S: S, ideas: ideas, info: A.info, basis: basis, emergency: emergency, eF: eF, costsFor: costsFor, regime: regime, signals: signals,
       mom: { state: momState, chk: momChk }, sat: { step: step, attempts: attempts, dayAtt: dayAtt, budget: satBud, stale: R.satStaleOrders(ideas, now) }, comp: { streak: streak, cycles: cycles, unlocks: unlocks, heat: heat }, active: active, rowsById: rowsById, ideasW: ideasW, ideasM: ideasM };
   }
@@ -9289,14 +9462,30 @@ html body .td6b-sec .td6c-row,html body .td6b-sec .td6b-it.td6b-rich,html body .
     }
     return R.sizeOrder(Object.assign(o, { entry: f.entry }));
   }
-  /* MP1 — the shared Momentum rules on a NEW entry (stock via sizeMomentum, lev via sizeSat). Managing a live trade / an add-on is never blocked. One reader: R.mpCheck(L.mp). */
+  /* MP1 — the shared Momentum rules on a NEW entry (stock via sizeMomentum, lev via sizeSat). Management stays available. Additional risk uses room without spending another slot. One reader: R.mpCheck(L.mp). */
+  function applyRates(policy, mp) {
+    policy.mom.rptPct = mp.riskPct;
+    policy.sat.stepRpt = policy.sat.stepRpt.map(function () { return mp.levRiskPct; });
+  }
   function mpApply(L, m, kind, f) {
     var mp = L && L.mp; if (!mp || !mp.ok) return m;
-    m.mp = { half: mp.half, riskPct: mp.riskPct, baseRiskPct: mp.baseRiskPct, kind: kind };
+    m.mp = Object.assign({half: mp.half, kind: kind}, R.mpRate(mp, kind));
     f = f || {};
     var me = f.ideaId ? L.ideas.filter(function (i) { return i.id === f.ideaId; })[0] : null;
-    if (f.isAddition === true || (me && (me.status === 'ordered' || me.status === 'holding'))) return m;
-    var c = R.mpCheck(mp, { kind: kind, riskMoney: m.money });
+    var adding = f.isAddition === true || f.topUp === true || (me && me.status === 'holding' && f.planned === true);
+    var managing = !adding && me && (me.status === 'ordered' || me.status === 'holding');
+    // MP2: only the shared ledger gates new entries. Preserve setup, queue and safety checks.
+    var k = mp.counters, pct = function (x) { return Math.max(0,x) / mp.E * 100; };
+    var day = k.dayLimit-k.dayUsed, week = k.weekLimit-k.weekUsed, month = k.monthLimit-k.monthUsed;
+    m.room = {dayPct:pct(day), weekPct:pct(week), monthPct:pct(month), ideasUsed:k.entriesWeek, ideasMax:k.perWeek};
+    m.roomPct = pct(Math.min(day,week,month));
+    m.roomLine = (kind === 'lev' && m.roomLine ? m.roomLine.split(' · week room')[0] + ' · ' : '') +
+      'Shared room ' + f2(m.roomPct,3) + '% · entries ' + k.entriesWeek + '/' + k.perWeek;
+    m.reasons = m.reasons.filter(function (x) { return ['AMMO_EXHAUSTED','MONEY_WEEK','MONEY_MONTH','ACTIVE_WEEK','ACTIVE_MONTH'].indexOf(x) < 0; });
+    m.allowedQty = m.reasons.length ? 0 : m.qty;
+    numTexts(finish(m,{roomPct:m.roomPct, queue:m.queue}));
+    if (managing) return m;
+    var c = R.mpCheck(mp, { kind: kind, riskMoney: m.money, adding: adding });
     if (!c) return m;
     if (m.reasons.indexOf(c.code) < 0) { m.reasons.push(c.code); m.reasonTexts.push(c.text); } m.mpReason = c.reason; m.mpText = c.text;
     if (c.code === 'MP_BLOCK') m.allowedQty = 0;
@@ -9311,7 +9500,7 @@ html body .td6b-sec .td6c-row,html body .td6b-sec .td6b-it.td6b-rich,html body .
     if (!L.basis.ok) { m.reasons = L.basis.reasons.slice(); return finish(m); }
     var fr = R.entryFraction({ homeworkDone: f.homeworkDone === true || f.topUp === true, starterOn: f.starterOn === true, isFirstEntry: f.isFirstEntry !== false, usedFraction: f.usedFraction || 0 });   /* PC2 2f: a top-up is sized against the FULL budget */
     var base = L.P.mom.rptPct, rg = L.regime, ef = R.momFactor(rg, L.eF), emOnly = L.eF < rg.factor, z = sizeCommon(L, f, base, ef, fr.fraction); m.sizing = z; if (z.levels) m.levels = z.levels; m.factors = ['BASE_' + base];   /* RM1: effective modifier = min(regime, emergency), applied once to the base budget */
-    var parts = [f2(base, 2) + '%'], eff = base * ef * fr.fraction;
+    var parts = [f2(base, 3) + '%'], eff = base * ef * fr.fraction;
     if (f.homeworkDone !== true) { var hwp = Math.round(L.P.hwFactor.mom * 100); parts.push('homework ' + hwp + '%'); m.factors.push('HOMEWORK_' + hwp); }
     if (f.starterOn === true && f.isFirstEntry !== false) { parts.push('starter 25%'); m.factors.push('STARTER_25'); }
     if (ef < 1) { var mpc = Math.round(ef * 100); parts.push((emOnly ? 'emergency ' : 'regime ') + mpc + '%'); m.factors.push((emOnly ? 'EMERGENCY_' : 'REGIME_') + mpc); m.limit = { code: emOnly ? 'emergency' : 'regime', text: 'limited by ' + (emOnly ? 'emergency brake ' : 'regime ') + mpc + '%' }; }
@@ -9368,7 +9557,7 @@ html body .td6b-sec .td6c-row,html body .td6b-sec .td6b-it.td6b-rich,html body .
     var nf = (f.newsPct > 0 && f.newsPct < 100) ? f.newsPct / 100 : null, newsCut = false;
     if (nf != null && cf > 0 && nf < cf) { cf = nf; newsCut = true; } else if (nf != null && cf > 0 && nf === cf) { newsCut = true; }
     m.newsCut = newsCut; if (newsCut) m.chip = { t: 'News ' + Math.round(cf * 100) + '%', c: 'a' };
-    m.factors = ['STEP_' + st.step]; var parts = [f2(base, 2) + '%'];
+    m.factors = ['STEP_' + st.step]; var parts = [f2(base, 3) + '%'];
     if (newsCut) { parts.push('news ' + Math.round(cf * 100) + '%'); m.factors.push('NEWS_' + Math.round(cf * 100)); }
     else if (cond.status === 'reduced') { parts.push('65%'); m.factors.push('CONDITION_65'); }
     if (ef < 1) { parts.push('emergency 50%'); m.factors.push('EMERGENCY_50'); }
@@ -9769,7 +9958,7 @@ function re1StopRefresh(ns){
   if(st && !st.costsKnown) h += `<div class="re1-f" data-re1-nocost>Costs missing — the stop cannot be recognised as net breakeven. <a href="#" onclick="event.preventDefault();coreSheetClose();openSettings()">Add costs ›</a></div>`;
   else if(st){
     h += `<div class="re1-f" data-re1-nb>Net breakeven = entry ${sg(st.avgEntry)} + costs ${sg(st.costPerShare)} = <b>${sg(st.netBreakeven)}</b></div>`;
-    h += `<div class="re1-big" data-re1-effect>${ns > 0 ? (st.atBreakeven ? 'Risk ' + cur + '0' + (st.frees ? ' · frees 1 idea' : '') : (st.exposureAfter != null ? 'Risk ' + cur + Math.round(st.exposureAfter / (mk === 'US' ? (L.fx || 1) : 1)).toLocaleString('en-US') + ' · below net breakeven' : '')) : ''}</div>`;
+    h += `<div class="re1-big" data-re1-effect>${ns > 0 ? (st.atBreakeven ? 'Risk ' + cur + '0' : (st.exposureAfter != null ? 'Risk ' + cur + Math.round(st.exposureAfter / (mk === 'US' ? (L.fx || 1) : 1)).toLocaleString('en-US') + ' · below net breakeven' : '')) : ''}</div>`;
   }
   h += `<label class="re1-f" style="display:flex;gap:6px;align-items:center;margin-top:6px"><input type="checkbox" id="csConf" data-re1-stopconf> The stop is placed at the broker</label></div>`;
   if(host.dataset.h !== h){ host.innerHTML = h; host.dataset.h = h; }
@@ -9837,18 +10026,19 @@ function re1PortBlock(id){
   const state = !b.ok ? (b.reasons[0] === 'NO_SNAPSHOT' ? ['No snapshot', 'r'] : ['Snapshot stale', 'r']) : L.emergency.stopped ? ['Stopped · DD 20%', 'r'] : L.emergency.active ? ['Emergency ×0.5', 'r'] : b.provisional ? ['Provisional', 'a'] : !b.confirmedThisWeek ? ['Snapshot due', 'a'] : ['Normal', ''];
   const head = `<div class="t" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b>${e(re1Name(id))}</b><small class="re1-note" style="margin:0" data-re1-basis>${b.ok ? `week-start ${re1Money(eq)} · ${b.provisional ? 'provisional (entered capital)' : 'snapshot ' + e(re1DayTxt(b.weekSnapDate)) + (L.fx > 0 ? ' · FX ' + (b.weekFx > 0 ? re1Fx(b.weekFx) + ' (snapshot)' : re1Fx(L.fx) + ' (current rate — snapshot has no FX)') : '')}` : 'no usable equity basis'}</small><span class="re1-chip ${state[1]}" data-re1-state>${e(state[0])}</span></div>`;
   if(!b.ok) return `<div class="re1-pc" data-re1-port="${e(id)}">${head}<div class="re1-f">${e(b.reasons.map(c=>RiskEngine.REASONS[c] ? RiskEngine.REASONS[c].text : c).join(' · '))} — new risk-increasing orders are blocked. Confirm a snapshot in Settings.</div></div>`;
-  const m = L.mom.chk, sb = L.sat.budget, ms = L.mom.state, st = L.sat.step, hh = L.comp.heat, rg = L.regime, ac = L.active;
-  const mU = pc(m.usageWeek), sU = pc(sb.usageWeek), mCap = P.mom.weeklyPct, sCap = P.sat.weeklyPct, cap6 = P.comp.heatCapPct;
+  const st = L.sat.step, hh = L.comp.heat, rg = L.regime;
+  const mk = L.mp.counters, mU = mk.weekPct, sU = mk.weekPct, mCap = P.mom.weeklyPct, sCap = P.sat.weeklyPct, cap6 = P.comp.heatCapPct;
   const q = RiskEngine.satQueueCheck(L.ideas, id, null).reasons.length;   /* HF5 — queue busy = a new Sat setup would be blocked */
   const hb9 = hf9Budget(id);
   const row = (nm, line, u, cap, room, cls)=>`<div class="re1-pr" data-re1-row="${e(nm)}"><b>${e(nm)}</b><div><small>${line}</small>${bar(u, cap)}</div><span class="re1-chip ${cls || ''}">${room}</span></div>`;
   const rm = (cap, u)=>'room ' + re1Pct(Math.max(0, cap - (u || 0)), cap >= 6 ? 1 : 2);
+  const sharedRoom = 'room ' + re1Pct(Math.max(0,Math.min(mk.dayLimitPct-mk.dayPct,mk.weekLimitPct-mk.weekPct,mk.monthLimitPct-mk.monthPct)),3);
   const dec = L.emergency.declinePct, mDec = b.monthEquity > 0 && b.currentEquity ? (b.monthEquity - b.currentEquity) / b.monthEquity * 100 : null, shown = dec != null ? dec : mDec;
   return `<div class="re1-pc" data-re1-port="${e(id)}">${head}
-    ${row('Momentum · Stock', `week ${re1Pct(mU)} of ${re1Pct(mCap)} · ideas ${ms.ammoUsed} of ${P.mom.ammo} used${hb9 ? ` · budget ${re1Money(hb9.mom.money)} per idea` : ''}`, mU, mCap, rm(mCap, mU))}
-    ${row('Momentum · Lev', `week ${re1Pct(sU)} of ${re1Pct(sCap)} · ${re1Pct(P.sat.stepRpt[st.stepIndex], 2)}${hb9 ? ` = ${re1Money(hb9.sat.money)}` : ''}${st.locked ? ' · LOCKED' : ''} · ${q ? 'queue busy' : 'queue free'}`, sU, sCap, st.locked ? 'locked' : rm(sCap, sU), st.locked ? 'r' : '')}
+    ${row('Momentum · Stock', `week ${re1Pct(mU)} of ${re1Pct(mCap)} · entries ${mk.entriesWeek} of ${mk.perWeek}${hb9 ? ` · budget ${re1Money(hb9.mom.money)} per idea` : ''}`, mU, mCap, sharedRoom)}
+    ${row('Momentum · Lev', `week ${re1Pct(sU)} of ${re1Pct(sCap)} · ${re1Pct(P.sat.stepRpt[st.stepIndex], 3)}${hb9 ? ` = ${re1Money(hb9.sat.money)}` : ''}${st.locked ? ' · LOCKED' : ''} · ${q ? 'queue busy' : 'queue free'}`, sU, sCap, st.locked ? 'locked' : sharedRoom, st.locked ? 'r' : '')}
     ${row('Core', `${hb9 ? `budget ${re1Money(hb9.comp.money)} per idea · ` : ''}heat ${re1Pct(hh.pct, 1)} of ${cap6}% · regime ${Math.round(rg.factor * 100)}%${rg.stale ? ' (stale)' : ''} · streak ${L.comp.streak.streak} of ${P.comp.lockLosses}${L.comp.streak.locked ? ' · LOCKED' : ''}`, hh.pct, cap6, L.comp.streak.locked ? 'locked' : rm(cap6, hh.pct), L.comp.streak.locked ? 'r' : '')}
-    <div class="re1-pr" data-re1-row="Active total"><b>Active total</b><div><small>week ${re1Pct(pc(ac.weekUsed))} of ${P.active.weeklyPct}% · month ${re1Pct(b.monthEquity > 0 ? (ac.monthUsed / b.monthEquity * 100) : null, 1)} of ${P.active.monthlyPct}%</small></div><span class="re1-chip n">summary</span></div>
+    <div class="re1-pr" data-re1-row="Active total"><b>Active total</b><div><small>day ${re1Pct(mk.dayPct,3)} of ${mk.dayLimitPct}% · week ${re1Pct(mk.weekPct,3)} of ${P.active.weeklyPct}% · month ${re1Pct(mk.monthPct, 3)} of ${P.active.monthlyPct}%</small></div><span class="re1-chip n">summary</span></div>
     <div class="re1-pr" data-re1-row="Emergency"><b>Emergency</b><div><small>${shown != null ? (shown > 0 ? '−' : '+') + Math.abs(shown).toFixed(1) + '% from month start' : 'no snapshot comparison yet'} · half size at −${P.emergency.triggerPct}%</small></div><span class="re1-chip ${L.emergency.active ? 'r' : ''}">${L.emergency.active ? 'ON' : 'off'}</span></div>
     ${L.comp.streak.locked ? `<div class="re1-row" data-re1-unlock><span class="re1-nm"><b>Core unlock</b><small>7 days after the sixth loss · both signals green · fresh data · review note · confirm</small></span><span class="re1-ctl"><input type="text" id="re1UnN_${e(id)}" placeholder="Review note" style="width:170px"><label style="font-size:12px"><input type="checkbox" id="re1UnC_${e(id)}"> confirm</label><button type="button" class="re1-btn" onclick="re1Unlock('${e(id)}')">Unlock</button></span><div class="re1-err" id="re1UnE_${e(id)}" style="display:none"></div></div>` : ''}</div>`;
 }
@@ -13988,8 +14178,8 @@ function au2Answer(id){   /* the "Not taken" answer for a plan: {reason, note} o
   const v = (ln4Cfg().valid || {})[id]; if(v && (v.missed || v.notTaken)) return {reason:v.reason || 'missed', note:''};
   return null;
 }
-function au2Outcome(id){   /* 'ok' placed · 'skip' neutral answer (out of the denominator) · 'hes' hesitated · 'miss' missed/other · 'un' unanswered · 'gone' deleted */
-  const c = ln4Cfg(), v = (c.valid || {})[id] || null; let it = null; try{ it = bdItems().find(x=>x.id === id) || null; }catch(e){}
+function au2Outcome(id, items){   /* 'ok' placed · 'skip' neutral answer (out of the denominator) · 'hes' hesitated · 'miss' missed/other · 'un' unanswered · 'gone' deleted */
+  const c = ln4Cfg(), v = (c.valid || {})[id] || null; let it = null; try{ it = items ? items.get(id) : bdItems().find(x=>x.id === id) || null; }catch(e){}
   if((v && v.via === 'working' && !v.missed && !v.notTaken) || (it && it.status !== 'plan')) return 'ok';
   const a = au2Answer(id);
   if(a) return AU2_NEUTRAL.indexOf(a.reason) >= 0 ? 'skip' : a.reason === 'hesitated' ? 'hes' : 'miss';
@@ -13999,7 +14189,8 @@ function au2Outcome(id){   /* 'ok' placed · 'skip' neutral answer (out of the d
 }
 function au2Exec(pred, goal){   /* → {x placed, y reached Ready (minus neutral skips), hes, miss, un, skip, pct, goal, met, tone g|a|n, tip, skips[]} */
   const rdy = ln4Cfg().rdy || {}, o = {x:0, y:0, hes:0, miss:0, un:0, skip:0, skips:[]}; goal = goal || au2Goal();
-  Object.keys(rdy).forEach(id=>{ const r = rdy[id]; if(!r || !pred(r)) return; const k = au2Outcome(id); if(k === 'gone') return;
+  let items;
+  Object.keys(rdy).forEach(id=>{ const r = rdy[id]; if(!r || !pred(r)) return; if(!items) items = new Map(bdItems().map(it=>[it.id,it])); const k = au2Outcome(id,items); if(k === 'gone') return;
     if(k === 'skip'){ o.skip++; const a = au2Answer(id); o.skips.push({id, sym:r.sym, acct:r.acct, day:r.day, reason:a.reason, note:a.note}); return; }
     o.y++; if(k === 'ok') o.x++; else o[k]++; });
   o.goal = goal; o.pct = o.y ? o.x / o.y * 100 : null; o.met = o.y === 0 || o.pct >= goal - 1e-9; o.tone = o.y === 0 ? 'n' : o.met ? 'g' : 'a';
@@ -14021,7 +14212,7 @@ function au2Streak(accts){   /* consecutive weeks meeting the goal, newest first
 }
 function au2ChipHtml(accts){
   au2Sync(); let e; try{ e = au2WeekExec(accts); }catch(err){ return ''; }
-  const full = e.y ? `Placed ${e.x}/${e.y} · goal ${e.goal}%${e.met ? ' ✓' : ''}` : 'Placed — · goal ' + e.goal + '%', short = e.y ? (e.met ? `${e.x}/${e.y} ✓` : `${e.x}/${e.y} → ${e.need}/${e.y}`) : '';   /* PH1 — nothing to count yet: no stray '· —' on the phone */
+  const full = e.y ? `Placed ${e.x}/${e.y} · goal ${e.goal}%${e.met ? ' ✓' : ''}` : 'Placed — · goal ' + e.goal + '%', short = e.y ? `Placed ${e.x}/${e.y}${e.met ? ' ✓' : ''}` : '';   /* PH1 — nothing to count yet: no stray '· —' on the phone */
   return `<button type="button" class="au2-ex ${e.tone}" data-au2-exec data-au2-tone="${e.tone}" data-au2-x="${e.x}" data-au2-y="${e.y}" data-au2-goal="${e.goal}"${e.y ? '' : ' data-au2-none'} title="${td3E(e.tip)}" aria-label="${td3E(e.tip)}" onclick="ex2NotPlacedOpen()"><span class="au2-sep">·</span> <span class="au2-d">${full}</span><span class="au2-p">${short}</span><span class="au2-q" data-au2-q>${e.y ? `placed ${e.x}/${e.y}${e.met ? ' ✓' : ''}` : ''}</span></button>`;
 }
 function au2Placed(id){   /* AU2 C — answer "Placed" on a passed-entry plan: the existing record-fill flow (Core: Record buy #1 · Sat: filled) */
@@ -14206,7 +14397,7 @@ let ln4TodoGrp = '', ln4LtAll = false, ln4WidePrev = null;
 function ln4Wide(){ try{ return window.innerWidth >= 900; }catch(e){ return false; } }
 function ln4LtToggle(){ ln4LtAll = !ln4LtAll; todayRefresh(true); }
 function ln4TodoMore(){ ln4TodoAll = !ln4TodoAll; todayRefresh(true); }
-function ln4TodoGroup(g){ ln4TodoGrp = ln4TodoGrp === g ? '' : g; todayRefresh(true); }
+function ln4TodoGroup(g){ td6bTodoAll = false; ln4TodoGrp = ln4TodoGrp === g ? '' : g; todayRefresh(true); }
 /* LN4b — same kind of skill/task = ONE chip ("living-thesis · 7 stocks ›" opens the list) */
 function ln4TodoGrouped(L){
   const out = [], seen = {}, rank = {r:0, a:1, g:2};
@@ -14608,7 +14799,10 @@ function ex2Base(it){   /* the day the "plan n d old" count starts: created, or 
   ex2Log(it).forEach(l=>{ if(l && l.action === 'skip'){ const d = ex2Day(l.at); if(d > b) b = d; } });
   return b;
 }
-function ex2PlanDays(it){ const b = ex2Base(it); return b ? ex2Biz(b, thaiToday()) : 0; }
+function ex2PlanDays(it){
+  let b = ex2Base(it);
+  if(b && [0,6].includes(tdDow(b))) b = ex2NextBiz(b,1);
+  return b ? ex2Biz(b, thaiToday()) : 0; }
 function ex2Reached(it){   /* stock plan: the LAST CLOSE reached the entry (Core pullback = at/below +1 % · Momentum breakout = at/above −1 %) */
   const px = +it.px, en = +it.entry, d = it.ref && it.ref.pxDate; if(!(px > 0 && en > 0) || !d) return null;
   const comp = td6bPortOf(it) === 'comp', ok = comp ? px <= en * 1.01 : px >= en * 0.99;
@@ -14628,18 +14822,30 @@ function ex2Decision(it){   /* → null | {k:'hit'|'age'|'alert', n, txt} — wh
   if(it.kind === 'sat'){
     if(it.ref && it.ref.alertAt){ const tv = ex2Log(it).some(l=>l && l.src === 'tva1'); return {k:'alert', n:0, txt:tv ? `alert ${ex2Hm(it.ref.alertAt)} · not placed` : 'alert hit · not placed'}; }
     if(sx1Bias(it.ref)) return null;   /* SX1 — a bias plan waits for its alert all week: no 2-day limit */
-    const n = ex2PlanDays(it); return n >= EX2_AGE.sat ? {k:'age', n, txt:`plan ${n} d · not placed`} : null;
+    const n = ex2PlanDays(it)+1; return n >= EX2_AGE.sat+1 ? {k:'age', n, txt:`Day ${n} · not placed`} : null;
   }
   const hit = (E.hit || {})[it.id] || ex2Reached(it), sk = (E.skipHit || {})[it.id];
-  if(hit && today > hit && !(sk && sk >= hit)){ const n = ex2Biz(hit, today) || 1; return {k:'hit', n, txt:`entry hit ${n} d · not placed`}; }
-  const n = ex2PlanDays(it); return n >= EX2_AGE.stock ? {k:'age', n, txt:`plan ${n} d · not placed`} : null;
+  if(hit && today > hit && ex2Biz(hit,today) && !(sk && sk >= hit)){ const n = ex2Biz(hit, today) || 1; return {k:'hit', n, txt:`entry hit ${n} d · not placed`}; }
+  const n = ex2PlanDays(it) + 1; return n >= EX2_AGE.stock ? {k:'age', n, txt:`Day ${n} · not placed`} : null;
+}
+function ex2Timed(it){
+  return it && it.status === 'plan' && !it.sx1b && !(it.kind === 'core' ? mp3S1(it.ref) : sx1Bias(it.ref));
+}
+function ex2Due(it){ return ex2Timed(it) && ex2PlanDays(it) >= 2 && !((ex2Cfg().later || {})[it.id] > thaiToday()); }
+function ex2Choices(id){
+  const q = td6cQ(id);
+  return `<button type="button" class="ex2-o" data-ex2-later data-ex2-l="1" onclick="ex2Later('${q}',1)">Tomorrow</button><button type="button" class="ex2-o" data-ex2-drop onclick="ex2Drop('${q}')">Drop…</button>`;
 }
 function ex2Wrap(x, a){   /* the row's one action on a Planned row that is ready to place */
   const it = x.it; if(!it || it.status !== 'plan' || a.k !== 'place') return a;
   const id = td6cQ(it.id), d = ex2Decision(it);
+  const until = (ex2Cfg().later || {})[it.id];
+  if(until > thaiToday()) return {...a,dn:null,ready:false,doFn:'',st:{txt:'Review ' + until.slice(5),tone:'g'}};
+  const warn = !d && ex2Timed(it) && ex2PlanDays(it) === 1;
   /* the ticket stays on line 2 (TD6d); the status sits on line 1 next to the ticker — grey while waiting, amber once a trigger fired */
   if(d) return Object.assign({}, a, {label:'decide ›', dark:'Decide', fn:`ex2DecideOpen('${id}')`, doFn:'', k:'decide', st:{txt:d.txt.replace(/ · not placed$/, ''), tone:'a'}, detail:d.txt, dn:28, ready:true, ex2:'decide'});
-  if(it.kind === 'sat' || it.sx1b){ const n = ex2PlanDays(it); return Object.assign({}, a, {label:'Alert hit ›', dark:'Alert hit', fn:`ex2AlertHit('${id}')`, doFn:'', k:'alert', st:{txt:it.sx1b ? 'waiting for alert' : `waiting for alert · ${n} d`, tone:'g'}, detail:'waiting for alert', dn:null, ready:false, ex2:'sat'}); }
+  if(it.kind === 'sat' || it.sx1b){ const n = ex2PlanDays(it); return Object.assign({}, a, {label:'Alert hit ›', dark:'Alert hit', fn:`ex2AlertHit('${id}')`, doFn:'', k:'alert', st:warn ? {txt:'Day 2 · waiting',tone:'a'} : {txt:it.sx1b ? 'waiting for alert' : `waiting for alert · ${n} d`, tone:'g'}, detail:'waiting for alert', dn:null, ready:false, ex2:'sat'}); }
+  if(warn) return {...a,st:{txt:"Day 2",tone:"a"}};
   return Object.assign({}, a, {st:{txt:it.pct != null ? `${Math.abs(it.pct).toFixed(1)}% to entry` : 'waiting', tone:'g'}});
 }
 function ex2Patch(it, patch){ return it.kind === 'core' ? coreWrite(it.id, patch) : sat7dWrite('satIdeas', it.id, patch); }
@@ -14668,62 +14874,119 @@ function ex2MarkPlaced(id){ ex2Close(); ex2bQuick(id); }   /* EX2b — commits a
 /* 1 · Not placed */
 function ex2NotPlacedOpen(){
   let accts = []; try{ accts = lr2ActAccts(); }catch(e){}
-  au2Sync(); let E; try{ E = au2WeekExec(accts); }catch(e){ return; }
-  const wk = tdMonday(thaiToday()), rdy = ln4Cfg().rdy || {}, items = bdItems(), rows = [];
-  Object.keys(rdy).forEach(id=>{ const r = rdy[id]; if(!r || r.wk !== wk || accts.indexOf(r.acct) < 0) return; const k = au2Outcome(id); if(k === 'gone' || k === 'skip') return; rows.push({id, r, k, it:items.find(y=>y.id === id) || null}); });
+  au2Sync();
+  const wk = tdMonday(thaiToday()), rdy = ln4Cfg().rdy || {}, items = new Map(bdItems().map(it=>[it.id,it])), rows = [];
+  Object.keys(rdy).forEach(id=>{ const r = rdy[id]; if(!r || r.wk !== wk || accts.indexOf(r.acct) < 0) return; const k = au2Outcome(id,items); if(k === 'gone' || k === 'skip') return; rows.push({id, r, k, it:items.get(id) || null}); });
   const n = rows.filter(x=>x.k === 'un').length, e = td6bE;
-  const body = rows.map(x=>{
+  const render = x=>{
     const sym = x.it ? x.it.sym : x.r.sym, ac = acctList.find(y=>y.id === x.r.acct), dot = ac && acctList.length > 1 ? lrAcctPill(ac) + ' ' : '';
     let right, l2;
     if(x.k === 'ok'){ const pa = x.it && x.it.ref && x.it.ref.ln4 && x.it.ref.ln4.placedAt; right = `<span class="gr ex2-ok">✓ placed${pa ? ' ' + (ex2Day(pa) === thaiToday() ? ex2Hm(pa) : ex2Day(pa).slice(5)) : ''}</span>`; l2 = ''; }
     else if(x.k === 'un' && x.it && x.it.status === 'plan'){ right = `<button type="button" class="btn pri ex2-b" data-ex2-mark="${e(x.id)}" onclick="ex2MarkPlaced('${td6cQ(x.id)}')">Mark placed</button>`; l2 = ex2Ticket(x.it); }
-    else { right = `<span class="mut ex2-nt">not taken</span>`; l2 = ''; }
+    else { right = `<span class="mut ex2-nt">${x.k === "un" ? "Review plan" : "not taken"}</span>`; l2 = ''; }
     const rowGo = x.k === 'un' && x.it && x.it.status === 'plan' ? ` onclick="if(!event.target.closest('button'))ex2DecideOpen('${td6cQ(x.id)}')" style="cursor:pointer"` : '';
     return `<div class="ex2-r" data-ex2-np="${e(x.id)}" data-ex2-npk="${x.k}"${rowGo}><div class="t"><b>${e(sym)}</b> ${dot}${l2 ? `<div class="l2">${l2}</div>` : ''}</div>${right}</div>`;
-  }).join('') || '<div class="ex2-m">No Ready plans this week.</div>';
-  ex2Sheet(`${ex2Head(`Not placed · ${n} of ${E.y}`)}<div class="ex2-m">Place at the broker, then mark it here.</div>${body}`, 'notplaced');
+  };
+  const pending = rows.filter(x=>x.k === 'un').map(render).join('');
+  const history = rows.filter(x=>x.k !== 'un').map(render).join('');
+  const message = n ? 'Place at the broker, then mark it here.' : rows.length ? 'No plans awaiting placement.' : 'No Ready plans this week.';
+  ex2Sheet(`${ex2Head(`Not placed · ${n} of ${rows.length}`)}<div class="ex2-m">${message}</div>${pending}${history ? `<details><summary>Placed or not taken (${rows.length-n})</summary>${history}</details>` : ''}`, 'notplaced');
 }
 /* 2 · Check broker */
 function ex2BcGet(acct){ const b = (ln4Cfg().brokerCheck || {})[acct]; return (b && b[thaiToday()]) || null; }
-function ex2BcRows(){   /* [{acct, tag, rows:[it], ids:Set ticked, at}] — every Ordered + Holding row, per account */
-  const by = {}, items = bdItems().filter(it=>it.status === 'ord' || it.status === 'hold');
-  items.forEach(it=>{ const a = it.acct || tdHome() || ''; (by[a] = by[a] || []).push(it); });
-  let order = []; try{ order = lr2ActAccts(); }catch(e){}
-  const keys = Object.keys(by).sort((a, b)=>{ const ia = order.indexOf(a), ib = order.indexOf(b); return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib); });
-  return keys.map(a=>{ const ac = acctList.find(y=>y.id === a), t = ac ? lrAcctTag(ac) : '', c = ex2BcGet(a), ids = new Set(c && c.rowIds || []);
-    return {acct:a, tag:t, name:t === 'M' ? 'MAIN' : t === 'F' ? 'FAM' : String(ac && ac.name || a).toUpperCase(), rows:by[a].sort((x, y)=>(x.status === y.status ? 0 : x.status === 'hold' ? -1 : 1) || String(x.sym).localeCompare(String(y.sym))), ids, at:c && c.at || ''}; });
+function ex2BcRows(){
+  const by = new Map(), items = bdItems();
+  for(const it of items){
+    if(!['ord','hold'].includes(it.status)) continue;
+    const acct = it.acct || tdHome(), ref = it.ref || {}, meta = ref.ln4 || {};
+    if(!by.has(acct)) by.set(acct, []);
+    let pv = {};
+    try{ pv = posView(it) || {}; }catch(e){ console.warn('Broker ticket unavailable',e); }
+    const legs = (pv.legs || []).filter(l=>!l.out && !l.done);
+    function add(lv){
+      const ord = lv != null, level = ord && (it.levels || [])[lv], leg = ord && legs.find(l=>l.px === (level && level.px));
+      const px = ord && level ? level.px : it.entry;
+      const qty = ord ? (level && level.qty || leg && leg.qty || (legs.length === 1 && legs[0].qty) || 0) : pv.heldQty;
+      const id = ord && (it.status === 'hold' || lv !== 0) ? it.id + '#' + lv : it.id;
+      const stamp = ord ? ((meta.placedLv || {})[lv] || meta.placedAt) : ref.created_at;
+      const sig = JSON.stringify([it.id,it.sym,lv,pv.dir,px,qty,pv.stop,it.sl,it.tp,stamp,meta.placedAt,ref.bias]);
+      const ticket = ord ? td6bE((pv.dir === 'short' ? 'Short ' : 'Long ') + (qty ? '#' + pvQtyTxt(qty,pv) + ' ' : '') + '@ ' + td3Num(px) + (it.sl ? ' · SL ' + td3Num(it.sl) : '')) : ex2Ticket(it);
+      by.get(acct).push({id,source:it.id,sym:it.sym,lv,status:ord ? 'ord' : 'hold',sig,ticket});
+    }
+    if(it.status === 'hold') add(null);
+    for(const lv of it.placed || []) add(lv);
+  }
+  const order = lr2ActAccts(items);
+  return [...by].sort(([a],[b])=>order.indexOf(a)-order.indexOf(b)).map(([acct,rows])=>{
+    const ac = acctList.find(x=>x.id === acct), tag = ac && lrAcctTag(ac), c = ex2BcGet(acct);
+    const marks = new Map((c && Array.isArray(c.marks) ? c.marks : []).map(m=>[m.id,m.sig]));
+    const ids = new Set(rows.filter(x=>marks.get(x.id) === x.sig).map(x=>x.id));
+    rows.sort((a,b)=>a.status.localeCompare(b.status) || String(a.sym).localeCompare(String(b.sym)));
+    return {acct,tag,name:tag === 'M' ? 'MAIN' : tag === 'F' ? 'FAM' : String(ac && ac.name || acct).toUpperCase(),rows,ids,at:c && c.at || ''};
+  });
 }
-function ex2BcTodo(){ let n = 0, t = 0; ex2BcRows().forEach(g=>g.rows.forEach(it=>{ t++; if(!g.ids.has(it.id)) n++; })); return {n, t}; }
-function ex2BrokerItem(){   /* Do now candidate — gone once every account is fully checked today */
+function ex2BcTodo(){
+  const q = {n:0,t:0,at:''};
+  for(const g of ex2BcRows()){
+    q.t += g.rows.length; q.n += g.rows.length - g.ids.size;
+    if(g.ids.size && g.at > q.at) q.at = g.at;
+  }
+  EX2.brokerStatus = q;
+  return q;
+}
+function ex2BrokerItem(){ EX2.brokerStatus = null;   /* Do now candidate — gone once every account is fully checked today */
   try{ const q = ex2BcTodo(); if(!q.n) return null;
-    return {port:'all', sec:'do', it:null, o:null, dist:99, sym:'Check broker', key:'ex2:broker', _a:{label:'Open ›', dark:'Check', tone:'g', fn:'ex2BrokerOpen()', k:'', l2:'', detail:`${q.n} of ${q.t} to check`, dtN:5, dn:45}}; }catch(e){ return null; }
+    return {port:'all', sec:'do', it:null, o:null, dist:99, sym:'Check broker', key:'ex2:broker', _a:{label:'Open ›', dark:'Check', tone:'g', fn:'ex2BrokerOpen()', k:'', l2:'', detail:`${q.n} of ${q.t} to check`, dtN:5, dn:0}}; }catch(e){ console.warn('Broker check unavailable',e); return null; }
 }
-function ex2BcWrite(acct, mut){
-  ln4Write(o=>{ o.brokerCheck = o.brokerCheck && typeof o.brokerCheck === 'object' ? o.brokerCheck : {}; const A = o.brokerCheck[acct] = o.brokerCheck[acct] || {}, d = thaiToday(), c = A[d] = A[d] || {rowIds:[], at:''}; c.rowIds = Array.isArray(c.rowIds) ? c.rowIds : []; mut(c); c.at = new Date().toISOString(); });
+function ex2BcCurrent(){
+  const shown = EX2.brokerSheet, groups = ex2BcRows();
+  if(shown && shown.day === thaiToday() && groups.length === shown.groups.length && groups.every(g=>{
+    const old = shown.groups.find(x=>x.acct === g.acct);
+    return old && old.rows.length === g.rows.length && g.rows.every(row=>
+      old.rows.some(x=>x.id === row.id && x.sig === row.sig) && old.ids.has(row.id) === g.ids.has(row.id));
+  })) return groups;
+  ex2BrokerRender(); ln4Toast('Broker list changed · review again');
+  return null;
 }
-function ex2Tick(acct, id){
-  ex2BcWrite(acct, c=>{ const i = c.rowIds.indexOf(id); if(i >= 0) c.rowIds.splice(i, 1); else c.rowIds.push(id); });
+function ex2BcWrite(acct,id){
+  const groups = ex2BcCurrent(); if(!groups) return;
+  const day = thaiToday(), at = new Date().toISOString();
+  const ok = ln4Write(o=>{
+    const b = o.brokerCheck = o.brokerCheck || {};
+    for(const g of groups){
+      if(acct != null && g.acct !== acct) continue;
+      const rows = g.rows.filter(x=>acct == null || (g.ids.has(x.id) !== (x.id === id)));
+      const history = b[g.acct] = b[g.acct] || {};
+      // Keep legacy IDs for older clients. Only today's signatures are needed.
+      for(const d of Object.keys(history)) if(d < day && history[d]) delete history[d].marks;
+      history[day] = {at,rowIds:rows.map(x=>x.id),marks:rows.map(({id,sig})=>({id,sig}))};
+    }
+  });
+  if(ok === false) ln4Toast('Check not saved · retry after sync');
   ex2BrokerRender();
 }
-function ex2MatchRest(){
-  ex2BcRows().forEach(g=>{ const rest = g.rows.filter(it=>!g.ids.has(it.id)); if(rest.length) ex2BcWrite(g.acct, c=>{ rest.forEach(it=>{ if(c.rowIds.indexOf(it.id) < 0) c.rowIds.push(it.id); }); }); });
-  ex2BrokerRender();
+function ex2Tick(acct,id){ ex2BcWrite(acct,id); }
+function ex2MatchRest(){ ex2BcWrite(null,null); }
+function ex2Edit(id){ ex2Close(); bdOpen(id); }
+function ex2OrderAction(acct,id,fill){
+  const groups = ex2BcCurrent(); if(!groups) return;
+  const group = groups.find(g=>g.acct === acct), row = group && group.rows.find(x=>x.id === id);
+  if(!row || row.lv == null) return;
+  ex2Close();
+  if(fill) bdFill(row.source,row.lv); else bdCancelLv(row.source,row.lv);
 }
-function ex2Edit(id){ ex2Close(); try{ bdOpen(id); }catch(e){} }
-function ex2Filled(id){ const it = bdById(id); ex2Close(); if(!it) return; try{ const p = bdPill(it); if(p && p.fn) (new Function(p.fn))(); else bdOpen(id); }catch(e){ try{ bdOpen(id); }catch(x){} } }
-function ex2CancelOrder(id){ ex2Close(); try{ re4Open(id, 'order'); }catch(e){} }
 function ex2BrokerRender(){
-  const G = ex2BcRows(), e = td6bE; let rest = 0; G.forEach(g=>g.rows.forEach(it=>{ if(!g.ids.has(it.id)) rest++; }));
+  const G = ex2BcRows(), e = td6bE; EX2.brokerSheet = {day:thaiToday(),groups:G}; let rest = 0; G.forEach(g=>g.rows.forEach(it=>{ if(!g.ids.has(it.id)) rest++; }));
   const body = G.map(g=>{
     const done = g.rows.length > 0 && g.rows.every(it=>g.ids.has(it.id)), k = g.rows.filter(it=>g.ids.has(it.id)).length, ac = acctList.find(y=>y.id === g.acct);
     return `<div class="ex2-g" data-ex2-acct="${e(g.acct)}" data-ex2-done="${done ? 1 : 0}"><span class="lab ex2-gh" data-ex2-gh>${ac && acctList.length > 1 ? lrAcctPill(ac) + ' ' : ''}${e(g.name)} · ${done ? 'checked ' + e(ex2Hm(g.at)) : k + '/' + g.rows.length + ' checked'}</span>${g.rows.map(it=>{
       const on = g.ids.has(it.id), q = td6cQ(it.id), ord = it.status === 'ord';
-      return `<div class="ex2-r${on ? ' on' : ''}" data-ex2-row="${e(it.id)}" data-ex2-on="${on ? 1 : 0}"><div class="t"><b>${e(it.sym)}</b> <span class="mut">${ord ? 'order' : 'holding'}</span><div class="l2">${ex2Ticket(it)}</div></div>`
-        + `<button type="button" class="ex2-lk" data-ex2-edit onclick="ex2Edit('${q}')">Edit</button>${ord ? `<button type="button" class="ex2-lk a" data-ex2-filled onclick="ex2Filled('${q}')">Filled?</button><button type="button" class="ex2-lk" data-ex2-cancel onclick="ex2CancelOrder('${q}')">Cancel</button>` : ''}`
+      return `<div class="ex2-r${on ? ' on' : ''}" data-ex2-row="${e(it.id)}" data-ex2-on="${on ? 1 : 0}"><div class="t"><b>${e(it.sym)}</b> <span class="mut">${ord ? 'order' : 'holding'}</span><div class="l2">${it.ticket}</div></div>`
+        + `<button type="button" class="ex2-lk" data-ex2-edit onclick="ex2Edit('${td6cQ(it.source)}')">Edit</button>${ord ? `<button type="button" class="ex2-lk a" data-ex2-filled onclick="ex2OrderAction('${td6cQ(g.acct)}','${q}',true)">Filled?</button><button type="button" class="ex2-lk" data-ex2-cancel onclick="ex2OrderAction('${td6cQ(g.acct)}','${q}',false)">Cancel</button>` : ''}`
         + `<button type="button" class="ex2-ck${on ? ' on' : ''}" data-ex2-ck="${e(it.id)}" aria-pressed="${on}" aria-label="Matches the broker" onclick="ex2Tick('${td6cQ(g.acct)}','${q}')">✓</button></div>`;
     }).join('')}</div>`;
   }).join('') || '<div class="ex2-m">No orders or holdings to check.</div>';
-  ex2Sheet(`${ex2Head('Check broker')}<div class="ex2-m">Tap ✓ on each row that matches the broker, fix a row, or match the rest.</div>${body}<button type="button" class="btn pri ex2-b ex2-wide" data-ex2-rest ${rest ? '' : 'disabled'} onclick="ex2MatchRest()">Match the rest (${rest}) ✓</button>`, 'broker');
+  ex2Sheet(`${ex2Head('Check broker')}<div class="ex2-m">Tap ✓ on each row that matches the broker, fix a row, or match the rest.</div>${body}<button type="button" class="btn pri ex2-b ex2-wide" data-ex2-rest ${rest ? '' : 'disabled'} onclick="ex2MatchRest()">${rest ? 'All match (' + rest + ') ✓' : 'Checked ✓'}</button>`, 'broker');
 }
 function ex2BrokerOpen(){ ex2BrokerRender(); }
 /* 3 · Decide */
@@ -14741,6 +15004,7 @@ function ex2DecideLegacy(it, mode){   /* plan without numbers / blocked before t
   else if(it.kind === 'sat') why = mode === 'alert' ? '<b class="a">Alert hit</b> — is the setup still valid?' : 'Placed an order in advance? Mark it, or decide what to do with this plan.';
   else why = 'Not triggered yet — mark it if you already placed the order.';
   const q = td6cQ(id);
+  if(ex2Due(it)) return ex2Sheet(`${ex2Head(it.sym + ' · decide')}<div class="ex2-m" data-ex2-why>${why}</div><div class="l2 ex2-tk">${ex2Ticket(it)}</div><button type="button" class="btn pri ex2-b ex2-wide" data-ex2-mark="${e(id)}" onclick="ex2MarkPlaced('${q}')">Mark placed</button><div class="ex2-two">${ex2Choices(id)}</div>`, 'decide');
   ex2Sheet(`${ex2Head(it.sym + ' · decide')}<div class="ex2-m" data-ex2-why>${why}</div><div class="l2 ex2-tk">${ex2Ticket(it)}</div>
     <button type="button" class="btn pri ex2-b ex2-wide" data-ex2-mark="${e(id)}" onclick="ex2MarkPlaced('${q}')">Mark placed</button>
     <button type="button" class="ex2-o ex2-wide" data-ex2-skip onclick="ex2Skip('${q}')">Skip · not a valid setup</button>
@@ -14750,7 +15014,7 @@ function ex2DecideLegacy(it, mode){   /* plan without numbers / blocked before t
 function ex2LaterToggle(){ const m = document.querySelector('[data-ex2-laterm]'), b = document.querySelector('[data-ex2-later]'); if(!m) return; m.hidden = !m.hidden; if(b) b.setAttribute('aria-expanded', String(!m.hidden)); }
 function ex2Later(id, k){
   const t = thaiToday(), until = k === 7 ? posAddDaysISO(tdMonday(t), 7) : ex2NextBiz(t, k);
-  ln4Write(o=>{ const E = o.ex2 = o.ex2 && typeof o.ex2 === 'object' ? o.ex2 : {}; E.later = E.later || {}; E.later[id] = until; });
+  if(ln4Write(o=>{ const E = o.ex2 = o.ex2 && typeof o.ex2 === 'object' ? o.ex2 : {}; E.later = E.later || {}; E.later[id] = until; }) === false) return ln4Toast('Review date not saved · retry after sync');
   ex2Close(); try{ ln4Toast('Review later · ' + until.slice(5)); todayRefresh(true); }catch(e){}
 }
 function ex2Skip(id){
@@ -14773,16 +15037,18 @@ function ex2bDecideOpen(it, mode){
     else why = it.kind === 'sat' ? 'Placed an order in advance? Mark it, or decide.' : 'Not triggered yet — mark it if you already placed the order.';
     if(it.kind === 'sat') pb2PlaceOpen(it.id); else efCorePlaceOpen(it.id);
     if(!(pb2 && pb2.id === it.id && (pb2.step === 'place' || pb2.step === 'cplace'))) return false;
-    pb2.dec = {id:it.id, why}; pb2Render();
+    pb2.dec = {id:it.id, why, due:ex2Due(it)}; pb2Render();
     return true;
   }catch(er){ console.warn('ex2b decide:', er); return false; }
 }
 function ex2bHead(it, dec){
+  if(dec.due) return ex2Head(it.sym + ' · decide') + `<div class="ex2-m ex2b-why" data-ex2-why>${dec.why}</div>`;
   const q = td6cQ(it.id);
   return `<div class="lrf-grab" aria-hidden="true"></div><div class="ex2-h ex2b-h"><b>${td6bE(it.sym)} · decide</b><span class="sp" style="flex:1"></span><button type="button" class="ex2b-dots" data-ex2b-dots aria-label="More" aria-expanded="false" onclick="ex2bMenu()">⋯</button><button type="button" class="ex2-x" data-ex2-close aria-label="Close" onclick="ex2Close()">✕</button></div><div class="ex2b-menu" data-ex2b-menu hidden><button type="button" class="ex2-o" data-ex2-drop onclick="ex2Drop('${q}')">Drop…</button></div><div class="ex2-m ex2b-why" data-ex2-why>${dec.why}</div>`;
 }
 function ex2bMenu(){ const m = document.querySelector('[data-ex2b-menu]'), b = document.querySelector('[data-ex2b-dots]'); if(!m) return; m.hidden = !m.hidden; if(b) b.setAttribute('aria-expanded', String(!m.hidden)); }
 function ex2bFoot(id, disabled, yesFn){
+  if(pb2 && pb2.dec && pb2.dec.due) return `<div class="ex2b-ft" data-ex2b-ft><button data-enter-primary type="button" class="go p ex2b-yes" data-pb2-yes data-ex2-mark="${td6bE(id)}" ${disabled ? 'disabled' : ''} onclick="${yesFn}">Mark placed</button>${ex2Choices(id)}</div>`;
   const q = td6cQ(id);
   return `<div class="ex2b-ft" data-ex2b-ft><button data-enter-primary type="button" class="go p ex2b-yes" data-pb2-yes data-ex2-mark="${td6bE(id)}" ${disabled ? 'disabled' : ''} onclick="${yesFn}">Mark placed</button><button type="button" class="ex2-o" data-ex2-skip onclick="ex2Skip('${q}')">Skip · not a valid setup</button><button type="button" class="ex2-o" data-ex2-later aria-expanded="false" onclick="ex2LaterToggle()">Later ▾</button></div><div class="ex2-lm" data-ex2-laterm hidden><button type="button" class="ex2-o" data-ex2-l="1" onclick="ex2Later('${q}',1)">Tomorrow</button><button type="button" class="ex2-o" data-ex2-l="3" onclick="ex2Later('${q}',3)">In 3 days</button><button type="button" class="ex2-o" data-ex2-l="7" onclick="ex2Later('${q}',7)">Next week</button></div>`;
 }
@@ -14886,7 +15152,7 @@ function td6cAct(x){
   return (x._a = a);
 }
 /* TD6d — order ticket for Planned / Ordered rows: '#0.31 @ 59,350 · SL 59,720 · TP 58,610 (2R) · −฿3.9k' (Sat TP shows its R in grey · Momentum '3R 176' · Compounder '5R 97.5' · risk last, red) — every number from the saved plan */
-function td6dTicket(it, pv, qty, entry, M, tail){
+function td6dTicket(it, pv, qty, entry, M, tail, todayRow){
   const e = td6bE, k = t=>`<span class="td6d-k">${t}</span>`, n = v=>td3Num(v), A = [], B = [];   /* phone: line A = size @ entry · SL · line B = target · risk (·  waiting n d) */
   A.push(`${qty > 0 ? '#' + pvQtyTxt(qty, pv) + ' ' : ''}@ ${n(entry)}`.trim());
   const sl = +it.sl, dir = pv.dir === 'short' ? -1 : 1, u = entry > 0 && sl > 0 ? dir * (entry - sl) : 0;
@@ -14897,6 +15163,12 @@ function td6dTicket(it, pv, qty, entry, M, tail){
   }
   if(pv.plannedRisk > 0) B.push(`<span class="td6b-r">−${e(M(pv.plannedRisk))}</span>`);
   if(tail) B.push(e(tail));
+  if(todayRow && entry > 0 && sl > 0 && qty > 0){
+    todayRow._vs2Ticket = {
+      metrics:'<span class="td6d-ta vs2-vals" data-td6d-ta>'+vs2Metric('Entry',vs2Price(entry))+vs2Metric('SL',vs2Price(sl))+vs2Metric('Size',vs2Size(qty,pv))+'</span>',
+      meta:B.length ? '<span class="td6d-sep"> · </span><span class="td6d-tb" data-td6d-tb>'+B.join(' · ')+'</span>' : ''
+    };
+  }
   return `<span class="td6d-ta" data-td6d-ta>${A.join(' · ')}</span>${B.length ? `<span class="td6d-sep"> · </span><span class="td6d-tb" data-td6d-tb>${B.join(' · ')}</span>` : ''}`;
 }
 function td6cActBd(x){
@@ -14904,7 +15176,8 @@ function td6cActBd(x){
   const M = v=>pvMoney(pv, v) || '';
   const nx = (pv.legs || []).filter(l=>!l.out && !l.done)[0];
   const buy = nx ? `${nx.side === 'Sell' ? 'sell' : 'buy'} #${nx.qty > 0 ? pvQtyTxt(nx.qty, pv) : '—'} @ ${td3Num(nx.px)}` : (it.entry > 0 ? `entry ${td3Num(it.entry)}` : '');
-  const tk = ()=>{ try{ return it.entry > 0 || nx ? td6dTicket(it, pv, nx ? nx.qty : 0, nx ? nx.px : it.entry, M) : e(buy); }catch(er){ return e(buy); } };
+  x._vs2Pv = pv;
+  const tk = ()=>{ try{ return it.entry > 0 || nx ? td6dTicket(it, pv, nx ? nx.qty : 0, nx ? nx.px : it.entry, M, null, x) : e(buy); }catch(er){ return e(buy); } };
   const plRisk = pv.plannedRisk > 0 ? ` · <span class="td6b-r">−${e(M(pv.plannedRisk))}</span>` : '';
   const acT = (()=>{ try{ if(acctList.length < 2) return ''; const a = acctList.find(y=>y.id === lr2AcctOf(it)); return a ? lrAcctTag(a) : ''; }catch(er){ return ''; } })();
   if(it.status === 'plan'){
@@ -14947,22 +15220,22 @@ function td6cActBd(x){
     if(rs.k === 'tp2') return out({label:'Close rest ›', tone:'a', fn:`rxCloseRest('${id}')`, k:'', attr:' data-rx-closerest', l2:`TP2 ${e(td3Num(rs.tp2))} hit`, detail:`TP2 ${td3Num(rs.tp2)} hit`, dn:11});
     if(rs.k === 'runner' && rs.x && rs.x.stopTo > 0 && rs.t && rs.t.stopConfirmed !== true && Math.abs(+rs.t.sl - rs.x.stopTo) < 1e-9) return out({label:'Move stop ›', tone:'a', fn:`re1SatStopOpen('${id}')`, k:'', attr:' data-hf5-btn="stop"', l2:`new stop ${e(td3Num(rs.x.stopTo))}`, detail:`new stop ${td3Num(rs.x.stopTo)}`, dn:12});
     let tp = ''; try{ if(rs.tp1 && pv.price > 0 && pv.rUnit > 0){ const d = (sh ? pv.price - rs.tp1 : rs.tp1 - pv.price) / pv.rUnit; if(d >= 0) tp = `${d.toFixed(1)}R to TP1`; } }catch(er){}
-    return out({label:'Manage ›', tone:'g', fn:open, k:'manage', l2:[stp, tp ? `<span class="b">${e(tp)}</span>` : loss].filter(Boolean).join(' · '), detail:'', dn:null});
+    return out({label:'Manage ›', tone:'g', fn:open, k:'manage', vs2Detail:loss, l2:[stp, tp ? `<span class="b">${e(tp)}</span>` : loss].filter(Boolean).join(' · '), detail:'', dn:null});
   }
   if(o && o.k === 'stop'){
     const m = /→\s*([\d.,]+)/.exec(o.why || '');
     return out({label:'Move stop ›', tone:'a', fn:o.fn, k:'stop', l2:m ? `new stop ${e(m[1])}` : 'stop should move', detail:m ? `new stop ${m[1]}` : 'move stop', dn:12});
   }
-  if(o && o.k === 'addon' && !o.dis) return out({label:'Add-on ›', tone:'a', fn:o.fn, k:'addon', l2:`add-on allowed${base ? ' · ' + base : ''}`, detail:'add-on allowed', dn:16});
+  if(o && o.k === 'addon' && !o.dis) return out({label:'Add-on ›', tone:'a', fn:o.fn, k:'addon', vs2Detail:['add-on allowed',loss,nxt].filter(Boolean).join(' · '), l2:`add-on allowed${base ? ' · ' + base : ''}`, detail:'add-on allowed', dn:16});
   if(o && o.k === 'review') return out({label:'Review ›', tone:'a', fn:o.fn, k:'review', l2:e(o.why || ''), detail:'tripwire', dn:14});
   if(o && o.k === 'hw'){
     const w = wlItemOf(it.sym), h = w ? td6cHw(w) : {n:0, t:3};
-    return out({label:'Homework ›', tone:'a', fn:o.fn, k:'hw', l2:[held, stp, loss, nxt, 'adds locked'].filter(Boolean).join(' · '), detail:`homework ${h.n}/${h.t}`, dn:50});
+    return out({label:'Homework ›', tone:'a', fn:o.fn, k:'hw', vs2Detail:[loss,nxt,'adds locked'].filter(Boolean).join(' · '), l2:[held, stp, loss, nxt, 'adds locked'].filter(Boolean).join(' · '), detail:`homework ${h.n}/${h.t}`, dn:50});
   }
-  if(o && o.k === 'addon' && o.dis) return out({label:'Manage ›', tone:'g', fn:open, k:'manage', l2:e(o.why || base), detail:'', dn:null});
+  if(o && o.k === 'addon' && o.dis) return out({label:'Manage ›', tone:'g', fn:open, k:'manage', vs2Detail:o.why ? e(o.why) : [loss,nxt].filter(Boolean).join(' · '), l2:e(o.why || base), detail:'', dn:null});
   const R = it.R != null ? `<span class="${it.R >= 0 ? 'td6b-g' : 'td6b-r'}">${it.R >= 0 ? '+' : '−'}${Math.abs(it.R).toFixed(1)}R</span>` : '';
   const sc = ms && ms.next ? `⅓ at ${ms.next.n}R ${td3Num(ms.next.px)}` : '';
-  return out({label:'Manage ›', tone:'g', fn:open, k:'manage', l2:ms ? [held, R, e(sc)].filter(Boolean).join(' · ') : base, detail:'', dn:null});
+  return out({label:'Manage ›', tone:'g', fn:open, k:'manage', vs2Detail:(ms ? [R,e(sc)] : [loss,nxt]).filter(Boolean).join(' · '), l2:ms ? [held, R, e(sc)].filter(Boolean).join(' · ') : base, detail:'', dn:null});
 }
 function td6cActIdea(x){
   const e = td6bE, sym = td6cQ(x.sym);
@@ -15012,10 +15285,9 @@ function td6cSort(port, sec, L){
   }).map(o=>o.x);
 }
 function td6bDoNow(items){   /* top 3 across ports with a due action — holding actions first, then stale Ordered, then unplaced Planned, then idea checks / homework */
-  const cand = items.filter(x=>{ const a = td6cAct(x); return a.dn != null && (x.sec !== 'plan' || !a.blocked); }), bk = ex2BrokerItem(); if(bk) cand.push(bk);
-  const all = cand.sort((a, b)=>(td6cAct(a).dn - td6cAct(b).dn) || (a.dist - b.dist) || String(a.sym).localeCompare(String(b.sym))), top = all.slice(0, TD6B_DO);
-  if(bk && top.indexOf(bk) < 0) top[TD6B_DO - 1] = bk;   /* EX2 — Check broker has a guaranteed slot (the 3rd) until every account is checked today */
-  return top;
+  const cand = items.filter(x=>{ const a = td6cAct(x); return a.dn != null && (x.sec !== 'plan' || !a.blocked); }), bk = ex2BrokerItem();
+  const all = cand.sort((a, b)=>(td6cAct(a).dn - td6cAct(b).dn) || (a.dist - b.dist) || String(a.sym).localeCompare(String(b.sym)));
+  return (bk ? [bk, ...all] : all).slice(0, TD6B_DO);
 }
 /* ═══ NG1 — Nudge pop-up on open (overlay only; Today layout unchanged) ═══
    Rows come from the Do now candidates: protect money (holding actions) → Planned rows needing a decision (EX2) → Ordered rows waiting ≥ 1 trading day.
@@ -15232,6 +15504,78 @@ function td6dTitle(x){   /* the idea's short title (sub-grey, line 1 when it fit
     t = String(t || '').trim(); return t && t.toUpperCase() !== String(x.sym).toUpperCase() ? t : '';
   }catch(er){ return ''; }
 }
+/* VS2b · Today only. Keep action routing, sizing and plan/position sources unchanged. */
+function vs2Direction(x){
+  const it = x.it;
+  if(!it || !(it.kind === 'sat' || it.s1)) return '';
+  const bias = it.ref?.bias;
+  if(bias === 'Long' || bias === 'Short') return bias;
+  return x._vs2Pv?.dir === 'short' ? 'Short' : x._vs2Pv?.dir === 'long' ? 'Long' : '';
+}
+function vs2Metric(label, value){
+  return `<span><small>${label}</small> <b>${td6bE(value)}</b></span>`;
+}
+function vs2Size(qty, pv){
+  return qty > 0 ? pvQtyTxt(qty, pv) + (pv.unit === 'lot' ? ' lot' : ' sh') : '—';
+}
+function vs2Price(n){
+  return n > 0 && Number.isFinite(+n) ? (+n).toLocaleString('en-US', {maximumFractionDigits:8}) : '—';
+}
+function vs2Holding(it, pv, a){
+  const sat = it.kind === 'sat', legs = pv.legs || [];
+  const sold = legs.filter(l=>l.out && l.done).reduce((n,l)=>n + (+l.qty || 0),0);
+  // Position view supplies net lots for Lev; stock fills are gross.
+  const qty = pv.heldQty - (sat ? 0 : sold);
+  const target = legs.find(l=>l.out && !l.done && l.px > 0);
+  let goal = target && target.px, label = 'TP';
+  if(sat){
+    const rs = rxSatState(it,pv);
+    if(rs.k === 'runner' || rs.k === 'tp2'){ goal = rs.tp2; label = 'TP2'; }
+    else if(sold > 0) goal = null;
+    else if(rs.tp1){ goal = rs.tp1; label = rs.tp2 ? 'TP1' : 'TP'; }
+  }else{
+    const ms = mt1State(it);
+    if(ms && ms.show){ goal = ms.next && ms.next.px; label = 'Next'; }
+    else if(sold > 0 && (!it.ref.plan || !(it.ref.plan.tp2 > 0) || goal !== +it.ref.plan.tp2)) goal = null;
+  }
+  const manual = sat || pv.priceSrc === 'manual';
+  const stamp = pv.priceAt ? (sat ? hf5When(pv.priceAt) : String(pv.priceAt).slice(0,10)) : '';
+  const old = pv.price > 0 && (!stamp || (sat ? pv.stale : mt1StaleDays(stamp,thaiToday()) > 3));
+  const date = pv.price > 0 ? (old ? 'Stale · ' : '') + (stamp || 'Undated') : 'No price';
+  const metrics = '<span class="vs2-prices">' + vs2Metric(manual ? 'Last' : 'Close',vs2Price(pv.price))
+    + vs2Metric('SL',vs2Price(pv.stop)) + vs2Metric(label,vs2Price(goal)) + '</span>';
+  const info = []; let distance = '';
+  if(old || !(pv.price > 0)) info.push('<span class="td6b-a">'+td6bE(date)+'</span>');
+  else info.push(td6bE(date));
+  if(!old && a.k === 'stop-near' && pv.rUnit > 0 && pv.stop > 0 && pv.price > 0){
+    const dist = (pv.dir === 'short' ? -1 : 1) * (pv.price - pv.stop) / pv.rUnit;
+    distance = Math.abs(dist).toFixed(1)+'R '+(dist < 0 ? 'past' : 'from')+' stop';
+    info.push('<strong class="td6b-r">'+distance+'</strong>');
+  }
+  if(!old && goal > 0 && pv.price > 0 && pv.rUnit > 0 && a.k !== 'stop-near'){
+    const away = (pv.dir === 'short' ? -1 : 1) * (goal - pv.price) / pv.rUnit;
+    if(away >= 0 && away <= 0.5 && a.k !== 'mt1') info.push('<strong>'+away.toFixed(1)+'R to '+label+'</strong>');
+  }
+  // Preserve existing action-specific instructions and loss amounts.
+  let detail = a.l2 || '';
+  if(a.k === 'stop-near') detail = pv.stopPnl < -0.5 ? '<span class="td6b-r">−'+td6bE(pvMoney(pv,Math.abs(pv.stopPnl)))+'</span>' : '';
+  else if(a.vs2Detail != null) detail = a.vs2Detail;
+  if(detail) info.push(detail);
+  return {cls:'vs2-hold',qty:'<span class="vs2-qty">'+td6bE(vs2Size(qty,pv))+'</span>',metrics,
+    meta:'<span class="vs2-meta">'+info.join(' · ')+'</span>',date,distance};
+}
+function vs2Row(x,a){
+  const it=x.it;
+  if(!it || !x._vs2Pv || it.sx1b || a.blocked) return null;
+  if(x._vs2) return x._vs2;
+  try{
+    const pv=x._vs2Pv;
+    if(it.status==='hold') return x._vs2=vs2Holding(it,pv,a);
+    if(it.status!=='plan' || !x._vs2Ticket) return null;
+    const t=x._vs2Ticket;
+    return x._vs2={cls:'vs2-plan',qty:'',metrics:t.metrics,meta:t.meta};
+  }catch(err){ console.warn('Today metrics:',err); return null; }
+}
 function td6bItemHtml(x, inDo){
   const e = td6bE, it = x.it, a = td6cAct(x), acc = it ? acctList.find(y=>y.id === it.acct) : null;
   const dot = acc && acctList.length > 1 ? `<span class="dot${bdFam(it.acct) ? ' f' : ''}">${bdFam(it.acct) ? 'F' : 'M'}</span>` : '';
@@ -15239,9 +15583,11 @@ function td6bItemHtml(x, inDo){
   let ttl = ''; if(x.sec === 'ideas') ttl = td6dTitle(x);
   let pill = a.pill || '';
   if(!pill && x.sec === 'ideas' && x.port === 'comp' && x.w){ try{ if(cp1Rel(x.w).near) pill = '<span class="pill pb">Near 40-wk</span>'; }catch(er){} }
-  const dir = (it && (it.kind === 'sat' || it.s1) ? `<span class="td6c-dir" data-hf5-dir>${it.sx1b ? (it.ref.bias === 'Short' ? '↓' : '↑') : (it.ref.bias === 'Short' ? 'Short' : 'Long')}</span>${it.sx1b && it.ref.sx1_counter ? '<span class="sx1-ct" data-sx1-counter>counter-trend</span>' : ''}` : '') + (a.st ? `<span class="ex2-st ${a.st.tone}" data-ex2-st>${e(a.st.txt)}</span>` : '');
+  const direction = vs2Direction(x);
+  const dir = (['Long','Short'].includes(direction) ? `<span class="td6c-dir" data-hf5-dir data-vs-side="${direction}">${direction}</span>${it.sx1b && it.ref.sx1_counter ? '<span class="sx1-ct" data-sx1-counter>counter-trend</span>' : ''}` : '') + (a.st ? `<span class="ex2-st ${a.st.tone}" data-ex2-st>${e(a.st.txt)}</span>` : '');
   const click = it ? ` role="button" tabindex="0" onclick="${a.ex2 === 'sat' ? 'ex2DecideOpen' : 'bdOpen'}('${td6cQ(it.id)}')"` : '';
-  return `<div class="td6b-it td6c-row" data-td6b-it="${e(x.key)}" data-td6b-lvl="${a.dn == null ? 9 : Math.floor(a.dn / 10)}"${td6bAttr(x)}${click}><div class="l1"><b class="sym">${e(x.sym)}</b>${dot}${dir}${ttl ? `<span class="td6c-ttl" data-td6d-ttl>${e(ttl)}</span>` : ''}${pill}${key && x.sec !== 'ideas' ? `<span class="td6c-key" data-td6c-key>${e(key)}</span>` : ''}<span class="act">${td6cBtn(x, a)}</span></div><div class="l2" data-td6c-l2>${x.sec === 'ideas' && key ? `<span class="td6c-key" data-td6c-key>${e(key)}</span>${a.l2 ? ' · ' : ''}` : ''}${a.l2}</div></div>`;
+  const v = vs2Row(x,a);
+  return `<div class="td6b-it td6c-row${v ? ' '+v.cls : ''}" data-td6b-it="${e(x.key)}" data-td6b-lvl="${a.dn == null ? 9 : Math.floor(a.dn / 10)}"${td6bAttr(x)}${click}><div class="l1"><b class="sym">${e(x.sym)}</b>${dot}${dir}${v ? v.qty : ''}${ttl ? `<span class="td6c-ttl" data-td6d-ttl>${e(ttl)}</span>` : ''}${pill}${key && x.sec !== 'ideas' ? `<span class="td6c-key" data-td6c-key>${e(key)}</span>` : ''}<span class="act">${td6cBtn(x, a)}</span></div><div class="l2" data-td6c-l2>${x.sec === 'ideas' && key ? `<span class="td6c-key" data-td6c-key>${e(key)}</span>${a.l2 ? ' · ' : ''}` : ''}${v ? v.metrics+v.meta : a.l2}</div></div>`;
 }
 /* ── card head ── */
 const TD6B_L1 = {
@@ -15306,9 +15652,18 @@ function td6dShortRow(x){
   try{ t = td6cStr(a.st && a.st.txt ? a.st.txt : (a.detail || a.l2 || '')).replace(/\s+/g, ' ').trim(); }catch(er){}
   try{ const m = /([\d.]+)\s*R\s*(?:away|from stop)/i.exec(td6cStr(a.detail || '') + ' ' + t); if(m && /stop/i.test(td6cStr(a.detail || '') + ' ' + t)) t = m[1] + 'R from stop'; }catch(er){}
   t = t.replace(/\s*·\s*#\d+.*$/, '');
-  if(it && it.sx1b) t = (it.ref && it.ref.bias === 'Short' ? '↓' : '↑') + ' waiting alert';
+  if(it && it.sx1b) t = 'waiting alert';
   if(t.length > 24) t = t.slice(0, 23) + '…';
-  return `<div class="td6d-sr" data-td6d-sr="${e(x.key)}" data-td6d-sec="${x.sec}"><i class="td6d-dot ${TD6D_DOT[x.sec]}" data-td6d-dot="${TD6D_DOT[x.sec]}" aria-hidden="true"></i><b class="sym">${e(x.sym)}</b><span class="st" data-td6d-st>${e(t)}</span><button type="button" class="td6c-act ${a.tone === 'a' ? 'a' : 'g'}" data-td6d-sact="${e(x.key)}" data-td6d-sk="${e(a.k || '')}" onclick="event.stopPropagation();${td6cFn(a.fn)}">${e(a.label)}</button></div>`;
+  const v = vs2Row(x,a);
+  if(v && v.cls==='vs2-hold') t = a.k==='stop-near' ? v.distance : a.k==='manage' ? v.date : t;
+  const acc = v && acctList.length > 1 && it.acct ? '<span class="vs2-qty">'+(bdFam(it.acct) ? 'F' : 'M')+'</span>' : '';
+  if(v && v.cls==='vs2-plan' && !a.st) t = 'Planned';
+  if(v && v.date === 'No price') t = v.date;
+  if(v && v.date && v.date.startsWith('Stale')) t = 'Stale · check price';
+  const direction = vs2Direction(x);
+  const side = ['Long','Short'].includes(direction) ? `<span class="td6c-dir" data-hf5-dir data-vs-side="${direction}">${direction}</span>` : '';
+  if(t.length > 24) t = t.slice(0, 23) + '…';
+  return `<div class="td6d-sr${v ? ' '+v.cls : ''}" data-td6d-sr="${e(x.key)}" data-td6d-sec="${x.sec}"><i class="td6d-dot ${TD6D_DOT[x.sec]}" data-td6d-dot="${TD6D_DOT[x.sec]}" aria-hidden="true"></i><b class="sym">${e(x.sym)}</b>${acc}${side}${v ? v.qty : ''}<span class="st${a.st && a.st.tone === 'a' ? ' ex2-st a' : ''}" data-td6d-st>${e(t)}</span><button type="button" class="td6c-act ${a.tone === 'a' ? 'a' : 'g'}" data-td6d-sact="${e(x.key)}" data-td6d-sk="${e(a.k || '')}" onclick="event.stopPropagation();${td6cFn(a.fn)}">${e(a.label)}</button>${v ? v.metrics : ''}</div>`;
 }
 function td6bCardHtml(port, items, doKeys, P, accts, warnTitle){
   const e = td6bE, mine = items.filter(x=>x.port === port);
@@ -15377,7 +15732,7 @@ function td6bDoNowHtml(doNow){
 /* ═══ TD6c — To do line (one line under the cards): Comp homework 4 › · living-thesis 6 › · News 0 › + Exec 2/2 ✓ · groups open a small list under the line ═══ */
 function td6cNewsN(){ try{ const d = stkLatest(); if(d && !stkIsRead(d.id)){ const rc = stkReadCount(d); return rc[1] - rc[0]; } }catch(e){} return 0; }
 function td6cTodoHtml(M){
-  const e = td6bE; let L = []; try{ L = ln4TodoGrouped(ln4TodoItems(M)); }catch(er){ console.warn('td6c todo:', er); }
+  const e = td6bE; let L = [], unavailable = false; try{ L = ln4TodoGrouped(ln4TodoItems(M)); }catch(er){ unavailable = true; console.warn('td6c todo:', er); }
   const mine = td5List(), cls = x=>x.c === 'r' ? 'r' : x.c === 'a' ? 'a' : 'g';
   const chip = x=>{
     const t = x.grp === 'ft' ? 'Comp homework ' + x.items.reduce((n, y)=>n + (y.gn || 1), 0) : x.grp === 'lt' ? 'living-thesis ' + x.items.reduce((n, y)=>n + (y.gn || 1), 0) : x.grp ? x.t.replace(/ · /, ' ') : x.t;
@@ -15394,9 +15749,18 @@ function td6cTodoHtml(M){
   const nn = td6cNewsN(), ex = (()=>{ try{ return ln4Exec(); }catch(er){ return {x:0, y:0}; } })();
   const mineOpen = td6cMineOpen || td5Open || td5EditId;
   const minePanel = mineOpen ? `<div class="td6c-tp td6c-mine" data-td6c-minelist>${td5AddRow()}${mine.map(m=>td5Row({id:m.id, t:m.t})).join('')}</div>` : '';
-  return `<section class="td6c-todo" data-ln4-todorow data-td6c-todo aria-label="To do"><div class="td6c-tl"><span class="lab">To do</span>${vis.map(chip).join('<span class="td6c-sep">·</span>')}${rest.length ? `${vis.length ? '<span class="td6c-sep">·</span>' : ''}<button type="button" class="td6c-tc a" data-ln4-todomore aria-expanded="${!!otherOpen}" onclick="td6bTodoMore()">Other ${rest.length} ›</button>` : ''}${vis.length ? '<span class="td6c-sep">·</span>' : ''}<button type="button" class="td6c-tc ${nn > 0 ? 'a' : 'g'}" data-td6c-news onclick="${nn > 0 ? 'stkOpenView()' : "switchTab('flow')"}">News ${nn}${nn > 0 ? ' ›' : ''}</button><span class="td6c-sep">·</span><button type="button" class="td6c-tc g" data-td6c-mine aria-expanded="${!!mineOpen}" onclick="td6cMineToggle()">Mine ${mine.length} ›</button>${td5Plus(mine.length)}<span class="sp"></span>${ex.y ? `<button type="button" class="td6c-ex ${ex.x >= ex.y ? 'ok' : ''}" data-ln4-exec onclick="ln4ExecTip()">Exec ${ex.x}/${ex.y}${ex.x >= ex.y ? ' ✓' : ''}</button>` : ''}</div>${panel}${minePanel}</section>`;
+  const tasks = vis.map(chip);
+  if(typeof EX2 !== 'undefined'){
+    const q = EX2.brokerStatus;
+    if(q && q.t && !q.n && q.at && ex2Day(q.at) === thaiToday()) tasks.push(`<button type="button" class="td6c-tc g" data-ex2-checked onclick="ex2BrokerOpen()">Broker ✓ ${ex2Hm(q.at)}</button>`);
+  }
+  if(unavailable) tasks.push('<span class="td6b-r">Tasks unavailable</span>');
+  if(rest.length) tasks.push(`<button type="button" class="td6c-tc a" data-ln4-todomore aria-expanded="${!!otherOpen}" onclick="td6bTodoMore()">Other ${rest.length} ›</button>`);
+  if(nn > 0) tasks.push(`<button type="button" class="td6c-tc a" data-td6c-news onclick="stkOpenView()">News ${nn} ›</button>`);
+  if(mine.length) tasks.push(`<button type="button" class="td6c-tc g" data-td6c-mine aria-expanded="${!!mineOpen}" onclick="td6cMineToggle()">Mine ${mine.length} ›</button>`);
+  return `<section class="td6c-todo" data-ln4-todorow data-td6c-todo aria-label="To do"><div class="td6c-tl"><span class="lab">To do</span>${tasks.join('') || '<span class="vs-clear">No pending tasks</span>'}${td5Plus(mine.length)}<span class="sp"></span>${ex.y ? `<button type="button" class="td6c-ex ${ex.x >= ex.y ? 'ok' : ''}" data-ln4-exec onclick="ln4ExecTip()">Exec ${ex.x}/${ex.y}${ex.x >= ex.y ? ' ✓' : ''}</button>` : ''}</div>${panel}${minePanel}</section>`;
 }
-function td6bTodoMore(){ td6bTodoAll = !td6bTodoAll; todayRefresh(true); }
+function td6bTodoMore(){ ln4TodoGrp = ''; td6bTodoAll = !td6bTodoAll; todayRefresh(true); }
 function td6cMineToggle(){ td6cMineOpen = !td6cMineOpen; if(!td6cMineOpen){ td5Open = false; td5EditId = ''; } todayRefresh(true); }
 /* ═══ IPH1 — phone hit areas: every small control gets a 44×44 touch area drawn by ::before/::after (no layout change). Phone only; skips elements that clip (overflow:hidden) or already use both pseudo-elements. ═══ */
 const IPH1_SEL = 'button, a[href], summary, [role=button], select, input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([type=range]), textarea, [onclick]';
@@ -15430,9 +15794,9 @@ function td6cTitleHtml(){
   if(!accts.length) return '';
   const e = td3E, rank = {g:0, a:1, r:2}; let S = {t:'Normal', c:'g'};
   accts.forEach(a=>{ try{ const x = re2State(a); if(rank[x.c] > rank[S.c]) S = x; }catch(err){} });
-  const cap = RiskEngine.POLICY.active.weeklyPct, pill = id=>{ const a = acctList.find(x=>x.id === id); return a ? lrAcctPill(a) : ''; };
+  const pill = id=>{ const a = acctList.find(x=>x.id === id); return a ? lrAcctPill(a) : ''; };
   const risk = accts.map(id=>({id, v:lr2OpenRisk(id)})).filter(x=>x.v != null), fut = accts.map(id=>({id, v:lr2Futures(id)})).filter(x=>x.v != null);
-  const rtxt = risk.length ? `<span class="num lr2-orisk" data-lr2-orisk><span class="td6d-f">Open risk</span><span class="td6d-s">Risk</span> ${risk.map(x=>`${accts.length > 1 ? pill(x.id) + ' ' : ''}<b>${re1Pct(x.v)}</b>`).join(' · ')}<span class="td6d-cap"> / ${cap}%</span>${fut.map(x=>` · ${pill(x.id)} futures <b data-lr2-fut>${x.v.toFixed(1)}×</b>`).join('')}${au2ChipHtml(accts)}</span>` : `<span class="num lr2-orisk" data-lr2-orisk>${au2ChipHtml(accts)}</span>`;
+  const rtxt = risk.length ? `<span class="num lr2-orisk" data-lr2-orisk><span class="td6d-f">Week risk</span><span class="td6d-s">Risk</span> ${mpWeekText(risk, accts, pill)}${fut.map(x=>` · ${pill(x.id)} futures <b data-lr2-fut>${x.v.toFixed(1)}×</b>`).join('')}${au2ChipHtml(accts)}</span>` : `<span class="num lr2-orisk" data-lr2-orisk>${au2ChipHtml(accts)}</span>`;
   const CAUSE = {mmt:'Momentum · Stock', sat:'Momentum · Lev', comp:'Core', emerg:'Emergency', snap:'Snapshot'};
   const lbl = S.t === 'Locked' ? 'Weekly limit' : S.t;
   const lim = S.t !== 'Normal' ? `<button type="button" class="td6c-lim ${S.c}" data-lr2-state data-re2-state data-tw1-status title="${e(S.t + (S.cause && CAUSE[S.cause] ? ' · ' + CAUSE[S.cause] : ''))}" aria-label="${e(S.t)} — open Regime details in Flow" onclick="tw1RegimeGo()"${aw1SnapAttr(S)}><span>⚠ <span class="td6d-f">${e(lbl)}</span><span class="td6d-s">${e(lbl === 'Weekly limit' ? 'Limit' : lbl)}</span> · Fix ›</span></button>` : '';
@@ -17398,7 +17762,7 @@ function in1EqRender(){
 /* MP1 — the shared Momentum risk of one account (Stock + Lev) · day = week ÷ 2 · month = week × 4 · the ONE place the numbers come from is RiskEngine.mpFor */
 function in1SatLimits(acct, live){
   let m = null; try{ m = RiskEngine.mpFor(acct); }catch(e){}
-  const r6 = x=>Math.round(x * 1e6) / 1e6, r = m ? m.risk : 0;
+  const r6 = x=>Math.round(x * 1e6) / 1e6, r = m ? m.levRisk : 0;
   return {rpt:r6(r), day:r6(m ? m.dayPct : 0), week:r6(m ? m.weekPct : 0), month:r6(m ? m.monthPct : 0)};
 }
 function in1SatRender(live){
@@ -17583,24 +17947,25 @@ function rk1Save(){
     rk1Snap = JSON.stringify(rk1FormRead()); rk1Sync(S);
   }catch(e){ console.warn('rk1 save:', e); }
 }
-/* ═══ MP1 — Momentum = Stock + Lev, ONE shared risk (per account · MAIN and FAM never mixed) ═══
-   Stored: settings.shared.mp1 = {byAcct:{<acct>:{risk, weekPct}}, maxOpen, maxLev, perDay, perWeek} (plain numbers) · settings.mpCaps = {core, mom} per account book.
-   Nothing stored = the defaults: risk MAIN 0.40 · FAM 0.30 · week 1.2 · open 3 (lev 2) · entries 2 / day · 5 / week · caps MAIN 60/40 · FAM 70/30. The old riskPerIdea.mom / .sat and settings.pools stay stored (rollback), never read for these.
+/* MP2 — Stock and Lev share limits per account. Version 2 stores risk (Stock), levRisk and weekPct
+   per account. maxLev is the common per-type ceiling. Older saves retain their TP and allocation data.
    The rules live in the engine (RiskEngine.mpState / mpCheck); mpRules(acct, kind) is the ONE app reader: the shared header, the half-risk labels and the Place gates (via L.mp in the adapter) all use that same state. */
-const MP1_DEF = {risk:0.40, weekPct:1.2, maxOpen:3, maxLev:2, perDay:2, perWeek:5}, MP1_FAM_RISK = 0.30;
+const MP1_DEF = RiskEngine.POLICY.mp;
 function mp1Raw(S){ try{ if(!S){ const h = tdHome(); const B = h ? getBook(h) : null; S = B && B.settings && B.settings.shared; }
     const r = S && S.mp1; return (r && typeof r === 'object' && !Array.isArray(r)) ? r : null; }catch(e){ return null; } }
 function mp1Cfg(raw){   /* stored values (or the defaults) → the engine config for every account */
-  const by = {}, ids = re1Accts(), fam = rk2FamId(), rb = raw && raw.byAcct && typeof raw.byAcct === 'object' && !Array.isArray(raw.byAcct) ? raw.byAcct : {};
-  ids.forEach(id=>{ const o = rb[id] && typeof rb[id] === 'object' ? rb[id] : {}; by[id] = {risk: o.risk != null ? o.risk : (id === fam ? MP1_FAM_RISK : MP1_DEF.risk), weekPct: o.weekPct != null ? o.weekPct : MP1_DEF.weekPct}; });
+  // Old single-rate saves cannot override MP2. TP and allocation data are independent.
+  if(!raw || raw.version !== 2) raw = null;
+  const by = {}, ids = re1Accts(), rb = raw && raw.byAcct && typeof raw.byAcct === 'object' && !Array.isArray(raw.byAcct) ? raw.byAcct : {};
+  ids.forEach(id=>{ const o = rb[id] && typeof rb[id] === 'object' ? rb[id] : {}; by[id] = {risk: o.risk != null ? o.risk : MP1_DEF.risk, levRisk: o.levRisk ?? MP1_DEF.levRisk, weekPct: o.weekPct != null ? o.weekPct : MP1_DEF.weekPct}; });
   const c = {byAcct: by}; ['maxOpen', 'maxLev', 'perDay', 'perWeek'].forEach(k=>{ c[k] = raw && raw[k] != null ? raw[k] : MP1_DEF[k]; });
   return c;
 }
 function mpRules(acct, kind, opts){   /* → {riskPct, half, block:{reason, code}|null, counters, streak} · kind 'lev' | 'stock' (lev adds the lev-slot rule) · opts.riskMoney = this trade's risk (adds the room check) */
   acct = acct || mpSelAcct(); let L = null; try{ L = re1L(acct); }catch(e){}
-  if(!L || !L.mp){ let m = null; try{ rk1Sync(); m = RiskEngine.mpFor(acct); }catch(e){} return {acct, riskPct: m ? m.risk : null, half:false, block:null, counters:null, streak:null, ok:false}; }
+  if(!L || !L.mp){ let m = null; try{ rk1Sync(); m = RiskEngine.mpFor(acct); }catch(e){} return {acct, riskPct: m ? (kind === "lev" ? m.levRisk : m.risk) : null, half:false, block:null, counters:null, streak:null, ok:false}; }
   const c = RiskEngine.mpCheck(L.mp, {kind: kind === 'lev' ? 'lev' : 'stock', riskMoney: opts && opts.riskMoney});
-  return {acct, riskPct:L.mp.riskPct, baseRiskPct:L.mp.baseRiskPct, half:L.mp.half, block: c ? {reason:c.text, code:c.reason, kind:c.code, roomMoney:c.roomMoney} : null, counters:L.mp.counters, streak:L.mp.streak, ok:L.mp.ok};
+  return {acct, ...RiskEngine.mpRate(L.mp,kind), half:L.mp.half, block: c ? {reason:c.text, code:c.reason, kind:c.code, roomMoney:c.roomMoney} : null, counters:L.mp.counters, streak:L.mp.streak, ok:L.mp.ok};
 }
 /* ' · ½ risk' when the next trade of that plan's account is sized at half (Stock / Lev plans only; Core never) */
 function mpHalfTxt(it){
@@ -17609,16 +17974,16 @@ function mpHalfTxt(it){
 let mpAcctSel = null;
 function mpSelAcct(){ const ids = (()=>{ try{ return td6bAccts(); }catch(e){ return []; } })(); if(!mpAcctSel){ try{ mpAcctSel = localStorage.getItem('dash.mpAcct') || null; }catch(e){} } return mpAcctSel && ids.includes(mpAcctSel) ? mpAcctSel : (ids[0] || tdHome()); }
 function mpPick(id){ mpAcctSel = id; try{ localStorage.setItem('dash.mpAcct', id); }catch(e){} try{ if(document.querySelector('[data-wk2-grid]')) wk2Redraw(); else todayRefresh(true); }catch(e){} }
-/* the strip over the two Momentum cards (Today + Weekend): week −x/1.2% · today n/2 · entries n/5 · open n/3 (lev n/2) · [Streak] — numbers only from mpRules */
+/* the strip over the two Momentum cards (Today + Weekend): week −x/1.2% · today n/2 · entries n/6 · open n/3 (two per type) · [Streak] — numbers only from mpRules */
 function mpHeaderHtml(){
   let r; try{ r = mpRules(mpSelAcct()); }catch(e){ return ''; }
   const k = r && r.counters; if(!k) return '';
-  const e = escHtml, n1 = v=>v == null ? '—' : (Math.round(v * 10) / 10).toString(), used = k.weekPct == null ? '—' : (k.weekPct > 0.049 ? '−' + n1(k.weekPct) : '0');
+  const e = escHtml, n1 = v=>v == null ? '—' : (Math.round(v * 1000) / 1000).toString(), used = k.weekPct == null ? '—' : (k.weekPct > 0.00049 ? '−' + n1(k.weekPct) : '0');
   const ids = (()=>{ try{ return td6bAccts(); }catch(er){ return []; } })(), a = acctList.find(x=>x.id === r.acct);
   const pill = ids.length > 1 && a ? `<button type="button" class="mp-ac" data-mp-acct="${e(r.acct)}" aria-label="Momentum risk account: ${e(re1Name(r.acct))} — tap to switch" onclick="mpPick('${e(ids[(ids.indexOf(r.acct) + 1) % ids.length])}')">${e(re1Name(r.acct))}</button>` : '';   /* MP1b — no M dot: the account is a plain-text switch (only with 2 accounts) */
   const st = r.streak || {};
   const sp = st.paused ? `<span class="pill pr mp-st" data-mp-streak="pause" title="Paused · until ${e(st.pausedUntilDow || '')}">L${st.n || 3} · paused</span>` : r.half ? `<span class="pill pa mp-st" data-mp-streak="L${st.n}">L${st.n} · ½ risk</span>` : '';
-  return `<div class="mp-hdr" data-mp-hdr data-mp-for="${e(r.acct)}"><span class="mp-l1"><b class="mp-nm">Momentum</b>${pill}<i>·</i><span data-mp-week>week <b>${used}</b>/${n1(k.weekLimitPct)}%</span><i>·</i><span data-mp-day>today <b>${k.entriesDay}</b>/${k.perDay}</span></span><span class="mp-l2"><span data-mp-entries>entries <b>${k.entriesWeek}</b>/${k.perWeek}</span><i>·</i><span data-mp-open>open <b>${k.open}</b>/${k.maxOpen} <span class="mut">(lev ${k.lev}/${k.maxLev})</span></span>${sp}</span></div>`;
+  return `<div class="mp-hdr" data-mp-hdr data-mp-for="${e(r.acct)}"><span class="mp-l1"><b class="mp-nm">Momentum</b>${pill}<i>·</i><span data-mp-week>week <b>${used}</b>/${n1(k.weekLimitPct)}%</span><i>·</i><span data-mp-day>today <b>${k.entriesDay}</b>/${k.perDay}</span></span><span class="mp-l2"><span data-mp-entries>entries <b>${k.entriesWeek}</b>/${k.perWeek}</span><i>·</i><span data-mp-open>open <b>${k.open}</b>/${k.maxOpen} <span class="mut">(S ${k.stock}/${k.maxStock} · L ${k.lev}/${k.maxLev})</span></span>${sp}</span></div>`;
 }
 function mpWrap(momHtml, satHtml){ return `<div class="mp-mom" data-mp-mom>${mpHeaderHtml()}${momHtml}${satHtml}</div>`; }
 /* ── Settings › Portfolio & Risk › Momentum risk (the one place to set these numbers) ── */
@@ -17627,7 +17992,7 @@ const mp1Id = (a, k)=>`mp1_${a}_${k}`;
 function mp1Acts(){ return (acctList || []).slice(); }
 function mp1FormRead(){
   const out = {byAcct:{}, caps:{}, shared:{}}, v = id=>{ const el = document.getElementById(id); return !el || el.value === '' ? NaN : parseFloat(el.value); };
-  mp1Acts().forEach(a=>{ out.byAcct[a.id] = {risk:v(mp1Id(a.id, 'risk')), weekPct:v(mp1Id(a.id, 'week'))}; out.caps[a.id] = {core:v(mp1Id(a.id, 'core')), mom:v(mp1Id(a.id, 'mom'))}; });
+  mp1Acts().forEach(a=>{ out.byAcct[a.id] = {risk:v(mp1Id(a.id, 'risk')), levRisk:v(mp1Id(a.id, 'levRisk')), weekPct:v(mp1Id(a.id, 'week'))}; out.caps[a.id] = {core:v(mp1Id(a.id, 'core')), mom:v(mp1Id(a.id, 'mom'))}; });
   ['maxOpen', 'maxLev', 'perDay', 'perWeek'].forEach(k=>{ out.shared[k] = v('mp1_' + k); });
   out.tp = {s1:v('mp1_tpS1'), s2:v('mp1_tpS2'), l1:v('mp1_tpL1'), l2:v('mp1_tpL2')};   /* MP3 */
   return out;
@@ -17644,17 +18009,18 @@ function mp1FormFill(){
   const one = (key, lab, html)=>`<div class="mp1-row mp1-one" data-mp1-row="${key}"><div class="mp1-lab">${lab}</div><div class="mp1-span">${html}</div></div>`;
   host.style.setProperty('--mp1n', n);
   host.innerHTML = `<div class="mp1-row mp1-head"><span></span>${list.map(a=>`<span class="mp1-h" data-mp1-head="${e(a.id)}">${lrAcctPill(a)}<b>${rk2Nm(a)}</b><span class="rk2-base" data-mp1-base="${e(a.id)}"></span></span>`).join('')}</div>`
-    + row('risk', 'Risk per trade', a=>`${box(mp1Id(a.id, 'risk'), 'Risk per trade · ' + re1Name(a.id))}<span class="rk2-mon num" data-mp1-mon="${e(a.id)}|risk"></span>${err([mp1Id(a.id, 'risk')])}`)
+    + row('risk', 'Stock risk', a=>`${box(mp1Id(a.id, 'risk'), 'Stock risk · ' + re1Name(a.id))}<span class="rk2-mon num" data-mp1-mon="${e(a.id)}|risk"></span>${err([mp1Id(a.id, 'risk')])}`)
+    + row('levRisk', 'Lev risk', a=>`${box(mp1Id(a.id, 'levRisk'), 'Lev risk · ' + re1Name(a.id))}<span class="rk2-mon num" data-mp1-mon="${e(a.id)}|levRisk"></span>${err([mp1Id(a.id, 'levRisk')])}`)
     + row('week', 'Week loss limit', a=>`${box(mp1Id(a.id, 'week'), 'Week loss limit · ' + re1Name(a.id))}<span class="rk2-mon num" data-mp1-mon="${e(a.id)}|week"></span>${err([mp1Id(a.id, 'week')])}`)
     + row('dm', '<span class="mut">Day · Month</span>', a=>`<span class="sub" data-mp1-dm="${e(a.id)}"></span>`)
-    + one('open', 'Max open · of which lev', `${box('mp1_maxOpen', 'Max open trades', '')}<span class="mut"> · </span>${box('mp1_maxLev', 'Max lev trades', '')}<span class="mut"> same for both accounts</span>${err(['mp1_maxOpen', 'mp1_maxLev'])}`)
+    + one('open', 'Max open · per type', `${box('mp1_maxOpen', 'Max open trades', '')}<span class="mut"> · </span>${box('mp1_maxLev', 'Max trades per type', '')}<span class="mut"> same for both accounts</span>${err(['mp1_maxOpen', 'mp1_maxLev'])}`)
     + one('entries', 'New entries · day / week', `${box('mp1_perDay', 'New entries per day', '')}<span class="mut"> / </span>${box('mp1_perWeek', 'New entries per week', '')}<span class="mut"> same for both accounts</span>${err(['mp1_perDay', 'mp1_perWeek'])}`)
     + one('tp', 'TP (R, ½ each)', `<span class="mp3-tp" data-mp3-tp><span class="mut">Stock</span> ${box('mp1_tpS1', 'Stock TP1 in R', 'R')}<span class="mut">/</span>${box('mp1_tpS2', 'Stock TP2 in R', 'R')}<span class="mut">Lev</span> ${box('mp1_tpL1', 'Lev TP1 in R', 'R')}<span class="mut">/</span>${box('mp1_tpL2', 'Lev TP2 in R', 'R')}</span>${err(['mp1_tpS1', 'mp1_tpS2', 'mp1_tpL1', 'mp1_tpL2'])}`)
     + one('streak', 'Losing streak', `<span class="sub" data-mp1-streak>2 in a row → ½ risk until a ≥1R win · 3 in a row → pause rest of day + next trading day · loss = closed ≤ −0.5R</span>`)
     + row('caps', 'Allocation caps % <span class="mut">(Core · Momentum)</span>', a=>`<span class="mp1-pair">${box(mp1Id(a.id, 'core'), 'Core cap · ' + re1Name(a.id))}${box(mp1Id(a.id, 'mom'), 'Momentum cap · ' + re1Name(a.id))}</span><span class="rk2-mon num" data-mp1-mon="${e(a.id)}|caps"></span>${err([mp1Id(a.id, 'core'), mp1Id(a.id, 'mom')])}`);
   const cfg = mp1Cfg(mp1Raw()), set = (id, v)=>{ const el = document.getElementById(id); if(el) el.value = v == null ? '' : String(v); };
-  list.forEach(a=>{ const c = cfg.byAcct[a.id] || {risk:MP1_DEF.risk, weekPct:MP1_DEF.weekPct}, cp = mpCapsOf((getBook(a.id) || {}).settings || {}, a.id);
-    set(mp1Id(a.id, 'risk'), c.risk.toFixed(2)); set(mp1Id(a.id, 'week'), +(+c.weekPct).toFixed(2)); set(mp1Id(a.id, 'core'), cp.core); set(mp1Id(a.id, 'mom'), cp.mom); });
+  list.forEach(a=>{ const c = cfg.byAcct[a.id] || MP1_DEF, cp = mpCapsOf((getBook(a.id) || {}).settings || {}, a.id);
+    set(mp1Id(a.id, 'risk'), c.risk.toFixed(2)); set(mp1Id(a.id, 'levRisk'), (+c.levRisk).toFixed(2)); set(mp1Id(a.id, 'week'), +(+c.weekPct).toFixed(2)); set(mp1Id(a.id, 'core'), cp.core); set(mp1Id(a.id, 'mom'), cp.mom); });
   ['maxOpen', 'maxLev', 'perDay', 'perWeek'].forEach(k=>set('mp1_' + k, cfg[k]));
   { const s = mp3Tp('stock'), l = mp3Tp('lev'); set('mp1_tpS1', s[0]); set('mp1_tpS2', s[1]); set('mp1_tpL1', l[0]); set('mp1_tpL2', l[1]); }   /* MP3 */
   try{ mp1Snap = JSON.stringify(mp1FormRead()); }catch(er){ mp1Snap = null; }
@@ -17665,7 +18031,7 @@ function mp1FormErrs(){   /* → {inputId: text} · out of bounds = inline messa
   const B = RiskEngine.MP_BOUNDS, f = mp1FormRead(), pc = (a, b)=>`Use ${a}–${b}`;
   mp1Acts().forEach(a=>{
     const r = RiskEngine.mpValidate(f.byAcct[a.id], true);
-    r.errors.forEach(x=>{ er[mp1Id(a.id, x.key === 'weekPct' ? 'week' : x.key)] = pc(B[x.key][0] + (x.key === 'risk' || x.key === 'weekPct' ? '%' : ''), B[x.key][1] + (x.key === 'risk' || x.key === 'weekPct' ? '%' : '')); });
+    r.errors.forEach(x=>{ er[mp1Id(a.id, x.key === 'weekPct' ? 'week' : x.key)] = pc(B[x.key][0] + (x.key === 'risk' || x.key === 'levRisk' || x.key === 'weekPct' ? '%' : ''), B[x.key][1] + (x.key === 'risk' || x.key === 'levRisk' || x.key === 'weekPct' ? '%' : '')); });
     const c = f.caps[a.id], ok = v=>Number.isFinite(v) && v >= 0 && v <= 100;
     if(!ok(c.core)) er[mp1Id(a.id, 'core')] = 'Use 0–100'; if(!ok(c.mom)) er[mp1Id(a.id, 'mom')] = 'Use 0–100';
     if(ok(c.core) && ok(c.mom) && Math.abs(c.core + c.mom - 100) > 1e-9) er[mp1Id(a.id, 'mom')] = `Core + Momentum must total 100 (now ${Math.round((c.core + c.mom) * 100) / 100})`;
@@ -17674,7 +18040,7 @@ function mp1FormErrs(){   /* → {inputId: text} · out of bounds = inline messa
     if(!(Number.isFinite(p[1]) && p[1] >= MP3_TP_MIN)) er['mp1_tp' + p[0] + '1'] = 'TP1 must be at least ' + MP3_TP_MIN + 'R';
     if(!(Number.isFinite(p[2]) && p[2] > (Number.isFinite(p[1]) ? p[1] : 0))) er['mp1_tp' + p[0] + '2'] = 'TP2 must be above TP1';
   });
-  RiskEngine.mpValidate(Object.assign({}, f.shared), false).errors.filter(x=>['maxOpen', 'maxLev', 'perDay', 'perWeek'].includes(x.key)).forEach(x=>{ er['mp1_' + x.key] = x.code === 'LEV_ABOVE_OPEN' ? 'Lev can’t be above max open' : x.code === 'DAY_ABOVE_WEEK' ? 'Per day can’t be above per week' : pc(B[x.key][0], B[x.key][1]); });
+  RiskEngine.mpValidate(Object.assign({}, f.shared), false).errors.filter(x=>['maxOpen', 'maxLev', 'perDay', 'perWeek'].includes(x.key)).forEach(x=>{ er['mp1_' + x.key] = x.code === 'LEV_ABOVE_OPEN' ? 'Per type can’t exceed max open' : x.code === 'DAY_ABOVE_WEEK' ? 'Per day can’t be above per week' : pc(B[x.key][0], B[x.key][1]); });
   return er;
 }
 function mp1Derived(){   /* live read-only cells: day · month · ฿ per box · caps ≈ ฿ */
@@ -17683,7 +18049,7 @@ function mp1Derived(){   /* live read-only cells: day · month · ฿ per box ·
     const w = f.byAcct[a.id].weekPct, r = f.byAcct[a.id].risk, b = rk2Base(a.id), t = (k, txt)=>{ const m = document.querySelector(`[data-mp1-mon="${a.id}|${k}"]`); if(m) m.textContent = txt; };
     const dm = document.querySelector(`[data-mp1-dm="${a.id}"]`), p = x=>(Math.round(x * 100) / 100) + '%';
     if(dm) dm.innerHTML = Number.isFinite(w) ? `${p(w / 2)} · ${p(w * 4)} <span class="mut">(week ÷2 · ×4)</span>` : '—';
-    t('risk', `= ${rk2Mon(b, r)}`); t('week', `= ${rk2Mon(b, w)}`);
+    t('risk', `= ${rk2Mon(b, r)}`); t('levRisk', `= ${rk2Mon(b, f.byAcct[a.id].levRisk)}`); t('week', `= ${rk2Mon(b, w)}`);
     const c = f.caps[a.id], tot = (()=>{ try{ return poolsOf(a.id).total; }catch(e){ return 0; } })();
     t('caps', Number.isFinite(c.core) && Number.isFinite(c.mom) && tot > 0 ? `≈ ${re1Money(tot * c.core / 100)} · ${re1Money(tot * c.mom / 100)}` : '');
     const bh = document.querySelector(`[data-mp1-base="${a.id}"]`); if(bh) bh.textContent = '· base ' + rk2BaseTxt(b);
@@ -17694,8 +18060,8 @@ function mp1Save(){   /* shared.mp1 only when a field changed · caps into each 
   if(!document.querySelector('[data-mp1-grid] [data-mp1-in]') || !mp1FormDirty()) return;
   if(Object.keys(mp1FormErrs()).length) return;
   const f = mp1FormRead(), S = sh(), old = mp1Raw(S) || {}, keep = old.byAcct && typeof old.byAcct === 'object' ? old.byAcct : {}, by = {};
-  mp1Acts().forEach(a=>{ by[a.id] = {risk:+f.byAcct[a.id].risk.toFixed(2), weekPct:+f.byAcct[a.id].weekPct.toFixed(2)}; });
-  S.mp1 = Object.assign({}, old, {byAcct:Object.assign({}, keep, by)}, f.shared, {tp:{stock:[f.tp.s1, f.tp.s2], lev:[f.tp.l1, f.tp.l2]}});
+  mp1Acts().forEach(a=>{ by[a.id] = {risk:+f.byAcct[a.id].risk.toFixed(2), levRisk:+f.byAcct[a.id].levRisk.toFixed(2), weekPct:+f.byAcct[a.id].weekPct.toFixed(2)}; });
+  S.mp1 = Object.assign({}, old, {version:2, byAcct:Object.assign({}, keep, by)}, f.shared, {tp:{stock:[f.tp.s1, f.tp.s2], lev:[f.tp.l1, f.tp.l2]}});
   const was = (()=>{ try{ return JSON.parse(mp1Snap || '{}').caps || {}; }catch(e){ return {}; } })();
   mp1Acts().forEach(a=>{   /* an account's caps are written only if ITS two inputs changed */
     const B = getBook(a.id); if(!B || !B.settings) return; const c = f.caps[a.id];
@@ -20186,7 +20552,7 @@ function ln3CoreRiskLines(accId){
     let risk;
     if(L && L.basis && L.basis.ok && L.active && L.basis.weekEquity > 0){
       const used = L.active.weekUsed / L.basis.weekEquity * 100, h = L.comp && L.comp.heat && L.comp.heat.pct != null ? L.comp.heat.pct : null;
-      risk = `Active risk ${fmt2(used)}% of ${fmt2(RiskEngine.POLICY.active.weeklyPct)}% cap${h == null ? '' : ' · Core heat ' + fmt2(h) + '%'}`;
+      risk = `Week risk ${re1Pct(used,3)} of ${mpWeekCap(entry.acct)}% cap${h == null ? '' : ' · Core heat ' + fmt2(h) + '%'}`;
     } else risk = `<button type="button" class="ccLnk" data-re1-nosnap onclick="openSettings()">Confirm a snapshot in Settings ›</button>`;
     return `<div class="ln3-pk" data-ln3-risk="${escHtml(accId)}">${nm}${risk}<br>Core ${fmt2(lp)}% of pool · free cash Momentum · Stock ฿${fmt0(Math.max(0, freeW))} · Core ฿${fmt0(Math.max(0, freeL))}</div>`;
   });
@@ -20418,7 +20784,7 @@ function lr5cData(){
   sel.forEach(x=>x.rows.forEach(r=>{ let g = syms.get(r.sym); if(!g){ g = {sym:r.sym, bucket:r.bucket, fut:r.fut, thb:0, risk:0, per:{}}; syms.set(r.sym, g); } g.thb += r.thb; g.risk += r.risk; g.per[x.id] = r; if(r.fut) g.fut = true; }));
   const rows = [...syms.values()].sort((a, b)=>b.thb - a.thb || a.sym.localeCompare(b.sym));
   const total = sel.every(x=>x.E != null) && sel.length ? sel.reduce((s, x)=>s + x.E, 0) : null;
-  return {accs, sel, rows, total, multi:sel.length > 1, cap:(function(){ try{ return RiskEngine.POLICY.active.weeklyPct; }catch(e){ return 3; } })()};
+  return {accs, sel, rows, total, multi:sel.length > 1};
 }
 function lr5cColor(x, i){ return x.tag === 'M' ? '#14161A' : x.tag === 'F' ? '#B4387A' : ['#2F5BD3', '#0F766E', '#6741B8'][i % 3]; }
 function lr5cTagHtml(b){ return `<span class="lr5-tag ${b === 'SAT' ? 't-sat' : b === 'COMP' ? 't-comp' : 't-mmt'}">${mpTag(b)}</span>`; }
@@ -20438,8 +20804,8 @@ function lr5cCards(D, phone){
   /* Open risk */
   const rsk = D.sel.filter(x=>x.risk != null), rTHB = rsk.reduce((s, x)=>s + (x.riskTHB || 0), 0);
   const rbig = rsk.length ? (multi ? lr5cFmt(rTHB, '฿') : lr5cFmt(conv(one, rTHB), cur(one))) : '—';
-  const rl = D.sel.map(x=>`<span>${multi ? pill(x) + ' ' : ''}${x.risk == null ? '—' : `<b>${re1Pct(x.risk)}</b> of ${D.cap}%`}</span>`).join('');
-  const rk = `<div class="lr5c-card" data-lr5c-card="risk"><span class="lbl">Open risk</span><b class="num" data-lr5c-risk>${rbig}</b><div class="lr5c-leg num" data-lr5c-riskleg>${rl}</div><span class="lr5c-fine">Each account keeps its own ${D.cap}% cap</span></div>`;
+  const rl = D.sel.map(x=>`<span>${multi ? pill(x) + ' ' : ''}${x.risk == null ? '—' : `<b>${re1Pct(x.risk,3)}</b> of ${mpWeekCap(x.id)}%`}</span>`).join('');
+  const rk = `<div class="lr5c-card" data-lr5c-card="risk"><span class="lbl">Momentum · week risk</span><b class="num" data-lr5c-risk>${rbig}</b><div class="lr5c-leg num" data-lr5c-riskleg>${rl}</div><span class="lr5c-fine">Stock and Lev share one cap per account</span></div>`;
   /* Futures leverage — only accounts with open futures */
   const fa = D.sel.filter(x=>x.lev != null && x.nFut > 0);
   let ft = '';
@@ -21022,16 +21388,16 @@ function renderWatchlist(){
   const full = !!wl5FullSym && wl5FullSym === wlSel;
   const trkAll = A.wl.filter(r=>r.item && r.item.archived !== true && wl1TrkOf(r.item) === wl1Trk);
   const filt = trkAll.length > 0 && (wl5Filter !== 'all' || String(wl5Q).trim());
-  const empty = wlStoreErr ? 'Could not load the watchlist' : filt ? `No stocks match — <button type="button" class="lr5-lnk" data-lr5-clear onclick="wl5Q='';wl5FilterSet('all')">clear search and filter</button>` : `No ${wl1Trk==='ladder' ? 'Core' : 'Momentum · Stock'} stocks yet — use + Add stock to import your TradingView WATCHLIST.`;
+  const empty = wlStoreErr ? 'Could not load the watchlist' : filt ? 'No stocks match' : `No ${wl1Trk==='ladder' ? 'Core' : 'Momentum · Stock'} stocks yet — use + Add stock to import your TradingView WATCHLIST.`;
   const legend = rows.some(r=>ideaRels(r.sym).length) ? '<div class="ideaLegend" data-idea-legend>▲ benefits · ▼ loses · ? to check</div>' : '';
   const rsLegend = '';   /* VS1 B4 — the RS legend moved behind ⓘ on the RS · high header (vs1PopHtml) */
   const wc2 = wl1Trk === 'ladder' && !full && !hw1On();   /* WC2 — Core: legend behind ⓘ, Archived + keys hint pinned at the card bottom, card + panel fill the viewport */
   if(wc2 && rs2.state === 'idle'){ try{ rs2Load(); }catch(e){} }   /* the Screen data job carries the next-earnings dates (WC2 C) */
-  const list = wc2 ? `<section class="panel wlList lr5-list wc2-list" aria-label="Core watchlist"><div class="wlListHead">${wl1NoticeHtml()}${status}</div>
+  const list = wc2 ? `<section class="panel wlList lr5-list wc2-list" aria-label="Core watchlist"><div class="wlListHead">${wl1NoticeHtml()}${status}${vsWatchFilter(rows.length,trkAll.length)}</div>
     <div class="wlListBody" id="wlListBody">${ux3ClOn() ? ux3ClBar(rows) : ''}<div class="lr5-tbl">${wl5TableHead()}<div class="wlRows">${wl5RowsHtml(rows) || `<div class="empty">${empty}</div>`}</div></div>${ux3ClOn() ? ux3ClFoot() : ''}</div>
     <div class="wc2-pop" data-wc2-pop hidden role="dialog" aria-label="What the colours mean">${wc2PopHtml()}</div>
     <div class="wc2-foot" data-wc2-foot>${wl5ArchHtml(A)}<span class="wc2-keys" data-wc2-keys>↑↓ move · Enter = homework</span></div></section>`
-    : `<section class="panel wlList lr5-list" aria-label="${wl1Trk==='ladder' ? 'Core' : 'Momentum · Stock'} watchlist"><div class="wlListHead">${wl1NoticeHtml()}${status}</div>
+    : `<section class="panel wlList lr5-list" aria-label="${wl1Trk==='ladder' ? 'Core' : 'Momentum · Stock'} watchlist"><div class="wlListHead">${wl1NoticeHtml()}${status}${vsWatchFilter(rows.length,trkAll.length)}</div>
     <div class="wlListBody" id="wlListBody">${ux3ClOn() ? ux3ClBar(rows) : ''}<div class="lr5-tbl">${wl5TableHead()}<div class="wlRows">${wl5RowsHtml(rows) || `<div class="empty">${empty}</div>`}</div></div>${ux3ClOn() ? ux3ClFoot() : ''}${rsLegend}${wl5ArchHtml(A)}${legend}</div>
     <div class="wc2-pop" data-wc2-pop hidden role="dialog" aria-label="What the RS colours mean">${vs1PopHtml()}</div></section>`;
 
@@ -31502,7 +31868,7 @@ function bdColHtml(seg, list){
 function bdSummary(items){
   const n = k=>items.filter(x=>x.status === k).length;
   let rk = null; try{ rk = lr2OpenRisk(bdActAcct()); }catch(e){}   /* LR3 — the SAME per-account value as Today's Act header (Active week usage ÷ week equity) */
-  return `<span class="bd-sum" data-bd-sum><span class="bd-sc"><b>${n('plan')}</b> planned · <b>${n('ord')}</b> ordered · <b>${n('hold')}</b> holding${rk != null ? ' · ' : ''}</span>${rk != null ? `<span class="bd-or">open risk</span> <b data-bd-orisk>${re1Pct(rk)}</b> / ${RiskEngine.POLICY.active.weeklyPct}%` : ''}<span class="bd-cl"> · closest to entry first</span></span>`;   /* LR-F — phone shows 'Open risk x / 3% · closest to entry first' (counts live in the tabs) */
+  return `<span class="bd-sum" data-bd-sum><span class="bd-sc"><b>${n('plan')}</b> planned · <b>${n('ord')}</b> ordered · <b>${n('hold')}</b> holding${rk != null ? ' · ' : ''}</span>${rk != null ? `<span class="bd-or">week risk</span> <b data-bd-orisk>${re1Pct(rk,3)}</b> / ${mpWeekCap(bdActAcct())}%` : ''}<span class="bd-cl"> · closest to entry first</span></span>`;   /* LR-F — phone shows 'Week risk / account cap · closest to entry first' (counts live in the tabs) */
 }
 function bdBoardHtml(){
   bdAlsoMemo = null;
@@ -31599,7 +31965,12 @@ function bdLevelWatch(){
 }
 
 /* ── pill actions (existing handlers · plus a log entry) ── */
-function bdFill(id, lv){ const it = bdById(id); if(!it) return; bdWatch[id] = {k:'fill', at:Date.now(), lv:lv, n0:it.kind === 'core' ? (it.ref.lots || []).length : 0}; if(it.kind === 'core' && it.status === 'hold'){ ln4AddOn(id); return; } ln4RecordFill(id); }
+function bdFill(id, lv){ const it = bdById(id); if(!it) return;
+  // Lots consume levels in sequence. Never prefill another level's quantity.
+  if(it.kind === 'core' && lv != null && lv !== it.k){
+    ln4Toast('Review earlier levels before recording this fill'); bdOpen(id); return;
+  }
+  bdWatch[id] = {k:'fill', at:Date.now(), lv:lv, n0:it.kind === 'core' ? (it.ref.lots || []).length : 0}; if(it.kind === 'core' && it.status === 'hold'){ coreBuyAddOpen(id); return; } ln4RecordFill(id); }
 function bdAddon(id){ const it = bdById(id); if(!it) return; bdWatch[id] = {k:'addon', at:Date.now(), n0:it.kind === 'core' ? (it.ref.lots || []).length : 0}; try{ coreBuyAddOpen(id); }catch(e){ coreOpenCard(id); } }
 function bdEditLv(id){
   const it = bdById(id); if(!it) return; bdSnap(id);
@@ -32221,10 +32592,10 @@ function re2EvData(now){
 function re2Room(acct){
   const L = re1L(acct); if(!L || !L.basis.ok) return null;
   const P = L.P, b = L.basis, eq = b.weekEquity, pc = v=>eq > 0 ? v / eq * 100 : null;
-  const mU = pc(L.mom.chk.usageWeek), sU = pc(L.sat.budget.usageWeek), st = L.sat.step, hh = L.comp.heat, ms = L.mom.state;
+  const k = L.mp.counters, mU = k.weekPct, sU = k.weekPct, room = Math.max(0, Math.min(k.dayLimitPct-k.dayPct,k.weekLimitPct-k.weekPct,k.monthLimitPct-k.monthPct)), st = L.sat.step, hh = L.comp.heat, ms = L.mom.state;
   const q = RiskEngine.satQueueCheck(L.ideas, acct, null).reasons.length;   /* HF5 — busy = a new Sat setup would be blocked by the queue rule */
-  return {L, P, mom:{left: Math.max(0, P.mom.ammo - ms.ammoUsed), max: P.mom.ammo, cap: P.mom.weeklyPct, used: mU, room: Math.max(0, P.mom.weeklyPct - (mU || 0))},
-    sat:{step: st.step, rpt: P.sat.stepRpt[st.stepIndex], locked: st.locked, cap: P.sat.weeklyPct, used: sU, room: Math.max(0, P.sat.weeklyPct - (sU || 0)), busy: q > 0},
+  return {L, P, mom:{locked: !!RiskEngine.mpCheck(L.mp,{kind:'stock'}), left: Math.max(0,k.perWeek-k.entriesWeek), max:k.perWeek, cap: k.dayLimitPct, used: mU, room:room},
+    sat:{step: st.step, rpt: P.sat.stepRpt[st.stepIndex], locked: st.locked || !!RiskEngine.mpCheck(L.mp,{kind:'lev'}), cap: k.dayLimitPct, used: sU, room:room, busy: q > 0},
     comp:{heat: hh.pct, cap: P.comp.heatCapPct, room: Math.max(0, P.comp.heatCapPct - hh.pct), regime: Math.round(L.regime.factor * 100), locked: L.comp.streak.locked}};
 }
 function re2State(acct){   /* worst wins · the strategy that causes it names itself */
@@ -32237,7 +32608,7 @@ function re2State(acct){   /* worst wins · the strategy that causes it names it
     if(L.emergency.stopped){ set('Stopped · DD 20%', 'r', 'emerg'); }
     else if(L.emergency.active){ set('Half size', 'a', 'emerg'); }
     if(R){
-      if(R.mom.left <= 0){ set('Locked', 'r', 'mmt'); ab.mmt = 'r'; }
+      if(R.mom.locked){ set('Locked', 'r', 'mmt'); ab.mmt = 'r'; }
       if(R.sat.locked){ set('Locked', 'r', 'sat'); ab.sat = 'r'; }
       else if(R.sat.room < R.sat.rpt){ set('Sat reduced', 'a', 'sat'); ab.sat = 'a'; }
       if(R.comp.locked){ set('Locked', 'r', 'comp'); ab.comp = 'r'; }
@@ -32253,8 +32624,8 @@ function re2StripHtml(acct, label){
   const chip = (k, txt)=>{ const c = ab[k]; return `<span class="rk${c ? ' ' + c + ' ab' : ' m'}" data-re2-chip="${k}">${c === 'r' ? e(nm[k]) + ' locked' : txt}</span>`; };
   let h = `<div class="h re2-strip${S.c === 'g' && !(()=>{ try{ return re4Due(acct); }catch(x){ return false; } })() ? ' lr2-calm' : ''}" data-re2-strip="${e(acct)}"><b>${label ? e(label) + ' · ' : ''}Act</b><span class="dot ${S.c}"></span><b class="nm re2-st ${S.c}" data-re2-state${aw1SnapAttr(S)}>${e(S.t)}</b>`;
   if(R){
-    if((()=>{ try{ return lrPortOn(acct, 'MMT'); }catch(x){ return true; } })()) h += chip('mmt', `STOCK <b>${R.mom.left}</b> idea${R.mom.left === 1 ? '' : 's'} · ${re1Pct(R.mom.room)}`);
-    h += chip('sat', `LEV <b>${re1Pct(R.sat.rpt, 2)}</b>${R.sat.locked ? ' · locked' : ''}`).replace('<span class="rk', `<span title="${(()=>{ try{ const hb = hf9Budget(acct); return hb ? 'Budget per idea ' + re1Money(hb.sat.money) : ''; }catch(x){ return ''; } })()}" class="rk`);
+    if((()=>{ try{ return lrPortOn(acct, 'MMT'); }catch(x){ return true; } })()) h += chip('mmt', `STOCK <b>${R.mom.left}</b> entr${R.mom.left === 1 ? 'y' : 'ies'} · ${re1Pct(R.mom.room)}`);
+    h += chip('sat', `LEV <b>${re1Pct(R.sat.rpt, 3)}</b>${R.sat.locked ? ' · locked' : ''}`).replace('<span class="rk', `<span title="${(()=>{ try{ const hb = hf9Budget(acct); return hb ? 'Budget per idea ' + re1Money(hb.sat.money) : ''; }catch(x){ return ''; } })()}" class="rk`);
     h += `<button type="button" class="rk${ab.comp ? ' ' + ab.comp + ' ab' : ' m'} re2-comp" data-re2-chip="comp" data-tw1-status title="Regime details" aria-label="CORE — open Regime details in Flow" onclick="tw1RegimeGo()">${ab.comp === 'r' ? 'CORE locked' : `CORE <b>${re1Pct(R.comp.room, 1)}</b>`}</button>`;
   }
   try{ if(re4Due(acct)) h += `<button type="button" class="rk r ab" data-re2-chip="exec" data-re4-chip title="Execution review due" onclick="re4ReviewOpen('${e(acct)}')">${re4Counted(acct).length} not taken</button>`; }catch(x){}
@@ -32462,7 +32833,7 @@ function hf5SatRow(it){
   const pill = rs.k === 'tp1' ? `<span class="hf5-pill rx-pa" data-rx-pill="tp1">TP1 reached</span>` : rs.k === 'tp2' ? `<span class="hf5-pill rx-pa" data-rx-pill="tp2">TP2 reached</span>` : rs.k === 'runner' ? `<span class="hf5-pill" data-rx-pill="runner">Runner</span>` : `<span class="hf5-pill">Holding</span>`;
   const mvBtn = rs.k === 'tp1' ? `<button type="button" class="btn o" data-hf5-btn="exit50" onclick="event.stopPropagation();rxExit50Open('${id}')">Exit 50% ›</button>` : `<button type="button" class="btn o" data-hf5-btn="stop" onclick="event.stopPropagation();re1SatStopOpen('${id}')">Move stop ›</button>`;
   return `<div class="row re2-row hf5-r${rs.k === 'tp1' || rs.k === 'tp2' ? ' rx-am' : ''}" data-port="SAT" data-hf5-row="${e(it.sym)}" data-re2-grp="manage" data-re2-id="${e(it.id)}" data-lr2-acct="${e(lr2AcctOf(it))}"${has ? '' : ' data-hf5-noprice'} role="button" tabindex="0" onclick="bdOpen('${id}')">
-    <div class="re2-main"><div class="l1"><b>${e(it.sym)}</b><span class="tag" data-port="SAT">LEV</span>${lr2RowPill(it)}<span class="hf5-dir" data-hf5-dir>${sh ? 'Short' : 'Long'}</span>${pill}</div>
+    <div class="re2-main"><div class="l1"><b>${e(it.sym)}</b><span class="tag" data-port="SAT">LEV</span>${lr2RowPill(it)}<span class="hf5-dir" data-hf5-dir data-vs-side="${sh ? 'Short' : 'Long'}">${sh ? 'Short' : 'Long'}</span>${pill}</div>
     <div class="num hf5-l" data-hf5-l2>${l2}</div><div class="num hf5-l" data-hf5-l3>${l3}</div>${rxLine}${ok}</div>
     <div class="re2-btns"><button type="button" class="btn o" data-hf5-btn="price" onclick="event.stopPropagation();hf5PriceOpen('${id}')">Price ›</button>${mvBtn}</div></div>`;
 }
@@ -32518,7 +32889,7 @@ function mt1Row(it, s){
     if(last && +last.stopTo > 0 && s.t.stopConfirmed !== true && Math.abs(+s.t.sl - +last.stopTo) < 1e-9) l3 = `<div class="num hf5-l rx-l" data-mt1-line="brk"><span class="hf5-am">⚠ Move the stop to ${e(td3Num(+last.stopTo))} at your broker · <button type="button" class="rx-lnk" data-mt1-done onclick="event.stopPropagation();mt1StopDone('${id}')">Done ›</button></span></div>`;
   }
   return `<div class="row re2-row hf5-r${am ? ' rx-am' : ''}" data-port="MMT" data-mt1-row="${e(it.sym)}" data-re2-row="${e(it.sym)}" data-re2-grp="manage" data-re2-id="${e(it.id)}" data-lr2-acct="${e(it.acct || tdHome() || '')}" role="button" tabindex="0" onclick="bdOpen('${id}')">
-    <div class="re2-main"><div class="l1"><b>${e(it.sym)}</b><span class="tag" data-port="MMT">STOCK</span>${lr2RowPill(it)}<span class="hf5-dir">${sh ? 'Short' : 'Long'}</span>${pill}</div>
+    <div class="re2-main"><div class="l1"><b>${e(it.sym)}</b><span class="tag" data-port="MMT">STOCK</span>${lr2RowPill(it)}<span class="hf5-dir" data-vs-side="${sh ? 'Short' : 'Long'}">${sh ? 'Short' : 'Long'}</span>${pill}</div>
     <div class="num hf5-l" data-mt1-l2>${l2}</div>${l3}</div>
     <div class="re2-btns">${btn}</div></div>`;
 }
@@ -32643,7 +33014,7 @@ function re2Model(acct){
     { const ms = (()=>{ try{ return mt1State(it); }catch(x){ return null; } })(); if(ms && ms.show) o = {g:'manage', k:'mt1', st:ms, chip:'Holding', cc:'', why:'', warn:ms.reached, lv:''}; }   /* MT1 — the scale-out row comes first (3R / 5R reached, or already scaled out) */
     if(o){}
     else if(stp){
-      let line = 'move stop', cur = +it.sl; try{ const st = L && Re1Adapter.stopInfo(L, stp.idea.id, cur > 0 ? cur : 1); if(st && st.costsKnown && st.netBreakeven != null) line = `stop ${bdFmt(cur)} → ${fmt2(st.netBreakeven)} · move stop` + (st.frees ? ' · frees 1 idea' : ''); else line = `stop ${bdFmt(cur)} · move stop · add costs for breakeven`; }catch(x){}
+      let line = 'move stop', cur = +it.sl; try{ const st = L && Re1Adapter.stopInfo(L, stp.idea.id, cur > 0 ? cur : 1); if(st && st.costsKnown && st.netBreakeven != null) line = `stop ${bdFmt(cur)} → ${fmt2(st.netBreakeven)} · move stop`; else line = `stop ${bdFmt(cur)} · move stop · add costs for breakeven`; }catch(x){}
       o = {g:'manage', chip:(stp.r >= 0 ? '+' : '−') + Math.abs(stp.r).toFixed(1) + 'R', cc:'', k:'stop', btn:'Move stop ›', fn:`coreStopOpen('${td3E(it.id)}')`, why:line, warn:true, lv:''};
     }
     else if(it.flags.addon && it.kind === 'core'){
@@ -32690,10 +33061,10 @@ function re2RoomCard(acct){
   const ln = (k, attr, tag, cls, txt, short)=>`<span class="lr2-rl${ab[k] === 'r' ? ' st-r' : ab[k] === 'a' ? ' st-a' : ''}" ${attr} data-lr2-rl="${k}">${pill}<span class="lr-tag ${cls}">${tag}</span><span class="t"><span class="rw">${txt}</span><span class="rp">${short}</span></span>${chip(k)}</span>`;
   const strip = re2StripHtml(acct, acc && acctList.length > 1 ? lrAcctShortPlain(acc) : '').replace(/<button /g, '<button tabindex="-1" ');   /* hooks kept, visually hidden: the header already carries state / cause / N not taken */
   if(!R) return `<div class="lr2-rrw" data-re2-room data-lr2-room="${e(acct)}"><div class="lr2-rl">${pill}<span class="t"><span class="rw">Risk room — ${e(S.t)} · confirm a snapshot in Settings</span><span class="rp">Risk room — confirm a snapshot in Settings</span></span></div><div class="lr2-vh" aria-hidden="true">${strip}</div></div>`;
-  const tip = [mm ? `STOCK ${R.mom.left} of ${R.mom.max} ideas · room ${re1Pct(R.mom.room)} / ${re1Pct(R.mom.cap)}` : '', `LEV ${re1Pct(R.sat.rpt, 2)} per trade · room ${re1Pct(R.sat.room)} / ${re1Pct(R.sat.cap)}${R.sat.busy ? ' · busy' : ''}`, `COMP room ${re1Pct(R.comp.room, 1)} / ${R.comp.cap}% · regime ${R.comp.regime}%`].filter(Boolean).join('\n');   /* NT1b §6.4 — the long text + regime note live in the tooltip */
+  const tip = [mm ? `STOCK ${R.mom.left} of ${R.mom.max} entries left · shared room ${re1Pct(R.mom.room)} / ${re1Pct(R.mom.cap)}` : '', `LEV ${re1Pct(R.sat.rpt, 3)} per trade · room ${re1Pct(R.sat.room)} / ${re1Pct(R.sat.cap)}${R.sat.busy ? ' · busy' : ''}`, `COMP room ${re1Pct(R.comp.room, 1)} / ${R.comp.cap}% · regime ${R.comp.regime}%`].filter(Boolean).join('\n');   /* NT1b §6.4 — the long text + regime note live in the tooltip */
   return `<div class="lr2-rrw" data-re2-room data-lr2-room="${e(acct)}" data-lr2-state-c="${S.c}" title="${e(tip)}">`
-    + (mm ? ln('mom', 'data-re2-rr="mom"', 'STOCK', 'mmt', `${R.mom.left} of ${R.mom.max} ideas · room ${re1Pct(R.mom.room)} / ${re1Pct(R.mom.cap)}`, `${re1Pct(R.mom.room)}`) : '')
-    + ln('sat', 'data-re2-rr="sat"', 'LEV', 'sat', `${re1Pct(R.sat.rpt, 2)} · ${re1Pct(R.sat.room).replace('%', '')}/${re1Pct(R.sat.cap)}${R.sat.busy ? ' · busy' : ''}`, `${re1Pct(R.sat.room)}`)
+    + (mm ? ln('mom', 'data-re2-rr="mom"', 'STOCK', 'mmt', `${R.mom.left} of ${R.mom.max} entries left · shared room ${re1Pct(R.mom.room)} / ${re1Pct(R.mom.cap)}`, `${re1Pct(R.mom.room)}`) : '')
+    + ln('sat', 'data-re2-rr="sat"', 'LEV', 'sat', `${re1Pct(R.sat.rpt, 3)} · ${re1Pct(R.sat.room).replace('%', '')}/${re1Pct(R.sat.cap)}${R.sat.busy ? ' · busy' : ''}`, `${re1Pct(R.sat.room)}`)
     + ln('comp', 'data-re2-rr="comp"', 'CORE', 'comp', `room ${re1Pct(R.comp.room, 1)} / ${R.comp.cap}% · regime ${R.comp.regime}%`, `${re1Pct(R.comp.room, 1).replace('%', '')}/${R.comp.cap}%`)
     + `<span class="chip ${S.c} lr2-rs"${aw1SnapAttr(S, true)} hidden>${e(S.t)}</span><div class="lr2-vh" aria-hidden="true">${strip}</div></div>`;
 }
@@ -32718,13 +33089,19 @@ function lr2Dir(it){
   try{ const sh = it.kind === 'sat' ? (pb2Side(it.ref) === 'Sell') : false; return `<span class="lr2-dir ${sh ? 'sh' : 'lg'}" data-lr2-dir>${sh ? 'Short' : 'Long'}</span>`; }catch(e){ return ''; }
 }
 /* accounts on Today: every account that has the Core or Satellite-B port, plus any account that already has a plan / order / holding (nothing ever drops off) */
-function lr2ActAccts(){
-  let items = []; try{ items = bdItems(); }catch(e){}
+function lr2ActAccts(items){
+  if(!Array.isArray(items)){ try{ items = bdItems(); }catch(e){ items = []; } }
   const out = acctList.filter(a=>{ const ports = a.ports || ACCT_PORT_KEYS; return ports.includes('core') || ports.includes('satB') || items.some(x=>lr2AcctOf(x) === a.id); }).map(a=>a.id);
   return out.length ? out : [tdHome()].filter(Boolean);
 }
 function lr2AcctWord(accts){ return accts.map(id=>{ const a = acctList.find(x=>x.id === id); const t = a ? lrAcctTag(a) : ''; return t === 'M' ? 'Main' : t === 'F' ? 'Family' : (a ? String(a.name || a.id) : id); }).join(' + '); }
-/* open risk per account = the engine's Active (Momentum + Satellite) week usage ÷ week equity · cap = POLICY.active.weeklyPct · futures leverage = open S50 + GO notional ÷ account equity */
+/* open risk per account = the engine's Active (Momentum + Satellite) week usage ÷ week equity · cap = mpFor(acct).weekPct · futures leverage = open S50 + GO notional ÷ account equity */
+function mpWeekCap(id){ return RiskEngine.mpFor(id).weekPct; }
+function mpWeekText(risk, accts, pill){
+  const caps = risk.map(x=>mpWeekCap(x.id)), same = caps.every(v=>v === caps[0]);
+  const parts = risk.map((x,i)=>`${accts.length > 1 ? pill(x.id) + ' ' : ''}<b>${re1Pct(x.v,3)}</b>${same ? '' : ' / ' + caps[i] + '%'}`);
+  return parts.join(' · ') + (same ? `<span class="td6d-cap"> / ${caps[0]}%</span>` : '');
+}
 function lr2OpenRisk(acct){
   try{ const L = re1L(acct); if(L && L.basis.ok && L.active && L.basis.weekEquity > 0) return L.active.weekUsed / L.basis.weekEquity * 100; }catch(e){}
   return null;
@@ -32739,10 +33116,10 @@ function lr2Futures(acct){
 function lr2ActHead(accts){
   const e = td3E, rank = {g:0, a:1, r:2}; let S = {t:'Normal', c:'g'};
   accts.forEach(a=>{ try{ const x = re2State(a); if(rank[x.c] > rank[S.c]) S = x; }catch(err){} });
-  const cap = RiskEngine.POLICY.active.weeklyPct, pill = id=>{ const a = acctList.find(x=>x.id === id); return a ? lrAcctPill(a) : ''; };
+  const pill = id=>{ const a = acctList.find(x=>x.id === id); return a ? lrAcctPill(a) : ''; };
   const risk = accts.map(id=>({id, v:lr2OpenRisk(id)})).filter(x=>x.v != null);
   const fut = accts.map(id=>({id, v:lr2Futures(id)})).filter(x=>x.v != null);
-  const rtxt = risk.length ? `<span class="num lr2-orisk" data-lr2-orisk>Open risk ${risk.map(x=>`${accts.length > 1 ? pill(x.id) + ' ' : ''}<b>${re1Pct(x.v)}</b>`).join(' · ')} / ${cap}%${fut.map(x=>` · ${pill(x.id)} futures <b data-lr2-fut>${x.v.toFixed(1)}×</b>`).join('')}${au2ChipHtml(accts)}</span>` : `<span class="num lr2-orisk" data-lr2-orisk>${au2ChipHtml(accts)}</span>`;
+  const rtxt = risk.length ? `<span class="num lr2-orisk" data-lr2-orisk>Week risk ${mpWeekText(risk, accts, pill)}${fut.map(x=>` · ${pill(x.id)} futures <b data-lr2-fut>${x.v.toFixed(1)}×</b>`).join('')}${au2ChipHtml(accts)}</span>` : `<span class="num lr2-orisk" data-lr2-orisk>${au2ChipHtml(accts)}</span>`;
   let exec = ''; accts.forEach(a=>{ try{ if(re4Due(a)){ const ac = acctList.find(x=>x.id === a); exec += `<button type="button" class="rk r ab" data-re2-chip="exec" data-re4-chip data-lr2-exec="${e(a)}" title="Execution review due" onclick="re4ReviewOpen('${e(a)}')">${ac && accts.length > 1 ? lrAcctPill(ac) + ' ' : ''}${re4Counted(a).length} not taken</button>`; } }catch(err){} });
   return `<div class="h re2-strip lr2-head" data-re2-strip="all" data-lr2-head><b>Act</b><span class="lr2-bdg" data-lr2-bdg>${e(lr2AcctWord(accts))}</span><span class="dot ${S.c}"></span><button type="button" class="nm re2-st lr2-stb ${S.c}" data-lr2-state data-re2-state data-tw1-status title="Regime details" aria-label="${e(S.t)} — open Regime details in Flow" onclick="tw1RegimeGo()"${aw1SnapAttr(S)}>${e(S.t)}</button>${S.cause && ({mmt:'MMT', sat:'SAT', comp:'COMP', emerg:'Emergency', snap:'Snapshot'})[S.cause] ? `<span class="lr2-cause" data-lr2-cause>${({mmt:'MMT', sat:'SAT', comp:'COMP', emerg:'Emergency', snap:'Snapshot'})[S.cause]}</span>` : ''}${exec}<span class="sp"></span>${rtxt}</div>`;
 }
@@ -32853,12 +33230,13 @@ function re4Go(){
   const code = coreEl('cxReason').value, note = coreEl('cxNote').value.trim().slice(0, 160), f = re4Fields(it, code, note);
   coreSheetClose();
   if(d.scope === 'order'){
-    const i = d.lv != null ? d.lv : it.firstPlaced; if(i == null) return;
+    const i = d.lv != null ? d.lv : it.firstPlaced; if(i == null || !it.placed || !it.placed.has(i)) return;
     bdCancelLvDo(d.id, i, f);
     const acct = it.acct || (it.kind === 'sat' ? re4SatAcct(it.ref) : it.ref.acct) || tdHome();
     ln4Write(o=>{ o.ocx = Array.isArray(o.ocx) ? o.ocx : []; o.ocx.push({id:it.id, sym:it.sym, strat:it.tag, acct, reason:code, note:note, at:f.cancelledAt, px:f.cancelPx, kind:it.kind}); });
     if(RE4_COUNTED.indexOf(code) >= 0) ln4Valid(it.id, it.sym, 'cancel', {notTaken:1, reason:code});   /* the plan stays on the board → not 'missed' (that flag hides it) */
   } else {
+    if(it.status !== 'plan') return;
     const log = bdLogOf(it).slice(); log.push(bdMk('cancel', 'Plan cancelled · ' + re4Short(code) + (note ? ' · ' + note : ''))); bdLogMem[it.id] = log;
     if(it.kind === 'core') coreWrite(it.id, Object.assign({status:'cancelled', log}, f));
     else re4SatCancel(it.ref, f, log);
@@ -32958,7 +33336,7 @@ function re4JournalHtml(){
 (function(){ const cni = coreNewIn; coreNewIn = function(){ const r = cni.apply(this, arguments); try{ re4CoreLock(); }catch(e){} return r; }; const pr = pb2Refresh; pb2Refresh = function(){ const r = pr.apply(this, arguments); try{ re4SatLock(); }catch(e){} return r; }; })();
 /* ── PB1 §9 — New plan popup (existing ＋ button / key N · from ANY tab) ── */
 /* RK1 — read at render time (the risk values are Settings now) */
-function bdNew(acct){ const P = rk2Pol(acct); return [['S', 'Momentum · Stock', 'MMT', P.mom.rptPct.toFixed(2) + '% · stop ≥ 4%'], ['D', 'Core', 'COMP', P.comp.pilotPct.toFixed(2) + '–' + P.comp.totalCapPct.toFixed(2) + '% · stop ≥ 7%'], ['F', 'Momentum · Lev (Future)', 'SAT', 'XAU · BTC · S50 · Brent · ' + P.sat.stepRpt[0].toFixed(2) + '%']]; }
+function bdNew(acct){ const L = re1L(acct), P = L && L.P || rk2Pol(acct); return [['S', 'Momentum · Stock', 'MMT', P.mom.rptPct.toFixed(2) + '% · stop ≥ 4%'], ['D', 'Core', 'COMP', P.comp.pilotPct.toFixed(2) + '–' + P.comp.totalCapPct.toFixed(2) + '% · stop ≥ 7%'], ['F', 'Momentum · Lev (Future)', 'SAT', 'XAU · BTC · S50 · Brent · ' + re1Pct(P.sat.stepRpt[0],3)]]; }
 let bdPopSel = 0;
 function bdPopOpen(){ return !!document.getElementById('bdPop'); }
 function bdSheetsOpen(){ return !!document.querySelector('.ui-sheet-backdrop:not(.bd-pop), .overlay.show, .core-sheet, #bdDrawer, .cp-sheet'); }
@@ -33424,7 +33802,7 @@ function lr3Sheet(it, model, lv, fb){
   const mny = v=>pv ? pvMoney(pv, v) : (fb && fb.fmt ? fb.fmt(v) : null);
   if(fb && (risk == null) && fb.risk != null){ risk = fb.risk; riskPct = fb.riskPct; }
   if(fb && (rew == null) && fb.reward != null){ rew = fb.reward; rewR = fb.rewardR; }
-  const cut = lrfCut(model), eff = cut ? cut.pct + '%' : (model && model.effPct != null ? re1Pct(model.effPct, 2) : null), lim = cut && cut.cut ? cut.lbl : '';   /* LR-F — Size = % of full size + the reason */
+  const cut = lrfCut(model), eff = cut ? cut.pct + '%' : (model && model.effPct != null ? re1Pct(model.effPct, model.strategy === 'sat' ? 3 : 2) : null), lim = cut && cut.cut ? cut.lbl : '';   /* LR-F — Size = % of full size + the reason */
   const tile = (lab, val, sub, cls, at)=>`<div class="lr3-tile" ${at}><div class="lr3-lbl">${lab}</div><b class="num ${cls || ''}">${val}</b><div class="lr3-sub num">${sub}</div></div>`;
   const tiles = `<div class="lr3-tiles" data-lr3-tiles>${
     tile('Risk', risk != null && mny(risk) ? '−' + mny(risk) : '—', riskPct != null ? pvPct(riskPct, 2) + ' of account' : 'not sized', 'dn', 'data-lr3-risk')
@@ -34159,9 +34537,11 @@ function lr4Events(){
 }
 function lr4CalGridHtml(vertical){
   const e = bdE, mon = wiCurMon(), evs = lr4Events(), DN = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
+  if(!evs.length) return `<div class="vs-cal-empty" data-lr4-wkgrid data-lr4-evn="0"><span>No events loaded for this week</span><button type="button" onclick="this.closest('.lr4-sheet')?.remove();wiOpenPaste()">Import Weekly Impact</button></div>`;
+  const today = thaiToday();
   const col = (d, i)=>{
     const day = Calc.wiAddDays(mon, i), list = evs.filter(x=>x.day === day);
-    return `<div class="lr4-day" data-lr4-day="${day}"><b>${DN[i]} ${+day.split('-')[2]}</b>${list.length ? list.map(x=>`<span class="lr4-evc ${x.tier === 'HIGH' ? 'hi' : x.tier === 'MED' ? 'md' : 'lo'} num" data-lr4-evc="${e(x.id)}">${x.hm ? e(x.hm) + ' ' : ''}<b>${e(x.title.slice(0, 28))}</b> · ${x.tier}</span>`).join('') : '<span class="none">—</span>'}</div>`;
+    return `<div class="lr4-day${day === today ? ' vs-current' : ''}" data-lr4-day="${day}"><b>${day === today ? 'Today · ' : ''}${DN[i]} ${+day.split('-')[2]}</b>${list.length ? list.map(x=>`<span class="lr4-evc ${x.tier === 'HIGH' ? 'hi' : x.tier === 'MED' ? 'md' : 'lo'} num" data-lr4-evc="${e(x.id)}">${x.hm ? e(x.hm) + ' ' : ''}<b>${e(x.title)}</b> · ${x.tier}</span>`).join('') : '<span class="none">—</span>'}</div>`;
   };
   return `<div class="lr4-wkgrid${vertical ? ' v' : ''}" data-lr4-wkgrid data-lr4-evn="${evs.length}">${DN.map(col).join('')}</div>`;
 }
@@ -34174,7 +34554,7 @@ function lr4CalRender(){
   try{ const mm = pbLoaded && !pbErr ? pbMain() : null, cq = Calc.pbQuarterOf(new Date()); q = 'Q' + cq.slice(-1); miss = pbLoaded && !pbErr && (!mm || (mm.status === 'active' && mm.quarter && mm.quarter < cq)); }catch(x){}
   document.querySelectorAll('[data-lr4-qmiss]').forEach(c=>{ c.hidden = !miss; c.textContent = miss ? ' · ' + q + ' missing' : ''; });
   document.querySelectorAll('[data-lr4-qmiss2]').forEach(c=>{ c.textContent = miss ? q + ' missing' : ''; });
-  document.querySelectorAll('[data-lr4-calcount]').forEach(c=>{ c.textContent = n + ' this week'; });
+  document.querySelectorAll('[data-lr4-calcount]').forEach(c=>{ c.textContent = n ? n + ' this week' : 'No events loaded'; });
   const card = document.getElementById('lr4Cal'); if(card){ card.dataset.lr4Show = lr4Tab; card.classList.toggle('macro-open', lr4MacroOpen); }
   document.querySelectorAll('[data-lr4-tab]').forEach(b=>{ const on = b.getAttribute('data-lr4-tab') === lr4Tab; b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); });
   const cb = document.getElementById('lr4CalGrid'), mb = document.querySelector('[data-lr4-macro]'), note = document.querySelector('[data-lr4-calnote]'), inv = document.querySelector('[data-lr4-inv]');
@@ -34189,7 +34569,7 @@ function lr4CalGo(){
 }
 function lr4CalSheet(){
   document.querySelectorAll('.lr4-sheet').forEach(n=>n.remove());
-  document.body.insertAdjacentHTML('beforeend', UI.sheet(`<div class="lr4-sh2" data-lr4-sheet><div class="hd"><b>Economic calendar</b><a class="lr4-lnk lr4-inv-s" href="https://www.investing.com/economic-calendar/" target="_blank" rel="noopener">Investing.com ↗</a><span class="sp"></span><button type="button" class="lr4-x" data-lr4-sheetx aria-label="Close" onclick="document.querySelectorAll('.lr4-sheet').forEach(n=>n.remove())">×</button></div><div class="hd2"><span class="m">US · HIGH + MED · Thai time</span></div>${lr4CalGridHtml(true)}</div>`).replace('ui-sheet-backdrop', 'ui-sheet-backdrop lr4-sheet'));
+  document.body.insertAdjacentHTML('beforeend', UI.sheet(`<div class="lr4-sh2" data-lr4-sheet><div class="hd"><b>Economic calendar</b><a class="lr4-lnk lr4-inv-s" href="https://www.investing.com/economic-calendar/" target="_blank" rel="noopener">Investing.com ↗</a><span class="sp"></span><button type="button" class="lr4-x" data-lr4-sheetx aria-label="Close" onclick="document.querySelectorAll('.lr4-sheet').forEach(n=>n.remove())">×</button></div><div class="hd2"><span class="m">Weekly Impact &amp; news · Thai time</span></div>${lr4CalGridHtml(true)}</div>`).replace('ui-sheet-backdrop', 'ui-sheet-backdrop lr4-sheet'));
   const el = document.body.lastElementChild; if(el) el.addEventListener('click', ev=>{ if(ev.target === el) el.remove(); });
 }
 function bdMacroHtml(){ try{ tw1TipHide(); }catch(e){} return lr4HeadHtml() + lr4GlanceHtml() + bdMacroSecHtml() + lr4RrgHtml(); }
@@ -34828,6 +35208,11 @@ function wl5Counts(all){
 }
 const WL5_IC_SORT = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4v16M7 20l-3-3M7 20l3-3M17 20V4M17 4l-3 3M17 4l3 3"></path></svg>';
 const WL5_IC_FILT = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h18l-7 8v6l-4 2v-8z"></path></svg>';
+function vsWatchFilter(shown,total){
+  if(!total || (wl5Filter === 'all' && !String(wl5Q).trim())) return '';
+  const name = wl5Filter === 'all' ? '' : (WL5_FILTERS.find(x=>x[0]===wl5Filter)||[])[1];
+  return `<div class="vs-filter"><span role="status">${shown} of ${total}${name ? ' · '+escHtml(name) : ''}</span><button type="button" data-lr5-clear onclick="wl5Q='';wl5FilterSet('all')">Clear filters</button></div>`;
+}
 function wl5Pickers(all){
   const c = wl5Counts(all), e = escHtml;
   const so = WL5_SORTS.map(([k, n])=>`<option value="${k}"${wl5Sort === k ? ' selected' : ''}>${n}</option>`).join('');
@@ -36910,6 +37295,7 @@ function rs2Render(host){
 function wl5ArchTog(el){ wlArchOpen = !!el.open; }
 function wl5ArchHtml(A){
   const L = wl1ArchRows(A), e = escHtml;
+  if(!L.length) return '';
   const rows = L.map(r=>{ const it = r.item, d = String(it.archived_at || '').slice(0, 10), rs = String(it.archived_reason || '').trim();
     return `<div class="wl1-arch-r" data-wl1-arch-row="${e(r.sym)}"><b>${e(wl1Bare(r.sym))}</b><span class="d">${d ? e(wl1ArchDate(d)) : '—'}</span><span class="rs" title="${e(rs)}">${rs ? e(rs) : '—'}</span><button type="button" class="btn sm" data-wl-restore onclick="event.stopPropagation();wlRestore('${e(it.ticker)}')">Restore</button><button type="button" class="btn sm" data-wl-delforever onclick="event.stopPropagation();wlDeleteItem('${e(it.ticker)}')">Delete forever</button></div>`; }).join('');
   return `<details class="wl1-arch lr5-arch" data-wl1-arch${wlArchOpen ? ' open' : ''} ontoggle="wl5ArchTog(this)"><summary class="wl1-arch-b" data-wl1-arch-toggle>Archived (${L.length})</summary>

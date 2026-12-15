@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """MP1 — Momentum · Stock + Momentum · Lev share ONE risk per account (docs/briefs/MP1-brief.md · mockup mockups/mp1-mockup.html).
 (1) names: Core · Momentum · Stock · Momentum · Lev everywhere a port name shows (no Compounder / Satellite / Sat words left on screen)
-(2) rules via mpRules(acct): risk MAIN 0.40 / FAM 0.30 · week 1.2 / day ÷2 / month ×4 · max open 3 (lev 2) · entries 2 a day / 5 a week (re-entry counts) · streak L2 → ½ risk until a ≥1R win · L3 → pause rest of day + next trading day
+(2) rules via mpRules(acct): risk MAIN 0.40 / FAM 0.40 · week 1.2 / day ÷2 / month ×4 · max open 3 (lev 2) · entries 2 a day / 6 a week (re-entry counts) · streak L2 → ½ risk until a ≥1R win · L3 → pause rest of day + next trading day
 (3) one source: header numbers · blocked reason on a Place row · Do now · NG1 all equal mpRules; accounts never mixed; managing open trades is never blocked
 (4) header strip over the two Momentum cards (Today + Weekend), 2 lines on iPhone 390; Place · ½ risk › label
 (5) Settings › Momentum risk card (risk + week per account, day/month read-only, max open / lev, entries, streak text, caps 60/40 · 70/30); old stored values untouched
@@ -58,7 +58,7 @@ def tests(pw, w, h):
         # ── 2 · rules ──
         setb(page, [])
         r = rules(page); rf = rules(page, "fam")
-        check(f"{tag} 2 risk per trade: MAIN 0.40% · FAM 0.30% (own value each, never mixed)", near(r["risk"], 0.40) and near(rf["risk"], 0.30), [r["risk"], rf["risk"]])
+        check(f"{tag} 2 risk per trade: MAIN 0.40% · FAM 0.40% (own value each, never mixed)", near(r["risk"], 0.40) and near(rf["risk"], 0.40), [r["risk"], rf["risk"]])
         check(f"{tag} 2 loss limits: week 1.2% · day = week ÷ 2 = 0.6% · month = week × 4 = 4.8%", near(r["wl"], 1.2) and near(r["dl"], 0.6) and near(r["ml"], 4.8), r)
         check(f"{tag} 2 nothing open, nothing closed → no block, no half", r["block"] is None and not r["half"] and r["op"] == 0 and r["ed"] == 0, r)
         setb(page, [tr(1), tr(2), tr(3)])
@@ -73,9 +73,9 @@ def tests(pw, w, h):
         setb(page, [tr(1, day="2026-10-01"), tr(2, day="2026-10-01")])
         r = rules(page)
         check(f"{tag} 2 entries 2 a day: the 3rd today is blocked (next entry tomorrow)", r["ed"] == 2 and r["block"] == "entriesDay" and "tomorrow" in (r["txt"] or ""), r)
-        setb(page, [cl(1, 101, day="2026-09-28", op="2026-09-28"), cl(2, 101, day="2026-09-29", op="2026-09-29"), cl(3, 101, day="2026-09-30", op="2026-09-30"), cl(4, 101, day="2026-09-30", op="2026-09-30"), cl(5, 101, day="2026-09-30", op="2026-09-30")])
+        setb(page, [cl(1, 101, day="2026-09-28", op="2026-09-28"), cl(2, 101, day="2026-09-29", op="2026-09-29"), cl(3, 101, day="2026-09-30", op="2026-09-30"), cl(4, 101, day="2026-09-30", op="2026-09-30"), cl(6, 101, day="2026-09-28", op="2026-09-28"), cl(5, 101, day="2026-09-30", op="2026-09-30")])
         r = rules(page)
-        check(f"{tag} 2 entries 5 a week (closed trades still count): block = entriesWeek", r["ew"] == 5 and r["block"] == "entriesWeek", r)
+        check(f"{tag} 2 entries 6 a week (closed trades still count): block = entriesWeek", r["ew"] == 6 and r["block"] == "entriesWeek", r)
         setb(page, [cl(1, 101, op="2026-09-29", day="2026-09-30")])
         c0 = rules(page)["ew"]
         setb(page, [cl(1, 101, op="2026-09-29", day="2026-09-30"), tr(2, day="2026-10-01")])
@@ -100,7 +100,7 @@ def tests(pw, w, h):
         # a loss on a Fri closes → pause until Tue? (next trading day after Fri is Mon) — covered by engine unit test; here Thu → Fri
         # accounts never mixed
         setb(page, [cl(1, 90, day="2026-09-29", op="2026-09-28"), cl(2, 90, day="2026-09-30", op="2026-09-29")], [])
-        check(f"{tag} 3 MAIN losses never reach FAM (FAM full risk · no half)", not rules(page, "fam")["half"] and near(rules(page, "fam")["risk"], 0.30) and rules(page)["half"], [rules(page), rules(page, "fam")])
+        check(f"{tag} 3 MAIN losses never reach FAM (FAM full risk · no half)", not rules(page, "fam")["half"] and near(rules(page, "fam")["risk"], 0.40) and rules(page)["half"], [rules(page), rules(page, "fam")])
         # one function: Place gate (sizing) reads the same state
         setb(page, [tr(1, day="2026-09-29"), tr(2, day="2026-09-29"), tr(3, day="2026-09-29")])
         gate = js(page, "()=>{ const L=re1L('main'); const m=Re1Adapter.sizeMomentum(L,{entry:100, stop:90, homeworkDone:true, ticker:'ZZZ'}); const r=mpRules('main','stock'); return {blocked:m.blocked, texts:m.reasonTexts, mp:m.mp&&m.mp.counters&&m.mp.counters.open, same:(m.reasonTexts||[]).indexOf(r.block&&r.block.reason)>=0, txt:r.block&&r.block.reason}; }")
@@ -109,7 +109,7 @@ def tests(pw, w, h):
         setb(page, [tr(1, day="2026-09-29")])
         T.go_today(page)
         hd = js(page, "()=>{ const h=document.querySelector('[data-mp-hdr]'); if(!h) return null; const r=h.getBoundingClientRect(); const t=h.innerText.replace(/\\s+/g,' ').trim(); return {t, h:Math.round(r.height), l1:Math.round((h.querySelector('.mp-l1')||h).getBoundingClientRect().height), l2:Math.round((h.querySelector('.mp-l2')||h).getBoundingClientRect().height), for:h.dataset.mpFor, n:document.querySelectorAll('[data-mp-hdr]').length}; }")
-        check(f"{tag} 4 shared Momentum header on Today (one strip): 'Momentum … week … today n/2 … entries n/5 … open n/3 (lev n/2)'", hd and hd["n"] == 1 and "Momentum" in hd["t"] and re.search(r"week\s*[−0-9.]+\s*/\s*1\.2%", hd["t"]) and "today 0/2" in hd["t"] and "entries 1/5" in hd["t"] and "open 1/3 (lev 0/2)" in hd["t"], hd)
+        check(f"{tag} 4 shared Momentum header on Today (one strip): 'Momentum … week … today n/2 … entries n/6 … open n/3 (lev n/2)'", hd and hd["n"] == 1 and "Momentum" in hd["t"] and re.search(r"week\s*[−0-9.]+\s*/\s*1\.2%", hd["t"]) and "today 0/2" in hd["t"] and "entries 1/6" in hd["t"] and "open 1/3 (S 1/2 · L 0/2)" in hd["t"], hd)
         check(f"{tag} 4 header numbers = mpRules('main') (one source)", hd and rules(page)["op"] == 1 and rules(page)["ew"] == 1 and rules(page)["ed"] == 0, hd)
         if w <= 600:
             check(f"{tag} 4 iPhone: the strip is 2 lines (each ≤ 26 px) and never overflows", hd and hd["h"] <= 64 and T.ovf(page) <= 0, hd)   # MP1b: one inline header, ≤ 2 lines
@@ -141,8 +141,8 @@ def tests(pw, w, h):
         st = js(page, """()=>{ const g=id=>{const e=document.getElementById(id); return e? e.value : null}; const c=document.querySelector('[data-mp1-card]'); return {card:!!c, title:c? c.innerText.slice(0,40):'',
             main:[g('mp1_main_risk'),g('mp1_main_week')], fam:[g('mp1_fam_risk'),g('mp1_fam_week')], caps:[g('mp1_main_core'),g('mp1_main_mom'),g('mp1_fam_core'),g('mp1_fam_mom')], sh:[g('mp1_maxOpen'),g('mp1_maxLev'),g('mp1_perDay'),g('mp1_perWeek')],
             dm:[...document.querySelectorAll('[data-mp1-dm]')].map(e=>e.innerText.replace(/\\s+/g,' ')), streak:(document.querySelector('[data-mp1-streak]')||{}).innerText||'', roDay:document.querySelectorAll('[data-mp1-dm] input').length}; }""")
-        check(f"{tag} 5 one 'Momentum risk' card: risk MAIN 0.40 / FAM 0.30 · week 1.2 each", st["card"] and "Momentum risk" in st["title"] and st["main"] == ["0.40", "1.2"] and st["fam"] == ["0.30", "1.2"], st)
-        check(f"{tag} 5 day / month are read-only text (0.6% · 4.8%) · max open 3 / lev 2 · entries 2 / 5 · streak rule text", st["roDay"] == 0 and all("0.6%" in x and "4.8%" in x for x in st["dm"]) and st["sh"] == ["3", "2", "2", "5"] and "½ risk" in st["streak"], st)
+        check(f"{tag} 5 one 'Momentum risk' card: risk MAIN 0.40 / FAM 0.40 · week 1.2 each", st["card"] and "Momentum risk" in st["title"] and st["main"] == ["0.40", "1.2"] and st["fam"] == ["0.40", "1.2"], st)
+        check(f"{tag} 5 day / month are read-only text (0.6% · 4.8%) · max open 3 / lev 2 · entries 2 / 6 · streak rule text", st["roDay"] == 0 and all("0.6%" in x and "4.8%" in x for x in st["dm"]) and st["sh"] == ["3", "2", "2", "6"] and "½ risk" in st["streak"], st)
         check(f"{tag} 5 allocation caps: Core · Momentum MAIN 60 / 40 · FAM 70 / 30 (sum 100)", st["caps"] == ["60", "40", "70", "30"], st["caps"])
         old = js(page, "()=>['sPoolW','sPoolL','sPoolS'].filter(i=>document.getElementById(i)&&document.getElementById(i).offsetParent!==null)")
         check(f"{tag} 5 the old 3-cap boxes and the Sat loss-limit row are gone from the screen", old == [] and js(page, "()=>!document.getElementById('in1Limits') || document.getElementById('in1Limits').offsetParent===null"), old)

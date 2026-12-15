@@ -82,7 +82,7 @@ eq(A.build(Object.assign({}, src, { ff: { as_of: '2026-11-17', ratios: FFR('gree
 
 // Satellite from history: ordered XAU in queue, BTC loser this week → Step 2; costs unknown
 eq(M.satellite.step, 2, 'Satellite Step 2 after one loss this week'); eq(M.satellite.queue.length, 1, 'queue has the ordered XAUUSD setup'); eq(M.satellite.queue[0].status, 'ordered', 'status ordered');
-const xau = M.positions.find(p => p.sym === 'XAUUSD'); ok(xau && xau.status === 'ordered', 'ordered Sat order listed'); eq(xau.engine.variants.length, 2, 'Satellite shows 100% and 65% variants (Condition unknown)'); near(xau.engine.variants[1].rptPct, 0.4 * 0.65, 'MP1: Lev risk = shared 0.40 × 65%');
+const xau = M.positions.find(p => p.sym === 'XAUUSD'); ok(xau && xau.status === 'ordered', 'ordered Sat order listed'); eq(xau.engine.variants.length, 2, 'Satellite shows 100% and 65% variants (Condition unknown)'); near(xau.engine.variants[1].rptPct, 0.25 * 0.65, 'MP2: Lev risk = 0.25 × 65%');
 near(xau.old.workingOrderRisk, 0.1 * 10 * 100 * 35, 'working order risk in THB');
 
 // would-be-blocked: NVDA planned/ordered momentum order evaluated; Sat none blocked unless limits

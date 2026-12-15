@@ -83,10 +83,10 @@ const spec = { mult: 1, fx: 35, lotStep: 1, minLot: 1 };
   const s = src(); s.books.main.trades = [1, 2, 3, 4].map(k => tr({ id: 'h' + k, sym: 'S' + k, qty: 10, entry: 100, sl: 95, posGroup: 'h' + k, sl0: 95 }));
   const L = A.live(s, 'main');
   const m = A.sizeMomentum(L, Object.assign({ homeworkDone: true, side: 'long', entry: 100, stop: 95, ideaId: 'new' }, spec));
-  ok('fifth idea blocked: AMMO_EXHAUSTED, allowed 0, Place order disabled (blocked)', m.blocked && m.reasons.indexOf('AMMO_EXHAUSTED') >= 0 && m.allowedQty === 0 && !m.ok, m);
+  ok('fifth idea blocked: MP_BLOCK, allowed 0, Place order disabled (blocked)', m.blocked && m.mpReason === "open" && m.reasons.indexOf('MP_BLOCK') >= 0 && m.allowedQty === 0 && !m.ok, m);
   const s2 = src(); s2.books.main.trades = [tr({ id: 'big', sym: 'BIG', qty: 5000, entry: 100, sl: 95, posGroup: 'big', sl0: 95 })];   // open risk 5000*5*35 = 875,000 = 17.5% of equity >> cap
   const L2 = A.live(s2, 'main'); const m2 = A.sizeMomentum(L2, Object.assign({ homeworkDone: true, side: 'long', entry: 100, stop: 95, ideaId: 'new' }, spec));
-  ok('over the weekly money limit → MONEY_WEEK with room text', m2.reasons.indexOf('MONEY_WEEK') >= 0 && /room/.test(m2.reasonTexts.join(' ')), m2.reasonTexts);
+  ok('month limit takes priority over week and day', m2.mpReason === 'month' && m2.blocked && m2.allowedQty === 0, m2.reasonTexts);
   const s3 = src(); s3.books.main.trades = [tr({ id: 'o1', sym: 'O1', qty: 1000, entry: 100, sl: 95, posGroup: 'o1', sl0: 95 })];
   const L3 = A.live(s3, 'main'); const m3 = A.sizeMomentum(L3, Object.assign({ homeworkDone: true, side: 'long', entry: 100, stop: 95, ideaId: 'new' }, spec));
   ok('allowed quantity is a lot multiple ≤ sized qty and fits the room', m3.blocked ? (m3.allowedQty < m3.qty && m3.allowedQty >= 0) : true, [m3.qty, m3.allowedQty]);
@@ -117,13 +117,13 @@ const spec = { mult: 1, fx: 35, lotStep: 1, minLot: 1 };
   const s = src(); s.fxSet = 1; s.books.main.settings.fx = 1; s.books.main.settings.equitySnapshots = [{ id: 's1', bkkDate: '2026-11-16', equity: 100000, confirmed: true }]; s.books.main.settings.capital = {};
   s.books.main.settings.costSettings = { sat: { perUnit: 7, swapDay: 3 } };
   let L = A.live(s, 'main'); let m = A.sizeSat(L, gold());
-  ok('MP1 Lev full: shared 0.40% × 100%', m.step === 1 && near(m.effPct, 0.4) && /^0\.4% = $/.test(m.formula), m.formula);
-  ok('lot = floor(100000 × 0.4% / (14 × 100)) = 0.28', near(m.qty, 0.28, 1e-9), m.qty);
+  ok('MP2 Lev full: 0.25% × 100%', m.step === 1 && near(m.effPct, 0.25) && /^0\.25% = $/.test(m.formula), m.formula);
+  ok('lot = floor(100000 × 0.25% / (14 × 100)) = 0.17', near(m.qty, 0.17, 1e-9), m.qty);
   ok('R:R 3.0 in the room line', /R:R 3/.test(m.roomLine) && /queue free/.test(m.roomLine) && /1st setup today/.test(m.roomLine), m.roomLine);
   const mr = A.sizeSat(L, gold({ cond: { ema50: false, structure: true, legacy: true } }));   // MP3: legacy:true = a trade placed before MP3 keeps the 65% rule
   const mb = A.sizeSat(L, gold({ cond: { ema50: false, structure: true } }));
   ok('MP3: Trend ✗ + structure → blocked (no 65%, no sizing) for new plans', mb.blocked === true && mb.qty === 0 && mb.reasons.indexOf('SAT_COND_BLOCKED') >= 0 && mb.chip.t === 'Blocked', mb);
-  ok('Reduced condition: 65% applied once + nearest-target flag', near(mr.effPct, 0.26) && /× 65% = /.test(mr.formula) && mr.flags.indexOf('SAT_NEAREST_TARGET') >= 0 && mr.chip.t === 'Reduced 65%', mr);
+  ok('Reduced condition: 65% applied once + nearest-target flag', near(mr.effPct, 0.1625) && /× 65% = /.test(mr.formula) && mr.flags.indexOf('SAT_NEAREST_TARGET') >= 0 && mr.chip.t === 'Reduced 65%', mr);
   ok('no MSS → blocked', A.sizeSat(L, gold({ cond: { ema50: false, structure: false, mss: false } })).reasons.indexOf('SAT_COND_BLOCKED') >= 0);
   ok('R:R < 1.5 blocked', A.sizeSat(L, gold({ tp: 2650 })).reasons.indexOf('SAT_RR') >= 0);
   ok('lot below minimum → blocked, never rounded up', A.sizeSat(L, gold({ stop: 1000 })).reasons.indexOf('LOT_BELOW_MIN') >= 0);
@@ -131,7 +131,7 @@ const spec = { mult: 1, fx: 35, lotStep: 1, minLot: 1 };
   const sat = (id, ent, ex, closed) => tr({ id, sym: 'XAUUSD', port: 'satB', cur: 'USD', qty: 0.1, entry: ent, sl: ent - 10, status: 'closed', exitPrice: ex, exitDate: closed, closedAt: closed + 'T03:00:00.000Z', posGroup: id, sl0: ent - 10, exitReason: 'stop', mult: 100, openedAt: closed + 'T01:00:00.000Z' });
   const s2 = JSON.parse(JSON.stringify(s)); s2.books.main.trades = [sat('g1', 2600, 2590, '2026-11-16')]; s2.ideas = [{ id: 'g1i', asset: 'XAUUSD', accts: { main: { trade_id: 'g1' } } }];
   L = A.live(s2, 'main'); m = A.sizeSat(L, gold({ product: 'EURUSD', entry: 1.1, stop: 1.09, tp: 1.13, mult: 100000, lotStep: 0.01, minLot: 0.01 }));
-  ok('after a stopped loss → Step 2 machine state, value stays the shared 0.40% (label is just the value)', m.step === 2 && /^0\.4% = $/.test(m.formula), [m.step, m.formula]);
+  ok('after a stopped loss → Step 2 machine state, value stays the 0.25% (label is just the value)', m.step === 2 && /^0\.25% = $/.test(m.formula), [m.step, m.formula]);
   const mq = A.sizeSat(L, gold());
   ok('same product same day after a stop loss → re-entry needs the confirm', mq.reasons.indexOf('SAT_REENTRY_COND') >= 0 && mq.reentryNeedsConfirm === true, mq.reasons);
   const mc = A.sizeSat(L, gold({ reentry: { confirmed: true, setupValid: true, sameDirectionZone: true, trendUnchanged: true, candleClosedSince: true } }));
@@ -190,12 +190,12 @@ const spec = { mult: 1, fx: 35, lotStep: 1, minLot: 1 };
 {
   const s = src(); s.books.main.trades = [1, 2, 3, 4].map(k => tr({ id: 'h' + k, sym: 'S' + k, qty: 10, entry: 100, sl: 95, posGroup: 'h' + k, sl0: 95 }));
   const L = A.live(s, 'main'); const m = A.sizeMomentum(L, Object.assign({ homeworkDone: true, side: 'long', entry: 100, stop: 95, ideaId: 'new' }, spec));
-  ok('blocked by ammunition: room line says "Ideas 4 of 4 used or reserved" (never "5 of 4")', /^Ideas 4 of 4 used or reserved/.test(m.roomLine) && !/5 of 4/.test(m.roomLine), m.roomLine);
+  ok('open slots exhausted with shared room remaining', m.blocked && m.mpReason === 'open' && m.roomPct === (L.mp.counters.dayLimit-L.mp.counters.dayUsed) / L.mp.E * 100, m.roomLine);
   const s2 = src(); s2.books.main.trades = [tr({ id: 'big', sym: 'BIG', qty: 5000, entry: 100, sl: 95, posGroup: 'big', sl0: 95 })];
   const m2 = A.sizeMomentum(A.live(s2, 'main'), Object.assign({ homeworkDone: true, side: 'long', entry: 100, stop: 95, ideaId: 'new' }, spec));
-  ok('blocked by money: room line shows the room left and what this order needs, ideas never above 4', /this order needs/.test(m2.roomLine) && !/ideas [5-9] of 4/.test(m2.roomLine), m2.roomLine);
+  ok('no room for a new entry', m2.blocked && m2.roomPct === 0 && m2.allowedQty === 0, m2.roomLine);
   const s3 = src(); const m3 = A.sizeMomentum(A.live(s3, 'main'), Object.assign({ homeworkDone: true, side: 'long', entry: 100, stop: 95, ideaId: 'new' }, spec));
-  ok('allowed: "Week room … · idea 1 of 4"', /idea 1 of 4/.test(m3.roomLine), m3.roomLine);
+  ok('new week has six entries available', m3.ok && m3.roomLine.includes('entries 0/6'), m3.roomLine);
 }
 
 /* RE-C2 §6 — Costs switch OFF: costs 0 · net = gross · net-breakeven = entry · never Unknown · trades closed while OFF are never re-costed when ON later */
