@@ -6414,6 +6414,21 @@ html body .td6b-it .btn:not(.pri),html body .td6b-it .btn:not(.pri) span{color:v
 .sx1-ck button.on .sx1-n{background:var(--green-dim);color:var(--green)}.sx1-ct2 i{font-style:normal;font-size:12px;color:var(--muted)}
 .sx1-ft{position:sticky;bottom:0;background:var(--surface,#fff);padding:10px 0 2px;margin-top:6px;border-top:1px solid var(--hair);z-index:1}
 .sx1-yes{width:100%}.sx1-two{display:flex;gap:8px;margin-top:8px}.sx1-two .ex2-o{flex:1}.sx1-two .ex2-o[data-ex2-later]{flex:0 0 auto}
+/* SX2 — Stage 1 plans on the Plan tab · ⋯ menu */
+.sx2-w{margin:6px 0 10px;border:1px solid var(--hair,#e6e8ec);border-radius:12px;padding:6px 12px;background:var(--surface,#fff)}
+.sx2-h{font-size:13px;color:var(--muted,#6b7280);font-weight:700;padding:4px 0}
+.sx2-r{display:flex;flex-wrap:wrap;align-items:center;gap:2px 10px;padding:6px 0;border-top:1px solid var(--hair,#eceef1);min-width:0}
+.sx2-h+.sx2-r{border-top:0}
+.sx2-m{display:flex;align-items:center;gap:8px;min-width:0;flex:1 1 180px}
+.sx2-sym{font-size:15px;font-weight:700}.sx2-age{font-size:12.5px;color:var(--muted,#6b7280);margin-left:auto;white-space:nowrap}
+.sx2-l2{flex:1 1 100%;order:3;font-size:12.5px;color:var(--lr-text2,#4b5060);overflow-wrap:anywhere;min-width:0}
+.sx2-a{display:flex;align-items:center;gap:2px;flex:none;margin-left:auto}
+.sx2-b{border:0;background:none;font:600 13px var(--sans);color:#4b5060;cursor:pointer;min-height:44px;padding:0 10px;white-space:nowrap}.sx2-b.p{color:#9a5b00}
+.sx2-more{border:0;background:none;font:700 20px/1 var(--sans);color:#4b5060;cursor:pointer;min-width:44px;min-height:44px;margin:-8px 0;padding:0}
+.sx2-q{font-size:15px;margin:4px 0 12px}.sx2-why{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}.sx2-why .ex2-o[aria-pressed="true"]{background:var(--surface2,#eef0f3);border-color:#17191e;font-weight:700}
+.sx2-ok{background:#17191e;color:#fff}
+.sx2-sg .acctGrpLbl{white-space:nowrap}
+@media (max-width:600px){.sx2-w{padding:4px 10px}.sx2-b{padding:0 8px}}
 @media (max-width:600px){.sx1-sheet .ui-sheet{overflow:auto}.sx1-dir button{min-width:84px}}
 @media (max-width:600px){.ex2b-ft{grid-template-columns:1fr 1fr}.ex2b-ft .ex2b-yes{grid-column:1 / -1}}
 [data-ex2-sheet="decide"] .lr3-foot{position:sticky;bottom:0;background:var(--card,#fff);padding-bottom:calc(8px + env(safe-area-inset-bottom,0px));z-index:2}
@@ -15441,8 +15456,8 @@ function tg1SetEnabled(on){
 }
 function tva1Stop(){ try{ if(TVA1.unsub) TVA1.unsub(); }catch(e){} TVA1.unsub = null; TVA1.uid = null; TVA1.list = []; TVA1.busy = {}; }
 function tva1Plans(){   /* open Sat plans (Planned · not placed) */
-  const out = []; (satIdeasList || []).forEach(i=>{ try{ const it = bdById(i.id); if(it && it.kind === 'sat' && it.status === 'plan') out.push(it); }catch(e){} });
-  (coreCardsList || []).forEach(c=>{ try{ if(!mp3S1(c)) return; const it = bdById(c.id); if(it && it.kind === 'core' && it.status === 'plan') out.push(it); }catch(e){} });   /* MP3 — Stock Stage 1 plans */
+  const out = []; (satIdeasList || []).forEach(i=>{ try{ if(i.status === 'cancelled') return; const it = bdById(i.id); if(it && it.kind === 'sat' && it.status === 'plan') out.push(it); }catch(e){} });   /* SX2 — cancelled Stage 1 plans never match an alert */
+  (coreCardsList || []).forEach(c=>{ try{ if(c.status === 'cancelled' || !mp3S1(c)) return; const it = bdById(c.id); if(it && it.kind === 'core' && it.status === 'plan') out.push(it); }catch(e){} });   /* MP3 — Stock Stage 1 plans */
   return out;
 }
 function tva1Match(al, it){
@@ -15590,9 +15605,9 @@ function td6bItemHtml(x, inDo){
   if(!pill && x.sec === 'ideas' && x.port === 'comp' && x.w){ try{ if(cp1Rel(x.w).near) pill = '<span class="pill pb">Near 40-wk</span>'; }catch(er){} }
   const direction = vs2Direction(x);
   const dir = (['Long','Short'].includes(direction) ? `<span class="td6c-dir" data-hf5-dir data-vs-side="${direction}">${direction}</span>${it.sx1b && it.ref.sx1_counter ? '<span class="sx1-ct" data-sx1-counter>counter-trend</span>' : ''}` : '') + (a.st ? `<span class="ex2-st ${a.st.tone}" data-ex2-st>${e(a.st.txt)}</span>` : '');
-  const click = it ? ` role="button" tabindex="0" onclick="${a.ex2 === 'sat' ? 'ex2DecideOpen' : 'bdOpen'}('${td6cQ(it.id)}')"` : '';
+  const click = it ? ` role="button" tabindex="0" onclick="${it.sx1b ? 'sx2Edit' : a.ex2 === 'sat' ? 'ex2DecideOpen' : 'bdOpen'}('${td6cQ(it.id)}')"` : '';   /* SX2 — a Stage 1 row opens Edit */
   const v = vs2Row(x,a);
-  return `<div class="td6b-it td6c-row${v ? ' '+v.cls : ''}" data-td6b-it="${e(x.key)}" data-td6b-lvl="${a.dn == null ? 9 : Math.floor(a.dn / 10)}"${td6bAttr(x)}${click}><div class="l1"><b class="sym">${e(x.sym)}</b>${dot}${dir}${v ? v.qty : ''}${ttl ? `<span class="td6c-ttl" data-td6d-ttl>${e(ttl)}</span>` : ''}${pill}${key && x.sec !== 'ideas' ? `<span class="td6c-key" data-td6c-key>${e(key)}</span>` : ''}<span class="act">${td6cBtn(x, a)}</span></div><div class="l2" data-td6c-l2>${x.sec === 'ideas' && key ? `<span class="td6c-key" data-td6c-key>${e(key)}</span>${a.l2 ? ' · ' : ''}` : ''}${v ? v.metrics+v.meta : a.l2}</div></div>`;
+  return `<div class="td6b-it td6c-row${v ? ' '+v.cls : ''}" data-td6b-it="${e(x.key)}" data-td6b-lvl="${a.dn == null ? 9 : Math.floor(a.dn / 10)}"${td6bAttr(x)}${click}><div class="l1"><b class="sym">${e(x.sym)}</b>${dot}${dir}${v ? v.qty : ''}${ttl ? `<span class="td6c-ttl" data-td6d-ttl>${e(ttl)}</span>` : ''}${pill}${key && x.sec !== 'ideas' ? `<span class="td6c-key" data-td6c-key>${e(key)}</span>` : ''}<span class="act">${td6cBtn(x, a)}${it && it.sx1b ? sx2MoreBtn(it.id, 'today') : ''}</span></div><div class="l2" data-td6c-l2>${x.sec === 'ideas' && key ? `<span class="td6c-key" data-td6c-key>${e(key)}</span>${a.l2 ? ' · ' : ''}` : ''}${v ? v.metrics+v.meta : a.l2}</div></div>`;
 }
 /* ── card head ── */
 const TD6B_L1 = {
@@ -15668,7 +15683,8 @@ function td6dShortRow(x){
   const direction = vs2Direction(x);
   const side = ['Long','Short'].includes(direction) ? `<span class="td6c-dir" data-hf5-dir data-vs-side="${direction}">${direction}</span>` : '';
   if(t.length > 24) t = t.slice(0, 23) + '…';
-  return `<div class="td6d-sr${v ? ' '+v.cls : ''}" data-td6d-sr="${e(x.key)}" data-td6d-sec="${x.sec}"><i class="td6d-dot ${TD6D_DOT[x.sec]}" data-td6d-dot="${TD6D_DOT[x.sec]}" aria-hidden="true"></i><b class="sym">${e(x.sym)}</b>${acc}${side}${v ? v.qty : ''}<span class="st${a.st && a.st.tone === 'a' ? ' ex2-st a' : ''}" data-td6d-st>${e(t)}</span><button type="button" class="td6c-act ${a.tone === 'a' ? 'a' : 'g'}" data-td6d-sact="${e(x.key)}" data-td6d-sk="${e(a.k || '')}" onclick="event.stopPropagation();${td6cFn(a.fn)}">${e(a.label)}</button>${v ? v.metrics : ''}</div>`;
+  const sxB = it && it.sx1b;
+  return `<div class="td6d-sr${v ? ' '+v.cls : ''}" data-td6d-sr="${e(x.key)}" data-td6d-sec="${x.sec}"${sxB ? ` data-re2-id="${e(it.id)}" role="button" tabindex="0" onclick="sx2Edit('${td6cQ(it.id)}')"` : ''}><i class="td6d-dot ${TD6D_DOT[x.sec]}" data-td6d-dot="${TD6D_DOT[x.sec]}" aria-hidden="true"></i><b class="sym">${e(x.sym)}</b>${acc}${side}${v ? v.qty : ''}<span class="st${a.st && a.st.tone === 'a' ? ' ex2-st a' : ''}" data-td6d-st>${e(t)}</span><button type="button" class="td6c-act ${a.tone === 'a' ? 'a' : 'g'}" data-td6d-sact="${e(x.key)}" data-td6d-sk="${e(a.k || '')}" onclick="event.stopPropagation();${td6cFn(a.fn)}">${e(a.label)}</button>${sxB ? sx2MoreBtn(it.id, 'today') : ''}${v ? v.metrics : ''}</div>`;
 }
 function td6bCardHtml(port, items, doKeys, P, accts, warnTitle){
   const e = td6bE, mine = items.filter(x=>x.port === port);
@@ -31865,15 +31881,16 @@ function bdColHtml(seg, list){
   let body;
   if(!list.length) body = seg === 'ord' ? `<div class="pc2-none" data-pc2-empty><span class="pc2-nd">Nothing waiting at the broker.<br>Placed orders show here until they fill.</span><span class="pc2-np bd-k">AT BROKER · NONE</span></div>` : `<div class="bd-none">Nothing here</div>`;
   else if(seg === 'plan'){
-    const ready = list.filter(x=>!x.inc), wait = list.filter(x=>x.inc);
-    body = ready.map(bdCardHtml).join('') + (wait.length ? bdWaitHtml(wait) : '');
+    const s1 = list.filter(x=>x.sx1b), rest = list.filter(x=>!x.sx1b);   /* SX2 — Stage 1 plans: their own visible block, not the collapsed 'need entry or stop' group */
+    const ready = rest.filter(x=>!x.inc), wait = rest.filter(x=>x.inc);
+    body = sx2BlockHtml(s1) + ready.map(bdCardHtml).join('') + (wait.length ? bdWaitHtml(wait) : '');
   }else body = list.map(bdCardHtml).join('');
   return `<section class="bd-col${bdSeg === seg ? ' bd-on' : ''}${list.length ? '' : ' bd-empty'}" data-bd-col="${seg}"${list.length ? '' : ' data-pc2-slim'}><div class="bd-ch"><b>${BD_SEG_L[seg]}</b><span class="bd-n" data-bd-n="${seg}">${list.length}</span>${seg === 'plan' && list.length ? '<span class="bd-sp"></span><span class="bd-hint">closest to entry first</span>' : ''}</div>${body}</section>`;
 }
 function bdSummary(items){
   const n = k=>items.filter(x=>x.status === k).length;
   let rk = null; try{ rk = lr2OpenRisk(bdActAcct()); }catch(e){}   /* LR3 — the SAME per-account value as Today's Act header (Active week usage ÷ week equity) */
-  return `<span class="bd-sum" data-bd-sum><span class="bd-sc"><b>${n('plan')}</b> planned · <b>${n('ord')}</b> ordered · <b>${n('hold')}</b> holding${rk != null ? ' · ' : ''}</span>${rk != null ? `<span class="bd-or">week risk</span> <b data-bd-orisk>${re1Pct(rk,3)}</b> / ${mpWeekCap(bdActAcct())}%` : ''}<span class="bd-cl"> · closest to entry first</span></span>`;   /* LR-F — phone shows 'Week risk / account cap · closest to entry first' (counts live in the tabs) */
+  return `<span class="bd-sum" data-bd-sum><span class="bd-sc"><b>${n('plan')}</b> planned · <b>${n('ord')}</b> ordered · <b>${n('hold')}</b> holding${(()=>{ const w = items.filter(x=>x.sx1b && x.status === 'plan').length; return w ? ` · <b data-sx2-wn>${w}</b> waiting for alert` : ''; })()}${rk != null ? ' · ' : ''}</span>${rk != null ? `<span class="bd-or">week risk</span> <b data-bd-orisk>${re1Pct(rk,3)}</b> / ${mpWeekCap(bdActAcct())}%` : ''}<span class="bd-cl"> · closest to entry first</span></span>`;   /* LR-F — phone shows 'Week risk / account cap · closest to entry first' (counts live in the tabs) */
 }
 function bdBoardHtml(){
   bdAlsoMemo = null;
@@ -33969,7 +33986,7 @@ function mp3Tp(kind){
   return Array.isArray(r) && mp3TpOk(+r[0], +r[1]) ? [+r[0], +r[1]] : MP3_TP_DEF[k].slice();
 }
 function sx1Mk(){ return mp3Tp(SX1 && SX1.stock ? 'stock' : 'lev'); }   /* TP1 / TP2 in R · 50 % each */
-function sx1Bias(i){ return !!(i && i.sx1 === true && !(+i.entry > 0)); }
+function sx1Bias(i){ return !!(i && i.sx1 === true && i.status !== 'cancelled' && !(+i.entry > 0)); }   /* SX2 — a cancelled Stage 1 plan is no plan */
 /* ═══ MP3 — ONE 2-stage flow for Momentum · Stock and Momentum · Lev, with-trend only.
    Stage 1 (Daily · no prices): Trend (EMA50) ✓ + ≥ 1 Structure action → idea.setup = {trend:true, acts:['ema50','range','vp','gap']} + setup_at; ema50_ok = trend · structure_ok = acts.length > 0.
    Trend ✓ + ≥ 1 action = full size; anything else = not a setup (no 65 %, no MSS, no counter-trend). Stage 2 (Alert hit ›) = Entry + SL only, TP auto from Settings (mp3Tp).
@@ -33986,7 +34003,7 @@ function mp3Line(trend, acts){
 function mp3Placed(i){ try{ return !!(i && ((i.ln4 && i.ln4.placedAt) || i.status === 'closed' || (i.accts && Object.keys(i.accts).some(a=>i.accts[a] && i.accts[a].trade_id)))); }catch(e){ return false; } }
 function mp3Needs(i){ try{ return !!(i && !mp3Placed(i) && !ln4VerifyOf(i).ok); }catch(e){ return false; } }
 function mp3Tags(i){ return i && i.setup && Array.isArray(i.setup.acts) ? i.setup.acts.slice() : []; }
-function mp3S1(c){ return !!(c && c.s1 === true && !(c.plan && +c.plan.entry > 0)); }   /* a Momentum · Stock Stage 1 plan (a core card with a setup and no prices yet) */
+function mp3S1(c){ return !!(c && c.s1 === true && c.status !== 'cancelled' && !(c.plan && +c.plan.entry > 0)); }   /* a Momentum · Stock Stage 1 plan (a core card with a setup and no prices yet) */
 function sx1Idea(id){ return sat7dIdea(id) || (coreCardsList || []).find(x=>x && x.id === id) || null; }
 function mp3Sym(v){ return String(v == null ? '' : v).toUpperCase().replace(/^[A-Z0-9]+:/, '').replace(/\s+/g, ''); }   /* 'NASDAQ:ANET' → 'ANET' · case-insensitive */
 function mp3StockOpen(acct){
@@ -34002,6 +34019,7 @@ function mp3StockSave(){
   const s = pb2; if(!s || !s.stock) return;
   const tk = coreNorm(s.tk), acts = (s.acts || []).slice();
   if(!tk){ s.err = 'Enter the ticker'; pb2Refresh(); return; }
+  if(s.id){ sx2StockSave(s, tk, acts); return; }   /* SX2 — Edit: write back to the same card */
   if(!wlReady(tk)){ s.err = wlReadyMsg(tk); pb2Refresh(); return; }
   if(re4Due(s.acct)) return;
   const now = new Date().toISOString(), id = coreNewId(), z = String(s.zone || '').trim(), n = String(s.note || '').trim();
@@ -34030,7 +34048,7 @@ const sx1Arrow = d=>d === 'Sell' || d === 'Short' ? '↓' : '↑';
 /* ── Stage 1 form ── */
 function sx1FormHtml(){
   const e = bdE;
-  const hd = pb2.stock ? `<div class="bd-ph pb2-h"><span class="pb2-hl"><button type="button" class="pb2-bk" data-pb2-back aria-label="Back" onclick="pb2Back()">‹</button><b>New Momentum plan</b><span class="sc mom">STOCK</span></span><button type="button" class="bd-x" data-bd-popx aria-label="Close" onclick="bdPopClose()">✕</button></div><label class="sx1-f"><span class="sx1-l">Ticker</span><input type="text" autocomplete="off" autocapitalize="characters" data-mp3-tk placeholder="ANET" value="${e(pb2.tk || '')}" oninput="pb2.tk=this.value;pb2.err='';sx1Refresh()"></label>` : pb2Hd(pb2Label(pb2.a), true);
+  const hd = pb2.stock ? `<div class="bd-ph pb2-h"><span class="pb2-hl"><button type="button" class="pb2-bk" data-pb2-back aria-label="Back" onclick="pb2Back()">‹</button><b>${pb2.id ? 'Edit' : 'New'} Momentum plan</b><span class="sc mom">STOCK</span></span><button type="button" class="bd-x" data-bd-popx aria-label="Close" onclick="bdPopClose()">✕</button></div><label class="sx1-f"><span class="sx1-l">Ticker</span><input type="text" autocomplete="off" autocapitalize="characters" data-mp3-tk placeholder="ANET" value="${e(pb2.tk || '')}" oninput="pb2.tk=this.value;pb2.err='';sx1Refresh()"></label>` : pb2Hd(pb2Label(pb2.a), true);
   return `<div data-pb2-step="form" data-sx1-form>${hd}<div id="sx1Top"></div><div id="sx1Tr"></div>
     <label class="sx1-f"><span class="sx1-l">Zone <i>(optional)</i></span><input type="text" inputmode="decimal" autocomplete="off" data-sx1-zone placeholder="2,330 – 2,350" value="${e(pb2.zone || '')}" oninput="pb2.zone=this.value"></label>
     <label class="sx1-f"><span class="sx1-l">Note <i>(optional)</i></span><input type="text" autocomplete="off" data-sx1-note placeholder="wait pullback to zone" value="${e(pb2.note || '')}" oninput="pb2.note=this.value"></label>
@@ -34041,7 +34059,8 @@ function sx1Refresh(){
   const top = document.getElementById('sx1Top'), tr = document.getElementById('sx1Tr'); if(!top || !tr || !pb2) return;
   const stock = !!pb2.stock, A = stock ? acctList.filter(a=>(a.ports || ACCT_PORT_KEYS).includes('core')) : sat7dAccts(), fd = stock ? null : sx1FocusDir(pb2.a), counter = !!(fd && fd !== pb2.dir), i = pb2TmpIdea(), V = ln4VerifyOf(i), e = bdE;
   const dir = d=>`<button type="button" class="${pb2.dir === d ? 'on ' : ''}sx1-${d === 'Buy' ? 'buy' : 'sell'}" aria-pressed="${pb2.dir === d}" data-pb2-dir="${d}" onclick="pb2Set_dir('${d}')">${d} <b data-ex2b-ar="${d === 'Buy' ? 'up' : 'down'}" class="${d === 'Buy' ? 'ex2b-up' : 'ex2b-dn'}">${d === 'Buy' ? '↑' : '↓'}</b></button>`;
-  top.innerHTML = `<div class="sx1-r"><span class="sx1-dir" role="group" data-pb2-seg>${dir('Buy')}${stock ? '' : dir('Sell')}</span>${A.length > 1 ? pb2Seg(A.map(x=>[x.id, td3AcctName(x).toUpperCase()]), pb2.acct, 'pb2Set_acct', 'pb2-acct') : ''}</div>`
+  const AS = !stock && pb2.id ? (()=>{ const L = pb2Assets().map(x=>[x.key, x.label]); if(!L.some(x=>x[0] === pb2.a)) L.unshift([pb2.a, sat7dLabel(pb2.a)]); return L; })() : [];   /* SX2 — Edit may change the asset */
+  top.innerHTML = (AS.length > 1 ? `<div class="sx1-r" data-sx2-assets>${pb2Seg(AS, pb2.a, 'sx2SetAsset', 'sx2-asset')}</div>` : '') + `<div class="sx1-r"><span class="sx1-dir" role="group" data-pb2-seg>${dir('Buy')}${stock ? '' : dir('Sell')}</span>${A.length > 1 ? pb2Seg(A.map(x=>[x.id, td3AcctName(x).toUpperCase()]), pb2.acct, 'pb2Set_acct', 'pb2-acct') : ''}</div>`
     + (stock && pb2.err ? `<div class="pb2-bad" data-pb2-err>${e(pb2.err)}</div>` : '') + (fd ? `<div class="sx1-hint" data-sx1-hint>from Weekend focus: ${e(sat7dLabel(pb2.a))} <span class="${fd === 'Buy' ? 'ex2b-up' : 'ex2b-dn'}">${sx1Arrow(fd)}</span>${counter ? ' · <span class="sx1-ct" data-sx1-counter>counter-trend</span>' : ''}</div>` : '');
   const tg = k=>`<span class="pb2-tg" role="group"><button type="button" class="${pb2[k] === true ? 'yes' : ''}" aria-pressed="${pb2[k] === true}" data-pb2-tg="${k}" data-v="1" onclick="pb2Tg('${k}',true)">✓</button><button type="button" class="${pb2[k] === false ? 'no' : ''}" aria-pressed="${pb2[k] === false}" data-pb2-tg="${k}" data-v="0" onclick="pb2Tg('${k}',false)">✗</button></span>`;
   const acts = pb2.acts || [], ln = mp3Line(pb2.ema, acts);
@@ -34056,6 +34075,77 @@ function sx1Patch(s){
   const setup = {setup:{trend:true, acts:(s.acts || []).slice()}, setup_at:new Date().toISOString(), ema50_ok:true, structure_ok:true, mss:null};   /* MP3 */
   if(s.s1keep) return setup;   /* an older plan that already has prices: only the setup is written */
   return Object.assign({sx1:true, sx1_zone:z || null, sx1_note:n || null, sx1_counter:!!(fd && fd !== s.dir), entry:null, sl:null, tp:null, tp2:null}, setup);
+}
+
+/* ═══ SX2 — Stage 1 plans on the Plan tab ("Waiting for alert · n" per account) · Edit (the Stage 1 sheet, prefilled) · Cancel (status:'cancelled' + cancelled_at, never deleted)
+   ONE list — bdItems() rows with sx1b (lev = satIdeas sx1:true without entry · stock = coreCards s1:true without plan.entry) — so Today, Plan, NG1, TG1 and the TVA1 matcher all see an edit / cancel at once.
+   Readers of the Stage 1 state (all skip status 'cancelled' through sx1Bias / mp3S1, and tva1Plans): bdItems (core + sat) · ex2Decision · ex2Timed · ex2Wrap · bdPill · td6bItemHtml · td6dShortRow · vs2Row · ln4 Today rows (it.sx1b) · tva1Plans / tva1Match / tva1Apply · tg1Build + ng1Items (through td6bItems) · pb2OpenEdit · sx1Patch. Cancelled lev plans also leave td3SatRows / pb2ExistingIdea (status !== 'cancelled'); cancelled stock cards leave coreCardsList. ═══ */
+const SX2_WHY = [['invalid', 'not a valid setup'], ['other', 'other']];
+function sx2Items(){ try{ return bdItems().filter(it=>it && it.sx1b && it.status === 'plan' && (it.kind === 'core' ? mp3S1(it.ref) : sx1Bias(it.ref))); }catch(e){ return []; } }
+function sx2Acct(it){ try{ return it.acct || (it.kind === 'sat' ? re4SatAcct(it.ref) : (it.ref && it.ref.acct)) || tdHome(); }catch(e){ return ''; } }
+function sx2Dir(it){ return it.kind === 'core' ? 'Buy' : pb2Side(it.ref); }
+function sx2For(acct){ return sx2Items().filter(it=>sx2Acct(it) === acct); }
+function sx2MoreBtn(id, from){ return `<button type="button" class="sx2-more" data-sx2-more aria-label="More" aria-haspopup="dialog" onclick="event.stopPropagation();sx2Menu('${td6cQ(id)}','${from}')">⋯</button>`; }
+function sx2RowHtml(it){
+  const e = bdE, id = td6cQ(it.id), stock = it.kind === 'core', up = sx2Dir(it) === 'Buy', ref = it.ref || {};
+  const tg = mp3Tags(ref).map(mp3Short).join(' + '), zt = sx1ZoneTxt(ref), n = ex2PlanDays(it);
+  const acT = (()=>{ try{ if(acctList.length < 2) return ''; const a = acctList.find(y=>y.id === sx2Acct(it)); return a ? `<span data-sx2-acct-tag>${lrAcctTag(a)}</span>` : ''; }catch(er){ return ''; } })();
+  return `<div class="sx2-r" data-sx2-row="${e(it.id)}" data-sx2-kind="${stock ? 'stock' : 'lev'}" data-sx2-acct="${e(sx2Acct(it))}">
+    <div class="sx2-m"><span class="sc ${stock ? 'mom' : 'sat'}" data-sx2-type>${stock ? 'STOCK' : 'LEV'}</span><b class="sx2-sym" data-sx2-sym>${e(it.sym)}</b><span class="${up ? 'ex2b-up' : 'ex2b-dn'}" data-sx2-dir>${up ? '↑' : '↓'}</span>${ref.sx1_counter ? '<span class="sx1-ct" data-sx1-counter>counter-trend</span>' : ''}${acT}<span class="sx2-age" data-sx2-age>${n} d</span></div>
+    <div class="sx2-l2" data-sx2-l2><span data-sx2-tags>${e(tg || '—')}</span>${zt ? ` · <span data-sx2-zone>zone ${e(zt)}</span>` : ''}</div>
+    <div class="sx2-a"><button type="button" class="sx2-b p" data-sx2-hit onclick="ex2AlertHit('${id}')">Alert hit ›</button><button type="button" class="sx2-b" data-sx2-edit onclick="sx2Edit('${id}')">Edit</button>${sx2MoreBtn(it.id, 'plan')}</div>
+  </div>`;
+}
+function sx2BlockHtml(L){
+  if(!L || !L.length) return '';
+  const acct = sx2Acct(L[0]);
+  return `<div class="sx2-w" data-sx2-wait="${bdE(acct)}" data-sx2-n="${L.length}"><div class="sx2-h">Waiting for alert · ${L.length}</div>${L.map(sx2RowHtml).join('')}</div>`;
+}
+function sx2Edit(id){
+  try{
+    const it = bdById(id); if(!it || !it.sx1b) return;
+    ex2Close(); try{ if(bdPopOpen() || bdSheetsOpen()) bdPopClose(); }catch(e){}
+    if(it.kind === 'sat'){ pb2OpenEdit(id, '', true); return; }
+    const c = it.ref;
+    pb2 = {step:2, stock:true, a:'', tk:c.ticker || '', id, direct:true, dir:'Buy', acct:c.acct, entry:'', sl:'', tp:'', ema:c.setup && c.setup.trend === true ? true : null, str:null, mss:null, acts:mp3Tags(c), err:'', sx1:true, zone:c.sx1_zone || '', note:c.sx1_note || '', manual:true};
+    pb2Render(true);
+  }catch(e){ console.warn('sx2 edit:', e); }
+}
+function sx2SetAsset(k){ if(!pb2) return; pb2.a = k; pb2.err = ''; pb2.manual = true; pb2Render(); }
+function sx2StockSave(s, tk, acts){
+  const it = bdById(s.id), c0 = it && it.ref;
+  if(!it || !c0 || !mp3S1(c0)){ bdPopClose(); return; }
+  if(tk !== coreNorm(c0.ticker) && !wlReady(tk)){ s.err = wlReadyMsg(tk); pb2Refresh(); return; }
+  const z = String(s.zone || '').trim(), n = String(s.note || '').trim();
+  const patch = {acct:s.acct || c0.acct, ticker:tk, market:coreMarketOf(tk), setup:{trend:true, acts}, ema50_ok:true, structure_ok:true, mss:null, sx1_zone:z || null, sx1_note:n || null};
+  bdPopClose();
+  bdWriteWithLog(it, patch, 'edit', 'Stage 1 edited · ' + acts.map(mp3Short).join(' + ') + (z ? ' · zone ' + z : ''));
+  try{ const raw = (coreCardsRaw || []).find(x=>x.id === s.id); if(raw){ Object.assign(raw, patch); coreApplyPx(); } }catch(e){}
+  try{ nt1bLinkPlan(s.id, tk); }catch(e){}
+  try{ bdSavedToast(); }catch(e){}
+  try{ bdRender(); }catch(e){} try{ todayRefresh(true); }catch(e){}
+}
+function sx2Menu(id, from){
+  const it = bdById(id); if(!it || !it.sx1b) return; const q = td6cQ(id);
+  ex2Sheet(ex2Head(it.sym + ' ' + (sx2Dir(it) === 'Buy' ? '↑' : '↓') + ' · waiting for alert') + `<div class="ex2-two sx2-menu" data-sx2-menu="${from}">${from === 'today' ? `<button type="button" class="ex2-o" data-sx2-m-edit onclick="sx2Edit('${q}')">Edit</button>` : ''}<button type="button" class="ex2-o" data-sx2-m-cancel onclick="sx2CancelAsk('${q}')">Cancel plan…</button></div>`, 'sx2-menu');
+}
+let SX2C = null;
+function sx2CancelAsk(id){
+  const it = bdById(id); if(!it || !it.sx1b) return; SX2C = {id, why:''}; const q = td6cQ(id), ar = sx2Dir(it) === 'Buy' ? '↑' : '↓';
+  ex2Sheet(ex2Head('Cancel plan') + `<p class="sx2-q" data-sx2-q>Cancel ${bdE(it.sym)} ${ar} plan? It will stop waiting for alerts.</p>
+    <div class="sx2-why" role="group" aria-label="Reason (optional)">${SX2_WHY.map(r=>`<button type="button" class="ex2-o" aria-pressed="false" data-sx2-why="${r[0]}" onclick="sx2Why('${r[0]}')">${r[1]}</button>`).join('')}</div>
+    <div class="ex2-two"><button type="button" class="ex2-o" data-sx2-keep onclick="ex2Close()">Keep plan</button><button type="button" class="ex2-o sx2-ok" data-sx2-cancel-ok onclick="sx2CancelDo('${q}')">Cancel plan</button></div>`, 'sx2-cancel');
+}
+function sx2Why(k){ if(!SX2C) return; SX2C.why = SX2C.why === k ? '' : k; document.querySelectorAll('[data-sx2-why]').forEach(b=>b.setAttribute('aria-pressed', String(b.dataset.sx2Why === SX2C.why))); }
+function sx2CancelDo(id){
+  const it = bdById(id); if(!it || !it.sx1b){ ex2Close(); return; }
+  const at = new Date().toISOString(), w = SX2_WHY.find(r=>r[0] === (SX2C && SX2C.id === id ? SX2C.why : '')), txt = w ? w[1] : '';
+  const patch = {status:'cancelled', cancelled_at:at, cancel_reason:w ? w[0] : null, cancel_reason_text:txt || null, alertAt:null, alertLog:ex2Log(it).concat([{at, action:'skip', reason:txt || 'cancelled Stage 1 plan', src:'sx2'}]).slice(-50)};
+  SX2C = null; ex2Close();
+  bdWriteWithLog(it, patch, 'cancel', 'Stage 1 plan cancelled' + (txt ? ' · ' + txt : ''));
+  try{ const m = it.kind === 'core' ? (coreCardsRaw || []).find(x=>x.id === id) : sat7dIdea(id); if(m) Object.assign(m, patch); if(it.kind === 'core') coreApplyPx(); }catch(e){}
+  try{ ln4Toast(it.sym + ': plan cancelled'); }catch(e){}
+  try{ bdRender(); }catch(e){} try{ todayRefresh(true); }catch(e){}
 }
 /* ── Stage 2 · alert hit → price sheet ── */
 let SX1 = null;
