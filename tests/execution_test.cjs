@@ -1,0 +1,69 @@
+// Exercise production functions offline with simulated account and broker records.
+const vm = require('node:vm'), assert = require('node:assert/strict');
+const html = require('node:fs').readFileSync(__dirname+'/../index.html','utf8');
+let today='2026-12-15', cfg={}, items=[], writes=0, sheet='', action, allow=true, count=0;
+const eq=(a,b)=>{assert.deepEqual(a,b); count++};
+const s=vm.createContext({
+  console, EX2:{}, EX2_AGE:{stock:3,sat:2}, TD6B_DO:3, pb2:null, bdWatch:{},
+  thaiToday:()=>today, ln4Cfg:()=>cfg, ln4Write:f=>{if(!allow)return false;f(cfg);writes++;return true},
+  bdItems:()=>items,bdById:id=>items.find(x=>x.id===id),posView:x=>x.pv||{},
+  lr2ActAccts:()=>['M','F'],acctList:[{id:'M'},{id:'F'}],lrAcctTag:a=>a.id,lrAcctPill:a=>a.id,
+  td6bE:String,td3E:String,td6cQ:String,td3Num:String,pvQtyTxt:String,td6cAct:x=>x._a,
+  ex2Sheet:h=>sheet=h,ex2Close:()=>{},ln4Toast:t=>action=t,todayRefresh:()=>{},
+  posAddDaysISO:(d,n)=>new Date(Date.parse(d)+n*86400000).toISOString().slice(0,10),
+  tdMonday:()=> '2026-12-14',au2Sync:()=>{},au2Answer:()=>null,au2Goal:()=>80,
+  coreCardsList:[],satIdeasList:[],bdOpen:id=>action=['review',id],
+  ln4RecordFill:id=>action=['fill',id],coreBuyAddOpen:id=>action=['add',id],
+  re4Open:(...a)=>action=a,ex2bQuick:id=>action=['mark',id],
+  RiskEngine:{mpFor:id=>({weekPct:id==='X'?1.5:1.2})}
+});
+for(const name of `ex2Cfg ex2Base ex2Day ex2Hm ex2Log ex2Biz ex2NextBiz tdDow ex2PlanDays ex2Timed ex2Due ex2Decision ex2Reached ex2Wrap ex2Choices ex2bFoot ex2Later ex2Drop sx1Bias mp3S1 ex2BcGet ex2BcRows ex2BcTodo ex2BrokerItem ex2BrokerRender ex2Head ex2Ticket ex2BcCurrent ex2BcWrite ex2MatchRest ex2Tick ex2OrderAction bdFill bdCancelLv td6bDoNow au2Outcome au2Exec au2WeekExec au2ChipHtml ex2NotPlacedOpen ex2MarkPlaced re1Pct mpWeekCap mpWeekText`.split(' ')){
+  const start=html.indexOf('function '+name+'(');assert.ok(start>=0,name);
+  let script='',ok=false;
+  for(const line of html.slice(start,start+14000).split('\n')){
+    script+=line+'\n';if(!line.includes('}'))continue;
+    try{new vm.Script(script).runInContext(s);ok=true;break}catch(e){if(!(e instanceof SyntaxError))throw e}
+  }
+  assert.ok(ok,name);
+}
+const order={id:'o',sym:'ABC',acct:'M',kind:'core',status:'ord',placed:new Set([0]),levels:[{px:32,qty:4}],ref:{},k:0};
+const holding={id:'h',sym:'DEF',acct:'F',kind:'core',status:'hold',placed:new Set([1]),levels:[{}, {px:21,qty:2}],ref:{},pv:{heldQty:3,stop:16},k:1};
+items=[order,holding];
+const tasks=[3,2,1].map(dn=>({_a:{dn},sym:String(dn)}));
+eq(s.td6bDoNow(tasks).map(x=>x.sym).join(','),'Check broker,1,2');
+s.ex2BrokerRender();eq(sheet.includes('#2 @ 21'),true);eq(s.ex2BcTodo().n,3);
+s.ex2Tick('M','o');eq(s.ex2BcTodo().n,2);s.ex2Tick('M','o');eq(s.ex2BcTodo().n,3);
+s.ex2MatchRest();eq(writes,3);eq(s.ex2BcTodo().n,0);eq(!!s.ex2BcTodo().at,true);eq(s.ex2BrokerItem(),null);
+order.px=43;eq(s.ex2BcTodo().n,0);
+holding.pv.stop=17;eq(s.ex2BcTodo().n,2);s.ex2MatchRest();eq(writes,3);
+s.ex2MatchRest();eq(writes,4);eq(s.ex2BcTodo().n,0);
+s.ex2OrderAction('F','h#1',true);eq(action,['add','h']);
+s.ex2OrderAction('F','h#1',false);eq(action,['h','order',1]);
+s.ex2OrderAction('M','o',true);eq(action,['fill','o']);
+order.status='hold';order.placed.clear();eq(s.ex2BcTodo().n,1);
+s.ex2OrderAction('M','o',false);eq(action.includes('changed'),true);
+today='2026-12-16';s.ex2MatchRest();eq(writes,4);eq(s.ex2BcTodo().n,3);
+allow=false;s.ex2MatchRest();eq(writes,4);allow=true;
+cfg.brokerCheck.M[today]={rowIds:['o']};eq(s.ex2BcTodo().n,3);
+order.status='ord';order.placed.add(1);s.bdFill('o',1);eq(action,['review','o']);
+today='2026-12-14';
+const p={id:'p',sym:'PLAN',status:'plan',kind:'core',acct:'M',ref:{created_at:'2026-12-12T02:00:00Z'}};
+const row=()=>s.ex2Wrap({it:p},{k:'place',dn:40});
+eq(s.ex2PlanDays(p),0);eq(row().st.tone,'g');
+today='2026-12-15';eq(row().st.txt,'Day 2');eq(row().st.tone,'a');
+today='2026-12-16';eq(row().k,'decide');eq(s.ex2Due(p),true);
+s.pb2={dec:{due:true}};const ft=s.ex2bFoot('p',true,'yes()');
+for(const a of ['disabled','Tomorrow','Mark placed','Drop'])eq(ft.includes(a),true);
+eq(ft.includes('Skip'),false);s.ex2Later('p',1);eq(row().dn,null);eq(s.ex2Due(p),false);
+today='2026-12-17';eq(row().k,'decide');eq(s.ex2NextBiz('2026-12-18',1),'2026-12-21');
+eq(s.ex2Wrap({it:p},{k:'fix'}).k,'fix');s.ex2Drop('p');eq(action,['p','plan',null,'missed']);
+p.ref.s1=true;eq(s.ex2Decision(p),null);p.kind='sat';p.ref.sx1=true;eq(s.ex2Decision(p),null);
+p.ref.sx1=false;eq(s.ex2Decision(p).k,'age');
+items=[order,holding,p];cfg.rdy=Object.fromEntries(items.map(x=>[x.id,{acct:x.acct,wk:'2026-12-14'}]));
+eq(s.au2ChipHtml(['M','F']).includes('Placed 2/3'),true);
+s.ex2NotPlacedOpen();eq(sheet.includes('Not placed · 1 of 3'),true);eq(sheet.indexOf('PLAN')<sheet.indexOf('<details>'),true);
+eq((sheet.match(/data-ex2-mark/g)||[]).length,1);s.ex2MarkPlaced('p');eq(action,['mark','p']);
+const text=ids=>s.mpWeekText(ids.map(id=>({id,v:.125})),ids,String);
+eq(text(['M','F']).includes('0.125%'),true);eq(text(['M','F']).split('1.2%').length,2);
+eq(text(['M','X']).includes('1.5%'),true);eq(html.includes('RiskEngine.POLICY.active.weeklyPct'),false);
+console.log('Execution:',count,'checks passed');

@@ -280,6 +280,9 @@
       var ideas = A.ideas, wk0 = R.bkk.weekStart(now), mo0 = R.bkk.monthStart(now);
       var live = ideas.filter(function (i) { return i.status === 'holding' || i.status === 'ordered'; });
 
+      var shared = R.mpState({now:now,account:acc.id,ideas:basis.ok ? fxIdeas(ideas,A.fx,basis.weekFx) : ideas,basis:basis,costsFor:costsFor,cfg:PB});
+      applyRates(PB, shared);
+      out.mp = shared;
       // Satellite state from history
       var satI = ideas.filter(function (i) { return i.strategy === 'sat'; });
       var attempts = satI.filter(function (i) { return i.status === 'closed' && num(i.closedAt) && i.closedAt > 0; }).map(function (i) { return { id: i.id, closeAt: i.closedAt, net: R.ideaRealizedNet(i) }; });
@@ -291,7 +294,7 @@
       var queue = satI.filter(function (i) { return i.status === 'ordered' || i.status === 'holding'; });
       var satBud = R.satBudgetCheck({ basis: basis, now: now, account: acc.id, ideas: ideas, costsFor: costsFor, candidateRisk: 0, cfg: PB });
       out.satellite = { step: step.step, locked: step.locked, weeklyNet: step.weeklyNet, baseRptPct: step.baseRptPct, resetAt: step.resetAt, attemptsThisWeek: step.trace.length, trace: step.trace,
-        queue: queue.map(function (i) { return { id: i.id, sym: i.sym, status: i.status }; }), activeSetups: queue.length, queueNote: queue.length > 1 ? 'more than one active setup (legacy) — nothing is cancelled' : '',
+        queue: queue.map(function (i) { return { id: i.id, sym: i.sym, status: i.status }; }), activeSetups: queue.length, queueNote: queue.length > PB.mp.maxLev ? 'above the Lev limit — nothing is cancelled' : '',
         todayAttempts: dayAtt.filter(function (a) { return R.bkk.dayKey(a.startAt) === R.bkk.dayKey(now); }).map(function (a) { return { id: a.id, product: a.product, status: a.status, net: a.net }; }),
         budget: pickBudget(satBud, 'sat'), staleOrders: R.satStaleOrders(ideas, now) };
 
@@ -299,7 +302,7 @@
       var mom = R.momentumState({ now: now, account: acc.id, ideas: ideas, costsFor: costsFor, cfg: PB });
       var momChk = R.momentumCheck({ now: now, account: acc.id, basis: basis, ideas: ideas, costsFor: costsFor, candidate: { ideaId: '__none__', isAddition: true, riskMoney: 0 }, cfg: PB });
       out.momentum = { completedLossesThisWeek: mom.completedLosses, reservedIdeas: mom.reservedIdeas.length, reservedIds: mom.reservedIdeas, ammoUsed: mom.ammoUsed, ammoMax: R.POLICY.mom.ammo,
-        weekGrossLoss: mom.weekGross, monthGrossLoss: mom.monthGross, openExposure: mom.open, reservedOrderRisk: mom.reserved, money: momChk.money || null, unknownCostIdeas: mom.unknown.length, reasonsIfNewOrder: momChk.reasons, flags: momChk.flags,
+        weekGrossLoss: mom.weekGross, monthGrossLoss: mom.monthGross, openExposure: mom.open, reservedOrderRisk: mom.reserved, money: momChk.money || null, unknownCostIdeas: mom.unknown.length, reasonsIfNewOrder: !basis.ok ? basis.reasons : (R.mpCheck(shared,{kind:'stock'}) ? ['MP_BLOCK'] : []), flags: momChk.flags,
         note: 'costs not recorded: no reservation can be released (Option C needs a known net-breakeven)' };
 
       // Compounder
@@ -371,6 +374,11 @@
           var h2 = R.compHeat(fxIdeas(others, A.fx, basis.weekFx), acc.id, costsFor, basis.weekEquity, basis.currentEquity); if (risk !== null && h2.money + risk > basis.weekEquity * R.POLICY.comp.heatCapPct / 100 + 1e-7) r.push('COMP_HEAT');
           f = f.concat(regime.flags);
         }
+        if (basis.ok && i.status === 'planned' && (i.strategy === 'winner' || i.strategy === 'sat')) {
+          r = r.filter(function (x) { return ['AMMO_EXHAUSTED','MONEY_WEEK','MONEY_MONTH'].indexOf(x) < 0; });
+          var gate = R.mpCheck(shared, {kind:i.strategy === 'sat' ? 'lev' : 'stock',riskMoney:risk});
+          if (gate) r.push(gate.code);
+        }
         if (basis.ok && ddStopNow) r.unshift('DD_STOP');
         if (r.length) blocked.push({ id: i.id, sym: i.sym, strategy: i.strategy, status: i.status, reasons: Array.from(new Set(r)), flags: Array.from(new Set(f)), candidateRisk: risk });
       });
@@ -410,8 +418,10 @@
       P('### Exposure and budget usage (this week / month)');
       var m = a.momentum, sb = a.satellite.budget, c = a.compounder;
       P('| Strategy | Week | Month | Notes |'); P('|---|---|---|---|');
-      P('| Momentum | gross losses ' + money(m.weekGrossLoss) + ' + open ' + money(m.openExposure) + ' + working orders ' + money(m.reservedOrderRisk) + (m.money ? ' = ' + money(m.money.weekUsed) + ' / cap ' + money(m.money.weekCap) : '') + ' | ' + (m.money ? money(m.money.monthUsed) + ' / ' + money(m.money.monthCap) : 'Unknown') + ' | ammunition ' + m.ammoUsed + '/' + m.ammoMax + ' (lost ' + m.completedLossesThisWeek + ' + reserved ' + m.reservedIdeas + ') |');
-      P('| Momentum · Lev | ' + money(sb.weekUsed) + ' / ' + money(sb.weekCap) + ' (week net ' + money(sb.weeklyNet) + ') | ' + money(sb.monthUsed) + ' / ' + money(sb.monthCap) + ' | Step ' + a.satellite.step + (a.satellite.locked ? ' **LOCKED**' : '') + ' · base ' + a.satellite.baseRptPct + '% |');
+      var k = a.mp.counters;
+      P('| Momentum · Stock + Lev | ' + money(k.weekUsed) + ' / ' + money(k.weekLimit) + ' | ' + money(k.monthUsed) + ' / ' + money(k.monthLimit) + ' | day ' + money(k.dayUsed) + ' / ' + money(k.dayLimit) + ' · entries ' + k.entriesDay + '/' + k.perDay + ' today, ' + k.entriesWeek + '/' + k.perWeek + ' this week |');
+      P('| Momentum · Stock | ' + a.mp.riskPct + '% per trade | shared | open ' + k.stock + '/' + k.maxStock + ' |');
+      P('| Momentum · Lev | ' + a.mp.levRiskPct + '% per trade | shared | open ' + k.lev + '/' + k.maxLev + ' · Step ' + a.satellite.step + (a.satellite.locked ? ' **LOCKED**' : '') + ' |');
       P('| Core | heat ' + money(c.heatMoney) + ' = ' + f2(c.heatPctWeekStart) + '% of week-start equity (' + f2(c.heatPctCurrent) + '% of current) / cap ' + c.heatCapPct + '% | — | streak ' + c.streak + '/6' + (c.locked ? ' **LOCKED**' : '') + ' · regime ' + Math.round(c.regimeFactor * 100) + '%' + (c.regimeFresh ? '' : ' (stale)') + ' |'); P('');
       P('### Momentum · Lev — rebuilt from history');
       P('- Step ' + a.satellite.step + ' · locked: ' + a.satellite.locked + ' · weekly net ' + money(a.satellite.weeklyNet) + ' · attempts this week: ' + a.satellite.attemptsThisWeek + ' · weekly reset ' + new Date(a.satellite.resetAt + 7 * 3600000).toISOString().slice(0, 16).replace('T', ' ') + ' Bangkok');
@@ -540,8 +550,8 @@
     });
     var ff = src.ff || {};
     var regime = R.regimeFromFundflow(ff.demo ? null : ff, now), signals = regime.signals;   /* RM1: same shared reader as build() and every view */
-    var mp = R.mpState({ now: now, account: acctId, ideas: ideas, basis: basis, costsFor: costsFor, cfg: PA });   /* MP1 — the ONE shared Momentum state (counters · streak · half risk) */
-    if (mp.half) { PA.mom.rptPct = mp.riskPct; PA.sat.stepRpt = [mp.riskPct, mp.riskPct, mp.riskPct, mp.riskPct]; }   /* 2 losses in a row: the next trade is sized at half risk (policy copy of THIS account only) */
+    var mp = R.mpState({ now: now, account: acctId, ideas: basis.ok ? fxIdeas(ideas, fx, basis.weekFx) : ideas, basis: basis, costsFor: costsFor, cfg: PA });   /* MP1 — the ONE shared Momentum state (counters · streak · half risk) */
+    applyRates(PA, mp);   /* 2 losses in a row: the next trade is sized at half risk (policy copy of THIS account only) */
     var momState = basis.ok ? R.momentumState({ now: now, account: acctId, ideas: ideas, costsFor: costsFor, cfg: PA }) : null;
     var satI = ideas.filter(function (i) { return i.strategy === 'sat'; });
     var attempts = satI.filter(function (i) { return i.status === 'closed' && num(i.closedAt) && i.closedAt > 0; }).map(function (i) { return { id: i.id, closeAt: i.closedAt, net: R.ideaRealizedNet(i) }; });
@@ -560,7 +570,8 @@
     var ideasM = basis.ok ? fxIdeas(ideas, fx, basis.monthFx) : ideas, Lx = { now: now, acct: acctId, basis: basis, costsFor: costsFor, ideasW: ideasW, ideasM: ideasM, P: PA };
     var satBud = basis.ok ? satBudL(Lx, 0) : null;
     var momChk = basis.ok ? momCheckL(Lx, { ideaId: '__none__', isAddition: true, riskMoney: 0 }) : null;
-    var active = basis.ok ? R.activeSummary({ basis: basis, mom: { usageWeek: momChk.usageWeek, usageMonth: momChk.usageMonth }, sat: { usageWeek: satBud.usageWeek, usageMonth: satBud.usageMonth }, candidateRisk: 0 }) : null;
+    var active = basis.ok ? R.activeSummary({basis: Object.assign({},basis,{monthEquity:basis.weekEquity}), cfg: PA,
+      mom:{usageWeek:mp.counters.weekUsed,usageMonth:mp.counters.monthUsed},sat:{}}) : null;
     return { acct: acctId, P: PA, mp: mp, costsOn: costsOn, name: acc.name || acctId, now: now, fx: fx, S: S, ideas: ideas, info: A.info, basis: basis, emergency: emergency, eF: eF, costsFor: costsFor, regime: regime, signals: signals,
       mom: { state: momState, chk: momChk }, sat: { step: step, attempts: attempts, dayAtt: dayAtt, budget: satBud, stale: R.satStaleOrders(ideas, now) }, comp: { streak: streak, cycles: cycles, unlocks: unlocks, heat: heat }, active: active, rowsById: rowsById, ideasW: ideasW, ideasM: ideasM };
   }
@@ -639,14 +650,30 @@
     }
     return R.sizeOrder(Object.assign(o, { entry: f.entry }));
   }
-  /* MP1 — the shared Momentum rules on a NEW entry (stock via sizeMomentum, lev via sizeSat). Managing a live trade / an add-on is never blocked. One reader: R.mpCheck(L.mp). */
+  /* MP1 — the shared Momentum rules on a NEW entry (stock via sizeMomentum, lev via sizeSat). Management stays available. Additional risk uses room without spending another slot. One reader: R.mpCheck(L.mp). */
+  function applyRates(policy, mp) {
+    policy.mom.rptPct = mp.riskPct;
+    policy.sat.stepRpt = policy.sat.stepRpt.map(function () { return mp.levRiskPct; });
+  }
   function mpApply(L, m, kind, f) {
     var mp = L && L.mp; if (!mp || !mp.ok) return m;
-    m.mp = { half: mp.half, riskPct: mp.riskPct, baseRiskPct: mp.baseRiskPct, kind: kind };
+    m.mp = Object.assign({half: mp.half, kind: kind}, R.mpRate(mp, kind));
     f = f || {};
     var me = f.ideaId ? L.ideas.filter(function (i) { return i.id === f.ideaId; })[0] : null;
-    if (f.isAddition === true || (me && (me.status === 'ordered' || me.status === 'holding'))) return m;
-    var c = R.mpCheck(mp, { kind: kind, riskMoney: m.money });
+    var adding = f.isAddition === true || f.topUp === true || (me && me.status === 'holding' && f.planned === true);
+    var managing = !adding && me && (me.status === 'ordered' || me.status === 'holding');
+    // MP2: only the shared ledger gates new entries. Preserve setup, queue and safety checks.
+    var k = mp.counters, pct = function (x) { return Math.max(0,x) / mp.E * 100; };
+    var day = k.dayLimit-k.dayUsed, week = k.weekLimit-k.weekUsed, month = k.monthLimit-k.monthUsed;
+    m.room = {dayPct:pct(day), weekPct:pct(week), monthPct:pct(month), ideasUsed:k.entriesWeek, ideasMax:k.perWeek};
+    m.roomPct = pct(Math.min(day,week,month));
+    m.roomLine = (kind === 'lev' && m.roomLine ? m.roomLine.split(' · week room')[0] + ' · ' : '') +
+      'Shared room ' + f2(m.roomPct,3) + '% · entries ' + k.entriesWeek + '/' + k.perWeek;
+    m.reasons = m.reasons.filter(function (x) { return ['AMMO_EXHAUSTED','MONEY_WEEK','MONEY_MONTH','ACTIVE_WEEK','ACTIVE_MONTH'].indexOf(x) < 0; });
+    m.allowedQty = m.reasons.length ? 0 : m.qty;
+    numTexts(finish(m,{roomPct:m.roomPct, queue:m.queue}));
+    if (managing) return m;
+    var c = R.mpCheck(mp, { kind: kind, riskMoney: m.money, adding: adding });
     if (!c) return m;
     if (m.reasons.indexOf(c.code) < 0) { m.reasons.push(c.code); m.reasonTexts.push(c.text); } m.mpReason = c.reason; m.mpText = c.text;
     if (c.code === 'MP_BLOCK') m.allowedQty = 0;
@@ -661,7 +688,7 @@
     if (!L.basis.ok) { m.reasons = L.basis.reasons.slice(); return finish(m); }
     var fr = R.entryFraction({ homeworkDone: f.homeworkDone === true || f.topUp === true, starterOn: f.starterOn === true, isFirstEntry: f.isFirstEntry !== false, usedFraction: f.usedFraction || 0 });   /* PC2 2f: a top-up is sized against the FULL budget */
     var base = L.P.mom.rptPct, rg = L.regime, ef = R.momFactor(rg, L.eF), emOnly = L.eF < rg.factor, z = sizeCommon(L, f, base, ef, fr.fraction); m.sizing = z; if (z.levels) m.levels = z.levels; m.factors = ['BASE_' + base];   /* RM1: effective modifier = min(regime, emergency), applied once to the base budget */
-    var parts = [f2(base, 2) + '%'], eff = base * ef * fr.fraction;
+    var parts = [f2(base, 3) + '%'], eff = base * ef * fr.fraction;
     if (f.homeworkDone !== true) { var hwp = Math.round(L.P.hwFactor.mom * 100); parts.push('homework ' + hwp + '%'); m.factors.push('HOMEWORK_' + hwp); }
     if (f.starterOn === true && f.isFirstEntry !== false) { parts.push('starter 25%'); m.factors.push('STARTER_25'); }
     if (ef < 1) { var mpc = Math.round(ef * 100); parts.push((emOnly ? 'emergency ' : 'regime ') + mpc + '%'); m.factors.push((emOnly ? 'EMERGENCY_' : 'REGIME_') + mpc); m.limit = { code: emOnly ? 'emergency' : 'regime', text: 'limited by ' + (emOnly ? 'emergency brake ' : 'regime ') + mpc + '%' }; }
@@ -718,7 +745,7 @@
     var nf = (f.newsPct > 0 && f.newsPct < 100) ? f.newsPct / 100 : null, newsCut = false;
     if (nf != null && cf > 0 && nf < cf) { cf = nf; newsCut = true; } else if (nf != null && cf > 0 && nf === cf) { newsCut = true; }
     m.newsCut = newsCut; if (newsCut) m.chip = { t: 'News ' + Math.round(cf * 100) + '%', c: 'a' };
-    m.factors = ['STEP_' + st.step]; var parts = [f2(base, 2) + '%'];
+    m.factors = ['STEP_' + st.step]; var parts = [f2(base, 3) + '%'];
     if (newsCut) { parts.push('news ' + Math.round(cf * 100) + '%'); m.factors.push('NEWS_' + Math.round(cf * 100)); }
     else if (cond.status === 'reduced') { parts.push('65%'); m.factors.push('CONDITION_65'); }
     if (ef < 1) { parts.push('emergency 50%'); m.factors.push('EMERGENCY_50'); }

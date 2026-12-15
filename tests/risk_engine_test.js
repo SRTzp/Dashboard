@@ -495,22 +495,22 @@ const costsOf = () => C;
 {
   R.setRiskSets({ main: { compTotal: 1, compFirst: 0.5, mom: 0.4, sat: 0.25 }, fam: { compTotal: 1.2, compFirst: 0.6, mom: 0.5, sat: 0.40 }, bad: { mom: 9 } });
   const pm = R.policyFor('main'), pf = R.policyFor('fam'), pb = R.policyFor('bad'), pn = R.policyFor('nobody');
-  /* MP1 — Momentum (Stock + Lev) risk is ONE shared setting per account (setMpConfig); the stored RK2 mom / sat values are kept but no longer read */
+  /* MP2: separate rates with shared caps. */
   R.setMpConfig({ byAcct: { main: { risk: 0.40, weekPct: 1.2 }, fam: { risk: 0.30, weekPct: 1.2 } } });
   const pm2 = R.policyFor('main'), pf2 = R.policyFor('fam');
-  near(pm2.sat.stepRpt[0], 0.40, 'RK2/MP1 Main Lev risk = shared 0.40'); near(pf2.sat.stepRpt[0], 0.30, 'RK2/MP1 FAM Lev risk = shared 0.30'); near(pm2.sat.weeklyPct, 1.2, 'RK2/MP1 Main Lev week limit = shared 1.2'); near(pf2.sat.weeklyPct, 1.2, 'RK2/MP1 FAM Lev week limit = shared 1.2');
+  near(pm2.sat.stepRpt[0], 0.25, 'RK2/MP2 Main Lev risk = 0.25'); near(pf2.sat.stepRpt[0], 0.25, 'RK2/MP2 FAM Lev risk = 0.25'); near(pm2.sat.weeklyPct, 1.2, 'RK2/MP2 Main Lev week limit = 1.2'); near(pf2.sat.weeklyPct, 1.2, 'RK2/MP2 FAM Lev week limit = 1.2');
   near(pm2.sat.monthlyPct, 4.8, 'RK2/MP1 Main month = 4 x week'); near(pf2.sat.monthlyPct, 4.8, 'RK2/MP1 FAM month = 4 x week');
   near(pf2.mom.rptPct, 0.30, 'RK2/MP1 FAM Momentum = shared 0.30'); near(pm2.mom.rptPct, 0.40, 'RK2 Main Momentum 0.40'); near(pf.comp.totalCapPct, 1.2, 'RK2 FAM Compounder total'); near(pm.comp.pilotPct, 0.5, 'RK2 Main Compounder first');
-  near(pb.mom.rptPct, 0.40, 'RK2 invalid set -> defaults'); near(pn.sat.stepRpt[0], 0.40, 'RK2/MP1 unknown account -> shared default 0.40');
+  near(pb.mom.rptPct, 0.40, 'RK2 invalid set -> defaults'); near(pn.sat.stepRpt[0], 0.25, 'RK2/MP2 unknown account -> default 0.25');
   pf2.mom.rptPct = 9; near(R.policyFor('fam').mom.rptPct, 0.30, 'RK2 policyFor returns a copy (mutating it changes nothing)'); near(R.POLICY.mom.rptPct, 0.40, 'RK2 global POLICY untouched by setRiskSets');
   const bs = { ok: true, weekEquity: 1000000, monthEquity: 1000000, currentEquity: 1000000, weekFx: 1, monthFx: 1, flags: [], reasons: [] };
   near(R.satBudgetCheck({ basis: bs, now: NOW, account: 'fam', ideas: [], candidateRisk: 0, cfg: R.policyFor('fam') }).weekCap, 12000, 'RK2/MP1 FAM Lev week cap = 1.2% of its base');
   near(R.satBudgetCheck({ basis: bs, now: NOW, account: 'main', ideas: [], candidateRisk: 0, cfg: R.policyFor('main') }).weekCap, 12000, 'RK2/MP1 Main Lev week cap = 1.2% of its base');
-  near(R.satStepState([], NOW, R.policyFor('fam')).baseRptPct, 0.30, 'RK2/MP1 satStepState with FAM cfg'); near(R.satStepState([], NOW, R.policyFor('main')).baseRptPct, 0.40, 'RK2/MP1 satStepState with Main cfg');
+  near(R.satStepState([], NOW, R.policyFor('fam')).baseRptPct, 0.25, 'RK2/MP2 satStepState with FAM cfg'); near(R.satStepState([], NOW, R.policyFor('main')).baseRptPct, 0.25, 'RK2/MP2 satStepState with Main cfg');
   R.setMpConfig({});
   /* MP1 — mpFor defaults + bounds (invalid → defaults) */
   { const d = R.mpFor('main'), f = R.mpFor('fam'); near(d.risk, 0.40, 'MP1 default risk 0.40'); near(d.weekPct, 1.2, 'MP1 default week 1.2'); near(d.dayPct, 0.6, 'MP1 day = week / 2'); near(d.monthPct, 4.8, 'MP1 month = week x 4');
-    eq(d.maxOpen, 3, 'MP1 max open 3'); eq(d.maxLev, 2, 'MP1 max lev 2'); eq(d.perDay, 2, 'MP1 entries per day 2'); eq(d.perWeek, 5, 'MP1 entries per week 5'); eq(d.halfAt, 2, 'MP1 half at 2 losses'); eq(d.pauseAt, 3, 'MP1 pause at 3 losses'); near(d.lossR, -0.5, 'MP1 loss = closed at -0.5R or worse'); near(d.winR, 1, 'MP1 win = 1R or better');
+    eq(d.maxOpen, 3, 'MP1 max open 3'); eq(d.maxLev, 2, 'MP1 max lev 2'); eq(d.perDay, 2, 'MP1 entries per day 2'); eq(d.perWeek, 6, 'MP1 entries per week 6'); eq(d.halfAt, 2, 'MP1 half at 2 losses'); eq(d.pauseAt, 3, 'MP1 pause at 3 losses'); near(d.lossR, -0.5, 'MP1 loss = closed at -0.5R or worse'); near(d.winR, 1, 'MP1 win = 1R or better');
     R.setMpConfig({ byAcct: { fam: { risk: 0.3, weekPct: 1.2 }, main: { risk: 9, weekPct: 1.2 } } }); near(R.mpFor('fam').risk, 0.3, 'MP1 FAM own risk'); near(R.mpFor('main').risk, 0.40, 'MP1 out-of-bounds risk 9 → default (never stored as is)'); R.setMpConfig({}); }
   R.setRiskSets({});
 }
