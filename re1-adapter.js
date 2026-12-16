@@ -191,6 +191,15 @@
         if (isoMs(placedAt) === null) miss.add('ORDER_TIME', t.id);
         wo.push({ id: 'w:' + t.id, qty: n(t.qty), entry: n(t.entry), stop: n(t.sl), mult: pos(n(t.mult)) ? n(t.mult) : n(levSpec.contract), fx: efx, currency: cur, at: dateMs(placedAt) });
       });
+      if (strategy === 'sat') rows.forEach(function (t) {
+        var snap = t.orderSnap;
+        if (t.status === 'open' && t.entry2Plan && snap && Array.isArray(snap.orders) && snap.orders[1] &&
+            (!snap.acct || snap.acct === acc.id)) {
+          var second = snap.orders[1];
+          wo.push({id:'w:' + t.id + ':1', qty:n(second.qty), entry:n(second.entry), stop:n(second.stop),
+            mult:n(second.mult), fx:efx, currency:cur, at:dateMs(snap.t)});
+        }
+      });
       var idea = { id: key, account: acc.id, strategy: strategy, side: side, status: status, product: symKey(t0.sym), sym: t0.sym, tranches: tranches, exits: exits, entryFees: 0, workingOrders: wo, rowIds: rows.map(function (t) { return t.id; }) };
       var timestamps = rows.reduce(function (all, t) {
         var ownSnapshot = t.orderSnap && (!t.orderSnap.acct || t.orderSnap.acct === acc.id);
@@ -233,9 +242,9 @@
       if (!placedLevels[k] && c.ln4 && c.ln4.placedAt) placedLevels[k] = c.ln4.placedAt;
       Object.keys(placedLevels).forEach(function (j) {
         if (Number(j) < k || !placedLevels[j]) return;
-        var lv = levels[j] || {};
-        if (!pos(n(lv.qty))) miss.add('ORDER_QTY', c.id);
-        wo.push({ id: 'w:' + c.id + ':' + j, qty: n(lv.qty), entry: n(lv.px), stop: n(pl.stop), mult: 1, fx: efx, currency: cur, at: dateMs(placedLevels[j]) });
+        var lv = levels[j] || {}, saved = c.ln4 && c.ln4.stockOrders && c.ln4.stockOrders[j];
+        if (!pos(n(saved ? saved.qty : lv.qty))) miss.add('ORDER_QTY', c.id);
+        wo.push({ id: 'w:' + c.id + ':' + j, qty: n(saved ? saved.qty : lv.qty), entry: n(saved ? saved.entry : lv.px), stop: n(saved ? saved.stop : pl.stop), mult: 1, fx: efx, currency: cur, at: dateMs(placedLevels[j]) });
         if (dateMs(placedLevels[j]) === null) miss.add('ORDER_TIME', c.id);
       });
       if (existing) {
@@ -284,6 +293,12 @@
         entry: n(snap0 && 'entry' in snap0 ? snap0.entry : i.entry),
         stop: n(snap0 && 'sl' in snap0 ? snap0.sl : i.sl),
         mult: n(spec.contract), fx: efx, currency: cur, at: dateMs(placed) }] : [];
+      if (placed && snap0 && Array.isArray(snap0.orders) && snap0.orders.length) {
+        wo = snap0.orders.map(function (order, j) {
+          return {id:'w:' + i.id + (j ? ':' + j : ''), qty:n(order.qty), entry:n(order.entry), stop:n(order.stop),
+            mult:n(order.mult), fx:efx, currency:cur, at:dateMs(placed)};
+        });
+      }
       if (placed && !pos(qty)) miss.add('ORDER_QTY', i.id);
       if (placed && !pos(n(spec.contract))) miss.add('LOT_SPEC', i.id);
       var idea = { id: id, account: acc.id, strategy: 'sat', side: i.bias === 'Short' ? 'short' : 'long',
@@ -430,7 +445,8 @@
       out.emergency = realSnaps && realSnaps.length ? (function () { var last = realSnaps[realSnaps.length - 1]; var e = R.emergencyStep(null, last, basis.ok ? { equity: basis.monthEquity, at: basis.monthAt } : null, S.cashFlows || []); return { state: e.active ? 'ACTIVE' : 'off', declinePct: e.declinePct, factor: e.factor }; })() : { state: 'n/a', reason: 'no confirmed equity snapshots — Emergency cannot be evaluated; shown as off (factor 1)', factor: 1 };
 
       // Positions & working orders: old vs engine
-      var ctx = { P: PB, weekEquity: basis.ok ? basis.weekEquity : null, fx: A.fx, homework: src.homework || {}, satStepIndex: step.stepIndex, regime: regime, emergencyFactor: 1, starterOn: false,
+      var currentEmergency = liveEmergency(basis.snaps || [], S.cashFlows || [], S.re1 && S.re1.peak);
+      var ctx = { P: PB, weekEquity: basis.ok ? basis.weekEquity : null, fx: A.fx, homework: src.homework || {}, satStepIndex: step.stepIndex, regime: regime, emergencyFactor: currentEmergency.factor, starterOn: false,
         spec: function (i) { return (src.specs && src.specs[symKey(i.sym)]) || null; },
         minStopPct: function (i) { var ms = S.psRisk && S.psRisk.minStop; var v = ms && (ms[i.sym] != null ? ms[i.sym] : ms[symKey(i.sym)]); return pos(n(v)) ? n(v) : null; } };
       var rowsOut = [];
@@ -461,11 +477,17 @@
       });
       out.positions = rowsOut;
 
-      // Orders that would be blocked today (Ordered + complete Planned), evaluated as a NEW order against everything else
-      var blocked = [], ddStopNow = basis.ok && liveEmergency(basis.snaps || [], S.cashFlows || [], S.re1 && S.re1.peak).stopped === true;
+      // Review new candidates against the shared ledger and retain the existing reservations for ordered ideas.
+      var blocked = [], ddStopNow = basis.ok && currentEmergency.stopped === true;
       ideas.filter(function (i) { return i.status === 'ordered' || i.status === 'planned'; }).forEach(function (i) {
         var others = ideas.filter(function (x) { return x !== i; }), plan = i.plan || {}, w = i.workingOrders, e0 = w[0] ? w[0].entry : plan.entry, s0 = w[0] ? w[0].stop : plan.stop;
-        var risk = w.length ? sumBy(w, function (x) { return pos(x.qty) && pos(x.entry) && pos(x.stop) ? x.qty * Math.abs(x.entry - x.stop) * (x.mult > 0 ? x.mult : 1) * (x.fx > 0 ? x.fx : 1) : 0; }) : (plan.levels && pos(s0) ? sumBy(plan.levels, function (l) { return pos(l.qty) && pos(l.px) ? l.qty * Math.abs(l.px - s0) : 0; }) : null);
+        var spec = ctx.spec(i), unit = i.strategy === 'sat' ? spec && n(spec.contract) : 1;
+        var fx = A.info[i.id].cur === 'USD' ? A.fx : 1;
+        var candidate = w.length ? w : (plan.levels || [{px:plan.entry, qty:plan.lot}]).map(function (l) {
+          return {qty:l.qty, entry:l.px, stop:s0, mult:unit, fx:fx};
+        });
+        var amounts = candidate.map(R.mpOrderRisk);
+        var risk = amounts.length && amounts.every(num) ? sumBy(amounts, function (x) { return x; }) : null;
         var r = [], f = [];
         if (!basis.ok) r = r.concat(basis.reasons);
         else if (i.strategy === 'winner') { var c = R.momentumCheck({ now: now, account: acc.id, basis: basis, ideas: others, costsFor: costsFor, candidate: { ideaId: i.id, isAddition: false, riskMoney: risk === null ? null : risk }, cfg: PB }); r = c.reasons; f = c.flags; }
@@ -480,10 +502,13 @@
           var h2 = R.compHeat(fxIdeas(others, A.fx, basis.weekFx), acc.id, costsFor, basis.weekEquity, basis.currentEquity); if (risk !== null && h2.money + risk > basis.weekEquity * R.POLICY.comp.heatCapPct / 100 + 1e-7) r.push('COMP_HEAT');
           f = f.concat(regime.flags);
         }
-        if (basis.ok && i.status === 'planned' && (i.strategy === 'winner' || i.strategy === 'sat')) {
+        if (basis.ok && (i.strategy === 'winner' || i.strategy === 'sat')) {
           r = r.filter(function (x) { return ['AMMO_EXHAUSTED','MONEY_WEEK','MONEY_MONTH'].indexOf(x) < 0; });
-          var gate = R.mpCheck(shared, {kind:i.strategy === 'sat' ? 'lev' : 'stock',riskMoney:risk});
-          if (gate) r.push(gate.code);
+          if (risk === null) r.push('UNKNOWN_DATA');
+          if (i.status === 'planned') {
+            var gate = R.mpCheck(shared, {kind:i.strategy === 'sat' ? 'lev' : 'stock',riskMoney:risk});
+            if (gate) r.push(gate.code);
+          }
         }
         if (basis.ok && ddStopNow) r.unshift('DD_STOP');
         if (r.length) blocked.push({ id: i.id, sym: i.sym, strategy: i.strategy, status: i.status, reasons: Array.from(new Set(r)), flags: Array.from(new Set(f)), candidateRisk: risk });
@@ -774,12 +799,37 @@
     var week = riskIn(L.ideasW), month = riskIn(L.ideasM), current = R.mpOrderRisk(order);
     return [week, month, current].every(num) ? { week: week, month: month, current: current } : null;
   }
+  function replaceOrders(L, kind, ideaId, changes, maxRisk) {
+    var idea = L && mpTarget(L, kind, ideaId);
+    var unverified = {code:'MP_BLOCK', reason:'replacementUnknown', text:'Verify the original order and replacement quantity and stop'};
+    if (!idea || !changes.length) return unverified;
+    var credit = {week:0, month:0, current:0}, risk = 0, seen = new Set();
+    for (var change of changes) {
+      var original = idea.workingOrders.find(function (w) { return w.id === change.replaceOrderId; });
+      var old = original && replacementRisk(L, idea, original);
+      var next = original && R.mpOrderRisk(Object.assign({}, original, change));
+      if (!old || !num(next) || seen.has(original.id)) return unverified;
+      seen.add(original.id);
+      risk += next;
+      credit.week += old.week; credit.month += old.month; credit.current += old.current;
+    }
+    if (risk <= Math.min(credit.week, credit.month, credit.current) + 1e-7) return null;
+    if (!L.mp.ok || L.emergency.stopped) return {code:'MP_BLOCK', reason:'basis', text:'Risk increases require usable equity and an active risk budget'};
+    var held = R.ideaResult(idea, L.costsFor(idea)).exposure;
+    var remaining = idea.workingOrders.filter(function (w) { return !seen.has(w.id); }).map(R.mpOrderRisk);
+    if (held === null || remaining.some(function (x) { return x === null; })) return unverified;
+    if (num(maxRisk) && held + sumBy(remaining, function (x) { return x; }) + risk > maxRisk + 1e-7) {
+      return {code:'MP_BLOCK', reason:'orderBudget', text:'Replacement exceeds this idea’s configured risk budget'};
+    }
+    return R.mpCheck(L.mp, {kind:kind, adding:true, replacement:credit, riskMoney:risk});
+  }
   function mpApply(L, m, kind, f) {
     var mp = L && L.mp; if (!mp || !mp.ok) return m;
     m.mp = Object.assign({half: mp.half, kind: kind}, R.mpRate(mp, kind));
     var me = mpTarget(L, kind, f.ideaId), holding = me && me.status === 'holding';
     var adding = f.isAddition === true || f.topUp === true || (holding && f.planned === true);
-    var replacing = !adding && (f.replaceOrderId != null || me && me.status === 'ordered');
+    var ordered = me && me.status === 'ordered';
+    var replacing = !adding && (f.replaceOrderId != null || ordered && !f.newOrder);
     var orders = me && (me.status === 'holding' || me.status === 'ordered') ? me.workingOrders : [];
     var original = replacing && (f.replaceOrderId != null ?
       orders.find(function (w) { return w.id === f.replaceOrderId; }) : orders.length === 1 && orders[0]);
@@ -798,7 +848,7 @@
     var badTarget = adding && (!holding || R.ideaResult(me, L.costsFor(me)).remainingQty <= 0 || f.replaceOrderId != null);
     var c = badTarget ? {code:'MP_BLOCK', reason:'invalidTarget', text:'An add-on needs a holding of the same type in this account'} :
       replacing && !credit ? {code:'MP_BLOCK', reason:'replacementUnknown', text:'Verify which working order is being replaced and its original risk'} :
-      R.mpCheck(mp, {kind:kind, riskMoney:m.money, adding:adding || replacing, replacement:credit});
+      R.mpCheck(mp, {kind:kind, riskMoney:m.money, adding:adding || replacing || Boolean(ordered && f.newOrder), replacement:credit});
     if (!c) return m;
     if (m.reasons.indexOf(c.code) < 0) { m.reasons.push(c.code); m.reasonTexts.push(c.text); } m.mpReason = c.reason; m.mpText = c.text;
     if (c.code === 'MP_BLOCK') m.allowedQty = 0;
@@ -828,8 +878,11 @@
     /* PC2 §1 / 2e / 2f — rows that follow a fill. planned = in the plan before the first fill (first build) · topUp = Momentum 70 % → full within 5 days (first build) · isAddition = add-on (homework + total-risk rule). */
     var extra = [], meM = mpTarget(L, 'stock', f.ideaId), heldQ = meM ? totQty(meM) : 0, uvM = (f.mult > 0 ? f.mult : 1) * (f.fx > 0 ? f.fx : 1);
     m.fit = null;
-    if (heldQ > 0 && (f.isAddition === true || f.planned === true || f.topUp === true) && z.actualDistance > 0) {
-      var prM = R.ideaResult(meM, L.costsFor(meM)), existM = prM.exposure === null ? prM.principalRisk : prM.exposure, eqM = L.basis.weekEquity;
+    if (meM && (heldQ > 0 && (f.isAddition === true || f.planned === true || f.topUp === true) ||
+        meM.status === 'ordered' && f.newOrder) && z.actualDistance > 0) {
+      var prM = R.ideaResult(meM, L.costsFor(meM)), eqM = L.basis.weekEquity;
+      var working = sumBy(meM.workingOrders, function (w) { return R.mpOrderRisk(w) || 0; });
+      var existM = (prM.exposure === null ? prM.principalRisk : prM.exposure) + working;
       var budPct = base * ef * (f.topUp === true || f.homeworkDone === true ? 1 : L.P.hwFactor.mom), budMoney = eqM * budPct / 100, newRisk = z.actualRisk || 0;
       if (f.isAddition === true && f.topUp !== true && f.homeworkDone !== true) extra.push('ADDON_THESIS');
       var roomQ = R.floorLot(Math.max(0, budMoney - existM) / (z.actualDistance * uvM), f.lotStep);
@@ -981,6 +1034,6 @@
       rNow: null, firstTranche: i.tranches[0] || null };
   }
 
-  return { live: live, liveBasis: liveBasis, liveEmergency: liveEmergency, sizeMomentum: sizeMomentum, sizeSat: sizeSat, sizeComp: sizeComp, stopInfo: stopInfo, unitCosts: unitCosts, asOfAt: asOfAt, rtext: rtext, f2: f2, pctTxt: pctTxt,
+  return { live: live, liveBasis: liveBasis, liveEmergency: liveEmergency, levPlacementOwner: levPlacementOwner, replaceOrders: replaceOrders, sizeMomentum: sizeMomentum, sizeSat: sizeSat, sizeComp: sizeComp, stopInfo: stopInfo, unitCosts: unitCosts, asOfAt: asOfAt, rtext: rtext, f2: f2, pctTxt: pctTxt,
     build: build, buildAccount: buildAccount, toMarkdown: toMarkdown, toJson: toJson, badges: badges, MISSING_NOTES: MISSING_NOTES };
 });
