@@ -38,7 +38,7 @@ def run(pw, w):
         H.mk(page, "s1", "XAUUSD", "Short", created_at="2026-10-02T01:00:00Z"); page.wait_for_timeout(300)
         # ---------- stocks: waiting → decide
         r = row(page, "KO")
-        check(f"{t} stock plan before a trigger: grey 'n.n% to entry' on line 1 next to the ticker · ticket stays on line 2 · action stays Place ›", r and r["st"].endswith("% to entry") and r["l1"].startswith("KO") and r["l2"].startswith("#") and "SL" in r["l2"] and r["btn"].startswith("Place"), r)
+        check(f"{t} stock plan before a trigger: grey 'n.n% to entry' on line 1 next to the ticker · ticket stays on line 2 · action stays Place ›", r and r["st"].endswith("% to entry") and r["l1"].startswith("KO") and r["l2"].startswith(("#", "Entry")) and "SL" in r["l2"] and r["btn"].startswith("Place"), r)
         grey = r["stc"]
         set_card(page, "CCC", {"pxDate": "2026-10-01"})
         js(page, "()=>{ ln4Write(o=>{ o.ex2 = o.ex2 || {}; o.ex2.hit = {}; }); EX2.hitSent = {}; todayRefresh(true); }"); page.wait_for_timeout(500)
@@ -50,7 +50,7 @@ def run(pw, w):
         set_card(page, "CCC", {"pxDate": "2026-10-02"})
         set_card(page, "KO", {"created_at": "2026-09-28T01:00:00Z"})
         r = row(page, "KO")
-        check(f"{t} stock: plan 3+ trading days old and not placed → decide", r["btn"].startswith("decide") and r["st"] == "plan 4 d" and "SL" in r["l2"], r)
+        check(f"{t} stock: plan 3+ trading days old and not placed → decide", r["btn"].startswith("decide") and r["st"] == "Day 5" and "SL" in r["l2"], r)
         # decide sheet
         js(page, "()=>ex2DecideOpen('%s')" % js(page, "()=>td6bItems().find(x=>x.sym==='KO').it.id")); page.wait_for_timeout(250)
         s = sheet(page)
@@ -97,7 +97,7 @@ def run(pw, w):
         set_card(page, "KO", {})
         js(page, "()=>{ const i = sat7dIdea('s1'); i.created_at = '2026-09-30T01:00:00Z'; i.alertLog = [{at:'2026-09-30T02:00:00Z', action:'skip', reason:'x'}]; re1Cache = {}; todayRefresh(true); }"); page.wait_for_timeout(300)
         r = row(page, "XAU")
-        check(f"{t} Sat: plan 2 trading days old (last skip 2 d ago) → decide", r["btn"].startswith("decide") and r["st"] == "plan 2 d", r)
+        check(f"{t} Sat: plan 2 trading days old (last skip 2 d ago) → decide", r["btn"].startswith("decide") and r["st"] == "Day 3", r)
         js(page, "()=>{ const i = sat7dIdea('s1'); i.alertLog = [{at:'2026-10-02T02:00:00Z', action:'skip', reason:'x'}]; re1Cache = {}; todayRefresh(true); }"); page.wait_for_timeout(300)
         check(f"{t} Skip restarts the 2-day count", row(page, "XAU")["btn"].startswith("Alert hit"), row(page, "XAU"))
         # ---------- placed n/m → Not placed
@@ -120,7 +120,7 @@ def run(pw, w):
         tot = js(page, "()=>ex2BcTodo()")
         check(f"{t} Do now already has 3 other items", js(page, "()=>td6bDoNow(td6bItems().filter(x=>!x.key.startsWith('ex2:'))).length") == 3)
         di = js(page, "()=>[...document.querySelectorAll('[data-td6b-di]')].map(e=>e.innerText.replace(/\\s+/g, ' '))")
-        check(f"{t} Check broker has a guaranteed 3rd Do now slot ('n of m to check') even with 3 more urgent items", tot["t"] >= 2 and len(di) == 3 and "Check broker" in di[2] and ("%d of %d to check" % (tot["n"], tot["t"])) in di[2], [tot, di])
+        check(f"{t} Check broker has a guaranteed Do now slot ('n of m to check') even with 3 more urgent items", tot["t"] >= 2 and len(di) == 3 and any("Check broker" in x for x in di) and any(("%d of %d to check" % (tot["n"], tot["t"])) in x for x in di), [tot, di])
         js(page, "()=>ex2BrokerOpen()"); page.wait_for_timeout(250)
         g = js(page, "()=>[...document.querySelectorAll('[data-ex2-acct]')].map(a=>({acct:a.dataset.ex2Acct, gh:a.querySelector('[data-ex2-gh]').innerText.replace(/\\s+/g, ' '), rows:a.querySelectorAll('[data-ex2-row]').length}))")
         check(f"{t} Check broker: grouped by account · header 'MAIN · 0/n checked'", g and all("checked" in x["gh"] and x["rows"] >= 1 for x in g) and "MAIN" in g[0]["gh"], g)

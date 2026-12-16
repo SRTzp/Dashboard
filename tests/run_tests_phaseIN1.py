@@ -11,7 +11,7 @@ import re1c_common as K
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 OPEN = "()=>{ serverConfirmed = true; stateFromServer = true; re1Cache={}; openSettings(); const s=document.getElementById('ps1Sec'); if(s) s.open=true; }"
-SAT_SET = "(v)=>{ const S=sh(); S.mp1={byAcct:{main:{risk:0.4,weekPct:v},fam:{risk:0.3,weekPct:v}}}; rk1Sync(S); re1Cache={}; }"   # MP1: the loss limits are the shared Momentum week limit (day = ÷2 · month = ×4)
+SAT_SET = "(v)=>{ const S=sh(); S.mp1={version:2,byAcct:{main:{risk:0.4,levRisk:0.25,weekPct:v},fam:{risk:0.3,levRisk:0.25,weekPct:v}}}; rk1Sync(S); re1Cache={}; }"   # MP1: the loss limits are the shared Momentum week limit (day = ÷2 · month = ×4)
 
 
 def sheet_rows(page):
@@ -83,7 +83,7 @@ def run(pw, w, h, tag):
     # 6 · automatic Sat loss limits
     js(page, OPEN); page.wait_for_timeout(300)
     lim = js(page, "()=>({r:(document.getElementById('in1SatRisk')||{}).innerText||'', fn:in1SatLimits('main')})")
-    check(f"{tag} MP1 limits = week 1.2 · day = week ÷ 2 = 0.6 · month = week × 4 = 4.8 · risk shown read-only for M and F", lim["fn"]["day"] == 0.6 and lim["fn"]["week"] == 1.2 and lim["fn"]["month"] == 4.8 and "0.40%" in lim["r"] and "0.30%" in lim["r"], lim)
+    check(f"{tag} MP1 limits = week 1.2 · day = week ÷ 2 = 0.6 · month = week × 4 = 4.8 · Lev risk shown read-only for M and F", lim["fn"]["day"] == 0.6 and lim["fn"]["week"] == 1.2 and lim["fn"]["month"] == 4.8 and "M 0.25%" in lim["r"] and "F 0.25%" in lim["r"], lim)   # MP2: the Sat/Lev loss-limit box shows each account's Lev risk (0.25%)
     js(page, SAT_SET, 1.0); js(page, "()=>{ openSettings(); }"); page.wait_for_timeout(300)
     lim = js(page, "()=>({fn:in1SatLimits('main')})")
     check(f"{tag} changing the week limit updates the limits (1.0 → 0.5 / 1.0 / 4.0)", lim["fn"]["day"] == 0.5 and lim["fn"]["week"] == 1.0 and lim["fn"]["month"] == 4.0, lim)

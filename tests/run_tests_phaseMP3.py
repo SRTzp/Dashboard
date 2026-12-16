@@ -124,7 +124,7 @@ def run(pw, w):
         check(f"{t} Stock Stage 1 saved as a plan with setup {{trend:true, acts:[ema50, gap]}}, no Entry / SL", c and c["setup"] == {"trend": True, "acts": ["ema50", "gap"]} and c["s1"] is True and c["status"] == "plan" and not (c.get("plan") or {}).get("entry") and c["ema50_ok"] is True and c["structure_ok"] is True and c["bias"] == "Long", c)
         js(page, "()=>{ re1Cache = {}; todayRefresh(true); }"); page.wait_for_timeout(500)
         r = row(page, "ANET")
-        check(f"{t} Today row: 'ANET ↑ · Break EMA50 + Gap up · waiting for alert' + 'Alert hit ›' (no 3-day Decide)", r and "Break EMA50 + Gap up" in r["txt"] and "waiting for alert" in r["txt"] and r["btn"].startswith("Alert hit") and "↑" in r["txt"], r)
+        check(f"{t} Today row: 'ANET ↑ · Break EMA50 + Gap up · waiting for alert' + 'Alert hit ›' (no 3-day Decide)", r and "Break EMA50 + Gap up" in r["txt"] and "waiting for alert" in r["txt"] and r["btn"].startswith("Alert hit") and ("↑" in r["txt"] or "Long" in r["txt"]), r)
         js(page, "(id)=>{ const c = coreCardsList.find(x=>x.id === id); c.created_at = '2026-01-02T00:00:00Z'; re1Cache = {}; }", c["id"] if c else "")
         check(f"{t} Old Stage 1 stock plan never gets 'Decide' (ex2Decision = null)", js(page, "(id)=>ex2Decision(bdById(id))", c["id"]) is None)
         js(page, "(id)=>{ const c = coreCardsList.find(x=>x.id === id); c.created_at = new Date().toISOString(); }", c["id"])

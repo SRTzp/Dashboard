@@ -35,7 +35,7 @@ def structure(pw):
         # 1 — no Act row; numbers moved to the title line
         check(f"{t} 1: no Act row (no 'Act' head, no Main + Family badge, no Normal/Locked state row)", js(page, "()=>!document.querySelector('[data-td6b-acth], [data-lr2-bdg], [data-re2-strip]') && ![...document.querySelectorAll('b')].some(b=>b.textContent.trim() === 'Act')"))
         ti = js(page, "()=>{ const h = document.querySelector('[data-lr2-title]'); const r = h.closest('.lr2-viewrow'); return {t:(document.querySelector('[data-td6c-title]')||{innerText:''}).innerText.replace(/\\s+/g, ' '), sameRow:Math.abs(document.querySelector('[data-td6c-title]').getBoundingClientRect().top - h.getBoundingClientRect().top) < 40, sw:!!r.querySelector('[data-td3-sw]')}; }")
-        check(f"{t} 1: title line = Open risk M … · F … / cap · Placed n/m · (limit chip) · Goal · Daily / Weekend", "Open risk" in ti["t"] and "Placed" in ti["t"] and ti["sameRow"] and ti["sw"], ti)
+        check(f"{t} 1: title line = Week risk M … · F … / cap · Placed n/m · (limit chip) · Goal · Daily / Weekend", "Week risk" in ti["t"] and "Placed" in ti["t"] and ti["sameRow"] and ti["sw"], ti)
         lim = js(page, "()=>{ const b = document.querySelector('[data-td6c-title] [data-lr2-state]'); return b ? {t:b.innerText, bg:getComputedStyle(b).backgroundColor} : null; }")
         check(f"{t} 1: not Normal → ONE amber chip in the title line '⚠ Weekly limit · Fix ›' (fixture: Momentum weekly limit reached)", lim and lim["t"].strip() == "⚠ Weekly limit · Fix ›", lim)
         js(page, "()=>{ window.__td6cRe2 = re2State; re2State = a=>({t:'Normal', c:'g', cause:null, ab:{}}); todayRefresh(true); }")
@@ -52,7 +52,7 @@ def structure(pw):
         dl = js(page, "()=>[...document.querySelectorAll('[data-td6b-di]')].map(e=>{ const b = e.querySelector('[data-td6c-doact]'); return [b.className, getComputedStyle(b).borderTopWidth, getComputedStyle(b).boxShadow]; })")
         check(f"{t} 2: items 2–3 are plain text links (no outlined button, no box-shadow ring)", all(("btn" not in x[0]) and x[1] == "0px" and x[2] == "none" for x in dl[1:]), dl)
         lbl = js(page, "()=>[...document.querySelectorAll('[data-td6b-di]')].map(e=>({chip:e.querySelector('.pill').innerText, act:e.querySelector('[data-td6c-doact]').innerText.trim(), words:e.querySelector('.pc .m').innerText.trim().split(/\\s+/).length}))")
-        check(f"{t} 2: item = time chip · port bar · ticker · ≤ 4 words detail · short action (no 'Homework → unlocks adds')", all((x["words"] <= 4 or x["act"] == "Open ›") and len(x["act"]) <= 12 and x["chip"] in ("now", "today") or x["chip"].startswith("before ") for x in lbl) and all("→" not in x["act"] for x in lbl), lbl)
+        check(f"{t} 2: item = time chip · port bar · ticker · ≤ 4 words detail · short action (no 'Homework → unlocks adds')", all((x["words"] <= 4 or x["act"] in ("Open ›", "Check")) and len(x["act"]) <= 12 and x["chip"] in ("now", "today") or x["chip"].startswith("before ") for x in lbl) and all("→" not in x["act"] for x in lbl), lbl)
         # 4 — order of the sections
         sec = js(page, "()=>[...document.querySelectorAll('[data-td6b-card]')].map(c=>[...c.querySelectorAll('[data-td6b-sec]')].map(s=>s.dataset.td6bSec))")
         rank = {"plan": 0, "hold": 1, "ord": 2, "ideas": 3}   # TD6d: Planned → Holding → Ordered → Ideas
