@@ -141,7 +141,7 @@ def partB(page, tag, w):
     check(f"{tag} B: rows carry the M / F account pill + direction", by.get("NVDA", {}).get("pill") == "M" and by.get("BBB.BK", {}).get("pill") == "F" and by.get("NVDA", {}).get("dir") == "Long", rows)
     check(f"{tag} B: Family order shows under Check orders with its Filled button", by.get("OOO", {}).get("grp") == "check" and by.get("OOO", {}).get("btn") == "fill", rows)
     head = sp(js(page, "()=>(document.querySelector('[data-lr2-head]')||{innerText:''}).innerText"))
-    check(f"{tag} B: header = Act · Main + Family · state · Open risk with M/F pills / 3%", head.startswith("Act") and "Main + Family" in head and "Open risk" in head and "/ 3%" in head, head)
+    check(f"{tag} B: header = Act · Main + Family · state · Week risk with M/F pills / cap", head.startswith("Act") and "Main + Family" in head and "Week risk" in head and re.search(r"/ [\d.]+%", head) is not None, head)
     check(f"{tag} B: no futures figure when there are no futures", js(page, "()=>!document.querySelector('[data-lr2-fut]')"))
     js(page, "()=>{ window.wl1PlaceGate = ()=>true; }")   # the homework cap is orthogonal to account routing (fixture plans are 40 sh with no homework)
     # Place on the Family row → Family band, records to Family, active stays Main

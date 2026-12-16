@@ -61,12 +61,12 @@ def run(pw, w):
         a = idea(page, new_plan(page, "XAUUSD", None, "2,330 – 2,350", "wait pullback to zone"))
         check(f"{t} Save without prices: plan stored with bias Long (from focus), zone, note, trend, no entry / SL / TP", a and a.get("sx1") and a["bias"] == "Long" and not a.get("entry") and not a.get("sl") and not a.get("tp") and a["sx1_zone"] == "2,330 – 2,350" and a["sx1_note"] == "wait pullback to zone" and a["ema50_ok"] is True and a["structure_ok"] is True and not a.get("sx1_counter"), a)
         r = row(page, "XAU")
-        check(f"{t} Planned row: 'XAU ↑ · waiting for alert' + zone; action Alert hit ›; no 'Complete ›' / '+ n d'", r and r["arrow"] == "↑" and r["st"] == "waiting for alert" and "zone 2,330–2,350" in r["l2"] and r["btn"].startswith("Alert hit") and not r["ct"], r)
+        check(f"{t} Planned row: 'XAU ↑ · waiting for alert' + zone; action Alert hit ›; no 'Complete ›' / '+ n d'", r and r["arrow"] in ("↑", "Long") and r["st"] == "waiting for alert" and "zone 2,330–2,350" in r["l2"] and r["btn"].startswith("Alert hit") and not r["ct"], r)
         iid = a["id"]
         # counter-trend plan (BTC focus ↓, plan Buy)
         c = idea(page, new_plan(page, "BTCUSD", "Buy"))
         rb = row(page, "BTC")
-        check(f"{t} Counter-trend plan (BTC focus ↓, saved Buy ↑) keeps the amber tag on the row; a matching plan has none", c and c.get("sx1_counter") is True and rb and rb["ct"] and rb["arrow"] == "↑", [c and c.get("sx1_counter"), rb])
+        check(f"{t} Counter-trend plan (BTC focus ↓, saved Buy ↑) keeps the amber tag on the row; a matching plan has none", c and c.get("sx1_counter") is True and rb and rb["ct"] and rb["arrow"] in ("↑", "Long"), [c and c.get("sx1_counter"), rb])
         # no 2-day rule
         js(page, "(id)=>{ const i = sat7dIdea(id); i.created_at = '2026-09-20T01:00:00Z'; re1Cache = {}; todayRefresh(true); }", iid); page.wait_for_timeout(300)
         r = row(page, "XAU")

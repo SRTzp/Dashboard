@@ -66,9 +66,9 @@ def donow(pw):
           window.__items = [mk('opp', 'mom', 'plan', 32, 9, 'Place ›'), mk('stp', 'comp', 'hold', 12, 99, 'Move stop ›'), mk('near', 'mom', 'plan', 30, 1.5, 'Place ›', {ready:true}), mk('far', 'comp', 'plan', 32, 12, 'Place ›'), mk('prep', 'comp', 'ideas', 50, 5, 'Plan ›'), mk('sathold', 'sat', 'hold', 11, 99, 'Exit 50% ›')];
           td6bItems = ()=>window.__items; todayRefresh(true); }""")
         order = js(page, "()=>[...document.querySelectorAll('[data-td6b-di]')].map(e=>e.dataset.td6bDi)")
-        check(f"{t} Do now = top 3 by priority: holding actions first (Sat TP1, move stop), then the unplaced Planned nearest entry", order == ["b:sathold", "b:stp", "ex2:broker"], order)   # EX2 — Check broker takes the 3rd Do now slot (guaranteed) until every account is checked today
+        check(f"{t} Do now = top 3 by priority: holding actions first (Sat TP1, move stop), then the unplaced Planned nearest entry", order == ["ex2:broker", "b:sathold", "b:stp"], order)   # MP2: Check broker sorts first (dn 0) and still holds one of the 3 Do now slots   # EX2 — Check broker takes the 3rd Do now slot (guaranteed) until every account is checked today
         chips = js(page, "()=>[...document.querySelectorAll('[data-td6b-di] .pill')].map(e=>e.innerText)")
-        check(f"{t} time chips: now · now · before <US open>", chips[0] == "now" and chips[1] == "now" and chips[2] == "today", chips)   # EX2 — 3rd slot = Check broker
+        check(f"{t} time chips: now · now · before <US open>", chips[0] == "now" and chips[1] == "now" and chips[2] == "now", chips)   # EX2 — 3rd slot = Check broker
         dark = js(page, "()=>[...document.querySelectorAll('.td6b-do .btn.pri, [data-td6b-do] .btn.pri')].length")
         check(f"{t} exactly one dark button in Do now (the first item's action)", dark == 1 and js(page, "()=>document.querySelector('[data-td6b-di] .btn').classList.contains('pri')"), dark)
         dup = js(page, "()=>{ const m = {}; document.querySelectorAll('[data-td6b-act]').forEach(b=>{ m[b.dataset.td6bAct] = (m[b.dataset.td6bAct] || 0) + 1; }); return Object.entries(m).filter(([k, n])=>n > 1); }")

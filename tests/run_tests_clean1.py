@@ -7,6 +7,7 @@ if __name__ == "__main__": _P39.TD6B_LEGACY = True   # TD6c: this suite checks t
 import sys, os, re
 from playwright.sync_api import sync_playwright
 from re1d_common import js, launch, check, results
+from re1c_common import doc_c
 import lrf_side as S
 import run_tests_lrf as LF
 import lr5b_common as JC
@@ -29,15 +30,15 @@ def journal(pw, w, h):
 
 def today(pw, w, h):
     tag = "[%s]" % w
-    b, page, ce, pe = launch(pw, w, h, c=LF.cards_today())
+    b, page, ce, pe = launch(pw, w, h, d=doc_c(mp_week=4), c=LF.cards_today())
     try:
         LF.today(page); js(page, "()=>{ re2GrpAll = {enter:true, check:true, manage:true}; todayRefresh(true); }"); page.wait_for_timeout(400)
         ln = lambda: js(page, "()=>{ const r = document.querySelector('.re2-row[data-re2-row=\"NVDA\"] .lrf-blkline'); return r ? {t: r.innerText.replace(/\\s+/g, ' ').trim(), shown: r.getClientRects().length > 0, ws: getComputedStyle(r).whiteSpace} : null; }")
         l = ln()
-        check(f"{tag} 2 Blocked line 2 = 'Blocked · Stock weekly limit 4/4' (visible, also on the phone); no 'allowed' when allowedQty is 0/null", l and l["shown"] and l["t"] == "Blocked · Stock weekly limit 4/4", l)
+        check(f"{tag} 2 Blocked line 2 = 'Blocked · Entries this week 4/4 · new entries open Mon' (visible, also on the phone); no 'allowed' when allowedQty is 0/null", l and l["shown"] and l["t"] == "Blocked · Entries this week 4/4 · new entries open Mon", l)
         js(page, "()=>{ window.__g = re1PlanGate; re1PlanGate = function(c, lv){ const g = window.__g(c, lv); return Object.assign({}, g, {model: Object.assign({}, g.model || {}, {allowedQty: 12})}); }; todayRefresh(true); }"); page.wait_for_timeout(400)
         l = ln()
-        check(f"{tag} 2 with engine allowedQty 12 -> 'Blocked · Stock weekly limit 4/4 · allowed #12'", l and l["t"] == "Blocked · Stock weekly limit 4/4 · allowed #12", l)
+        check(f"{tag} 2 with engine allowedQty 12 -> 'Blocked · Entries this week 4/4 · new entries open Mon · allowed #12'", l and l["t"] == "Blocked · Entries this week 4/4 · new entries open Mon · allowed #12", l)
         if w <= 600: check(f"{tag} 2 phone: wraps (NT2c — never cut with “…”)", l and l["ws"] == "normal", l)
         check(f"{tag} 2 no page errors", not pe, pe)
     finally:

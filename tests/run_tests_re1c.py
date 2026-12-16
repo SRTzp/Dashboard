@@ -75,7 +75,7 @@ def run_viewport(pw, w, h):
         plan_form(page, "AMD", 182.5, 170)
         t = box(page)
         check(("[" + tag + "] Momentum result box: formula '0.4% × homework 70% = 0.28%' (PC2)"), "0.4% × homework 70% =" in t and "0.28%" in t, t)
-        check(("[" + tag + "] result box: quantity + amount + room line + chip"), "#" in t and "฿" in t and "Week room" in t and "homework 70%" in t, t)
+        check(("[" + tag + "] result box: quantity + amount + room line + chip"), "#" in t and "฿" in t and "Shared room" in t and "homework 70%" in t, t)   # MP2: the room line is the shared Momentum room ("Shared room x% · entries n/limit")
         check(("[" + tag + "] editable 'Risk per idea' is gone (hidden, read-only)"), js(page, "()=>{ const r=document.querySelector('.ps1RiskC'); return !r || getComputedStyle(r).display==='none' }") and js(page, "()=>document.getElementById('cnRisk').readOnly"))
         check(("[" + tag + "] form has no horizontal overflow"), no_overflow(page))
         layout_check(page, tag, "Momentum allowed")
@@ -130,18 +130,18 @@ def run_viewport(pw, w, h):
     finally:
         b.close()
 
-    # ── B · blocked states: ammunition (4 holdings), weekly money
-    d = doc_c()
+    # ── B · blocked states: weekly entries (4 holdings = the 4/4 limit · MP2 replaced the legacy 'ammunition 4'), weekly money
+    d = doc_c(mp_week=4)
     d["books"]["main"]["trades"] = [tr(id="h%d" % k, sym="S%d" % k, cur="USD", qty=10, entry=100, sl=95, posGroup="h%d" % k, sl0=95) for k in range(1, 5)]
     b, page, ce, pe = launch(pw, w, h, d, {})
     try:
         plan_form(page, "AMD", 182.5, 170)
         t = box(page)
-        check(("[" + tag + "] blocked form: red box with the reason (ammunition)"), "Blocked" in t and "ammunition" in t.lower(), t)
+        check(("[" + tag + "] blocked form: red box with the reason (weekly entries 4/4 · MP2)"), "Blocked" in t and "Entries this week 4/4" in t, t)
         check(("[" + tag + "] blocked form: marked blocked + allowed quantity line"), js(page, "()=>!!document.querySelector('#cnRe1 [data-re1-blocked]')"))
         check(("[" + tag + "] Save draft stays enabled while blocked"), js(page, "()=>!document.getElementById('cnDraft').disabled"))
         layout_check(page, tag, "Momentum blocked")
-        check(("[" + tag + "] blocked room line agrees with the reason (never 'idea 5 of 4')"), "of 4 used or reserved" in t and "5 of 4" not in t, t)
+        check(("[" + tag + "] blocked room line agrees with the reason (never 'idea 5 of 4')"), "Entries this week 4/4" in t and "5/4" not in t, t)
         if w in (390, 1440): shot(page, "form-blocked-%s" % tag)
         check(("[" + tag + "] blocked form no overflow"), no_overflow(page))
     finally:
@@ -152,8 +152,16 @@ def run_viewport(pw, w, h):
     try:
         plan_form(page, "AMD", 182.5, 170)
         t = box(page)
-        check(("[" + tag + "] over the weekly money limit: reason text + room"), "Weekly loss budget" in t and "room" in t and "ideas" not in t.split("Week room")[0], t)
-        check(("[" + tag + "] money-blocked room line shows what this order needs, never an idea count above 4"), "this order needs" in t and not any(("ideas %d of 4" % k) in t for k in range(5, 10)), t)
+        check(("[" + tag + "] over the weekly money limit: reason text + room (MP2: 'Week loss limit hit')"), "Week loss limit hit" in t and "room" in t and "ideas" not in t.split("Shared room")[0], t)
+    finally:
+        b.close()
+    d = doc_c()
+    d["books"]["main"]["trades"] = [tr(id="big", sym="BIG", cur="USD", qty=700, entry=100, sl=95, posGroup="big", sl0=95)]   # 700*5*33 = 115.5k = 2.3% open: under the 2.5% day limit, room 0.19% < this order's 0.28%
+    b, page, ce, pe = launch(pw, w, h, d, {})
+    try:
+        plan_form(page, "AMD", 182.5, 170)
+        t = box(page)
+        check(("[" + tag + "] money-blocked room line shows what this order needs, (MP2: 'Only x% room left · this trade risks y%')"), "room left" in t and "this trade risks" in t, t)
     finally:
         b.close()
     d = doc_c()
@@ -173,13 +181,13 @@ def run_viewport(pw, w, h):
 def run_logic(pw):
     w, h = 1440, 900
     # ── C · Place order blocked, fills + closes still accepted and flagged
-    d = doc_c()
+    d = doc_c(mp_week=4)
     d["books"]["main"]["trades"] = [tr(id="h%d" % k, sym="S%d" % k, cur="USD", qty=10, entry=100, sl=95, posGroup="h%d" % k, sl0=95) for k in range(1, 5)]
     cs = {"cQ": {"acct": "main", "ticker": "NEWQ", "market": "US", "strategy": "W", "status": "plan", "plan": {"entry": 50, "stop": 45, "ps1": {"rows": [{"px": 50, "qty": 40}], "stops": [{"px": 45}], "qty": 40, "riskMoney": 6600}}}}
     b, page, ce, pe = launch(pw, w, h, d, cs)
     try:
         g = js(page, "()=>{ const c=coreCardsList.find(x=>x.id==='cQ'); return re1PlanGate(c,0) }")
-        check("Place order gate: blocked with the engine reason (4 ideas already reserved)", g and g["ok"] is False and "ammunition" in g["msg"].lower(), g)
+        check("Place order gate: blocked with the engine reason (4 ideas already reserved)", g and g["ok"] is False and "Entries this week" in g["msg"], g)
         before = js(page, "()=>JSON.stringify(getBook('main').trades.map(t=>[t.id,t.qty,t.sl]))")
         js(page, "()=>{ const c=coreCardsList.find(x=>x.id==='cQ'); window.__fl = re1FillFlags(c, 40, 50, 45) }")
         fl = js(page, "()=>window.__fl")
@@ -311,7 +319,7 @@ def run_logic(pw):
         check("Lev result: '0.4% × 65% = 0.26%' (MP1: shared 0.40, no Step label) and Reduced chip", "0.4% × 65% =" in m["formula"] and abs(m["eff"] - 0.26) < 1e-9 and m["chip"] == "Reduced 65%", m)
         m3 = js(page, """()=>{ const L=re1L('main'); const m=Re1Adapter.sizeSat(L,{entry:2642,stop:2628,tp:2684,side:'long',cond:{ema50:false,structure:true},product:'EURUSD',mult:100,fx:1,lotStep:0.01,minLot:0.01}); return {chip:m.chip.t, reasons:m.reasons} }""")
         check("MP3: the same plan without legacy (a NEW plan) is Blocked — no 65 % path", m3["chip"] == "Blocked" and "SAT_COND_BLOCKED" in m3["reasons"], m3)
-        check("Sat room line: R:R · queue free · setup count · week room", "R:R 3" in m["room"] and "queue free" in m["room"] and "week room" in m["room"], m["room"])
+        check("Sat room line: R:R · queue free · setup count · week room", "R:R 3" in m["room"] and "queue free" in m["room"] and "Shared room" in m["room"], m["room"])   # MP2 room wording
         m2 = js(page, """()=>{ const L=re1L('main'); return Re1Adapter.sizeSat(L,{entry:2642,stop:2628,tp:2684,side:'long',cond:{ema50:true,structure:true},product:'XAUUSD',mult:100,fx:1,lotStep:0.01,minLot:0.01}).reasons }""")
         check("same product, same day after a stop-out: re-entry needs the one-tap confirm", "SAT_REENTRY_COND" in m2, m2)
         m3 = js(page, """()=>{ const L=re1L('main'); const m=Re1Adapter.sizeSat(L,{entry:2642,stop:2628,tp:2684,side:'long',cond:{ema50:true,structure:true},product:'XAUUSD',mult:100,fx:1,lotStep:0.01,minLot:0.01,reentry:{confirmed:true,setupValid:true,sameDirectionZone:true,trendUnchanged:true,candleClosedSince:true}}); return {r:m.reasons,f:m.flags,step:m.step} }""")
@@ -403,7 +411,7 @@ def run_adapter_dry(pw):
 def run_guarantees(pw):
     """Item 4 proofs: nothing resizes an existing position / working order · only Place order is blocked · fills / closes always succeed and flag · WL1 homework rules hold through the engine"""
     w, h = 1440, 900
-    d = doc_c()
+    d = doc_c(mp_week=5)
     d["books"]["main"]["settings"]["equitySnapshots"] = [{"id": "a", "bkkDate": "2026-09-01", "equity": 5000000, "confirmed": True}, {"id": "b", "bkkDate": "2026-09-28", "equity": 4400000, "confirmed": True}]   # Emergency ON
     d["books"]["main"]["trades"] = [tr(id="h%d" % k, sym="S%d" % k, cur="USD", qty=10 * k, entry=100, sl=95, posGroup="h%d" % k, sl0=95) for k in range(1, 5)] + [tr(id="wo", sym="WORK", cur="USD", status="plan", qty=25, entry=60, sl=55)]
     cs = {"cQ": {"acct": "main", "ticker": "NEWQ", "market": "US", "strategy": "W", "status": "plan", "plan": {"entry": 50, "stop": 45, "ps1": {"re1": True, "qtyFull": 80, "rows": [{"px": 50, "qty": 40}], "stops": [{"px": 45}], "qty": 40, "riskMoney": 6600}}},
@@ -426,7 +434,7 @@ def run_guarantees(pw):
         check("a blocked form still lets you Save plan and Save draft (only Place order is blocked)", (not blocked) or (js(page, "()=>!document.getElementById('cnSave').disabled") and js(page, "()=>!document.getElementById('cnDraft').disabled")), box(page))
         js(page, "()=>coreSheetClose()")
         g = js(page, "()=>re1PlanGate(coreCardsList.find(c=>c.id==='cQ'),0)")
-        check("Place order IS blocked by the engine when a limit is hit (4 ideas reserved)", g["ok"] is False and "ammunition" in g["msg"].lower(), g)
+        check("Place order IS blocked by the engine when a limit is hit (4 ideas reserved)", g["ok"] is False and "Entries this week" in g["msg"], g)
         js(page, "()=>{ document.getElementById('setOverlay').classList.remove('show'); switchTab('plan'); }"); page.wait_for_timeout(300)
         js(page, "()=>{ coreBuy1Open('cQ'); document.getElementById('cbPx').value='50'; document.getElementById('cbQty').value='40'; coreBuy1In(); }"); page.wait_for_timeout(200)
         check("Filled ✓ over a cap: Save stays enabled and the form says it is recorded anyway (amber)", js(page, "()=>!document.getElementById('cbSave').disabled") and "Recorded anyway" in js(page, "()=>document.getElementById('cbErr').innerText"), js(page, "()=>document.getElementById('cbErr').innerText"))

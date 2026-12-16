@@ -7,6 +7,7 @@ import sys, re
 from playwright.sync_api import sync_playwright
 import net_stub
 from re1d_common import js, launch, check, results, plan_card
+from re1c_common import doc_c
 import run_tests_lr3 as L3
 
 
@@ -26,7 +27,7 @@ def today(page):
 
 def run(pw, w, h):
     tag = "[%s]" % w
-    b, page, ce, pe = launch(pw, w, h, c=cards_today())
+    b, page, ce, pe = launch(pw, w, h, d=doc_c(mp_week=4), c=cards_today())
     try:
         today(page)
         g = js(page, "()=>[...document.querySelectorAll('[data-re2-col]')].map(c=>({k:c.dataset.re2Col, rows:[...c.querySelectorAll('.re2-row')].filter(r=>r.getClientRects().length).length, more:(c.querySelector('[data-re2-more]')||{}).innerText||''}))")
@@ -45,8 +46,8 @@ def run(pw, w, h):
             check(f"{tag} C2: '+N more ›' opens the rest of the group", n2 > 2, n2)
             # blocked row sits behind '+N more ›' on the phone — it stays open for the checks below
         blk = js(page, "()=>{ const r = document.querySelector('.re2-row[data-re2-row=\"NVDA\"]'); if(!r) return null; const b = r.querySelector('[data-re2-btn=\"place\"]'); return {chip:(r.querySelector('.lrf-blk')||{}).innerText||'', line:(r.querySelector('.lrf-blkline')||{}).innerText||'', btnShown: !!b && b.getClientRects().length > 0, hasBtn: !!b}; }")
-        check(f"{tag} C2: blocked row = 'Blocked' chip + short reason (Stock weekly limit 4/4), no visible Place button", blk and blk["chip"] == "Blocked" and "Stock weekly limit 4/4" in blk["line"] and not blk["btnShown"], blk)
-        if w > 600: check(f"{tag} C2: desktop blocked line reads 'Blocked · Stock weekly limit 4/4'", blk and blk["line"].replace("\n", " ").startswith("Blocked · Stock weekly limit 4/4"), blk)
+        check(f"{tag} C2: blocked row = 'Blocked' chip + short reason (Entries this week 4/4 — the MP2 weekly limit), no visible Place button", blk and blk["chip"] == "Blocked" and "Entries this week 4/4" in blk["line"] and not blk["btnShown"], blk)
+        if w > 600: check(f"{tag} C2: desktop blocked line reads 'Blocked · Entries this week 4/4'", blk and blk["line"].replace("\n", " ").startswith("Blocked · Entries this week 4/4"), blk)
         nw = js(page, "()=>[...document.querySelectorAll('.lr2-mood b, .lr2-c .big' + (innerWidth <= 600 ? ', .re2-main .num' : ''))].filter(e=>e.getClientRects().length).map(e=>({t:e.innerText.slice(0,20), ws:getComputedStyle(e).whiteSpace, h:Math.round(e.getBoundingClientRect().height)}))")
         nw = js(page, "()=>[...document.querySelectorAll('.nt1b-mood .pill')].filter(e=>e.getClientRects().length).map(e=>({t:e.innerText.slice(0,20), ws:getComputedStyle(e).whiteSpace, h:Math.round(e.getBoundingClientRect().height)}))")
         check(f"{tag} C2: the mood pill does not wrap (NT2c: Act line 2 may wrap on the phone)", nw and all(x["ws"] == "nowrap" for x in nw), nw)

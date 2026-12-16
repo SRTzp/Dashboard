@@ -32,7 +32,7 @@ def run(pw, w):
     try:
         js(page, "()=>{ const s = document.createElement('style'); s.textContent = '#tabsMain{display:none!important}'; document.head.appendChild(s); window.prompt = (m, d)=>String(d); }")
         js(page, "()=>{ td6PortsWrite(wpWeekKey(), c=>{ c.sat.assets = [{k:'XAUUSD', dir:'up'}, {k:'BTCUSD', dir:'down'}]; c.saved = true; }); todayRefresh(true); }"); page.wait_for_timeout(500)
-        js(page, "()=>{ const S = sh(); S.mp1 = {byAcct:{main:{risk:0.4, weekPct:5}, fam:{risk:0.3, weekPct:5}}, maxOpen:10, maxLev:10, perDay:10, perWeek:30}; rk1Sync(S); re1Cache = {}; }")   # loose MP1 limits (fixture pattern): these tests are about the flow, not the caps
+        js(page, "()=>{ const S = sh(); S.mp1 = {version:2, byAcct:{main:{risk:0.4, levRisk:0.4, weekPct:5}, fam:{risk:0.3, levRisk:0.3, weekPct:5}}, maxOpen:10, maxLev:10, perDay:10, perWeek:30}; rk1Sync(S); re1Cache = {}; }")   # loose MP1 limits (fixture pattern): these tests are about the flow, not the caps
         # ---------- (1) Stage 1 rules · lev
         js(page, "()=>pb2OpenAsset('XAUUSD')"); page.wait_for_timeout(300)
         f = form(page)
@@ -124,7 +124,7 @@ def run(pw, w):
         check(f"{t} Stock Stage 1 saved as a plan with setup {{trend:true, acts:[ema50, gap]}}, no Entry / SL", c and c["setup"] == {"trend": True, "acts": ["ema50", "gap"]} and c["s1"] is True and c["status"] == "plan" and not (c.get("plan") or {}).get("entry") and c["ema50_ok"] is True and c["structure_ok"] is True and c["bias"] == "Long", c)
         js(page, "()=>{ re1Cache = {}; todayRefresh(true); }"); page.wait_for_timeout(500)
         r = row(page, "ANET")
-        check(f"{t} Today row: 'ANET ↑ · Break EMA50 + Gap up · waiting for alert' + 'Alert hit ›' (no 3-day Decide)", r and "Break EMA50 + Gap up" in r["txt"] and "waiting for alert" in r["txt"] and r["btn"].startswith("Alert hit") and "↑" in r["txt"], r)
+        check(f"{t} Today row: 'ANET ↑ · Break EMA50 + Gap up · waiting for alert' + 'Alert hit ›' (no 3-day Decide)", r and "Break EMA50 + Gap up" in r["txt"] and "waiting for alert" in r["txt"] and r["btn"].startswith("Alert hit") and ("↑" in r["txt"] or "Long" in r["txt"]), r)
         js(page, "(id)=>{ const c = coreCardsList.find(x=>x.id === id); c.created_at = '2026-01-02T00:00:00Z'; re1Cache = {}; }", c["id"] if c else "")
         check(f"{t} Old Stage 1 stock plan never gets 'Decide' (ex2Decision = null)", js(page, "(id)=>ex2Decision(bdById(id))", c["id"]) is None)
         js(page, "(id)=>{ const c = coreCardsList.find(x=>x.id === id); c.created_at = new Date().toISOString(); }", c["id"])

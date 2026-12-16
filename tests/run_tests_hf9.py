@@ -12,7 +12,7 @@ import run_tests_lrf as LF
 import hf5_common as H
 import re1c_common as K
 
-SETUP = "()=>{ const S=sh(); S.riskPerIdea={compTotal:1,compFirst:0.5,mom:0.4,sat:0.4}; S.mp1={byAcct:{main:{risk:0.4,weekPct:1.2},fam:{risk:0.4,weekPct:1.2}},maxOpen:10,maxLev:10,perDay:10,perWeek:30}; rk1Sync(S);   /* MP1: Momentum risk is the shared setting */ re1Cache={}; }"
+SETUP = "()=>{ const S=sh(); S.riskPerIdea={compTotal:1,compFirst:0.5,mom:0.4,sat:0.4}; S.mp1={version:2,byAcct:{main:{risk:0.4,levRisk:0.4,weekPct:1.2},fam:{risk:0.4,levRisk:0.4,weekPct:1.2}},maxOpen:10,maxLev:10,perDay:10,perWeek:30}; rk1Sync(S);   /* MP1: Momentum risk is the shared setting */ re1Cache={}; }"
 
 
 def run(pw):
