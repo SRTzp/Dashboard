@@ -262,7 +262,7 @@ def run_logic(pw):
         js(page, "()=>{ document.getElementById('setOverlay').classList.remove('show'); coreStopOpen('cA'); }"); page.wait_for_timeout(400)
         js(page, "()=>{ const e=document.getElementById('csStop'); e.value='101'; coreStopIn(); }"); page.wait_for_timeout(200)
         t = js(page, "()=>document.querySelector('#csRe1').innerText")
-        check("costs present: 'Net breakeven = entry … + costs … = …' and 'Risk ฿0 · frees 1 idea'", "Net breakeven" in t and "frees 1 idea" in t, t)
+        check("costs present: 'Net breakeven = entry … + costs … = …' and 'Risk $0' (US trade; BL2: '· frees 1 idea' retired with the ammunition idea)", "Net breakeven" in t and "Risk $0" in t and "frees 1 idea" not in t, t)
         if True: shot(page, "move-stop-1440")
         js(page, "()=>{ document.getElementById('csConf').checked=true; }"); shot(page, "confirm-stop-1440")
         js(page, "()=>{ coreStopSave(); }"); page.wait_for_timeout(500)

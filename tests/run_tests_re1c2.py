@@ -82,7 +82,6 @@ def run_viewport(pw, w, h):
         # states via the engine result (display layer reads it)
         cases = [
             ("Half size", "C.emergency = Object.assign({}, L.emergency, {active:true})", "a", None),
-            ("Locked MMT", "C.mom = {state:Object.assign({}, L.mom.state, {ammoUsed:4}), chk:L.mom.chk}", "r", "STOCK locked"),
             ("Locked SAT", "C.sat = Object.assign({}, L.sat, {step:Object.assign({}, L.sat.step, {locked:true})})", "r", "LEV locked"),
             ("Locked COMP", "C.comp = Object.assign({}, L.comp, {streak:Object.assign({}, L.comp.streak, {locked:true})})", "r", "CORE locked"),
             ("Snapshot due", "C.basis = Object.assign({}, L.basis, {confirmedThisWeek:false})", "a", None),
@@ -101,6 +100,20 @@ def run_viewport(pw, w, h):
             if w <= 560 and name == "Locked SAT":
                 vis = js(page, "()=>[...document.querySelectorAll('[data-lr2-room=main] [data-re2-strip] .rk')].filter(e=>getComputedStyle(e).display!=='none').map(e=>e.dataset.re2Chip||e.dataset.re2Evchip)")
                 check("[%s] phone strip: only abnormal chips visible" % tag, vis == ["sat"], vis)
+        # BL2 — Momentum week limit reached (MP2: 4 entries this week = perWeek 4) → red pill "Week limit hit · new entries Mon" in the shared Momentum header + 'Locked' on the blocked rows
+        b2, page2, ce2, pe2 = launch(pw, w, h, doc_c(mp_week=4))
+        try:
+            wl = js(page2, "()=>{ const d = document.createElement('div'); d.innerHTML = mpHeaderHtml(); const e = d.querySelector('[data-mp-weeklimit]'); return e ? {t:e.textContent.trim(), red:e.classList.contains('p-r')} : {hdr:d.textContent}; }")   # the same header the Today / Weekend Momentum frame renders (mpWrap)
+            check("[%s] Locked MMT (week limit) → red pill 'Week limit hit · new entries Mon' in the Momentum header" % tag, bool(wl) and wl.get("t") == "Week limit hit · new entries Mon" and wl.get("red"), wl)
+            lk = js(page2, "()=>[mpRowState({kind:'core', acct:tdHome()}), mpRowState({kind:'sat', acct:tdHome()})]")
+            check("[%s] Locked MMT / LEV: blocked rows say 'Locked' (not 'Blocked')" % tag, lk == ["Locked", "Locked"], lk)
+        finally:
+            b2.close()
+        b3, page3, ce3, pe3 = launch(pw, w, h)
+        try:
+            check("[%s] no week limit → no pill, rows stay 'Blocked' when blocked for another reason" % tag, js(page3, "()=>!mpHeaderHtml().includes('data-mp-weeklimit') && mpRowState({kind:'core'}) === 'Blocked'"))
+        finally:
+            b3.close()
         # worst wins
         override(page, "C.emergency = Object.assign({}, L.emergency, {active:true}); C.sat = Object.assign({}, L.sat, {step:Object.assign({}, L.sat.step, {locked:true})})")
         check("[%s] worst state wins (Half size + SAT locked → red Locked)" % tag, txt(page, "[data-re2-state]") == "Locked")

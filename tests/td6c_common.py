@@ -11,7 +11,7 @@ SHOTS = os.path.join(HERE, "..", "docs", "screenshots")
 
 
 def doc_td6c():
-    d = C.doc_c()
+    d = C.doc_c(mp_week=4)   # BL2 — the Momentum week limit is reached (4 entries this week) → the red pill in the Momentum header
     m = d["books"]["main"]
     m["trades"] = m["trades"] + [
         C.tr(id="tB", sym="PLTR", cur="USD", qty=36, entry=60, sl=55, sl0=55, posGroup="tB", date="2026-09-29"),     # Momentum holding, 3R (75) reached
