@@ -27,6 +27,12 @@ No check was deleted or loosened. Items that do not fit a–d are under **Needs 
 | td6c, td6d | "Open risk … / 3%" | (b) "Week risk … / cap" | text; "Check" is the dark action of the (now first) broker item |
 | phaseIPH1, phaseVS2a | new audit findings | (c) Plan-card ⋯ and "+ add a fixed target" < 44 px; STOCK tag clipped 37>37 | `h44a h44r`, `.pc2-l1 .sc.pt{flex:none}`; 6 `pc2-sr` visually-hidden labels listed in `iph1_proposed.json` with reason |
 
+| ux3 | crash: `.wl-cfoot` intercepts the click on the last row (Clean up) | (b) VS2c sticky 'Remove n' footer covers the row | ticks clicked in the page via the same `[data-wl-tk]` handler |
+| ng1 | (flake in the parallel FULL run only: 10 fails; 127/0 when run alone on bl1 AND on main) | timing under 4-way load | none — noted |
+
+## Full regression on bl1 (08:19–08:58)
+133/143 ok. Failing = exactly the owner-decision suites below (re1c 1, re1c2 3, ts1b 3, lr2 1, lr5a 2, td6c 2, td6d 4, ex2 6) + ng1 (flake) + ux3 (fixed after the run, 204/204 alone). 0 checks loosened or deleted.
+
 ## Needs owner decision (checks left failing — nothing loosened)
 1. **lr2 [390] "Today height within 6% of the old layout"**: 1398 px vs 1218 (+15 %, 9 rows vs 10). VS2c/MP2 made Today taller. Re-baseline or tighten the layout?
 2. **td6c [1440] #9 "whole page fits 1440×900"**: scrollHeight 970 > 900. Same cause.
