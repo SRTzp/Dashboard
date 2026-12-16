@@ -14,7 +14,7 @@ const ids=['main','fam'], states={}, old={byAcct:{main:{risk:.55},fam:{risk:.30}
 const host={style:{setProperty(){}}}, fields={}, doc={querySelector:s=>s.startsWith('[data-mp1-grid]')?host:null,getElementById:id=>fields[id]??=( {value:''} )};
 const shared={mp1:old};
 const ctx={re1Fx:String,localStorage:{getItem:()=>null},MP3_TP_MIN:1.5,RiskEngine:R,re1Accts:()=>ids,re1L:a=>states[a],td6bAccts:()=>ids,escHtml:String,re1Name:String,acctList:ids.map(id=>({id})),document:doc,tdHome:()=>ids[0],getBook:()=>({settings:{shared}}),rk1Sync(){},lrAcctPill:String,rk2Nm:String,mpCapsOf:()=>({core:60,mom:40}),mp3Tp:k=>old.tp[k],rk2Base:()=>1e6,rk2Mon:String,sh:()=>shared, re1Cache:{}};
-const ui=new Function(...Object.keys(ctx),cut('const MP1_DEF','/* ═══ PS1b — Sat min')+cut('function re2Room(acct)','function re2State(')+cut('function re1Pct(v, d)','/* stock spec for Core')+cut('function re1PortBlock(id)','function re1Unlock(')+cut('function bdNew(acct)','function bdPopOpen(')+';return {bdNew,re1PortBlock,hf9Budget,mp1Cfg,mpRules,mpHeaderHtml,mp1FormFill,mp1FormRead,mp1Save,re2Room}')(...Object.values(ctx));
+const ui=new Function(...Object.keys(ctx),cut('const MP1_DEF','/* ═══ PS1b — Sat min')+cut('function re2Room(acct)','function re2State(')+cut('function re1Pct(v, d)','/* stock spec for Core')+cut('function re1PortBlock(id)','function re1Unlock(')+cut('function bdNew(acct)','function bdPopOpen(')+';return {mpWeekLocked,bdNew,re1PortBlock,hf9Budget,mp1Cfg,mpRules,mpHeaderHtml,mp1FormFill,mp1FormRead,mp1Save,re2Room}')(...Object.values(ctx));
 R.setMpConfig(ui.mp1Cfg(old));
 ui.mp1FormFill();
 eq(ui.mp1FormRead().shared,{maxOpen:3,maxLev:2,perDay:2,perWeek:6});
@@ -67,6 +67,13 @@ for(const id of ids){
  eq(ui.mpRules(id,'lev',{riskMoney:2001}).block.roomMoney,2000);
  const reverse=live(id,[trade(4,'satB','open',250)]);
  eq(A.sizeMomentum(reverse,order).allowedQty,498);
+ const active=live(id,[]);
+ active.sat.step.locked=true;
+ eq(ui.mpWeekLocked(id,'lev'),true);
+ eq(ui.mpWeekLocked(id,'stock'),false);
+ eq(ui.mpHeaderHtml().includes('Lev locked · Step 4 loss · resets Mon'),id==='main');
+ active.sat.step.locked=false;
+ eq(ui.mpHeaderHtml().includes('data-mp-lev-lock'),false);
  const two=live(id,[trade(1,'core','open'),trade(2,'core','open')]);
  eq(ui.mpRules(id,'stock').block.code,'stock');eq(ui.mpRules(id,'lev').block,null);
  eq(A.sizeMomentum(two,order).allowedQty,0);

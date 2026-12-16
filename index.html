@@ -6307,6 +6307,8 @@ html body .lr5 .vs1-pop[hidden],html body .lr5 .wc2-pop[hidden]{display:none!imp
 /* MP1 — the row tags are STOCK / CORE / LEV (longer than MMT / COMP / SAT): a tighter chip + gap keeps the Plan card's first line unclipped at 1280 (IPH1 check 1) */
 html body #bdBoard .pv-card .pv-r1{gap:5px}html body #bdBoard .pv-card .pv-r1 .sc{padding:4px 4px;letter-spacing:-.03em}
 .mp-hdr{grid-column:1/3;border:0;background:none;border-radius:0;padding:0 2px;display:flex;flex-wrap:nowrap;gap:4px 10px;align-items:center;font-size:13.5px;min-width:0;white-space:nowrap;overflow:hidden;font-variant-numeric:tabular-nums}
+.mp-hdr:has([data-mp-lev-lock]){flex-wrap:wrap}
+.mp-hdr [data-mp-lev-lock]{display:inline-block;white-space:normal}
 .mp-hdr b{font-size:14.5px}.mp-hdr .mp-nm{color:var(--port-mmt,#2a5bbf)}.mp-hdr i{font-style:normal;color:var(--muted,#8a8f98)}.mp-hdr .mut{color:var(--muted,#8a8f98)}
 .mp-l1,.mp-l2{display:contents}
 .mp-hdr .mp-ac{border:0;background:none;padding:0 2px;min-height:0;cursor:pointer;position:relative}.mp-hdr .mp-ac::after{content:'';position:absolute;left:-10px;right:-10px;top:-13px;bottom:-13px}   /* IPH1 — 44 px hit box */
@@ -14294,7 +14296,7 @@ function ln4PortPills(){   /* RE-C1 — ONE chip, only when abnormal: Emergency 
       if(!L.basis.confirmedThisWeek && !L.basis.provisional){ parts.push(nm + 'snapshot due'); regOnly = false; }
       if(L.emergency.stopped){ parts.push(nm + 'Stopped · DD 20%'); red = true; regOnly = false; }
       else if(L.emergency.active){ parts.push(nm + 'Emergency ½'); red = true; regOnly = false; }
-      if(L.sat.step.locked){ parts.push(nm + 'SAT locked'); red = true; regOnly = false; }
+      if(L.sat.step.locked){ parts.push(nm + 'Lev locked · Step 4 loss · resets Mon'); red = true; regOnly = false; }
       if(L.comp.streak.locked){ parts.push(nm + 'COMP locked'); red = true; regOnly = false; }
     });
     const E = rm1Eff(); if(!E.demo && E.r.factor < 1) parts.push('Entries ' + Math.round(E.r.factor*100) + '% (regime)');
@@ -18287,7 +18289,7 @@ function mpRules(acct, kind, opts){   /* → {riskPct, half, block:{reason, code
   acct = acct || mpSelAcct(); let L = null; try{ L = re1L(acct); }catch(e){}
   if(!L || !L.mp){ let m = null; try{ rk1Sync(); m = RiskEngine.mpFor(acct); }catch(e){} return {acct, riskPct: m ? (kind === "lev" ? m.levRisk : m.risk) : null, half:false, block:null, counters:null, streak:null, ok:false}; }
   const c = RiskEngine.mpCheck(L.mp, {kind: kind === 'lev' ? 'lev' : 'stock', riskMoney: opts && opts.riskMoney});
-  return {acct, ...RiskEngine.mpRate(L.mp,kind), half:L.mp.half, block: c ? {reason:c.text, code:c.reason, kind:c.code, roomMoney:c.roomMoney} : null, counters:L.mp.counters, streak:L.mp.streak, ok:L.mp.ok};
+  return {acct, ...RiskEngine.mpRate(L.mp,kind), half:L.mp.half, levLocked:!!L.sat?.step?.locked, block: c ? {reason:c.text, code:c.reason, kind:c.code, roomMoney:c.roomMoney} : null, counters:L.mp.counters, streak:L.mp.streak, ok:L.mp.ok};
 }
 /* ' · ½ risk' when the next trade of that plan's account is sized at half (Stock / Lev plans only; Core never) */
 function mpHalfTxt(it){
@@ -18297,7 +18299,8 @@ let mpAcctSel = null;
 /* BL2 — the week limit (loss limit or entries per week) is hit: new entries open Mon */
 function mpWeekLocked(acct, kind){
   try{
-    const {block, counters:k} = mpRules(acct || mpSelAcct(), kind || 'stock');
+    const {block, counters:k, levLocked} = mpRules(acct || mpSelAcct(), kind || 'stock');
+    if(kind === 'lev' && levLocked) return true;
     return !!(block && (block.code === 'week' || block.code === 'entriesWeek' ||
       (block.code === 'unknownExposure' && k && (k.entriesWeek >= k.perWeek || k.weekLimit != null && k.weekUsed >= k.weekLimit))));
   }catch(e){ return false; }
@@ -18312,10 +18315,11 @@ function mpHeaderHtml(){
   const e = escHtml, n1 = v=>v == null ? '—' : (Math.round(v * 1000) / 1000).toString(), used = k.unknownRisk.length ? 'Exposure unknown' : k.weekPct == null ? '—' : (k.weekPct > 0.00049 ? '−' + n1(k.weekPct) : '0');
   const ids = (()=>{ try{ return td6bAccts(); }catch(er){ return []; } })(), a = acctList.find(x=>x.id === r.acct);
   const pill = ids.length > 1 && a ? `<button type="button" class="mp-ac" data-mp-acct="${e(r.acct)}" aria-label="Momentum risk account: ${e(re1Name(r.acct))} — tap to switch" onclick="mpPick('${e(ids[(ids.indexOf(r.acct) + 1) % ids.length])}')">${e(re1Name(r.acct))}</button>` : '';   /* MP1b — no M dot: the account is a plain-text switch (only with 2 accounts) */
+  const levNotice = r.levLocked ? '<span class="pill p-r" data-mp-lev-lock>Lev locked · Step 4 loss · resets Mon</span>' : '';
   const wl = mpWeekLocked(r.acct, 'stock') ? `<span class="pill p-r mp-wk" data-mp-weeklimit title="Momentum week limit reached">Week limit hit · new entries Mon</span>` : '';
   const st = r.streak || {};
   const sp = st.paused ? `<span class="pill pr mp-st" data-mp-streak="pause" title="Paused · until ${e(st.pausedUntilDow || '')}">L${st.n || 3} · paused</span>` : r.half ? `<span class="pill pa mp-st" data-mp-streak="L${st.n}">L${st.n} · ½ risk</span>` : '';
-  return `<div class="mp-hdr" data-mp-hdr data-mp-for="${e(r.acct)}"><span class="mp-l1"><b class="mp-nm">Momentum</b>${pill}<i>·</i><span data-mp-week>week <b>${used}</b>/${n1(k.weekLimitPct)}%</span><i>·</i><span data-mp-day>today <b>${k.entriesDay}</b>/${k.perDay}</span></span><span class="mp-l2"><span data-mp-entries>entries <b>${k.entriesWeek}</b>/${k.perWeek}</span><i>·</i><span data-mp-open>open <b>${k.open}</b>/${k.maxOpen} <span class="mut">(S ${k.stock}/${k.maxStock} · L ${k.lev}/${k.maxLev})</span></span>${sp}${wl}</span></div>`;
+  return `<div class="mp-hdr" data-mp-hdr data-mp-for="${e(r.acct)}"><span class="mp-l1"><b class="mp-nm">Momentum</b>${pill}<i>·</i><span data-mp-week>week <b>${used}</b>/${n1(k.weekLimitPct)}%</span><i>·</i><span data-mp-day>today <b>${k.entriesDay}</b>/${k.perDay}</span></span><span class="mp-l2"><span data-mp-entries>entries <b>${k.entriesWeek}</b>/${k.perWeek}</span><i>·</i><span data-mp-open>open <b>${k.open}</b>/${k.maxOpen} <span class="mut">(S ${k.stock}/${k.maxStock} · L ${k.lev}/${k.maxLev})</span></span>${sp}${wl}</span>${levNotice}</div>`;
 }
 function mpWrap(momHtml, satHtml){ return `<div class="mp-mom" data-mp-mom>${mpHeaderHtml()}${momHtml}${satHtml}</div>`; }
 /* ── Settings › Portfolio & Risk › Momentum risk (the one place to set these numbers) ── */

@@ -123,17 +123,22 @@ test('a known working order with missing quantity cannot release usable risk roo
   }));
 });
 
-test('losses during a Friday pause do not leave a carryover streak on Tuesday', () => {
+test('two losses during a Friday pause carry forward at half risk on Tuesday', () => {
   const friday = Date.parse('2026-12-18T16:00:00+07:00');
   const monday = Date.parse('2026-12-21T11:00:00+07:00');
   const trades = [loss('1', friday - 3000), loss('2', friday - 2000), loss('3', friday - 1000),
     loss('4', monday), loss('5', monday + 1000)];
   const tuesday = Date.parse('2026-12-22T00:00:00+07:00');
   const result = state(trades, tuesday);
-  assert.deepEqual([result.streak.paused, result.streak.n, result.half], [false, 0, false]);
+  assert.deepEqual([result.streak.paused, result.streak.n, result.half], [false, 2, true]);
+  assert.equal(state(trades, tuesday - 1).streak.paused, true);
+  for (const kind of ['stock', 'lev']) {
+    const rate = R.mpRate(result, kind);
+    assert.equal(rate.riskPct, rate.baseRiskPct / 2);
+  }
 });
 
-test('Lev does not retain a separate weekly lock after four sub-threshold losses', () => {
+test('Lev locks for the week after a Step 4 loss even with a clear shared gate', () => {
   const main = Array.from({length: 4}, (_, n) => trade('lev' + n, {
     port: 'satB', status: 'closed', exitPrice: 99,
     closedAt: new Date(now - day + n * 1000).toISOString(),
@@ -143,7 +148,13 @@ test('Lev does not retain a separate weekly lock after four sub-threshold losses
   assert.equal(L.mp.streak.n, 0);
   assert.equal(R.mpCheck(L.mp, {kind: 'lev'}), null);
   const result = A.sizeSat(L, order);
-  assert.ok(!result.reasons.includes('SAT_LOCKED'), result.reasons.join(', '));
+  assert.ok(result.blocked && result.reasons.includes('SAT_LOCKED'));
+  assert.equal(R.mpCheck(L.mp, {kind: 'stock'}), null);
+  assert.equal(A.live(source({main}), 'fam').sat.step.locked, false);
+  assert.equal(A.live(source({main:main.slice(0,3)}), 'main').sat.step.locked, false);
+  const reset = Date.parse('2026-12-21T00:00:00+07:00');
+  assert.equal(A.live(source({main, at:reset-1}), 'main').sat.step.locked, true);
+  assert.equal(A.live(source({main, at:reset}), 'main').sat.step.locked, false);
 });
 
 test('editing an ordered idea checks incremental risk without double-counting its reservation', () => {
