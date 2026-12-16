@@ -209,8 +209,17 @@ def place_ui(pw, w, h):
     try:
         c = js(page, card); r = rules(page)
         check(f"{tag} 4 a Momentum rule is hit → the Momentum plans are Blocked (no Place button) and the row says the mpRules sentence (open 3/3 here: 2 trades + the fixture's open card)", r["block"] is not None and r["kind"] == "MP_BLOCK" and not [x for x in c["btn"] if x.startswith("Place")] and r["txt"] in c["txt"], [r, c])
-        add = js(page, "()=>{ const L=re1L('main'); const n=Re1Adapter.sizeMomentum(L,{entry:100, stop:90, homeworkDone:true, ticker:'ZZZ'}); const a=Re1Adapter.sizeMomentum(L,{entry:100, stop:90, homeworkDone:true, ticker:'S1', isAddition:true}); return {nb:n.blocked, ab:a.blocked, nmp:n.reasons.indexOf('MP_BLOCK')>=0, amp:a.reasons.indexOf('MP_BLOCK')>=0}; }")
-        check(f"{tag} 3 a NEW entry is blocked, but adding to / managing an open trade is never blocked", add["nb"] is True and add["nmp"] is True and add["amp"] is False, add)
+        add = js(page, """()=>{ const L=re1L('main');
+          const holding=L.ideas.find(i=>i.sym==='S1' && i.status==='holding');
+          const terms={entry:100, stop:90, homeworkDone:true, fx:1, mult:1, lotStep:1, minLot:1};
+          const n=Re1Adapter.sizeMomentum(L,terms);
+          const a=Re1Adapter.sizeMomentum(L,{...terms, ideaId:holding.id, isAddition:true});
+          const invalid=Re1Adapter.sizeMomentum(L,{...terms, isAddition:true});
+          return {newBlocked:n.reasons.includes('MP_BLOCK'), addAllowed:a.ok,
+                  invalidBlocked:invalid.mpReason==='invalidTarget'};
+        }""")
+        check(f"{tag} 3 slots block a new idea; a valid add-on with room works and a missing holding is rejected",
+              add["newBlocked"] and add["addAllowed"] and add["invalidBlocked"], add)
         dn = js(page, "()=>{ const t=(document.querySelector('[data-td6b-donow]')||document.querySelector('.td6b-donow')||{}).innerText||''; return t; }")
         check(f"{tag} 3 Do now does not offer a blocked Place (same state as the card)", "Place" not in dn or "Momentum" not in dn, dn[:200])
         dg = js(page, "()=>{ const d=tg1Build(); return d.items.filter(x=>x.kind==='notPlaced').map(x=>x.sym); }")

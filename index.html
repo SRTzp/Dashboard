@@ -19053,6 +19053,15 @@ function coreNewOpen(acct, opt){
   try{ ps1Draw(); }catch(e){}
   try{ lrMktSync(); }catch(e){}
   coreNewIn();
+  if(mode === 'editw' && coreTrackOfCard(cur) === 'winner'){
+    coreNew.stockSizingOnOpen = mpStockFormSizing(coreNew);
+  }
+}
+function mpStockFormSizing(n){
+  return JSON.stringify([
+    ...['cnEntry', 'cnStop', 'cnRisk'].map(id=>coreNum(coreEl(id)?.value)),
+    n.ne, n.ns, n.pxE.map(coreNum), n.pxS.map(coreNum), n.spE.map(coreNum), n.pcS.map(coreNum)
+  ]);
 }
 /* TW1 — Update levels / Edit plan must load ALL saved entry + SL rows (plan.ps1.rows / .stops). Before: only plan.entry / plan.stop (row 1) were restored, so a 2–3 entry plan reopened with one row and a save dropped the rest. */
 function tw1LoadLevels(cur){
@@ -19453,8 +19462,17 @@ function coreNewSave(){
     const pl0 = cur.plan || {}, np = Object.assign({}, pl0, n.ps1Last ? {entry:n.ps1Last.rows[0].px, stop:n.ps1Last.stops[0].px, risk:n.ps1Last.typed, ps1:n.ps1Last} : {entry:rd.entry, stop:rd.stop});
     delete np.starter; delete np.addon; Object.assign(np, planX);
     pvTgtApply(np, tg); if(n.track === 'ladder'){ if(n.riskPct > 0) np.riskPct = n.riskPct; else delete np.riskPct; }   /* PC2 2d — absent = default */
-    pc2StampRows(np, pl0, now);
-    const orderEdit = mpStockEdit(cur, np);
+    // Refreshing the sizing preview must not resize an existing broker order on a no-op save.
+    const keepSizing = n.stockSizingOnOpen && wl1PlacedSet(cur).size > 0 &&
+      n.stockSizingOnOpen === mpStockFormSizing(n);
+    if(keepSizing){
+      for(const key of ['entry', 'stop', 'risk', 'ps1']){
+        if(Object.hasOwn(pl0, key)) np[key] = pl0[key]; else delete np[key];
+      }
+    } else {
+      pc2StampRows(np, pl0, now);
+    }
+    const orderEdit = keepSizing ? {ok:true} : mpStockEdit(cur, np);
     if(!orderEdit.ok){ const error = coreEl('cnErr'); error.textContent = orderEdit.msg; error.style.display = ''; return; }
     coreSheetClose(); coreWrite(cur.id, {plan:np, stop:np.stop, ...(orderEdit.lane ? {ln4:orderEdit.lane} : {})}); return;
   }
@@ -27910,7 +27928,7 @@ function satV2SaveSlot(ideaId, accId, offplanAcct){
   const t = makeTradeObject({
     id: 't'+Date.now()+'_'+accId, date: thaiToday(),
     sym: idea.asset, port: 'satB', bias: idea.bias,
-    entry: sn0 && sn0.entry > 0 ? sn0.entry : idea.entry, sl: sn0 && sn0.sl > 0 ? sn0.sl : idea.sl, tp: tps.tp1,
+    entry: sn0 && sn0.entry > 0 ? sn0.entry : idea.entry, sl: sn0 && sn0.sl > 0 ? sn0.sl : idea.sl, tp: sn0 && sn0.tp > 0 ? sn0.tp : tps.tp1,
     tp2: v.tac ? tps.tp2 : undefined,
     qty: c.lot, mult: c.chosen ? c.chosen.cfg.contract : 1, cur: c.chosen ? c.chosen.cfg.cur : PORTS.satB.cur,
     invalidation: null, status: 'plan', prevTrade: null, unplannedMode: false,
@@ -33968,7 +33986,9 @@ function pb2StepHtml(){
   if(s === 'place') return pb2PlaceHtml();
   if(s === 'cplace') return efCorePlaceHtml();
   if(pb2.sx1) return sx1FormHtml();
-  return `<div data-pb2-step="form">${pb2Hd(pb2Label(pb2.a), true)}<div id="pb2A"></div>${pb2InputsHtml()}<div id="pb2C"></div><div class="pb2-ft"><button type="button" class="go" data-pb2-draft onclick="pb2Save(true)">Save draft</button><button type="button" class="go p" data-enter-primary data-pb2-save onclick="pb2Save(false)">Save plan</button></div>${!pb2.id ? au2PlaceChoiceHtml() : ''}</div>`;
+  const amend = pb2.id && hf8Ordered(sat7dIdea(pb2.id)) ?
+    `<label class="pb2-q"><input type="checkbox" data-mp-lev-replace ${pb2.replaceWorking ? 'checked' : ''} onchange="pb2.replaceWorking=this.checked"> Also update the working order</label>` : '';
+  return `<div data-pb2-step="form">${pb2Hd(pb2Label(pb2.a), true)}<div id="pb2A"></div>${pb2InputsHtml()}<div id="pb2C"></div>${amend}<div class="pb2-ft"><button type="button" class="go" data-pb2-draft onclick="pb2Save(true)">Save draft</button><button type="button" class="go p" data-enter-primary data-pb2-save onclick="pb2Save(false)">Save plan</button></div>${!pb2.id ? au2PlaceChoiceHtml() : ''}</div>`;
 }
 function pb2Render(focusFirst){
   let ov = document.getElementById('bdPop');
@@ -34085,12 +34105,12 @@ function pb2CounterAsk(){
   document.querySelectorAll('.ln4-cs').forEach(x=>x.remove());
   document.body.insertAdjacentHTML('beforeend', `<div class="ln4-cs ui-sheet-backdrop" data-ln4-cs role="dialog" aria-modal="true"><div class="ln4-csb"><h3>Counter trend @ MSS</h3><p>EMA50 ✓ but Structure ✗ — entry is the MSS on the higher TF. Size = 60% of full.</p><div class="ln4-csr"><button type="button" data-ln4-cs-back onclick="ln4CounterBack()">Back</button><button type="button" class="p" data-ln4-cs-ok onclick="ln4CounterBack();if(pb2){pb2.cfm=true;pb2SaveDo(false);}">Save as counter trend</button></div></div></div>`);
 }
-function mpLevEdit(original, next, acct){
+function mpLevEdit(original, next, acct, replaceWorking){
   if(!original || !original.ln4 || !original.ln4.placedAt || !hf8Ordered(original)) return {ok:true};
-  const owner = pb2AcctOf(original), sameTerms = ['entry','sl','bias','asset'].every(key=>next[key] === original[key]);
+  const owner = pb2AcctOf(original);
   if(!owner || owner !== acct || original.asset !== next.asset || original.bias !== next.bias)
     return {ok:false, msg:'Cancel the working order before changing its account, asset or side'};
-  if(sameTerms) return {ok:true};
+  if(!replaceWorking) return {ok:true};
   re1Cache = {};
   const L = re1L(owner), id = 's:' + original.id, working = L && L.ideas.find(x=>x.id === id);
   if(!working || !working.workingOrders.length) return {ok:false, msg:'Verify the original working order before editing'};
@@ -34107,7 +34127,7 @@ function mpLevEdit(original, next, acct){
   const orders = changes.map((order, level)=>({entry:order.entry, stop:order.stop, qty:order.qty,
     mult:working.workingOrders[level].mult}));
   return {ok:true, lane:{snap:{'0':{...oldSnap, t:original.ln4.placedAt, acct:owner,
-    entry:orders[0].entry, sl:orders[0].stop, lot:orders[0].qty, orders}}}};
+    entry:orders[0].entry, sl:orders[0].stop, tp:next.tp, lot:orders[0].qty, orders}}}};
 }
 function pb2SaveDo(draft){
   const s = pb2; if(!s) return;
@@ -34119,7 +34139,7 @@ function pb2SaveDo(draft){
   let id = s.id;
   if(id){
     const it = bdById(id), ix = sat7dIdea(id);
-    const orderEdit = mpLevEdit(ix, i, s.acct);
+    const orderEdit = mpLevEdit(ix, i, s.acct, !draft && s.replaceWorking);
     if(!orderEdit.ok){ ln4Toast(orderEdit.msg); return; }
     if(orderEdit.lane) patch.ln4 = {...ix.ln4, ...orderEdit.lane};
     if(it) bdWriteWithLog(it, patch, 'edit', txt); else sat7dWrite('satIdeas', id, patch);

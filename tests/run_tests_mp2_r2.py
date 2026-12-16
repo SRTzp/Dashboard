@@ -29,6 +29,13 @@ def run(pw):
         js(page, "()=>pb2OpenEdit('isolated-lev','',true)")
         page.locator('[data-pb2-in="sl"]').fill("2670")
         page.locator("[data-pb2-save]:visible").click()
+        page.wait_for_function("()=>sat7dIdea('isolated-lev')?.sl===2670")
+        check("Saving a Lev plan alone keeps the original working order",
+              js(page, "()=>sat7dIdea('isolated-lev').ln4.snap['0']") == snap)
+        js(page, "()=>pb2OpenEdit('isolated-lev','',true)")
+        page.locator('[data-mp-lev-replace]').check()
+        page.locator('[data-pb2-in="sl"]').fill("2670")
+        page.locator("[data-pb2-save]:visible").click()
         check("Increasing an existing Lev order beyond its budget is rejected before save",
               js(page, "()=>sat7dIdea('isolated-lev').ln4.snap['0'].sl") == snap["sl"] and
               page.locator("[data-pb2-save]:visible").count() == 1)
