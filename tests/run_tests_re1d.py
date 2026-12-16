@@ -65,7 +65,9 @@ def run_core(pw, w, h):
         js(page, "()=>{document.getElementById('cxReason').value='invalidated'; document.getElementById('cxNote').value='broke 90'; re4In(); re4Go();}"); page.wait_for_timeout(500)
         c = js(page, "()=>coreCancelledList.find(c=>c.id==='pC')")
         check("[%s] cancel stores status + reason + note + time (never deleted)" % tag, c and c["status"] == "cancelled" and c["cancelReason"] == "invalidated" and c["cancelNote"] == "broke 90" and c["cancelledAt"] and "cancelReasonText" in c, c)
+        js(page, "()=>{ switchTab('today'); todayRefresh(true); }"); page.wait_for_timeout(400)   # BL1: Today is only re-rendered while it is the open tab
         check("[%s] card leaves the board and Today" % tag, js(page, "()=>!bdItems().some(x=>x.id==='pC') && !coreCardsList.some(c=>c.id==='pC')") and "CCC" not in txt(page, "[data-re2-act]"))
+        board(page)
         check("[%s] cancelled plan: no loss, no idea used, no Sat step change (engine counters identical)" % tag, L_snapshot(page) == base, [base, L_snapshot(page)])
         check("[%s] no position / order quantity changed" % tag, js(page, "()=>JSON.stringify(getBook('main').trades.map(t=>[t.id,t.qty,t.sl,t.status]))") == js(page, "()=>JSON.stringify(getBook('main').trades.map(t=>[t.id,t.qty,t.sl,t.status]))"))
         check("[%s] Exec goal: reason 3–8 never counts (no valid-setup entry added)" % tag, js(page, "()=>!ln4ValidList().some(x=>x.id==='pC')"))

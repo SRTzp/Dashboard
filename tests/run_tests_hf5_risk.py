@@ -39,10 +39,10 @@ def snap(page, step, acct, card_id, exp_pct, which, card_exp=None):
     cexp = (card_exp if card_exp is not None else exp_pct) if card_id else 0
     ok = abs(room - exp_pct) < tol and abs(eng - exp_pct) < tol and abs(card["pct"] - cexp) < tol
     # Today's open-risk chip + the board summary are the ACTIVE total (Momentum + Satellite): they must match each other, and equal the sum of both rooms
-    both = round(m["sat_room"] + m["mom_room"], 2)
-    ok2 = abs(m["open_today"] - both) < tol and (board is None or abs(board - m["open_today"]) < 0.011)
+    both = round(m["sat_room"], 2)   # BL1: MP2 — both room chips read the ONE shared week risk (no longer two separate rooms to add)
+    ok2 = abs(m["sat_room"] - m["mom_room"]) < tol and abs(m["open_today"] - both) < tol and (board is None or abs(board - m["open_today"]) < 0.011)
     check("[%s] %s · expected %.2f%% = Risk room %.2f%% = engine %.2f%% = card %.2f%%" % (which, step, exp_pct, room, eng, card["pct"]), ok, row)
-    check("[%s] %s · Today open risk %.2f%% = board %s%% = Sat + MMT rooms %.2f%%" % (which, step, m["open_today"], board, both), ok2, row)
+    check("[%s] %s · Today open risk %.2f%% = board %s%% = the shared Sat/MMT room %.2f%%" % (which, step, m["open_today"], board, both), ok2, row)
     return m
 
 
@@ -51,6 +51,7 @@ def sat_walk(pw):
     try:
         m0 = js(page, MEASURE, "main"); eq, fx = m0["eq"], m0["fx"]
         pc = lambda money: money * fx / eq * 100   # USD money → % of week equity
+        BASE["sat"] = m0["sat_room"]; BASE["sat_e"] = m0["eng_sat"]   # BL1: MP2 — Stock and Lev share ONE week budget, so the Lev room chip also holds the Momentum ideas the fixture already has; compare what THIS plan adds
         H.mk(page, "x1", "XAUUSD", "Short")
         snap(page, "plan", "main", "x1", 0.0, "sat", card_exp=pc(17 * 100 * js(page, "()=>pb2Calc(sat7dIdea('x1'), 'main').lot")))
         H.place(page, "x1")

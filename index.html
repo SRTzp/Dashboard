@@ -4208,6 +4208,8 @@ html body .topbar.topbar.topbar .hbtns>#hdrMoreBtn:hover{border-color:var(--lr-m
 .au2-hist{margin:8px 0;font-size:13px}.au2-hist summary{cursor:pointer}.au2-hrow{display:flex;flex-wrap:wrap;gap:4px 12px;padding:3px 0}.au2-hs{flex-basis:100%;color:var(--lr-muted)}.au2-jx.g{color:var(--green)}.au2-jx.a{color:var(--amber)}
 .au2-ex{all:unset;cursor:pointer;white-space:nowrap;flex:none;font:inherit;color:var(--lr-muted);display:inline-block;padding:10px 2px;margin:-10px 0}.au2-ex.g{color:var(--green)}.au2-ex.a{color:var(--amber)}.au2-ex.n{color:var(--lr-muted)}.au2-ex .au2-p{display:none}.au2-ex:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
 @media (max-width:600px){.au2-ex .au2-d{display:none}.au2-ex .au2-p{display:inline}.lr2-orisk{flex-wrap:nowrap;white-space:nowrap}}
+/* BL1 — at 360 the VS2c 'Week risk M … · F … / cap · placed n/n' line is 3 px too wide: let it wrap instead of overflowing the page */
+@media (max-width:380px){html body .td6d-stat .lr2-orisk,html body .lr2-orisk{white-space:normal;flex-wrap:wrap}}
 .re2-row .lr-acc,.lr2-head .lr-acc{padding:3px 6px;font-size:12px;min-width:20px}
 .lr2-dir{font:600 var(--lr-fs-6)/1 var(--lr-sans)}.lr2-dir.lg{color:var(--lr-gain)}.lr2-dir.sh{color:var(--lr-loss)}
 /* ══ LR2·C — Act column + quiet side column (To do · Risk room · events · Details) ══ */
@@ -11036,7 +11038,8 @@ const LR_SAT_LBL = {XAUUSD:'XAU', BTCUSD:'BTC', BTC:'BTC', S50:'S50', BRENT:'Bre
 function lrNewAcct0(){ return (pb2 && pb2.nacct && acctList.some(a=>a.id === pb2.nacct)) ? pb2.nacct : acctActive; }   /* account the New-plan chooser is set to (default = active) */
 function lrBdNew(acc){   /* New-plan options of that account: its acctDefaults ports; the Momentum · Lev line lists its products */
   acc = acc || lrNewAcct0();
-  return bdNew(acc && acc.id).filter(o=>{ try{ return lrPortOn(acc, o[2]); }catch(e){ return true; } }).map(o=>{
+  return bdNew(acc && (acc.id || (typeof acc === 'string' ? acc : null)) || acctActive).filter(   /* BL1: lrNewAcct0() returns an id string — passing undefined made MP2 show the DEFAULT risk instead of the account's own */
+  o=>{ try{ return lrPortOn(acc, o[2]); }catch(e){ return true; } }).map(o=>{
     if(o[2] !== 'SAT') return o;
     try{ const pr = lrDef(acc).satProducts.map(k=>LR_SAT_LBL[k] || k).join(' · '), tail = String(o[3]).split(' · ').pop(); return [o[0], o[1], o[2], (pr ? pr + ' · ' : '') + tail]; }catch(e){ return o; }
   });

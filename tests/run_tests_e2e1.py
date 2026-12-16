@@ -2,6 +2,10 @@
 """E2E1 — the whole trade loop with REAL clicks (Plan form → Today → Place → Filled → Manage → Close → Journal), at 1440 and 390, plus the permanent 'no dead button' guard.
 Every click goes through e2e1_common.click(): it must change the DOM / open-close a sheet / show a message within 1.5 s and raise no console.error / console.warn / page error.
 Run: python3 tests/run_tests_e2e1.py   (E2E1_SHOTS=1 writes docs/screenshots/e2e1-*.png · E2E1_ONLY=J1,J2 to pick journeys · docs/briefs/E2E1-brief.md)"""
+import re as _re
+def _nrm(t):   # BL1: MP2 counts a CLOSED trade in 'STOCK n entries left' (closed trades still count toward the weekly entries) — the risk room itself must be back to the start
+    return _re.sub(r'STOCK \d+ entries', 'STOCK n entries', t)
+
 import lib_phase39 as _P39
 if __name__ == "__main__": _P39.TD6B_LEGACY = True   # TD6c: this suite checks the pre-TD6 Daily layout (dev hook dash.td6bLegacy) — see tests/TD6_retired.md
 import sys, os, re
@@ -71,7 +75,7 @@ def j1(pw, w):
         step(J, w, "Journal shows XAUUSD with R and $", ok and m is not None, jt[jt.find("XAUUSD"):][:200])
         if SHOTS_ON and w == 1440: shot(page, "journal-xau-1440")
         goto(page, "today", J); page.wait_for_timeout(500)
-        step(J, w, "Risk room back to the start (no reserved Sat risk)", js(page, ROOM) == room0, [room0, js(page, ROOM)])
+        step(J, w, "Risk room back to the start (no reserved Sat risk)", _nrm(js(page, ROOM)) == _nrm(room0), [room0, js(page, ROOM)])
         chk = js(page, "(id)=>{ const i=sat7dIdea(id); const c=pb2Calc(i,'main'); return null; }", id)
         step(J, w, "no console errors / page errors · strict mock saw no nested-array / undefined write · no Not-saved bar", not ce and not pe and not strict(page), [(ce + pe)[:2], strict(page)])
     finally:
@@ -560,7 +564,7 @@ def j8(pw, w):
             tr = trade_of(page, id); m2 = sel_text(page, f'[data-hf5-row="{sym}"]') or ""
             step(J, w, f"{sym}: Save → partial taken ({held - q_exp:.4g} left), stop {'unchanged' if keep_stop else 'at entry'}, Runner row", ok and abs(tr["qty"] - (held - q_exp)) < 1e-9 and tr["sl"] == (sl if keep_stop else e) and "Runner" in m2, [tr, m2])
             if not keep_stop:
-                step(J, w, "XAU: Risk room back to the start (risk on the runner is 0)", js(page, ROOM) == room0, [room0, js(page, ROOM)])
+                step(J, w, "XAU: Risk room back to the start (risk on the runner is 0)", _nrm(js(page, ROOM)) == _nrm(room0), [room0, js(page, ROOM)])
             goto(page, "journal", J); page.wait_for_timeout(600)
             jt = js(page, "()=>document.body.innerText.replace(/\\s+/g,' ')")
             step(J, w, f"{sym}: Journal shows the partial exit", asset in jt, jt[jt.find(asset):][:120])

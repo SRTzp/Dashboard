@@ -11,6 +11,7 @@ if __name__ == "__main__": _P39.TD6B_LEGACY = True   # TD6c: this suite checks t
 import os, sys, re, json
 from playwright.sync_api import sync_playwright
 from re1d_common import js, launch, check, results, NOANIM
+from re1c_common import doc_c
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SHOTS = os.path.join(HERE, "screenshots", "rk1")
@@ -58,7 +59,7 @@ def over(page):
 
 def settings(pw, w, h):
     tag = "[%s]" % w
-    b, page, ce, pe = launch(pw, w, h)
+    b, page, ce, pe = launch(pw, w, h, d=doc_c(mp_loose=False))   # BL1: rk1 tests the Settings defaults
     try:
         open_settings(page)
         sec = js(page, "()=>{ const s = document.getElementById('ps1Sec'); const r = s.querySelector('[data-rk1]'); const hd = r.querySelector('.rk1-h'); return {first: s.querySelector('.secbody').firstElementChild === r, head: hd.innerText.replace(/\\s+/g,' ').trim(), rows: r.querySelectorAll('.rk1-r').length, oldNote: s.querySelector('summary').innerText.indexOf('come from the engine') >= 0}; }")
@@ -95,7 +96,7 @@ def settings(pw, w, h):
         page.click("#setSaveBtn"); page.wait_for_timeout(500)
         st = js(page, "()=>{ const P = RiskEngine.policyFor('main'); return {sh: sh().riskPerIdea, pol: [P.comp.totalCapPct, P.comp.pilotPct, P.mom.rptPct, P.sat.stepRpt, P.mom.weeklyPct, P.sat.weeklyPct], fam: RiskEngine.policyFor('fam').mom.rptPct}; }")
         by = (st["sh"] or {}).get("byAcct") or {}
-        mp = js(page, "()=>sh().mp1"); check(f"{tag} 5 Save -> Core to riskPerIdea.byAcct (RK2) · Momentum risk to shared.mp1 (MP1) + engine policy of MAIN; FAM untouched", by.get("main", {}).get("compTotal") == 1.2 and by.get("main", {}).get("compFirst") == 0.6 and mp["byAcct"]["main"]["risk"] == 0.5 and st["pol"][0] == 1.2 and st["pol"][1] == 0.6 and st["pol"][2] == 0.5 and st["pol"][3] == [0.5] * 4 and st["fam"] == 0.3, [st, mp])
+        mp = js(page, "()=>sh().mp1"); check(f"{tag} 5 Save -> Core to riskPerIdea.byAcct (RK2) · Momentum risk to shared.mp1 (MP1) + engine policy of MAIN; FAM untouched", by.get("main", {}).get("compTotal") == 1.2 and by.get("main", {}).get("compFirst") == 0.6 and mp["byAcct"]["main"]["risk"] == 0.5 and st["pol"][0] == 1.2 and st["pol"][1] == 0.6 and st["pol"][2] == 0.5 and st["pol"][3] == [0.5] * 4 and st["fam"] == 0.4, [st, mp])
         s = js(page, SIZE); rf = s["rf"]
         check(f"{tag} 6 plan sizing follows the settings: Momentum 0.5×regime · Compounder first 0.6×regime · total 1.2×regime · Lev = its own Lev risk 0.5 (MP2)", near(s["mom"], 0.5 * rf) and near(s["pil"], 0.6 * rf, 1e-6) and near(s["tot"], 1.2 * rf) and near(s["sat"], 0.5), s)
         check(f"{tag} 6 Lev formula is just the value (no 'Step n')", not re.search(r"step", s["satF"] or "", re.I) and (s["satF"] or "").startswith("0.5%"), s["satF"])
@@ -112,7 +113,7 @@ def settings(pw, w, h):
 
 def hidden(pw, w, h):
     tag = "[%s]" % w
-    b, page, ce, pe = launch(pw, w, h)
+    b, page, ce, pe = launch(pw, w, h, d=doc_c(mp_loose=False))   # BL1: rk1 tests the Settings defaults
     try:
         open_settings(page)
         vis = js(page, """()=>{ const v = id => { const e = typeof id === 'string' ? document.querySelector(id) : id; return !!(e && e.getClientRects().length); };
@@ -148,7 +149,7 @@ WI = """(dt)=>{ const mon = wiCurMon(), at = new Date(Date.now() + dt * 60000).t
 
 def today(pw, w, h):
     tag = "[%s]" % w
-    b, page, ce, pe = launch(pw, w, h)
+    b, page, ce, pe = launch(pw, w, h, d=doc_c(mp_loose=False))   # BL1: rk1 tests the Settings defaults
     try:
         js(page, "()=>{ serverConfirmed = true; stateFromServer = true; switchTab('today'); todayRefresh(true); }"); page.wait_for_timeout(500)
         # a stored routine exists but must not show
@@ -184,7 +185,7 @@ def today(pw, w, h):
 
 def planform(pw, w, h):
     tag = "[%s]" % w
-    b, page, ce, pe = launch(pw, w, h)
+    b, page, ce, pe = launch(pw, w, h, d=doc_c(mp_loose=False))   # BL1: rk1 tests the Settings defaults
     try:
         js(page, "()=>{ serverConfirmed = true; stateFromServer = true; wiDocs = {}; wiLoaded = true; }")
         js(page, "()=>{ switchTab('plan'); pb2OpenAsset('XAUUSD'); pb2.sx1 = false; pb2.manual = false; pb2Render(true); }"); page.wait_for_timeout(500)
@@ -208,7 +209,7 @@ BAD = re.compile(r"(?<![\d.])0\.45\s?%|\b[Ss]tep [1-4] ·|\bSAT step\b|\bstep [1
 
 def labels(pw, w, h):
     tag = "[%s]" % w
-    b, page, ce, pe = launch(pw, w, h)
+    b, page, ce, pe = launch(pw, w, h, d=doc_c(mp_loose=False))   # BL1: rk1 tests the Settings defaults
     try:
         js(page, "()=>{ serverConfirmed = true; stateFromServer = true; }")
         seen = {}
@@ -219,14 +220,14 @@ def labels(pw, w, h):
         check(f"{tag} 13 no 0.45% / 'Step N ·' / 'SAT step' ladder labels in Today · Plan board · Port · Settings", all(not v for v in seen.values()), seen)
         js(page, "()=>{ document.getElementById('setOverlay').classList.remove('show'); switchTab('today'); todayRefresh(true); }"); page.wait_for_timeout(400)
         sat = js(page, "()=>[...document.querySelectorAll('[data-lr2-rl=\"sat\"] .rw')].map(e=>e.textContent.trim())")
-        check(f"{tag} 13 Today Lev line starts with the value (MP1: MAIN 0.4% · FAM 0.3% shared Momentum risk), not 'step n'", sat and re.match(r"^0\.4(0)?%", sat[0]) and all(re.match(r"^0\.[34](0)?%", x) for x in sat), sat)   # RK2: FAM Sat seeded 0.40
+        check(f"{tag} 13 Today Lev line starts with the value (MP2: Lev risk 0.25% default on both accounts), not 'step n'", sat and all(re.match(r"^0\.25(0)?%", x) for x in sat), sat)   # RK2: FAM Sat seeded 0.40
         js(page, "()=>{ document.getElementById('setOverlay').classList.remove('show'); }")
         # a changed value shows up everywhere without a hard-coded leftover
         js(page, "()=>{ sh().riskPerIdea = {compTotal:1.3, compFirst:0.7, mom:0.55, sat:0.35}; sh().mp1 = {version:2, byAcct:{main:{risk:0.35,levRisk:0.35, weekPct:1.2}, fam:{risk:0.3,levRisk:0.3, weekPct:1.2}}, maxOpen:3, maxLev:2, perDay:2, perWeek:5}; rk1Sync(); re1Cache = {}; switchTab('today'); todayRefresh(true); }"); page.wait_for_timeout(500)
         t = js(page, "()=>document.body.textContent")
         rl = js(page, "()=>document.querySelector('[data-lr2-rl=sat]').textContent + ' ' + document.querySelector('[data-lr2-rl=mom]').textContent")
         check(f"{tag} 13 Today follows a new shared Momentum risk (0.35%, MP1 card) on the Lev + Stock lines", "0.35%" in t and "0.35%" in rl, rl)
-        nb = js(page, "()=>(typeof bdNew === 'function') ? bdNew().map(o=>o[3]) : null")
+        nb = js(page, "()=>(typeof lrBdNew === 'function') ? lrBdNew().map(o=>o[3]) : null")
         check(f"{tag} 13 New plan popup subtitles read the values", nb and nb[0].startswith("0.35%") and nb[1].startswith("0.70–1.30%") and nb[2].endswith("0.35%"), nb)
         check(f"{tag} no page errors", not pe, pe)
     finally:
@@ -235,7 +236,7 @@ def labels(pw, w, h):
 
 def oldplan(pw, w, h):
     tag = "[%s]" % w
-    b, page, ce, pe = launch(pw, w, h)
+    b, page, ce, pe = launch(pw, w, h, d=doc_c(mp_loose=False))   # BL1: rk1 tests the Settings defaults
     try:
         js(page, "()=>{ serverConfirmed = true; stateFromServer = true; }")
         before = js(page, "()=>JSON.stringify(re1Src ? Object.keys(re1Src()).length : 0)")

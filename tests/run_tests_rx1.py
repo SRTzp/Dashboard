@@ -3,6 +3,10 @@
 A  one constant R_MARKS · plan card / Today Enter row / Manage row / plan form · values Long + Short per strategy · constant change flows everywhere · no extra line (card heights unchanged) · ✓ when the typed price passes
 B  (see part_b) Sat TP1 reminder · Exit 50% sheet · Runner row · TP2 close-the-rest
 Run: python3 tests/run_tests_rx1.py   (RX1_SHOTS=1 writes docs/screenshots/rx1-*.png · docs/briefs/RX1-brief.md)"""
+import re as _re
+def _nrm(t):   # BL1: MP2 counts a CLOSED trade in 'STOCK n entries left' (closed trades still count toward the weekly entries) — the risk room itself must be back to the start
+    return _re.sub(r'STOCK \d+ entries', 'STOCK n entries', t)
+
 import lib_phase39 as _P39
 if __name__ == "__main__": _P39.TD6B_LEGACY = True   # TD6c: this suite checks the pre-TD6 Daily layout (dev hook dash.td6bLegacy) — see tests/TD6_retired.md
 import sys, os, re
@@ -213,7 +217,7 @@ def part_b(pw, w, asset="XAUUSD", sym="XAU", bias="Short"):
             ok = click(page, '[data-hf5-row="%s"] [data-rx-done]' % sym, "Done ›", "RX1")[0]; page.wait_for_timeout(300)
             m = mrow(page, sym)
             check(f"{tag} Done › → reminder gone, stop flagged confirmed at the broker (stopConfirmed true), Runner row stays", ok and "at your broker" not in m and "Runner" in m and js(page, "(id)=>{ const i=sat7dIdea(id), t=(getBook('main').trades||[]).find(x=>x.id===i.accts.main.trade_id); return t.stopConfirmed; }", id) is True, m)
-            check(f"{tag} Risk room is back to the start (no risk left on the runner) and the queue lets a new Sat setup in", js(page, ROOM) == room0 and js(page, "(id)=>{ const i=sat7dIdea(id); const c=pb2Calc(i,'main'); return hf5QueueOnly(c) ? 'busy' : 'free'; }", id) == "free", [room0, js(page, ROOM)])
+            check(f"{tag} Risk room is back to the start (no risk left on the runner) and the queue lets a new Sat setup in", _nrm(js(page, ROOM)) == _nrm(room0) and js(page, "(id)=>{ const i=sat7dIdea(id); const c=pb2Calc(i,'main'); return hf5QueueOnly(c) ? 'busy' : 'free'; }", id) == "free", [room0, js(page, ROOM)])
             goto(page, "journal", "RX1"); page.wait_for_timeout(700)
             jt = js(page, "()=>document.body.innerText.replace(/\\s+/g,' ')")
             check(f"{tag} Journal shows the partial exit (XAUUSD, R on the original stop, $)", re.search(r"XAUUSD.{0,90}?[+−-]?[\d.]+R.{0,14}\+\$[\d,]+", jt) is not None, jt[jt.find("XAUUSD"):][:200])
