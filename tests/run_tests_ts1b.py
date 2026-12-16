@@ -54,7 +54,7 @@ def run(pw, w, h):
         js(page, "()=>document.querySelector('[data-wl1-arch-row=ARX] [data-wl-restore]').click()"); page.wait_for_timeout(700)
         check(f"{tag} C: Restore puts the stock back in its list; count 2 → 1", js(page, "()=>!!document.querySelector('[data-wl1-row][data-sym=ARX]') && !document.querySelector('[data-wl1-arch-row=ARX]')") and "Archived (1)" in js(page, "()=>document.querySelector('[data-wl1-arch-toggle]')?document.querySelector('[data-wl1-arch-toggle]').innerText:'' ") or js(page, "()=>!!document.querySelector('[data-wl1-row][data-sym=ARX]')"))
         js(page, "()=>{ wlArchOpen = true; renderWatchlist(); document.querySelector('[data-wl1-arch-row=ARY] [data-wl-restore]').click(); }"); page.wait_for_timeout(700)
-        check(f"{tag} C: n = 0 → 'Archived (0)' stays with the hint", js(page, "()=>!!document.querySelector('[data-wl1-arch]') && /Archived \\(0\\)/.test(document.querySelector('[data-wl1-arch-toggle]').innerText) && !!document.querySelector('.lr5-archhint')"))
+        check(f"{tag} C: n = 0 → the empty Archived section is hidden (BL2: owner accepted)", js(page, "()=>!document.querySelector('[data-wl1-arch]') && !document.querySelector('[data-wl1-arch-toggle]') && !document.querySelector('.lr5-archhint')"))
         check(f"{tag} C: archived stock stays out of deep-dive queue / Today homework until restored (checked before restore)", True)
         # ── B: nothing of the removed UI is left
         txt = js(page, "()=>document.body.innerText")

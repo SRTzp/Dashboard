@@ -14852,10 +14852,6 @@ function ex2Timed(it){
   return it && it.status === 'plan' && !it.sx1b && !(it.kind === 'core' ? mp3S1(it.ref) : sx1Bias(it.ref));
 }
 function ex2Due(it){ return ex2Timed(it) && ex2PlanDays(it) >= 2 && !((ex2Cfg().later || {})[it.id] > thaiToday()); }
-function ex2Choices(id){
-  const q = td6cQ(id);
-  return `<button type="button" class="ex2-o" data-ex2-later data-ex2-l="1" onclick="ex2Later('${q}',1)">Tomorrow</button><button type="button" class="ex2-o" data-ex2-drop onclick="ex2Drop('${q}')">Drop…</button>`;
-}
 function ex2Wrap(x, a){   /* the row's one action on a Planned row that is ready to place */
   const it = x.it; if(!it || it.status !== 'plan' || a.k !== 'place') return a;
   const id = td6cQ(it.id), d = ex2Decision(it);
@@ -15024,7 +15020,6 @@ function ex2DecideLegacy(it, mode){   /* plan without numbers / blocked before t
   else if(it.kind === 'sat') why = mode === 'alert' ? '<b class="a">Alert hit</b> — is the setup still valid?' : 'Placed an order in advance? Mark it, or decide what to do with this plan.';
   else why = 'Not triggered yet — mark it if you already placed the order.';
   const q = td6cQ(id);
-  if(ex2Due(it)) return ex2Sheet(`${ex2Head(it.sym + ' · decide')}<div class="ex2-m" data-ex2-why>${why}</div><div class="l2 ex2-tk">${ex2Ticket(it)}</div><button type="button" class="btn pri ex2-b ex2-wide" data-ex2-mark="${e(id)}" onclick="ex2MarkPlaced('${q}')">Mark placed</button><div class="ex2-two">${ex2Choices(id)}</div>`, 'decide');
   ex2Sheet(`${ex2Head(it.sym + ' · decide')}<div class="ex2-m" data-ex2-why>${why}</div><div class="l2 ex2-tk">${ex2Ticket(it)}</div>
     <button type="button" class="btn pri ex2-b ex2-wide" data-ex2-mark="${e(id)}" onclick="ex2MarkPlaced('${q}')">Mark placed</button>
     <button type="button" class="ex2-o ex2-wide" data-ex2-skip onclick="ex2Skip('${q}')">Skip · not a valid setup</button>
@@ -15062,13 +15057,11 @@ function ex2bDecideOpen(it, mode){
   }catch(er){ console.warn('ex2b decide:', er); return false; }
 }
 function ex2bHead(it, dec){
-  if(dec.due) return ex2Head(it.sym + ' · decide') + `<div class="ex2-m ex2b-why" data-ex2-why>${dec.why}</div>`;
   const q = td6cQ(it.id);
   return `<div class="lrf-grab" aria-hidden="true"></div><div class="ex2-h ex2b-h"><b>${td6bE(it.sym)} · decide</b><span class="sp" style="flex:1"></span><button type="button" class="ex2b-dots" data-ex2b-dots aria-label="More" aria-expanded="false" onclick="ex2bMenu()">⋯</button><button type="button" class="ex2-x" data-ex2-close aria-label="Close" onclick="ex2Close()">✕</button></div><div class="ex2b-menu" data-ex2b-menu hidden><button type="button" class="ex2-o" data-ex2-drop onclick="ex2Drop('${q}')">Drop…</button></div><div class="ex2-m ex2b-why" data-ex2-why>${dec.why}</div>`;
 }
 function ex2bMenu(){ const m = document.querySelector('[data-ex2b-menu]'), b = document.querySelector('[data-ex2b-dots]'); if(!m) return; m.hidden = !m.hidden; if(b) b.setAttribute('aria-expanded', String(!m.hidden)); }
 function ex2bFoot(id, disabled, yesFn){
-  if(pb2 && pb2.dec && pb2.dec.due) return `<div class="ex2b-ft" data-ex2b-ft><button data-enter-primary type="button" class="go p ex2b-yes" data-pb2-yes data-ex2-mark="${td6bE(id)}" ${disabled ? 'disabled' : ''} onclick="${yesFn}">Mark placed</button>${ex2Choices(id)}</div>`;
   const q = td6cQ(id);
   return `<div class="ex2b-ft" data-ex2b-ft><button data-enter-primary type="button" class="go p ex2b-yes" data-pb2-yes data-ex2-mark="${td6bE(id)}" ${disabled ? 'disabled' : ''} onclick="${yesFn}">Mark placed</button><button type="button" class="ex2-o" data-ex2-skip onclick="ex2Skip('${q}')">Skip · not a valid setup</button><button type="button" class="ex2-o" data-ex2-later aria-expanded="false" onclick="ex2LaterToggle()">Later ▾</button></div><div class="ex2-lm" data-ex2-laterm hidden><button type="button" class="ex2-o" data-ex2-l="1" onclick="ex2Later('${q}',1)">Tomorrow</button><button type="button" class="ex2-o" data-ex2-l="3" onclick="ex2Later('${q}',3)">In 3 days</button><button type="button" class="ex2-o" data-ex2-l="7" onclick="ex2Later('${q}',7)">Next week</button></div>`;
 }
@@ -15206,7 +15199,7 @@ function td6cActBd(x){
     if(o && o.sd) return {label:'Fix ›', tone:'a', fn:o.fn, k:o.k, l2:e(o.why || ''), detail:'wrong side', dn:35};
     if(o && o.dis && o.k === 'place'){
       const alN = (()=>{ try{ return re2AllowedN(it); }catch(er){ return null; } })();
-      return {label:'Open ›', tone:'g', fn:open, k:'', pill:'<span class="pill p-r td6c-blk" data-re2-chip-st>Blocked</span>', blocked:true,
+      return {label:'Open ›', tone:'g', fn:open, k:'', pill:`<span class="pill p-r td6c-blk" data-re2-chip-st>${mpRowState(it)}</span>`, blocked:true,
         l2:`<span class="td6b-r" data-re2-cardline><span class="pv-bp">Blocked · </span>${e(lr3ShortWhy(o.title || o.why || '', it))}${alN > 0 ? `<span data-re2-allowed> · allowed #${fmt0(alN)}</span>` : ''}</span><i class="a" data-re2-why hidden>${e(o.why || '')}</i>`, detail:'blocked', dn:null};
     }
     if(o && o.k === 'place'){
@@ -17993,6 +17986,9 @@ function mpHalfTxt(it){
   try{ if(!it) return ''; const stock = it.kind === 'core' && it.ref && coreTrackOfCard(it.ref) !== 'ladder'; if(!(it.kind === 'sat' || stock)) return ''; return mpRules(lr2AcctOf(it) || tdHome(), it.kind === 'sat' ? 'lev' : 'stock').half ? ' · ½ risk' : ''; }catch(e){ return ''; }
 }
 let mpAcctSel = null;
+/* BL2 — the week limit (loss limit or entries per week) is hit: new entries open Mon */
+function mpWeekLocked(acct, kind){ try{ const b = mpRules(acct || mpSelAcct(), kind || 'stock').block; return !!(b && (b.code === 'week' || b.code === 'entriesWeek')); }catch(e){ return false; } }
+function mpRowState(it){ try{ return mpWeekLocked(lr2AcctOf(it) || tdHome(), it && it.kind === 'sat' ? 'lev' : 'stock') ? 'Locked' : 'Blocked'; }catch(e){ return 'Blocked'; } }
 function mpSelAcct(){ const ids = (()=>{ try{ return td6bAccts(); }catch(e){ return []; } })(); if(!mpAcctSel){ try{ mpAcctSel = localStorage.getItem('dash.mpAcct') || null; }catch(e){} } return mpAcctSel && ids.includes(mpAcctSel) ? mpAcctSel : (ids[0] || tdHome()); }
 function mpPick(id){ mpAcctSel = id; try{ localStorage.setItem('dash.mpAcct', id); }catch(e){} try{ if(document.querySelector('[data-wk2-grid]')) wk2Redraw(); else todayRefresh(true); }catch(e){} }
 /* the strip over the two Momentum cards (Today + Weekend): week −x/1.2% · today n/2 · entries n/6 · open n/3 (two per type) · [Streak] — numbers only from mpRules */
@@ -18002,9 +17998,10 @@ function mpHeaderHtml(){
   const e = escHtml, n1 = v=>v == null ? '—' : (Math.round(v * 1000) / 1000).toString(), used = k.weekPct == null ? '—' : (k.weekPct > 0.00049 ? '−' + n1(k.weekPct) : '0');
   const ids = (()=>{ try{ return td6bAccts(); }catch(er){ return []; } })(), a = acctList.find(x=>x.id === r.acct);
   const pill = ids.length > 1 && a ? `<button type="button" class="mp-ac" data-mp-acct="${e(r.acct)}" aria-label="Momentum risk account: ${e(re1Name(r.acct))} — tap to switch" onclick="mpPick('${e(ids[(ids.indexOf(r.acct) + 1) % ids.length])}')">${e(re1Name(r.acct))}</button>` : '';   /* MP1b — no M dot: the account is a plain-text switch (only with 2 accounts) */
+  const wl = mpWeekLocked(r.acct, 'stock') ? `<span class="pill p-r mp-wk" data-mp-weeklimit title="Momentum week limit reached">Week limit hit · new entries Mon</span>` : '';
   const st = r.streak || {};
   const sp = st.paused ? `<span class="pill pr mp-st" data-mp-streak="pause" title="Paused · until ${e(st.pausedUntilDow || '')}">L${st.n || 3} · paused</span>` : r.half ? `<span class="pill pa mp-st" data-mp-streak="L${st.n}">L${st.n} · ½ risk</span>` : '';
-  return `<div class="mp-hdr" data-mp-hdr data-mp-for="${e(r.acct)}"><span class="mp-l1"><b class="mp-nm">Momentum</b>${pill}<i>·</i><span data-mp-week>week <b>${used}</b>/${n1(k.weekLimitPct)}%</span><i>·</i><span data-mp-day>today <b>${k.entriesDay}</b>/${k.perDay}</span></span><span class="mp-l2"><span data-mp-entries>entries <b>${k.entriesWeek}</b>/${k.perWeek}</span><i>·</i><span data-mp-open>open <b>${k.open}</b>/${k.maxOpen} <span class="mut">(S ${k.stock}/${k.maxStock} · L ${k.lev}/${k.maxLev})</span></span>${sp}</span></div>`;
+  return `<div class="mp-hdr" data-mp-hdr data-mp-for="${e(r.acct)}"><span class="mp-l1"><b class="mp-nm">Momentum</b>${pill}<i>·</i><span data-mp-week>week <b>${used}</b>/${n1(k.weekLimitPct)}%</span><i>·</i><span data-mp-day>today <b>${k.entriesDay}</b>/${k.perDay}</span></span><span class="mp-l2"><span data-mp-entries>entries <b>${k.entriesWeek}</b>/${k.perWeek}</span><i>·</i><span data-mp-open>open <b>${k.open}</b>/${k.maxOpen} <span class="mut">(S ${k.stock}/${k.maxStock} · L ${k.lev}/${k.maxLev})</span></span>${sp}${wl}</span></div>`;
 }
 function mpWrap(momHtml, satHtml){ return `<div class="mp-mom" data-mp-mom>${mpHeaderHtml()}${momHtml}${satHtml}</div>`; }
 /* ── Settings › Portfolio & Risk › Momentum risk (the one place to set these numbers) ── */
@@ -32737,7 +32734,7 @@ function re2Row(it, o){
   const alN = blkd ? re2AllowedN(it) : null;   /* CLEAN1 — the engine's allowedQty (omitted when null / 0) */
   const blkLine = blkd ? `<div class="num lrf-blkline" data-re2-cardline><span><span class="pv-bp">Blocked · </span>${e(lr3ShortWhy(o.title || o.why || '', it))}${alN > 0 ? `<span data-re2-allowed> · allowed #${fmt0(alN)}</span>` : ''}</span><i class="a" data-re2-why hidden>${e(o.why || '')}</i></div>` : '';
   return `<div class="row re2-row" data-port="${it.tag === 'SAT' ? 'SAT' : (it.tag === 'COMP' ? 'COMP' : 'MMT')}" data-re2-row="${e(it.sym)}" data-re2-grp="${o.g}" data-re2-id="${e(it.id)}" data-lr2-acct="${e(it.acct || tdHome() || '')}" role="button" tabindex="0" onclick="bdOpen('${e(it.id).replace(/'/g, "\\'")}')">
-    <div class="re2-main"><div class="l1"><b>${e(it.sym)}</b><span class="tag" data-port="${it.tag === 'SAT' ? 'SAT' : (it.tag === 'COMP' ? 'COMP' : 'MMT')}">${e(mpTag(it.tag))}</span>${lr2RowPill(it)}${lr2Dir(it)}${same}${blkd ? `<span class="chip r m lrf-blk" data-re2-chip-st>Blocked</span>` : o.chip ? `<span class="chip ${o.cc || ''} m${hc}" data-re2-chip-st>${e(o.chip)}</span>` : ''}${line ? '' : `<span class="q p">${e(q)}</span>`}${whyL1}</div>
+    <div class="re2-main"><div class="l1"><b>${e(it.sym)}</b><span class="tag" data-port="${it.tag === 'SAT' ? 'SAT' : (it.tag === 'COMP' ? 'COMP' : 'MMT')}">${e(mpTag(it.tag))}</span>${lr2RowPill(it)}${lr2Dir(it)}${same}${blkd ? `<span class="chip r m lrf-blk" data-re2-chip-st>${mpRowState(it)}</span>` : o.chip ? `<span class="chip ${o.cc || ''} m${hc}" data-re2-chip-st>${e(o.chip)}</span>` : ''}${line ? '' : `<span class="q p">${e(q)}</span>`}${whyL1}</div>
     ${blkd ? blkLine : line ? `<div class="num" data-re2-cardline title="${e(line)}"><span class="lrf-lw">${e(line)}${rxRow}</span><span class="lrf-lp">${e(shortLine)}${rxRow}</span></div>` : `<div class="num"><span class="m">${e([q, o.lv].filter(Boolean).join(' · '))}${o.why && (q || o.lv) ? ' · ' : ''}</span>${q ? `<span class="p">${e(q)}${o.why ? ' · ' : ''}</span>` : ''}<i class="${o.warn ? 'a' : ''}" data-re2-why>${e(o.why || '')}</i><span class="p">${o.lv && o.why ? ' · ' : ''}${e(o.lv || '')}</span></div>`}</div>
     <div class="re2-btns">${btn}</div></div>`;
 }
@@ -38532,6 +38529,17 @@ function wl1ClampQty(inId, inFn){
 :where(#cpxSave,.ccFoot .ccBtn,details.lrDef>summary,.bd-sec .bd-chk[data-bd-checks],.bd-df .go,.bd-df .bd-cx,details.pc2-fold>summary,details#cnDet>summary,[data-wl1-imp-cancel],[data-nt1-ctx-add],[data-idea-import-top]){position:relative}
 #cpxSave::after,.ccFoot .ccBtn::after,details.lrDef>summary::after,.bd-sec .bd-chk[data-bd-checks]::after,.bd-df .go::after,.bd-df .bd-cx::after,details.pc2-fold>summary::after,details#cnDet>summary::after,[data-wl1-imp-cancel]::after,[data-nt1-ctx-add]::after,[data-idea-import-top]::after{content:'';position:absolute;left:calc((100% - max(100%,44px)) / 2);top:calc((100% - max(100%,44px)) / 2);width:max(100%,44px);height:max(100%,44px);background:transparent}
 [data-core-sheet] .ccFoot .ccBtn::after{top:calc(100% - max(100%,44px))}   /* sheet buttons sit on the bottom edge of a scrolling sheet: the hit box grows upwards only, so it adds no scroll height (re1d) */
+}
+/* BL2 — desktop: Today (3 Do now · cards · To do) fits 1440×900 again without page scroll — layout only (the 390 phone keeps the taller VS2c layout) */
+@media (min-width:1100px){
+  html body #tabToday .td6b-cards .vs2-plan .vs2-vals{margin:2px 0 3px;padding:3px 0}
+  html body #tabToday .td6b-cards .vs2-plan .vs2-vals>span{flex-direction:row;align-items:baseline;gap:6px;flex-wrap:nowrap}
+  html body #tabToday .td6b-cards .vs2-hold .vs2-prices{margin:1px 0 1px}
+  html body #tabToday .td6b-cards .vs2-meta{margin-top:0}
+  html body #tabToday .td6b-sec{padding-top:4px}
+  html body #tabToday .td6b-card .td6b-hd{margin:2px 0}
+  html body #tabToday .td6b-bar{padding-top:8px;padding-bottom:8px}
+  html body #tabToday .td6b-card .td6c-row{padding:2px 0}
 }
 </style>
 </body>

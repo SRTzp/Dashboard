@@ -30,7 +30,7 @@ def run(pw, w, h):
         hd = js(page, "()=>({h1:document.querySelector('.lr5-h1').innerText, segs:[...document.querySelectorAll('[data-wl1-segs] button')].map(b=>b.innerText.replace(/\\s+/g,' ').trim()), sum:document.querySelector('[data-wl1-sum]').innerText.replace(/\\s+/g,' ').trim(), find:!!document.querySelector('[data-lr5-q]') && getComputedStyle(document.querySelector('[data-lr5-q]').closest('label')).display !== 'none', add:document.querySelector('[data-wl1-import]').innerText.trim()})")
         check(f"{tag} A: header = Watch · Ideas · Momentum · Stock 5 · Core 1 · Screen", hd["h1"] == "Watch" and hd["segs"] in (["Ideas", "Momentum · Stock 5", "Core 1", "Screen"], ["Ideas", "Stock 5", "Core 1", "Screen"]), hd)   # RS2a: 4th segment Screen · phone short labels (ScreenRSPhone mockup)
         check(f"{tag} A: summary line '5 stocks · 3 need homework'" + (" · ⓘ (shared by Main and Family in the tooltip)" if desk else ""), hd["sum"].startswith("5 stocks · 3 need homework") and (("shared by" not in hd["sum"] and "ⓘ" in hd["sum"]) if desk else True), hd["sum"])
-        check(f"{tag} A: desktop has Find ticker + '+ Add stock'; phone has '+ Add' only", (hd["find"] and hd["add"] == "+ Add stock") if desk else (not hd["find"] and hd["add"] == "+ Add"), hd)
+        check(f"{tag} A: desktop has Find ticker + '+ Add stock'; phone has Find ticker + '+ Add' (BL2: owner accepted the Find ticker on the phone)", (hd["find"] and hd["add"] == "+ Add stock") if desk else (hd["find"] and hd["add"] == "+ Add"), hd)
         # ---- rows + statuses
         o = order(page)
         check(f"{tag} A: one row per live Momentum stock (archived + Compounder excluded)", sorted(o) == ["AAPL", "AMD", "AVGO", "GE", "PLTR"], o)
