@@ -8,3 +8,5 @@
 07:21 batch2 committed: re1c re1d rk1 hf5_risk e2e1 rx1 nt1b green; owner decisions: re1c 'frees 1 idea', re1c2 STOCK locked chip, ts1b Archived(0) hidden
 08:19 batch3 committed; all suites re-run individually; owner decisions listed in BL1-baseline.md; next: FULL regression
 09:23 BL1 FULL: 133/143; remaining = owner-decision suites + ng1 flake + ux3 (fixed). Pushed claude/bl1. Next: rebase sx2
+09:24 sx2 rebased on bl1 tip ab2536d; phaseSX2 64/0; FULL started
+10:03 SX2 FULL on bl1: 136/144; only the 8 owner-decision suites fail (same as BL1). Pushed claude/sx2
