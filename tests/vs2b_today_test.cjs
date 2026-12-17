@@ -3,23 +3,27 @@ const assert = require('node:assert/strict');
 const html = require('node:fs').readFileSync(require('node:path').join(__dirname,'..','index.html'),'utf8');
 const src = (a,b)=>html.slice(html.indexOf('function '+a+'('),html.indexOf('function '+b+'(',html.indexOf('function '+a+'(')));
 const api = new Function('td6bE','pvQtyTxt','mt1State','rxSatState','mt1StaleDays','thaiToday','hf5When','pvMoney','td3Num','R_MARKS',
-  src('vs2Metric','td6bItemHtml')+src('td6dTicket','td6cActBd')+';return {vs2Row,td6dTicket}')(
+  src('vs2Metric','td6bItemHtml')+src('td6dTicket','td6cActBd')+';return {vs2Row,td6dTicket,vs2Size,pvQtyLabel}')(
   String,String,it=>it.ms,it=>it.rs,day=>day==='2026-12-01'?8:0,()=> '2026-12-15',String,(_,v)=>'$'+v,String,{comp:[5]});
 let n=0;
 function check(val){ assert.ok(val); n++; }
+assert.equal(api.pvQtyLabel('14,000',{unit:'sh'}),'#14,000');
+assert.equal(api.vs2Size(0.25,{unit:'lot'}),'0.25 lot');
+assert.equal(api.vs2Size(null,{unit:'sh'}),'—');
+assert.equal(api.pvQtyLabel(0,{unit:'sh'}),'#0');
 const pv={heldQty:100, price:112, priceAt:'2026-12-14',stop:110,rUnit:5,dir:'long',unit:'sh',legs:[{out:true,done:false,px:135}]};
 const it={kind:'core',status:'hold',ref:{plan:{}}};
 const hold=(opts={},item={},act={k:'manage',l2:''})=>api.vs2Row({it:{...it,...item},_vs2Pv:{...pv,...opts}},act);
 const near=hold({}, {},{k:'stop-near'});
 check(near.meta.includes('0.4R from stop'));
 check(near.metrics.includes('135'));
-check(near.qty.includes('100 sh'));
+check(near.qty.includes('#100'));
 check(hold({price:109},{},{k:'stop-near'}).meta.includes('past stop'));
 check(hold({price:null}).meta.includes('No price'));
 check(hold({price:133}).meta.includes('0.4R to TP'));
 check(!hold({price:133,priceAt:'2026-12-01'}).meta.includes('to TP'));
 check(hold({price:133,priceAt:'2026-12-01'}).meta.includes('Stale'));
-check(hold({legs:[{out:true,done:true,qty:25}]}).qty.includes('75 sh'));
+check(hold({legs:[{out:true,done:true,qty:25}]}).qty.includes('#75'));
 const lev=hold({heldQty:.2,unit:'lot',price:74.3,stop:77,rUnit:1,dir:'short',legs:[{out:true,done:true,qty:.2}]},{kind:'sat',rs:{k:'runner',tp2:74}});
 check(lev.qty.includes('0.2 lot'));
 check(lev.meta.includes('0.3R to TP2'));
@@ -29,7 +33,7 @@ check(raw.includes('#36 @ 70'));
 check(api.vs2Row(x,{blocked:true})===null);
 check(api.vs2Row({...x,it:{...x.it,sx1b:true}}, {})===null);
 const plan=api.vs2Row(x,{});
-check(plan.metrics.replace(/<[^>]*>/g,'').includes('Entry 70SL 64Size 36 sh'));
+check(plan.metrics.replace(/<[^>]*>/g,'').includes('Entry 70SL 64Size #36'));
 check(plan.meta.includes('5R')&&plan.meta.includes('100'));
 // Run the actual full and collapsed row renderers without a browser or account.
 const render=new Function('api',`
@@ -46,7 +50,7 @@ function rows(row,action={k:'manage',label:'Manage ›',fn:"bdOpen('id')"}){
 }
 const pair=rows({...x,it:{...x.it,acct:'fam'}},{k:'place',label:'Place ›',fn:'place()',st:{txt:'waiting'}});
 for(const h of pair){
- check(h.includes('vs2-plan')&&h.includes('Entry')&&h.includes('36 sh')&&!h.includes('vs2-prices'));
+ check(h.includes('vs2-plan')&&h.includes('Entry')&&h.includes('#36')&&!h.includes('vs2-prices'));
  check(h.includes('>F<')&&h.includes('waiting')&&h.includes('place()'));
 }
 const oldRows=rows({it,_vs2Pv:{...pv,priceAt:'2026-12-01'}},{k:'stop-near',label:'Near stop ›',fn:'open()'});
@@ -64,7 +68,7 @@ check(hold({price:110}).meta.includes('2026-12-14'));
 check(hold({price:132.5}).meta.includes('0.5R to TP'));
 check(!hold({price:132.4}).meta.includes('to TP'));
 check(hold({priceSrc:'manual'}).metrics.includes('Last'));
-check(hold({legs:[{out:true,done:true,qty:30},{out:true,done:true,qty:20}]}).qty.includes('50 sh'));
+check(hold({legs:[{out:true,done:true,qty:30},{out:true,done:true,qty:20}]}).qty.includes('#50'));
 check(api.vs2Row({it:{...it,status:'ord'},_vs2Pv:pv},{})===null);
 console.log('VS2b Today:',n,'checks passed');
 const prev=n;
