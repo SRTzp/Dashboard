@@ -10245,7 +10245,7 @@ function re1FillInfo(c, qty, px, stop){
     const bi = r.m.reasons.findIndex(x=>BUD.indexOf(x) >= 0);
     if(r.m.blocked && bi >= 0){ const t = String(r.m.reasonTexts[bi] || '').trim(); return {flags:fl, budget:true, text:t + (/[.!?]$/.test(t) ? '' : '.') + tail}; }
     const d = Math.abs(px - stop) * (r.spec.fx || 1), lim = r.m.blocked ? r.m.allowedQty : r.m.qty, money = v=>re1AcctMoney(c.acct, v);
-    return {flags:fl, budget:false, text:`Over the limit for this plan: ${fmt0(qty)} sh @ ${td3Num(px)} risks ${money(qty * d)}, limit allows ${fmt0(lim)} (${money(lim * d)}).` + tail};
+    return {flags:fl, budget:false, text:`Over the limit for this plan: #${fmt0(qty)} @ ${td3Num(px)} risks ${money(qty * d)}, limit allows ${fmt0(lim)} (${money(lim * d)}).` + tail};
   }catch(e){ return null; }
 }
 /* engine-only Satellite blocks for Place order (pre-existing form blocks such as min-stop notes stay as before) */
@@ -15840,7 +15840,11 @@ function vs2Metric(label, value){
   return `<span><small>${label}</small> <b>${td6bE(value)}</b></span>`;
 }
 function vs2Size(qty, pv){
-  return qty > 0 ? pvQtyTxt(qty, pv) + (pv.unit === 'lot' ? ' lot' : ' sh') : '—';
+  return qty > 0 ? pvQtyLabel(qty, pv) : '—';
+}
+function pvQtyLabel(qty, pv){
+  const value = pvQtyTxt(qty, pv);
+  return pv.unit === 'lot' ? value + ' lot' : '#' + value;
 }
 function vs2Price(n){
   return n > 0 && Number.isFinite(+n) ? (+n).toLocaleString('en-US', {maximumFractionDigits:8}) : '—';
@@ -31837,7 +31841,7 @@ function pvDist(it, pv){
   return (it.kind === 'sat' && !pv.pct) ? td3Num(d) + ' pts' : (d / +it.entry * 100).toFixed(2) + '%';
 }
 function pvMoreRows(it, pv){
-  const e = bdE, m = v=>pvMoney(pv, v, true), nat = pvNat(it), na = k=>pv.why[k] || 'n/a', sat = it.kind === 'sat', u = sat ? 'lot' : 'sh';
+  const e = bdE, m = v=>pvMoney(pv, v, true), nat = pvNat(it), na = k=>pv.why[k] || 'n/a', sat = it.kind === 'sat';
   const row = (a, sub, v)=>`<tr><td>${e(a)}${sub ? ` <span class="m">${e(sub)}</span>` : ''}</td><td>${v}</td></tr>`;
   const t = [], hold = it.status === 'hold', fx = pv.fx;
   if(it.kind === 'core' && (hold || pv.heldQty > 0)) t.push(row('Avg entry · price', pv.priceAt && !/T/.test(pv.priceAt) ? re1DayTxt(pv.priceAt) : '', pv.avgEntry != null ? nat + td3Num(pv.avgEntry) + ' · ' + (pv.price != null ? nat + td3Num(pv.price) : e(na('price'))) : e(na('avgEntry'))));
@@ -31849,12 +31853,12 @@ function pvMoreRows(it, pv){
     t.push(row('Loss vs entry if stopped', pv.stopPnl != null && pv.stop ? `${q} × (${nat}${td3Num(pv.stop)} − ${nat}${td3Num(pv.avgEntry)})` : '', pv.stopPnl != null ? (pv.stopPnl < 0 ? '−' + m(-pv.stopPnl) + (pv.stopPnlPct != null ? ' · ' + pvPct(-pv.stopPnlPct, 2) + ' of account' : '') : 'none · stop at or beyond entry') : e(na('stopPnl'))));
     t.push(row('From today\'s price down to the stop', pv.toStop != null ? `${q} × (${nat}${td3Num(pv.price)} − ${nat}${td3Num(pv.stop)})` : '', pv.toStop != null ? m(pv.toStop) : e(na('toStop'))));
   }else if(pv.plannedQty != null){
-    t.push(row('Position value if filled', `${pvQtyTxt(pv.plannedQty, pv)} ${u} at the planned price${pv.entriesTotal > 1 ? 's' : ''}`, pv.plannedValue != null ? m(pv.plannedValue) : e(na('plannedValue'))));
+    t.push(row('Position value if filled', `${pvQtyLabel(pv.plannedQty, pv)} at the planned price${pv.entriesTotal > 1 ? 's' : ''}`, pv.plannedValue != null ? m(pv.plannedValue) : e(na('plannedValue'))));
   }
-  t.push(row(pv.R != null && pv.R >= 0 ? '+' + pv.R.toFixed(1) + 'R' : pv.R != null ? '−' + Math.abs(pv.R).toFixed(1) + 'R' : 'R', pv.rUnit != null ? `1R = entry − first stop = ${nat}${td3Num(pv.rUnit)} per ${u === 'lot' ? 'lot' : 'share'}` : e(na('rUnit')), pv.R != null && pv.rUnit != null ? (pv.R >= 0 ? '+' : '−') + nat + td3Num(Math.abs(pv.R * pv.rUnit)) + ' per ' + (u === 'lot' ? 'lot' : 'share') : (pv.R == null ? e(na('R')) : '')));
+  t.push(row(pv.R != null && pv.R >= 0 ? '+' + pv.R.toFixed(1) + 'R' : pv.R != null ? '−' + Math.abs(pv.R).toFixed(1) + 'R' : 'R', pv.rUnit != null ? `1R = entry − first stop = ${nat}${td3Num(pv.rUnit)} per ${sat ? 'lot' : 'share'}` : e(na('rUnit')), pv.R != null && pv.rUnit != null ? (pv.R >= 0 ? '+' : '−') + nat + td3Num(Math.abs(pv.R * pv.rUnit)) + ' per ' + (sat ? 'lot' : 'share') : (pv.R == null ? e(na('R')) : '')));
   try{ const outs = (pv.legs || []).filter(l=>l.out && !l.done && pv.rUnit > 0), b0 = pv.avgEntry != null ? pv.avgEntry : ((pv.legs || []).filter(l=>!l.out)[0] || {}).px;
     if(outs.length && b0 > 0) t.push(row('R per target', `1R = ${nat}${td3Num(pv.rUnit)}`, e(outs.map(l=>td3Num(l.px) + ' → ' + ((pv.dir === 'short' ? -1 : 1) * (l.px - b0) / pv.rUnit).toFixed(1) + 'R').join(' · ')))); }catch(x){}
-  t.push(row(hold ? 'If the whole plan fills' : 'Whole-plan risk', pv.plannedQty != null ? `${pvQtyTxt(pv.plannedQty, pv)} ${u} · loss at stop` : '', pv.plannedRisk != null ? m(pv.plannedRisk) + (pv.plannedRiskPct != null ? ' · ' + ps1R2(pv.plannedRiskPct) + '% of account' : '') : e(na('plannedRisk'))));
+  t.push(row(hold ? 'If the whole plan fills' : 'Whole-plan risk', pv.plannedQty != null ? `${pvQtyLabel(pv.plannedQty, pv)} · loss at stop` : '', pv.plannedRisk != null ? m(pv.plannedRisk) + (pv.plannedRiskPct != null ? ' · ' + ps1R2(pv.plannedRiskPct) + '% of account' : '') : e(na('plannedRisk'))));
   if(it.kind === 'core') t.push(row('% of strategy pool', '', pv.weightPool != null ? pvPct(pv.weightPool) : e(hold ? na('weightPool') : 'nothing filled yet')));
   else t.push(row('% of Momentum · Lev pool', '', pv.weightPool != null ? pvPct(pv.weightPool) : e(hold ? na('weightPool') : 'nothing filled yet')));
   /* size limits (stored values only) */
@@ -32474,7 +32478,7 @@ function pvPriceTxt(pv){
 }
 function pvRowsFor(it, pv){
   const na = k=>pv.why[k] || 'n/a', m = v=>pvMoney(pv, v, true), sat = it.kind === 'sat';
-  const q = v=>pvQtyTxt(v, pv) + (sat ? ' lot' : ' sh'), sgn = v=>(v >= 0 ? '+' : '−') + m(Math.abs(v));
+  const q = v=>pvQtyLabel(v, pv), sgn = v=>(v >= 0 ? '+' : '−') + m(Math.abs(v));
   const r = [];
   if(it.status === 'hold'){
     r.push(['Held', pv.heldQty > 0 ? q(pv.heldQty) + (pv.plannedQty != null && pv.plannedQty > pv.heldQty ? ' of ' + q(pv.plannedQty) + ' planned' : '') + (pv.avgEntry != null ? ' · avg ' + td3Num(pv.avgEntry) : '') : 'nothing filled yet']);
@@ -34633,7 +34637,7 @@ function sx1LiveHtml(){
   const s = SX1, o = sx1Calc(), i0 = sx1Idea(s.id) || {}, e = bdE, big = v=>v > 0 ? td3Num(v) : '—';
   const z = sx1ZoneParse(i0.sx1_zone), inZone = z && o.e > 0 ? (o.e >= z.lo - 1e-9 && o.e <= z.hi + 1e-9) : null;
   const ck = [s.ck[0] != null ? s.ck[0] : (inZone === true), !!s.ck[1], !!s.ck[2], !!s.ck[3]];
-  const unit = s.stock ? 'sh' : (o.c ? satSzUnit(i0, o.c.c || {}) : 'lot'), cur = o.c ? o.c.cur : 'USD';
+  const unit = s.stock ? '' : (o.c ? satSzUnit(i0, o.c.c || {}) : 'lot'), cur = o.c ? o.c.cur : 'USD';
   const q = v=>v != null ? ' · #' + satLot2(v) : '';
   const t1 = o.mk[0], t2 = o.mk[1];
   let risk = null, rew = null, pct = null;
