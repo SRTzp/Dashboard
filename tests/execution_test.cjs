@@ -13,11 +13,11 @@ const s=vm.createContext({
   posAddDaysISO:(d,n)=>new Date(Date.parse(d)+n*86400000).toISOString().slice(0,10),
   tdMonday:()=> '2026-12-14',au2Sync:()=>{},au2Answer:()=>null,au2Goal:()=>80,
   coreCardsList:[],satIdeasList:[],bdOpen:id=>action=['review',id],
-  ln4RecordFill:id=>action=['fill',id],coreBuyAddOpen:id=>action=['add',id],
+  ln4RecordFill:id=>action=['fill',id],coreBuyAddOpen:(...args)=>action=['add',...args],
   re4Open:(...a)=>action=a,ex2bQuick:id=>action=['mark',id],
   RiskEngine:{mpFor:id=>({weekPct:id==='X'?1.5:1.2})}
 });
-for(const name of `ex2Cfg ex2Base ex2Day ex2Hm ex2Log ex2Biz ex2NextBiz tdDow ex2PlanDays ex2Timed ex2Due ex2Decision ex2Reached ex2Wrap ex2Choices ex2bFoot ex2Later ex2Drop sx1Bias mp3S1 ex2BcGet ex2BcRows ex2BcTodo ex2BrokerItem ex2BrokerRender ex2Head ex2Ticket ex2BcCurrent ex2BcWrite ex2MatchRest ex2Tick ex2OrderAction bdFill bdCancelLv td6bDoNow au2Outcome au2Exec au2WeekExec au2ChipHtml ex2NotPlacedOpen ex2MarkPlaced re1Pct mpWeekCap mpWeekText`.split(' ')){
+for(const name of `ex2Cfg ex2Base ex2Day ex2Hm ex2Log ex2Biz ex2NextBiz tdDow ex2PlanDays ex2Timed ex2Due ex2Decision ex2Reached ex2Wrap ex2Skip ex2bFoot ex2Later ex2Drop sx1Bias mp3S1 ex2BcGet ex2BcRows ex2BcTodo ex2BrokerItem ex2BrokerRender ex2Head ex2Ticket ex2BcCurrent ex2BcWrite ex2MatchRest ex2Tick ex2OrderAction bdFill bdCancelLv td6bDoNow au2Outcome au2Exec au2WeekExec au2ChipHtml ex2NotPlacedOpen ex2MarkPlaced re1Pct mpWeekCap mpWeekText`.split(' ')){
   const start=html.indexOf('function '+name+'(');assert.ok(start>=0,name);
   let script='',ok=false;
   for(const line of html.slice(start,start+14000).split('\n')){
@@ -37,7 +37,7 @@ s.ex2MatchRest();eq(writes,3);eq(s.ex2BcTodo().n,0);eq(!!s.ex2BcTodo().at,true);
 order.px=43;eq(s.ex2BcTodo().n,0);
 holding.pv.stop=17;eq(s.ex2BcTodo().n,2);s.ex2MatchRest();eq(writes,3);
 s.ex2MatchRest();eq(writes,4);eq(s.ex2BcTodo().n,0);
-s.ex2OrderAction('F','h#1',true);eq(action,['add','h']);
+s.ex2OrderAction('F','h#1',true);eq(action,['add','h',1]);
 s.ex2OrderAction('F','h#1',false);eq(action,['h','order',1]);
 s.ex2OrderAction('M','o',true);eq(action,['fill','o']);
 order.status='hold';order.placed.clear();eq(s.ex2BcTodo().n,1);
@@ -53,8 +53,8 @@ eq(s.ex2PlanDays(p),0);eq(row().st.tone,'g');
 today='2026-12-15';eq(row().st.txt,'Day 2');eq(row().st.tone,'a');
 today='2026-12-16';eq(row().k,'decide');eq(s.ex2Due(p),true);
 s.pb2={dec:{due:true}};const ft=s.ex2bFoot('p',true,'yes()');
-for(const a of ['disabled','Tomorrow','Mark placed','Drop'])eq(ft.includes(a),true);
-eq(ft.includes('Skip'),false);s.ex2Later('p',1);eq(row().dn,null);eq(s.ex2Due(p),false);
+for(const a of ['disabled','Tomorrow','In 3 days','Next week','Mark placed','Skip · not a valid setup','Later ▾'])eq(ft.includes(a),true);
+eq(ft.includes("ex2Skip('p')"),true);s.ex2Later('p',1);eq(row().dn,null);eq(s.ex2Due(p),false);
 today='2026-12-17';eq(row().k,'decide');eq(s.ex2NextBiz('2026-12-18',1),'2026-12-21');
 eq(s.ex2Wrap({it:p},{k:'fix'}).k,'fix');s.ex2Drop('p');eq(action,['p','plan',null,'missed']);
 p.ref.s1=true;eq(s.ex2Decision(p),null);p.kind='sat';p.ref.sx1=true;eq(s.ex2Decision(p),null);

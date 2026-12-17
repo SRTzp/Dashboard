@@ -6307,6 +6307,8 @@ html body .lr5 .vs1-pop[hidden],html body .lr5 .wc2-pop[hidden]{display:none!imp
 /* MP1 — the row tags are STOCK / CORE / LEV (longer than MMT / COMP / SAT): a tighter chip + gap keeps the Plan card's first line unclipped at 1280 (IPH1 check 1) */
 html body #bdBoard .pv-card .pv-r1{gap:5px}html body #bdBoard .pv-card .pv-r1 .sc{padding:4px 4px;letter-spacing:-.03em}
 .mp-hdr{grid-column:1/3;border:0;background:none;border-radius:0;padding:0 2px;display:flex;flex-wrap:nowrap;gap:4px 10px;align-items:center;font-size:13.5px;min-width:0;white-space:nowrap;overflow:hidden;font-variant-numeric:tabular-nums}
+.mp-hdr:has([data-mp-lev-lock]){flex-wrap:wrap}
+.mp-hdr [data-mp-lev-lock]{display:inline-block;white-space:normal}
 .mp-hdr b{font-size:14.5px}.mp-hdr .mp-nm{color:var(--port-mmt,#2a5bbf)}.mp-hdr i{font-style:normal;color:var(--muted,#8a8f98)}.mp-hdr .mut{color:var(--muted,#8a8f98)}
 .mp-l1,.mp-l2{display:contents}
 .mp-hdr .mp-ac{border:0;background:none;padding:0 2px;min-height:0;cursor:pointer;position:relative}.mp-hdr .mp-ac::after{content:'';position:absolute;left:-10px;right:-10px;top:-13px;bottom:-13px}   /* IPH1 — 44 px hit box */
@@ -8173,7 +8175,10 @@ html body .nt1b-rd,.ng1-ov {
   function exitNet(idea, e) { return exitGross(idea, e) - (e.fees || 0) - (e.swap || 0); }
   /* realized events for period attribution: every exit event with its net; entry fees charged to the FIRST exit event (by time, id). */
   function realizedEvents(idea) {
-    var ex = (idea.exits || []).slice().sort(function (a, b) { return a.time - b.time || String(a.id) < String(b.id) ? -1 : 1; });
+    var ex = (idea.exits || []).slice().sort(function (a, b) {
+      var left = String(a.id), right = String(b.id);
+      return a.time - b.time || (left < right ? -1 : left > right ? 1 : 0);
+    });
     return ex.map(function (e, i) { return { id: e.id, time: e.time, net: exitNet(idea, e) - (i === 0 ? (idea.entryFees || 0) : 0) }; });
   }
   function ideaRealizedNet(idea) {
@@ -8359,6 +8364,33 @@ html body .nt1b-rd,.ng1-ov {
     var dir = dirOf(idea.side), s = 0; (idea.workingOrders || []).forEach(function (w) {
       if (pos(w.entry) && pos(w.stop) && pos(w.qty)) s += w.qty * Math.abs(w.entry - w.stop) * (w.mult > 0 ? w.mult : 1) * (w.fx > 0 ? w.fx : 1);
     }); return s;
+  }
+  function mpOrderRisk(order) {
+    if (![order.qty, order.entry, order.stop, order.mult, order.fx].every(pos)) return null;
+    var risk = order.qty * Math.abs(order.entry - order.stop) * order.mult * order.fx;
+    return num(risk) ? risk : null;
+  }
+  function mpExposure(ideas, costsFor) {
+    var known = 0, unknown = [];
+    ideas.forEach(function (idea) {
+      var orders = idea.workingOrders || [], incomplete = idea.riskUnknown === true ||
+        (idea.status === 'ordered' && !orders.length);
+      orders.forEach(function (order) {
+        var risk = mpOrderRisk(order);
+        if (risk === null) incomplete = true; else known += risk;
+      });
+      if (idea.status === 'holding') {
+        var tranches = liveTranches(idea);
+        var invalid = !tranches.length || tranches.some(function (x) {
+          var t = x.t;
+          return ![t.entry, t.stop, t.qty, t.mult, t.fx].every(pos);
+        });
+        if (invalid) incomplete = true;
+        else known += ideaResult(idea, costsFor ? costsFor(idea) : null).exposure;
+      }
+      if (incomplete) unknown.push(idea.id);
+    });
+    return { known: known, unknown: unknown };
   }
   /* Realized money per strategy/account for a period. gross = Σ over ideas of max(0, −idea period net) (wins never offset) · net = Σ idea period net. */
   function realizedPeriod(ideas, from, to) {
@@ -8559,8 +8591,15 @@ html body .nt1b-rd,.ng1-ov {
     var live = all.filter(isLive), levLive = live.filter(function (x) { return strat(x.strategy) === 'sat'; });
     var entered = all.filter(function (x) { return (x.status === 'ordered' || x.status === 'holding' || x.status === 'closed') && num(x.entryAt); });
     var eDay = entered.filter(function (x) { return inPeriod(x.entryAt, ds, de); }).length, eWeek = entered.filter(function (x) { return inPeriod(x.entryAt, ws, we); }).length;
-    var ex = exposures(live, i.costsFor), openRisk = ex.open + ex.reserved;
-    var wUse = realizedPeriod(all, ws, we).gross + openRisk, dUse = realizedPeriod(all, ds, de).gross + openRisk, mUse = realizedPeriod(all, ms, me).gross + openRisk;
+    var monthIdeas = i.monthIdeas ? i.monthIdeas.filter(function (x) {
+      var k = x && x.account === i.account ? strat(x.strategy) : null;
+      return k === 'winner' || k === 'sat';
+    }) : all;
+    var ex = mpExposure(live, i.costsFor);
+    var monthEx = monthIdeas === all ? ex : mpExposure(monthIdeas.filter(isLive), i.costsFor);
+    var unknownRisk = uniq(ex.unknown.concat(monthEx.unknown, i.unknownRisk || []));
+    var wUse = realizedPeriod(all, ws, we).gross + ex.known, dUse = realizedPeriod(all, ds, de).gross + ex.known;
+    var mUse = realizedPeriod(monthIdeas, ms, me).gross + monthEx.known;
     var wLim = E === null ? null : E * M.weekPct / 100, dLim = wLim === null ? null : wLim / 2, mLim = wLim === null ? null : wLim * 4;
     var closed = all.filter(function (x) { return x.status === 'closed' && closeTimeOf(x) !== null; }).map(function (x) { return { id: x.id, at: closeTimeOf(x), r: ideaR(x) }; })
       .sort(function (a, c) { return a.at - c.at || (String(a.id) < String(c.id) ? -1 : 1); });
@@ -8572,27 +8611,36 @@ html body .nt1b-rd,.ng1-ov {
     });
     var paused = pausedUntil !== null && now < pausedUntil, half = !paused && n >= M.halfAt;
     var riskPct = r6(half ? M.risk * M.halfFactor : M.risk);
-    var pc = function (x) { return E === null || x === null ? null : x / E * 100; };
+    var pc = function (x) { return E === null || x === null || unknownRisk.length ? null : x / E * 100; };
     return { ok: E !== null, account: i.account, E: E, M: M, baseRiskPct: r6(M.risk), riskPct: riskPct, levRiskPct: r6(M.levRisk * (half ? M.halfFactor : 1)), half: half,
       streak: { n: n, half: half, paused: paused, pausedUntil: paused ? pausedUntil : null, pausedUntilDow: paused ? DOW_NAME[dowBkk(pausedUntil - DAY)] : null, pausedAt: pausedAt },
       counters: { weekUsed: wUse, dayUsed: dUse, monthUsed: mUse, weekLimit: wLim, dayLimit: dLim, monthLimit: mLim,
         weekPct: pc(wUse), dayPct: pc(dUse), monthPct: pc(mUse), weekLimitPct: M.weekPct, dayLimitPct: r6(M.weekPct / 2), monthLimitPct: r6(M.weekPct * 4),
-        entriesDay: eDay, entriesWeek: eWeek, perDay: M.perDay, perWeek: M.perWeek, open: live.length, stock: live.length - levLive.length, maxStock: M.maxLev, lev: levLive.length, maxOpen: M.maxOpen, maxLev: M.maxLev, openRisk: openRisk },
+        entriesDay: eDay, entriesWeek: eWeek, perDay: M.perDay, perWeek: M.perWeek, open: live.length, stock: live.length - levLive.length, maxStock: M.maxLev, lev: levLive.length, maxOpen: M.maxOpen, maxLev: M.maxLev, openRisk: unknownRisk.length ? null : ex.known, unknownRisk: unknownRisk },
       ws: ws, ds: ds, ms: ms, nextWeekStart: we };
   }
-  /* c = {kind: 'stock' | 'lev', riskMoney?} -> null (free) | {code: 'MP_BLOCK', reason, text} | {code: 'MP_ROOM', reason, text, roomMoney}
-     Order: loss streak pause · month · week · day limits · entries per week · per day · open · lev slots. Managing open trades never calls this. */
+  /* The adapter verifies replacement identity and supplies its reservation at current, week and month FX.
+     A proven non-increasing replacement remains possible even when new risk is blocked. */
   function mpRate(st, kind) {
     return kind === 'lev' ? {riskPct: st.levRiskPct, baseRiskPct: st.M.levRisk} : {riskPct: st.riskPct, baseRiskPct: st.M.risk};
   }
   function mpCheck(st, c) {
     if (!st) return null; c = c || {}; var M = st.M, k = st.counters, lev = c.kind === 'lev';
     var blk = function (reason, text) { return { code: 'MP_BLOCK', reason: reason, text: text }; };
+    var credit = c.replacement;
+    var nonIncreasing = credit ? Math.min(credit.week, credit.month, credit.current) : 0;
+    if (credit && num(c.riskMoney) && c.riskMoney <= nonIncreasing + MEPS) return null;
+    function capped(reason, text) {
+      return nonIncreasing > 0 ? { code: 'MP_ROOM', reason: reason, text: text, roomMoney: nonIncreasing } : blk(reason, text);
+    }
+    if (k.unknownRisk && k.unknownRisk.length) return capped('unknownExposure', 'Momentum exposure is unknown · verify existing risk before adding risk');
+    var weekUsed = k.weekUsed - (credit ? credit.week : 0), dayUsed = k.dayUsed - (credit ? credit.week : 0);
+    var monthUsed = k.monthUsed - (credit ? credit.month : 0);
     if (!c.adding && st.streak.paused) return blk('pause', M.pauseAt + ' losses in a row · paused until ' + st.streak.pausedUntilDow + ' (rest of today + next trading day)');
     if (k.weekLimit !== null) {
-      if (k.monthUsed + MEPS >= k.monthLimit) return blk('month', 'Month loss limit hit (−' + pct2(k.monthLimitPct) + '%) · new entries open next month');
-      if (k.weekUsed + MEPS >= k.weekLimit) return blk('week', 'Week loss limit hit (−' + pct2(k.weekLimitPct) + '%) · new entries open Mon');
-      if (k.dayUsed + MEPS >= k.dayLimit) return blk('day', 'Day loss limit hit (−' + pct2(k.dayLimitPct) + '%) · new entries open tomorrow');
+      if (monthUsed + MEPS >= k.monthLimit) return capped('month', 'Month loss limit hit (−' + pct2(k.monthLimitPct) + '%) · new entries open next month');
+      if (weekUsed + MEPS >= k.weekLimit) return capped('week', 'Week loss limit hit (−' + pct2(k.weekLimitPct) + '%) · new entries open Mon');
+      if (dayUsed + MEPS >= k.dayLimit) return capped('day', 'Day loss limit hit (−' + pct2(k.dayLimitPct) + '%) · new entries open tomorrow');
     }
     if (!c.adding && k.entriesWeek >= M.perWeek) return blk('entriesWeek', 'Entries this week ' + k.entriesWeek + '/' + M.perWeek + ' · new entries open Mon');
     if (!c.adding && k.entriesDay >= M.perDay) return blk('entriesDay', 'Entries today ' + k.entriesDay + '/' + M.perDay + ' · next entry tomorrow');
@@ -8600,9 +8648,10 @@ html body .nt1b-rd,.ng1-ov {
     if (!c.adding && !lev && k.stock >= k.maxStock) return blk('stock', 'Stock slots full (' + k.stock + '/' + k.maxStock + ')');
     if (!c.adding && lev && k.lev >= M.maxLev) return blk('lev', 'Lev slots full (' + k.lev + '/' + M.maxLev + ') · next trade must be a stock');
     if (k.weekLimit !== null && num(c.riskMoney) && c.riskMoney > 0) {
-      var rw = k.weekLimit - k.weekUsed, rd = k.dayLimit - k.dayUsed, rm = k.monthLimit - k.monthUsed, room = Math.min(rw, rd, rm);
+      var rw = k.weekLimit - weekUsed, rd = k.dayLimit - dayUsed, rm = k.monthLimit - monthUsed;
+      var available = Math.min(rw, rd, rm), room = Math.max(nonIncreasing, available);
       if (room + MEPS < c.riskMoney) {
-        var w = room === rd && rd <= rw ? 'day' : room === rm && rm < rw ? 'month' : 'week';
+        var w = available === rd ? 'day' : available === rm && rm < rw ? 'month' : 'week';
         return { code: 'MP_ROOM', reason: 'room', roomMoney: Math.max(0, room), text: 'Only ' + pct2(Math.max(0, room) / st.E * 100) + '% room left on the ' + w + ' loss limit · this trade risks ' + pct2(c.riskMoney / st.E * 100) + '%' };
       }
     }
@@ -8813,7 +8862,7 @@ html body .nt1b-rd,.ng1-ov {
   }
 
   return {
-    POLICY: POLICY, RISK_DEFAULTS: RISK_DEFAULTS, RISK_BOUNDS: RISK_BOUNDS, riskValidate: riskValidate, applyRisk: applyRisk, setRiskSets: setRiskSets, riskFor: riskFor, policyFor: policyFor, setMpConfig: setMpConfig, mpFor: mpFor, mpValidate: mpValidate, mpState: mpState, mpRate: mpRate, mpCheck: mpCheck, MP_BOUNDS: MP_BOUNDS, riskDerived: riskDerived, REASONS: REASONS, EPS: EPS,
+    POLICY: POLICY, RISK_DEFAULTS: RISK_DEFAULTS, RISK_BOUNDS: RISK_BOUNDS, riskValidate: riskValidate, applyRisk: applyRisk, setRiskSets: setRiskSets, riskFor: riskFor, policyFor: policyFor, setMpConfig: setMpConfig, mpFor: mpFor, mpValidate: mpValidate, mpState: mpState, mpOrderRisk: mpOrderRisk, mpRate: mpRate, mpCheck: mpCheck, MP_BOUNDS: MP_BOUNDS, riskDerived: riskDerived, REASONS: REASONS, EPS: EPS,
     bkk: bkk, outcome: outcome,
     resolveCosts: resolveCosts, exitCost: exitCost,
     ideaResult: ideaResult, ideaRealizedNet: ideaRealizedNet, realizedEvents: realizedEvents, netBreakevenStop: netBreakevenStop, ammoReleased: ammoReleased, rMultiple: rMultiple,
@@ -8870,12 +8919,17 @@ html body .nt1b-rd,.ng1-ov {
     EQUITY_SNAPSHOT: 'No confirmed equity snapshot — entered-capital PROXY used for the dry run',
     EXIT_REASON: 'Exit reason (stop / target / manual) is not recorded — whipsaw re-entry cannot be derived from history',
     ORDER_TIME: 'Working order has no placed-at time — 1-day stale-order reminder cannot be derived',
+    ORDER_ACCOUNT: 'Working order has no verified account owner',
     ORDER_QTY: 'Working order has no quantity — reservation Unknown',
     CARD_NO_TRADE: 'Open card has no matching open trade row'
   };
 
   /* MP1 — earliest of: tranche opened (ISO or date-only = 12:00 Bangkok) · working order placed-at · the Sat idea's placedAt. null when none is known. */
-  function dateMs(v) { var m = isoMs(v); return m !== null ? m : (typeof v === 'string' ? R.bkk.noonOf(v) : null); }
+  function dateMs(v) {
+    if (num(v)) return v;
+    if (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v)) return R.bkk.noonOf(v);
+    return isoMs(v);
+  }
   function entryAtOf(tranches, wo, placedAt) {
     var c = [];
     (tranches || []).forEach(function (t) { var m = dateMs(t.openedAt); if (m !== null) c.push(m); });
@@ -8902,6 +8956,47 @@ html body .nt1b-rd,.ng1-ov {
     if (pos(x) && pos(tp) && (long ? x >= tp - 1e-9 : x <= tp + 1e-9)) return 'target';
     return pos(x) ? 'manual' : null;
   }
+  function levOrderSnapshot(idea) {
+    var lane = idea.ln4 || {}, snapshot = lane.snap && lane.snap['0'];
+    return snapshot && (!snapshot.t || dateMs(snapshot.t) === dateMs(lane.placedAt)) ? snapshot : null;
+  }
+  function levPlacementOwner(idea, books) {
+    var snapshot = levOrderSnapshot(idea);
+    if (snapshot && snapshot.acct) return snapshot.acct;
+    if (idea.pb_acct) return idea.pb_acct;
+    var slots = idea.accts || {};
+    var active = Object.keys(slots).filter(function (id) { return slots[id] && !slots[id].skip; });
+    var linked = active.filter(function (id) {
+      var trades = books && books[id] && books[id].trades || [];
+      return trades.some(function (t) { return t && t.id === slots[id].trade_id; });
+    });
+    if (linked.length === 1) return linked[0];
+    return active.length === 1 && !slots[active[0]].trade_id ? active[0] : null;
+  }
+  function stockPlacement(card) {
+    var lane = card && card.ln4 || {}, levels = lane.placedLv || {};
+    var times = Object.keys(levels).map(function (key) { return { at: dateMs(levels[key]) }; });
+    // Older fills cleared placedAt. Recover only an entry order explicitly followed by its first fill.
+    var log = card && card.log;
+    if (Array.isArray(log)) {
+      var first = null;
+      log.some(function (event) {
+        if (!event) return false;
+        var message = String(event.txt || '');
+        if (event.k === 'order' && /^(Order placed · Entry|#1 order placed )/.test(message)) first = dateMs(event.t);
+        if (event.k === 'cancel' && /^(Order cancelled|#1 order cancelled)$/.test(message)) first = null;
+        if (event.k !== 'fill' || !/^#1 filled @ /.test(message)) return false;
+        if (first !== null && first <= dateMs(event.t)) times.push({ at: first });
+        return true;
+      });
+    }
+    return entryAtOf([], times, lane.placedAt);
+  }
+  function sharedMpState(now, account, A, basis, costsFor, policy) {
+    var ideas = A.ideas.concat(A.mpOnly);
+    return R.mpState({ now: now, account: account, ideas: basis.ok ? fxIdeas(ideas, A.fx, basis.weekFx) : ideas,
+      monthIdeas: basis.ok ? fxIdeas(ideas, A.fx, basis.monthFx) : ideas, unknownRisk: A.mpUnattributed, basis: basis, costsFor: costsFor, cfg: policy });
+  }
   /* Build engine ideas for ONE account. Returns {ideas, info:{id→meta}, excluded:[...]} */
   function buildAccount(src, acc, miss) {
     var B = (src.books && src.books[acc.id]) || {}, S = B.settings || {}, trades = Array.isArray(B.trades) ? B.trades : [];
@@ -8909,8 +9004,12 @@ html body .nt1b-rd,.ng1-ov {
     var cards = (src.cards || []).filter(function (c) { return c && c.acct === acc.id; });
     var ideasDocs = (src.ideas || []);
     var cardByTrade = {}; cards.forEach(function (c) { if (c.trade_id) cardByTrade[c.trade_id] = c; if (c.acc_trade_id) cardByTrade[c.acc_trade_id] = c; });
-    var slotByTrade = {}, slotIdea = {};
-    ideasDocs.forEach(function (i) { var sl = i && i.accts && i.accts[acc.id]; if (sl && sl.trade_id) { slotByTrade[sl.trade_id] = i; } });
+    var slotByTrade = {};
+    ideasDocs.forEach(function (i) {
+      var slot = i && i.accts && i.accts[acc.id];
+      if (!slot || slot.skip) return;
+      [slot.trade_id, slot.pyr_trade_id].concat(slot.pyr_trade_ids || []).forEach(function (id) { if (id) slotByTrade[id] = i; });
+    });
     // group trade rows by posGroup first, then by owner (card / sat idea / loose)
     var byPg = {}; trades.forEach(function (t) { if (!t) return; var g = t.posGroup || t.id; (byPg[g] = byPg[g] || []).push(t); });
     var groups = {};   // ownerKey -> {rows, card, idea}
@@ -8920,7 +9019,7 @@ html body .nt1b-rd,.ng1-ov {
       var key = card ? 'c:' + card.id : idea ? 's:' + idea.id : 'g:' + g;
       var G = groups[key] || (groups[key] = { key: key, rows: [], card: card, idea: idea }); G.rows = G.rows.concat(rows);
     });
-    var out = [], info = {}, excluded = [];
+    var out = [], info = {}, excluded = [], mpOnly = [], mpUnattributed = [];
 
     Object.keys(groups).forEach(function (key) {
       var G = groups[key], rows = G.rows.filter(function (t) { return t.status !== 'cancelled'; });
@@ -8931,8 +9030,8 @@ html body .nt1b-rd,.ng1-ov {
       else if (port === 'core') { strategy = 'winner'; assumed = true; miss.add('STRATEGY', t0.id); }
       else { miss.add('PORT', t0.id); excluded.push({ id: t0.id, sym: t0.sym, why: 'PORT' }); return; }
       var cur = t0.cur || portCur[port] || null, usd = cur === 'USD';
-      if (usd && fx === null) { miss.add('FX', t0.id); excluded.push({ id: key, sym: t0.sym, why: 'FX' }); return; }
-      var efx = usd ? fx : 1, mult = pos(n(t0.mult)) ? n(t0.mult) : 1, side = t0.bias === 'Short' ? 'short' : 'long';
+      var missingFx = usd && fx === null;
+      var efx = usd ? fx : 1, side = t0.bias === 'Short' ? 'short' : 'long';
       // tranches: key = accelerator flag + entry price
       var trs = {}, exits = [], hist = G.card && Array.isArray(G.card.stopHistory) && G.card.stopHistory.length ? G.card.stopHistory : null;
       var anyOpen = false, anyPlan = false, lastExit = null, sl0Missing = false;
@@ -8940,9 +9039,12 @@ html body .nt1b-rd,.ng1-ov {
         if (t.status === 'plan') { anyPlan = true; return; }
         var tk = (t.acc ? 'a' : 'b') + '|' + t.entry, T = trs[tk];
         var init = pos(n(t.sl0)) ? n(t.sl0) : (hist && pos(n(hist[0].from)) && !t.acc ? n(hist[0].from) : null);
-        if (!T) T = trs[tk] = { id: key + '#' + tk, entry: n(t.entry), qty: 0, stop: null, initialStop: init, mult: n(t.mult) > 0 ? n(t.mult) : 1, fx: efx, stopConfirmed: false, acc: !!t.acc, openedAt: t.openedAt || t.date || null };
+        if (!T) T = trs[tk] = { id: key + '#' + tk, entry: n(t.entry), qty: 0, stop: null, initialStop: init, mult: pos(n(t.mult)) ? n(t.mult) : (strategy === 'sat' ? n((src.specs && src.specs[symKey(t.sym)] || {}).contract) : 1), fx: efx, currency: cur, stopConfirmed: false, acc: !!t.acc, openedAt: t.openedAt || t.date || null };
         T.qty += n(t.qty) || 0;
-        if (t.status === 'open') { anyOpen = true; T.stop = n(t.sl); }
+        if (t.status === 'open') {
+          anyOpen = true; T.stop = n(t.sl);
+          if (!pos(n(t.qty))) T.riskUnknown = true;
+        }
         else if (t.status === 'closed') {
           if (T.stop === null) T.stop = n(t.sl);
           var tm = tradeTime(t, miss); if (lastExit === null || tm.ms > lastExit) lastExit = tm.ms;
@@ -8960,23 +9062,43 @@ html body .nt1b-rd,.ng1-ov {
       });
       miss.add('COSTS', key);
       // working orders
-      var wo = [], placedAt = null;
-      if (G.idea) {   // Sat: idea.ln4.placedAt = Ordered
-        var pl = G.idea.ln4 && G.idea.ln4.placedAt; if (pl && !(typeof hf8Ordered === 'function' && !hf8Ordered(G.idea))) placedAt = pl;
-      }
+      var wo = [], placedAt = G.idea && levPlacementOwner(G.idea, src.books) === acc.id && G.idea.ln4 && G.idea.ln4.placedAt;
+      var levSpec = G.idea && src.specs && src.specs[symKey(G.idea.asset)] || {};
       var status = anyOpen ? 'holding' : (tranches.length && !anyPlan ? 'closed' : (anyPlan ? (placedAt ? 'ordered' : 'planned') : 'planned'));
       if (G.idea && anyPlan && placedAt) rows.forEach(function (t) {
         if (t.status !== 'plan') return;
         if (!pos(n(t.qty))) miss.add('ORDER_QTY', t.id);
         if (isoMs(placedAt) === null) miss.add('ORDER_TIME', t.id);
-        wo.push({ id: 'w:' + t.id, qty: n(t.qty), entry: n(t.entry), stop: n(t.sl), mult: mult, fx: efx, at: isoMs(placedAt) });
+        wo.push({ id: 'w:' + t.id, qty: n(t.qty), entry: n(t.entry), stop: n(t.sl), mult: pos(n(t.mult)) ? n(t.mult) : n(levSpec.contract), fx: efx, currency: cur, at: dateMs(placedAt) });
+      });
+      if (strategy === 'sat') rows.forEach(function (t) {
+        var snap = t.orderSnap;
+        if (t.status === 'open' && t.entry2Plan && snap && Array.isArray(snap.orders) && snap.orders[1] &&
+            (!snap.acct || snap.acct === acc.id)) {
+          var second = snap.orders[1];
+          wo.push({id:'w:' + t.id + ':1', qty:n(second.qty), entry:n(second.entry), stop:n(second.stop),
+            mult:n(second.mult), fx:efx, currency:cur, at:dateMs(snap.t)});
+        }
       });
       var idea = { id: key, account: acc.id, strategy: strategy, side: side, status: status, product: symKey(t0.sym), sym: t0.sym, tranches: tranches, exits: exits, entryFees: 0, workingOrders: wo, rowIds: rows.map(function (t) { return t.id; }) };
-      idea.entryAt = entryAtOf(tranches, wo, placedAt);   /* MP1 — when the order was placed / first filled (null = unknown: not counted as an entry) */
+      var timestamps = rows.reduce(function (all, t) {
+        var ownSnapshot = t.orderSnap && (!t.orderSnap.acct || t.orderSnap.acct === acc.id);
+        all.push({ at: dateMs(t.placedAt) }, { at: ownSnapshot ? dateMs(t.orderSnap.t) : null });
+        if (t.status !== 'plan') all.push({ at: dateMs(t.openedAt || t.date) });
+        return all;
+      }, []);
+      timestamps.push({ at: stockPlacement(G.card) });
+      idea.entryAt = entryAtOf(tranches, wo.concat(timestamps), placedAt);
+      idea.riskUnknown = tranches.some(function (t) { return t.riskUnknown === true; });
       if (status === 'closed') idea.closedAt = lastExit;
       if (G.card) { idea.cardId = G.card.id; idea.market = marketOf(t0.sym, G.card); }
       else idea.market = marketOf(t0.sym, null);
       if (!G.card && port === 'core' && idea.market === null) miss.add('EXCHANGE', t0.id);
+      if (missingFx) {
+        miss.add('FX', t0.id); excluded.push({ id: key, sym: t0.sym, why: 'FX' });
+        if (strategy !== 'ladder' && (status === 'holding' || status === 'ordered')) mpOnly.push(idea);
+        return;
+      }
       out.push(idea);
       info[key] = { strategy: strategy, assumedStrategy: assumed, sym: t0.sym, card: G.card ? G.card.id : null, satIdea: G.idea ? G.idea.id : null, cur: cur, hasAcc: tranches.some(function (T) { return T.acc; }), nTranches: tranches.length };
     });
@@ -8984,46 +9106,94 @@ html body .nt1b-rd,.ng1-ov {
     // cards without any trade row: Core working orders (plan.ps1.rows with placed flags) / drafts
     cards.forEach(function (c) {
       if (c.status === 'closed' || c.archived === true) return;
-      var has = Object.keys(info).some(function (k) { return info[k].card === c.id; });
-      if (c.status === 'open' && !has) { miss.add('CARD_NO_TRADE', c.id); return; }
-      var track = coreTrack(c), pl = c.plan || {}, rowsP = pl.ps1 && Array.isArray(pl.ps1.rows) ? pl.ps1.rows : null;
-      var market = marketOf(c.ticker, c), cur = market === 'TH' ? 'THB' : 'USD';
-      if (cur === 'USD' && fx === null) { miss.add('FX', c.id); return; }
-      var efx = cur === 'USD' ? fx : 1, k = (c.lots || []).length, plv = (c.ln4 && c.ln4.placedLv && typeof c.ln4.placedLv === 'object') ? c.ln4.placedLv : {}, wo = [];
-      var levels = rowsP && rowsP.length ? rowsP : (pos(n(pl.entry)) ? [{ px: pl.entry, qty: null }] : []);
-      levels.forEach(function (lv, j) {
-        var placed = (plv[j] && j >= k) || (c.ln4 && c.ln4.placedAt && j === k);
-        if (!placed) return;
-        if (!pos(n(lv.qty))) miss.add('ORDER_QTY', c.id);
-        wo.push({ id: 'w:' + c.id + ':' + j, qty: n(lv.qty), entry: n(lv.px), stop: n(pl.stop), mult: 1, fx: efx, at: isoMs(plv[j]) !== null ? isoMs(plv[j]) : isoMs(c.ln4 && c.ln4.placedAt) });
-        if (isoMs(plv[j]) === null && isoMs(c.ln4 && c.ln4.placedAt) === null) miss.add('ORDER_TIME', c.id);
-      });
-      if (has) {   // holding card with extra placed levels → attach reservation to the existing idea
-        var ex = out.filter(function (i) { return info[i.id] && info[i.id].card === c.id; })[0];
-        if (ex && wo.length) ex.workingOrders = ex.workingOrders.concat(wo);
+      var id = 'c:' + c.id, existing = out.concat(mpOnly).find(function (i) { return i.id === id; });
+      if (c.status === 'open' && !existing) {
+        miss.add('CARD_NO_TRADE', c.id);
+        if (coreTrack(c) === 'winner') mpOnly.push({ id: 'c:' + c.id, account: acc.id, strategy: 'winner',
+          status: 'holding', entryAt: stockPlacement(c), riskUnknown: true });
         return;
       }
-      var id = 'c:' + c.id, idea = { id: id, account: acc.id, strategy: track, side: 'long', status: wo.length ? 'ordered' : 'planned', product: symKey(c.ticker), sym: c.ticker, tranches: [], exits: [], entryFees: 0, workingOrders: wo, entryAt: entryAtOf([], wo, null),
-        cardId: c.id, market: market, plan: { entry: n(pl.entry), stop: n(pl.stop), tp: n(pl.tp || pl.target), levels: levels.map(function (l) { return { px: n(l.px), qty: n(l.qty) }; }), starter: !!pl.starter } };
+      var track = coreTrack(c), pl = c.plan || {}, rowsP = pl.ps1 && Array.isArray(pl.ps1.rows) ? pl.ps1.rows : null;
+      var market = marketOf(c.ticker, c), cur = market === 'TH' ? 'THB' : 'USD';
+      if (cur === 'USD' && fx === null) miss.add('FX', c.id);
+      var efx = cur === 'USD' ? fx : 1, k = (c.lots || []).length, plv = (c.ln4 && c.ln4.placedLv && typeof c.ln4.placedLv === 'object') ? c.ln4.placedLv : {}, wo = [];
+      var levels = rowsP && rowsP.length ? rowsP : (pos(n(pl.entry)) ? [{ px: pl.entry, qty: null }] : []);
+      var placedLevels = Object.assign({}, plv);
+      if (!placedLevels[k] && c.ln4 && c.ln4.placedAt) placedLevels[k] = c.ln4.placedAt;
+      Object.keys(placedLevels).forEach(function (j) {
+        if (Number(j) < k || !placedLevels[j]) return;
+        var lv = levels[j] || {}, saved = c.ln4 && c.ln4.stockOrders && c.ln4.stockOrders[j];
+        if (!pos(n(saved ? saved.qty : lv.qty))) miss.add('ORDER_QTY', c.id);
+        wo.push({ id: 'w:' + c.id + ':' + j, qty: n(saved ? saved.qty : lv.qty), entry: n(saved ? saved.entry : lv.px), stop: n(saved ? saved.stop : pl.stop), mult: 1, fx: efx, currency: cur, at: dateMs(placedLevels[j]) });
+        if (dateMs(placedLevels[j]) === null) miss.add('ORDER_TIME', c.id);
+      });
+      if (existing) {
+        if (wo.length) {
+          existing.workingOrders = existing.workingOrders.concat(wo);
+          if (existing.status === 'planned' || existing.status === 'closed') existing.status = 'ordered';
+          existing.entryAt = entryAtOf(existing.tranches, existing.workingOrders.concat([{ at: existing.entryAt }]), null);
+        }
+        return;
+      }
+      var idea = { id: id, account: acc.id, strategy: track, side: 'long', status: wo.length ? 'ordered' : 'planned', product: symKey(c.ticker), sym: c.ticker, tranches: [], exits: [], entryFees: 0, workingOrders: wo, entryAt: entryAtOf([], wo, null),
+        cardId: c.id, market: market, plan: { entry: n(pl.entry), stop: n(pl.stop), tp: n(pl.tp || pl.target), levels: levels.filter(Boolean).map(function (l) { return { px: n(l.px), qty: n(l.qty) }; }), starter: !!pl.starter } };
+      if (efx === null) {
+        if (wo.length && track === 'winner') mpOnly.push(idea);
+        return;
+      }
       out.push(idea); info[id] = { strategy: track, sym: c.ticker, card: c.id, cur: cur, nTranches: 0, plannedOnly: true };
     });
     // Sat ideas of this account with no trade yet (drafts / planned)
     ideasDocs.forEach(function (i) {
-      var sl = i && ((i.accts && i.accts[acc.id]) || (i.pb_acct === acc.id && i.ln4 && i.ln4.placedAt && !(typeof hf8Ordered === 'function' && !hf8Ordered(i)) ? {} : null)); if (!i || !sl || sl.skip) return;   /* HF5 — a Place-order plan (pb_acct, no account slot until Filled) is a live working order */
-      var has = Object.keys(info).some(function (k) { return info[k].satIdea === i.id; });
-      if (has || i.status === 'closed' || i.status === 'cancelled') return;
-      var placed = i.ln4 && i.ln4.placedAt, id = 's:' + i.id;
-      var cur = (src.specs && src.specs[symKey(i.asset)] && src.specs[symKey(i.asset)].cur) || 'USD';
-      var efx = cur === 'USD' ? fx : 1; if (efx === null) { miss.add('FX', i.id); return; }
-      var mult = (src.specs && src.specs[symKey(i.asset)] && pos(n(src.specs[symKey(i.asset)].contract))) ? n(src.specs[symKey(i.asset)].contract) : null;
-      var snap0 = i.ln4 && i.ln4.snap && i.ln4.snap['0'], qty = pos(n(sl.lot)) ? n(sl.lot) : (snap0 && pos(n(snap0.lot)) ? n(snap0.lot) : null), wo = [];   /* HF5 — no slot lot yet: the lot stored with the order snapshot */
-      if (placed && qty !== null && mult !== null) wo.push({ id: 'w:' + i.id, qty: qty, entry: n(i.entry), stop: n(i.sl), mult: mult, fx: efx, at: isoMs(placed) });
-      if (placed && (qty === null || mult === null)) miss.add('ORDER_QTY', i.id);
-      out.push({ id: id, account: acc.id, strategy: 'sat', side: i.bias === 'Short' ? 'short' : 'long', status: placed ? 'ordered' : 'planned', product: symKey(i.asset), sym: i.asset, tranches: [], exits: [], entryFees: 0, workingOrders: wo, entryAt: placed ? dateMs(placed) : null,
-        plan: { entry: n(i.entry), stop: n(i.sl), tp: n(i.tp), lot: qty } });
+      if (!i || i.status === 'closed' || i.status === 'cancelled') return;
+      var slot = i.accts && i.accts[acc.id], owner = levPlacementOwner(i, src.books);
+      var globalPlaced = i.ln4 && i.ln4.placedAt;
+      if (globalPlaced && !owner && !(slot && slot.skip) && (slot || !Object.keys(i.accts || {}).length)) {
+        miss.add('ORDER_ACCOUNT', i.id);
+        mpUnattributed.push('s:' + i.id);
+      }
+      if ((slot && slot.skip) || (!slot && owner !== acc.id)) return;
+      var has = out.concat(mpOnly).some(function (idea) { return idea.id === 's:' + i.id; });
+      if (has) return;
+      var placed = owner === acc.id ? globalPlaced : null, id = 's:' + i.id;
+      var cancelled = placed && slot && slot.trade_id && trades.find(function (t) {
+        return t && t.id === slot.trade_id && t.status === 'cancelled';
+      });
+      if (cancelled) {
+        var cancelledAt = isoMs(cancelled.cancelledAt);
+        var nextPlacement = cancelledAt !== null ? dateMs(placed) > cancelledAt :
+          cancelled.cancelDate && R.bkk.dayKey(dateMs(placed)) > cancelled.cancelDate;
+        if (!nextPlacement) placed = null;
+      }
+      var spec = src.specs && src.specs[symKey(i.asset)] || {};
+      var cur = spec.cur || 'USD', efx = cur === 'USD' ? fx : 1;
+      var snap0 = placed && levOrderSnapshot(i);
+      var qty = pos(n(snap0 && snap0.lot)) ? n(snap0.lot) : n(slot && slot.lot);
+      var wo = placed ? [{ id: 'w:' + i.id, qty: qty,
+        entry: n(snap0 && 'entry' in snap0 ? snap0.entry : i.entry),
+        stop: n(snap0 && 'sl' in snap0 ? snap0.sl : i.sl),
+        mult: n(spec.contract), fx: efx, currency: cur, at: dateMs(placed) }] : [];
+      if (placed && snap0 && Array.isArray(snap0.orders) && snap0.orders.length) {
+        wo = snap0.orders.map(function (order, j) {
+          return {id:'w:' + i.id + (j ? ':' + j : ''), qty:n(order.qty), entry:n(order.entry), stop:n(order.stop),
+            mult:n(order.mult), fx:efx, currency:cur, at:dateMs(placed)};
+        });
+      }
+      if (placed && !pos(qty)) miss.add('ORDER_QTY', i.id);
+      if (placed && !pos(n(spec.contract))) miss.add('LOT_SPEC', i.id);
+      var idea = { id: id, account: acc.id, strategy: 'sat', side: i.bias === 'Short' ? 'short' : 'long',
+        status: placed ? 'ordered' : 'planned', product: symKey(i.asset), sym: i.asset, tranches: [], exits: [],
+        entryFees: 0, workingOrders: wo, entryAt: dateMs(placed),
+        plan: { entry: n(i.entry), stop: n(i.sl), tp: n(i.tp), lot: qty } };
+      if (efx === null) {
+        miss.add('FX', i.id);
+        if (placed) mpOnly.push(idea);
+        return;
+      }
+      out.push(idea);
       info[id] = { strategy: 'sat', sym: i.asset, satIdea: i.id, cur: cur, nTranches: 0, plannedOnly: true };
     });
-    return { ideas: out, info: info, excluded: excluded, fx: fx, S: S };
+    return { ideas: out, mpOnly: mpOnly, mpUnattributed: mpUnattributed, info: info, excluded: excluded, fx: fx, S: S };
   }
 
   /* ── helpers on engine results ── */
@@ -9111,7 +9281,7 @@ html body .nt1b-rd,.ng1-ov {
       var ideas = A.ideas, wk0 = R.bkk.weekStart(now), mo0 = R.bkk.monthStart(now);
       var live = ideas.filter(function (i) { return i.status === 'holding' || i.status === 'ordered'; });
 
-      var shared = R.mpState({now:now,account:acc.id,ideas:basis.ok ? fxIdeas(ideas,A.fx,basis.weekFx) : ideas,basis:basis,costsFor:costsFor,cfg:PB});
+      var shared = sharedMpState(now, acc.id, A, basis, costsFor, PB);
       applyRates(PB, shared);
       out.mp = shared;
       // Satellite state from history
@@ -9119,7 +9289,7 @@ html body .nt1b-rd,.ng1-ov {
       var attempts = satI.filter(function (i) { return i.status === 'closed' && num(i.closedAt) && i.closedAt > 0; }).map(function (i) { return { id: i.id, closeAt: i.closedAt, net: R.ideaRealizedNet(i) }; });
       var step = R.satStepState(attempts, now, PB);
       var dayAtt = satI.filter(function (i) { return i.tranches.length || i.status === 'ordered'; }).map(function (i) {
-        var t0 = i.tranches[0]; var start = t0 && isoMs(t0.openedAt) !== null ? isoMs(t0.openedAt) : (t0 && R.bkk.noonOf(t0.openedAt)); if (start == null) start = i.workingOrders[0] && i.workingOrders[0].at || null;
+        var t0 = i.tranches[0], start = i.entryAt;
         return { id: i.id, product: i.product, startAt: start, status: i.status === 'closed' ? 'closed' : i.status === 'ordered' ? 'working' : 'open', net: i.status === 'closed' ? R.ideaRealizedNet(i) : null, exitReason: i.exits[0] && i.exits[0].reason || null };
       }).filter(function (a) { return num(a.startAt); });
       var queue = satI.filter(function (i) { return i.status === 'ordered' || i.status === 'holding'; });
@@ -9155,7 +9325,8 @@ html body .nt1b-rd,.ng1-ov {
       out.emergency = realSnaps && realSnaps.length ? (function () { var last = realSnaps[realSnaps.length - 1]; var e = R.emergencyStep(null, last, basis.ok ? { equity: basis.monthEquity, at: basis.monthAt } : null, S.cashFlows || []); return { state: e.active ? 'ACTIVE' : 'off', declinePct: e.declinePct, factor: e.factor }; })() : { state: 'n/a', reason: 'no confirmed equity snapshots — Emergency cannot be evaluated; shown as off (factor 1)', factor: 1 };
 
       // Positions & working orders: old vs engine
-      var ctx = { P: PB, weekEquity: basis.ok ? basis.weekEquity : null, fx: A.fx, homework: src.homework || {}, satStepIndex: step.stepIndex, regime: regime, emergencyFactor: 1, starterOn: false,
+      var currentEmergency = liveEmergency(basis.snaps || [], S.cashFlows || [], S.re1 && S.re1.peak);
+      var ctx = { P: PB, weekEquity: basis.ok ? basis.weekEquity : null, fx: A.fx, homework: src.homework || {}, satStepIndex: step.stepIndex, regime: regime, emergencyFactor: currentEmergency.factor, starterOn: false,
         spec: function (i) { return (src.specs && src.specs[symKey(i.sym)]) || null; },
         minStopPct: function (i) { var ms = S.psRisk && S.psRisk.minStop; var v = ms && (ms[i.sym] != null ? ms[i.sym] : ms[symKey(i.sym)]); return pos(n(v)) ? n(v) : null; } };
       var rowsOut = [];
@@ -9186,11 +9357,17 @@ html body .nt1b-rd,.ng1-ov {
       });
       out.positions = rowsOut;
 
-      // Orders that would be blocked today (Ordered + complete Planned), evaluated as a NEW order against everything else
-      var blocked = [], ddStopNow = basis.ok && liveEmergency(basis.snaps || [], S.cashFlows || [], S.re1 && S.re1.peak).stopped === true;
+      // Review new candidates against the shared ledger and retain the existing reservations for ordered ideas.
+      var blocked = [], ddStopNow = basis.ok && currentEmergency.stopped === true;
       ideas.filter(function (i) { return i.status === 'ordered' || i.status === 'planned'; }).forEach(function (i) {
         var others = ideas.filter(function (x) { return x !== i; }), plan = i.plan || {}, w = i.workingOrders, e0 = w[0] ? w[0].entry : plan.entry, s0 = w[0] ? w[0].stop : plan.stop;
-        var risk = w.length ? sumBy(w, function (x) { return pos(x.qty) && pos(x.entry) && pos(x.stop) ? x.qty * Math.abs(x.entry - x.stop) * (x.mult > 0 ? x.mult : 1) * (x.fx > 0 ? x.fx : 1) : 0; }) : (plan.levels && pos(s0) ? sumBy(plan.levels, function (l) { return pos(l.qty) && pos(l.px) ? l.qty * Math.abs(l.px - s0) : 0; }) : null);
+        var spec = ctx.spec(i), unit = i.strategy === 'sat' ? spec && n(spec.contract) : 1;
+        var fx = A.info[i.id].cur === 'USD' ? A.fx : 1;
+        var candidate = w.length ? w : (plan.levels || [{px:plan.entry, qty:plan.lot}]).map(function (l) {
+          return {qty:l.qty, entry:l.px, stop:s0, mult:unit, fx:fx};
+        });
+        var amounts = candidate.map(R.mpOrderRisk);
+        var risk = amounts.length && amounts.every(num) ? sumBy(amounts, function (x) { return x; }) : null;
         var r = [], f = [];
         if (!basis.ok) r = r.concat(basis.reasons);
         else if (i.strategy === 'winner') { var c = R.momentumCheck({ now: now, account: acc.id, basis: basis, ideas: others, costsFor: costsFor, candidate: { ideaId: i.id, isAddition: false, riskMoney: risk === null ? null : risk }, cfg: PB }); r = c.reasons; f = c.flags; }
@@ -9205,10 +9382,13 @@ html body .nt1b-rd,.ng1-ov {
           var h2 = R.compHeat(fxIdeas(others, A.fx, basis.weekFx), acc.id, costsFor, basis.weekEquity, basis.currentEquity); if (risk !== null && h2.money + risk > basis.weekEquity * R.POLICY.comp.heatCapPct / 100 + 1e-7) r.push('COMP_HEAT');
           f = f.concat(regime.flags);
         }
-        if (basis.ok && i.status === 'planned' && (i.strategy === 'winner' || i.strategy === 'sat')) {
+        if (basis.ok && (i.strategy === 'winner' || i.strategy === 'sat')) {
           r = r.filter(function (x) { return ['AMMO_EXHAUSTED','MONEY_WEEK','MONEY_MONTH'].indexOf(x) < 0; });
-          var gate = R.mpCheck(shared, {kind:i.strategy === 'sat' ? 'lev' : 'stock',riskMoney:risk});
-          if (gate) r.push(gate.code);
+          if (risk === null) r.push('UNKNOWN_DATA');
+          if (i.status === 'planned') {
+            var gate = R.mpCheck(shared, {kind:i.strategy === 'sat' ? 'lev' : 'stock',riskMoney:risk});
+            if (gate) r.push(gate.code);
+          }
         }
         if (basis.ok && ddStopNow) r.unshift('DD_STOP');
         if (r.length) blocked.push({ id: i.id, sym: i.sym, strategy: i.strategy, status: i.status, reasons: Array.from(new Set(r)), flags: Array.from(new Set(f)), candidateRisk: risk });
@@ -9249,8 +9429,8 @@ html body .nt1b-rd,.ng1-ov {
       P('### Exposure and budget usage (this week / month)');
       var m = a.momentum, sb = a.satellite.budget, c = a.compounder;
       P('| Strategy | Week | Month | Notes |'); P('|---|---|---|---|');
-      var k = a.mp.counters;
-      P('| Momentum · Stock + Lev | ' + money(k.weekUsed) + ' / ' + money(k.weekLimit) + ' | ' + money(k.monthUsed) + ' / ' + money(k.monthLimit) + ' | day ' + money(k.dayUsed) + ' / ' + money(k.dayLimit) + ' · entries ' + k.entriesDay + '/' + k.perDay + ' today, ' + k.entriesWeek + '/' + k.perWeek + ' this week |');
+      var k = a.mp.counters, riskMoney = function (used) { return k.unknownRisk.length ? 'Unknown' : money(used); };
+      P('| Momentum · Stock + Lev | ' + riskMoney(k.weekUsed) + ' / ' + money(k.weekLimit) + ' | ' + riskMoney(k.monthUsed) + ' / ' + money(k.monthLimit) + ' | day ' + riskMoney(k.dayUsed) + ' / ' + money(k.dayLimit) + ' · entries ' + k.entriesDay + '/' + k.perDay + ' today, ' + k.entriesWeek + '/' + k.perWeek + ' this week |');
       P('| Momentum · Stock | ' + a.mp.riskPct + '% per trade | shared | open ' + k.stock + '/' + k.maxStock + ' |');
       P('| Momentum · Lev | ' + a.mp.levRiskPct + '% per trade | shared | open ' + k.lev + '/' + k.maxLev + ' · Step ' + a.satellite.step + (a.satellite.locked ? ' **LOCKED**' : '') + ' |');
       P('| Core | heat ' + money(c.heatMoney) + ' = ' + f2(c.heatPctWeekStart) + '% of week-start equity (' + f2(c.heatPctCurrent) + '% of current) / cap ' + c.heatCapPct + '% | — | streak ' + c.streak + '/6' + (c.locked ? ' **LOCKED**' : '') + ' · regime ' + Math.round(c.regimeFactor * 100) + '%' + (c.regimeFresh ? '' : ' (stale)') + ' |'); P('');
@@ -9381,14 +9561,14 @@ html body .nt1b-rd,.ng1-ov {
     });
     var ff = src.ff || {};
     var regime = R.regimeFromFundflow(ff.demo ? null : ff, now), signals = regime.signals;   /* RM1: same shared reader as build() and every view */
-    var mp = R.mpState({ now: now, account: acctId, ideas: basis.ok ? fxIdeas(ideas, fx, basis.weekFx) : ideas, basis: basis, costsFor: costsFor, cfg: PA });   /* MP1 — the ONE shared Momentum state (counters · streak · half risk) */
+    var mp = sharedMpState(now, acctId, A, basis, costsFor, PA);   /* MP1 — the ONE shared Momentum state (counters · streak · half risk) */
     applyRates(PA, mp);   /* 2 losses in a row: the next trade is sized at half risk (policy copy of THIS account only) */
     var momState = basis.ok ? R.momentumState({ now: now, account: acctId, ideas: ideas, costsFor: costsFor, cfg: PA }) : null;
     var satI = ideas.filter(function (i) { return i.strategy === 'sat'; });
     var attempts = satI.filter(function (i) { return i.status === 'closed' && num(i.closedAt) && i.closedAt > 0; }).map(function (i) { return { id: i.id, closeAt: i.closedAt, net: R.ideaRealizedNet(i) }; });
     var step = R.satStepState(attempts, now, PA);
     var dayAtt = satI.filter(function (i) { return i.tranches.length || i.status === 'ordered'; }).map(function (i) {
-      var t0 = i.tranches[0], start = t0 ? (isoMs(t0.openedAt) !== null ? isoMs(t0.openedAt) : R.bkk.noonOf(t0.openedAt)) : null; if (start == null && i.workingOrders[0]) start = i.workingOrders[0].at || null;
+      var t0 = i.tranches[0], start = i.entryAt;
       var ex = i.exits[i.exits.length - 1] || null;
       return { id: i.id, product: i.product, startAt: start, status: i.status === 'closed' ? 'closed' : i.status === 'ordered' ? 'working' : 'open', net: i.status === 'closed' ? R.ideaRealizedNet(i) : null, exitReason: ex && ex.reason || null, reentry: !!i.reentry, closeAt: i.closedAt || null, side: i.side, entry: t0 ? t0.entry : null };
     }).filter(function (a) { return num(a.startAt); });
@@ -9436,7 +9616,7 @@ html body .nt1b-rd,.ng1-ov {
   /* RE-D §2 — ideas re-priced at a snapshot's FX (USD tranches / working orders only). Used for the week / month USAGE; the candidate order stays at the current rate. */
   function fxIdeas(ideas, cur, to) {
     if (!pos(to) || !pos(cur) || Math.abs(to - cur) < 1e-12) return ideas;
-    return ideas.map(function (i) { var c = Object.assign({}, i); c.tranches = (i.tranches || []).map(function (t) { return t.fx === cur ? Object.assign({}, t, { fx: to }) : t; }); c.workingOrders = (i.workingOrders || []).map(function (w) { return w.fx === cur ? Object.assign({}, w, { fx: to }) : w; }); return c; });
+    return ideas.map(function (i) { var c = Object.assign({}, i); c.tranches = (i.tranches || []).map(function (t) { return (t.currency === 'USD' || (!t.currency && t.fx === cur)) ? Object.assign({}, t, { fx: to }) : t; }); c.workingOrders = (i.workingOrders || []).map(function (w) { return (w.currency === 'USD' || (!w.currency && w.fx === cur)) ? Object.assign({}, w, { fx: to }) : w; }); return c; });
   }
   function otherIds(ideas, id) { return ideas.filter(function (i) { return i.id !== id; }); }
   function mergeDual(w, m, kind) {   /* week fields from the week-basis run, month fields from the month-basis run */
@@ -9486,29 +9666,77 @@ html body .nt1b-rd,.ng1-ov {
     policy.mom.rptPct = mp.riskPct;
     policy.sat.stepRpt = policy.sat.stepRpt.map(function () { return mp.levRiskPct; });
   }
+  function mpTarget(L, kind, id) {
+    var strategy = kind === 'lev' ? 'sat' : 'winner';
+    return id && L.ideas.find(function (i) { return i.id === id && i.account === L.acct && i.strategy === strategy; });
+  }
+  function replacementRisk(L, idea, order) {
+    function riskIn(ideas) {
+      var priced = ideas.find(function (i) { return i.id === idea.id; });
+      var working = priced && priced.workingOrders.find(function (w) { return w.id === order.id; });
+      return working ? R.mpOrderRisk(working) : null;
+    }
+    var week = riskIn(L.ideasW), month = riskIn(L.ideasM), current = R.mpOrderRisk(order);
+    return [week, month, current].every(num) ? { week: week, month: month, current: current } : null;
+  }
+  function replaceOrders(L, kind, ideaId, changes, maxRisk) {
+    var idea = L && mpTarget(L, kind, ideaId);
+    var unverified = {code:'MP_BLOCK', reason:'replacementUnknown', text:'Verify the original order and replacement quantity and stop'};
+    if (!idea || !changes.length) return unverified;
+    var credit = {week:0, month:0, current:0}, risk = 0, seen = new Set();
+    for (var change of changes) {
+      var original = idea.workingOrders.find(function (w) { return w.id === change.replaceOrderId; });
+      var old = original && replacementRisk(L, idea, original);
+      var next = original && R.mpOrderRisk(Object.assign({}, original, change));
+      if (!old || !num(next) || seen.has(original.id)) return unverified;
+      seen.add(original.id);
+      risk += next;
+      credit.week += old.week; credit.month += old.month; credit.current += old.current;
+    }
+    if (risk <= Math.min(credit.week, credit.month, credit.current) + 1e-7) return null;
+    if (!L.mp.ok || L.emergency.stopped) return {code:'MP_BLOCK', reason:'basis', text:'Risk increases require usable equity and an active risk budget'};
+    var held = R.ideaResult(idea, L.costsFor(idea)).exposure;
+    var remaining = idea.workingOrders.filter(function (w) { return !seen.has(w.id); }).map(R.mpOrderRisk);
+    if (held === null || remaining.some(function (x) { return x === null; })) return unverified;
+    if (num(maxRisk) && held + sumBy(remaining, function (x) { return x; }) + risk > maxRisk + 1e-7) {
+      return {code:'MP_BLOCK', reason:'orderBudget', text:'Replacement exceeds this idea’s configured risk budget'};
+    }
+    return R.mpCheck(L.mp, {kind:kind, adding:true, replacement:credit, riskMoney:risk});
+  }
   function mpApply(L, m, kind, f) {
     var mp = L && L.mp; if (!mp || !mp.ok) return m;
     m.mp = Object.assign({half: mp.half, kind: kind}, R.mpRate(mp, kind));
-    f = f || {};
-    var me = f.ideaId ? L.ideas.filter(function (i) { return i.id === f.ideaId; })[0] : null;
-    var adding = f.isAddition === true || f.topUp === true || (me && me.status === 'holding' && f.planned === true);
-    var managing = !adding && me && (me.status === 'ordered' || me.status === 'holding');
-    // MP2: only the shared ledger gates new entries. Preserve setup, queue and safety checks.
-    var k = mp.counters, pct = function (x) { return Math.max(0,x) / mp.E * 100; };
+    var me = mpTarget(L, kind, f.ideaId), holding = me && me.status === 'holding';
+    var adding = f.isAddition === true || f.topUp === true || (holding && f.planned === true);
+    var ordered = me && me.status === 'ordered';
+    var replacing = !adding && (f.replaceOrderId != null || ordered && !f.newOrder);
+    var orders = me && (me.status === 'holding' || me.status === 'ordered') ? me.workingOrders : [];
+    var original = replacing && (f.replaceOrderId != null ?
+      orders.find(function (w) { return w.id === f.replaceOrderId; }) : orders.length === 1 && orders[0]);
+    var credit = original ? replacementRisk(L, me, original) : null;
+    var k = mp.counters;
+    var pct = function (x) { return k.unknownRisk.length ? null : Math.max(0,x) / mp.E * 100; };
     var day = k.dayLimit-k.dayUsed, week = k.weekLimit-k.weekUsed, month = k.monthLimit-k.monthUsed;
     m.room = {dayPct:pct(day), weekPct:pct(week), monthPct:pct(month), ideasUsed:k.entriesWeek, ideasMax:k.perWeek};
     m.roomPct = pct(Math.min(day,week,month));
     m.roomLine = (kind === 'lev' && m.roomLine ? m.roomLine.split(' · week room')[0] + ' · ' : '') +
-      'Shared room ' + f2(m.roomPct,3) + '% · entries ' + k.entriesWeek + '/' + k.perWeek;
+      'Shared room ' + (m.roomPct === null ? 'unknown' : f2(m.roomPct,3) + '%') + ' · entries ' + k.entriesWeek + '/' + k.perWeek;
     m.reasons = m.reasons.filter(function (x) { return ['AMMO_EXHAUSTED','MONEY_WEEK','MONEY_MONTH','ACTIVE_WEEK','ACTIVE_MONTH'].indexOf(x) < 0; });
     m.allowedQty = m.reasons.length ? 0 : m.qty;
     numTexts(finish(m,{roomPct:m.roomPct, queue:m.queue}));
-    if (managing) return m;
-    var c = R.mpCheck(mp, { kind: kind, riskMoney: m.money, adding: adding });
+
+    var badTarget = adding && (!holding || R.ideaResult(me, L.costsFor(me)).remainingQty <= 0 || f.replaceOrderId != null);
+    var c = badTarget ? {code:'MP_BLOCK', reason:'invalidTarget', text:'An add-on needs a holding of the same type in this account'} :
+      replacing && !credit ? {code:'MP_BLOCK', reason:'replacementUnknown', text:'Verify which working order is being replaced and its original risk'} :
+      R.mpCheck(mp, {kind:kind, riskMoney:m.money, adding:adding || replacing || Boolean(ordered && f.newOrder), replacement:credit});
     if (!c) return m;
     if (m.reasons.indexOf(c.code) < 0) { m.reasons.push(c.code); m.reasonTexts.push(c.text); } m.mpReason = c.reason; m.mpText = c.text;
     if (c.code === 'MP_BLOCK') m.allowedQty = 0;
-    else if (m.sizing && m.qty > 0) { var uv = (f.mult > 0 ? f.mult : 1) * (f.fx > 0 ? f.fx : 1); m.allowedQty = Math.min(m.allowedQty || 0, allowedQty(c.roomMoney, m.sizing.actualDistance * uv, f.lotStep, f.minLot, m.qty)); }
+    else if (m.sizing && m.qty > 0 && m.allowedQty > 0) {
+      var distance = m.levels && m.levels.length > 1 ?
+        Math.max.apply(null, m.levels.map(function (level) { return Math.abs(level.price - f.stop); })) : m.sizing.actualDistance;
+      m.allowedQty = allowedQty(c.roomMoney, distance * f.mult * f.fx, f.lotStep, f.minLot, m.qty);
+    }
     m.blocked = true; m.ok = false; return m;
   }
   /* ── Momentum (new order · addition · edit) ──
@@ -9528,10 +9756,13 @@ html body .nt1b-rd,.ng1-ov {
     if (z.reasons.length) { m.reasons = z.reasons.slice(); return finish(m); }
     m.qty = z.qty; m.money = z.actualRisk; m.moneyPct = z.actualRiskPct; m.sizingDistance = z.sizingDistance; m.minStopApplied = z.minStopApplied; m.avgEntry = z.avgEntry || f.entry;
     /* PC2 §1 / 2e / 2f — rows that follow a fill. planned = in the plan before the first fill (first build) · topUp = Momentum 70 % → full within 5 days (first build) · isAddition = add-on (homework + total-risk rule). */
-    var extra = [], meM = L.ideas.filter(function (i) { return i.id === f.ideaId; })[0] || null, heldQ = meM ? totQty(meM) : 0, uvM = (f.mult > 0 ? f.mult : 1) * (f.fx > 0 ? f.fx : 1);
+    var extra = [], meM = mpTarget(L, 'stock', f.ideaId), heldQ = meM ? totQty(meM) : 0, uvM = (f.mult > 0 ? f.mult : 1) * (f.fx > 0 ? f.fx : 1);
     m.fit = null;
-    if (heldQ > 0 && (f.isAddition === true || f.planned === true || f.topUp === true) && z.actualDistance > 0) {
-      var prM = R.ideaResult(meM, L.costsFor(meM)), existM = prM.exposure === null ? prM.principalRisk : prM.exposure, eqM = L.basis.weekEquity;
+    if (meM && (heldQ > 0 && (f.isAddition === true || f.planned === true || f.topUp === true) ||
+        meM.status === 'ordered' && f.newOrder) && z.actualDistance > 0) {
+      var prM = R.ideaResult(meM, L.costsFor(meM)), eqM = L.basis.weekEquity;
+      var working = sumBy(meM.workingOrders, function (w) { return R.mpOrderRisk(w) || 0; });
+      var existM = (prM.exposure === null ? prM.principalRisk : prM.exposure) + working;
       var budPct = base * ef * (f.topUp === true || f.homeworkDone === true ? 1 : L.P.hwFactor.mom), budMoney = eqM * budPct / 100, newRisk = z.actualRisk || 0;
       if (f.isAddition === true && f.topUp !== true && f.homeworkDone !== true) extra.push('ADDON_THESIS');
       var roomQ = R.floorLot(Math.max(0, budMoney - existM) / (z.actualDistance * uvM), f.lotStep);
@@ -9683,7 +9914,7 @@ html body .nt1b-rd,.ng1-ov {
       rNow: null, firstTranche: i.tranches[0] || null };
   }
 
-  return { live: live, liveBasis: liveBasis, liveEmergency: liveEmergency, sizeMomentum: sizeMomentum, sizeSat: sizeSat, sizeComp: sizeComp, stopInfo: stopInfo, unitCosts: unitCosts, asOfAt: asOfAt, rtext: rtext, f2: f2, pctTxt: pctTxt,
+  return { live: live, liveBasis: liveBasis, liveEmergency: liveEmergency, levPlacementOwner: levPlacementOwner, replaceOrders: replaceOrders, sizeMomentum: sizeMomentum, sizeSat: sizeSat, sizeComp: sizeComp, stopInfo: stopInfo, unitCosts: unitCosts, asOfAt: asOfAt, rtext: rtext, f2: f2, pctTxt: pctTxt,
     build: build, buildAccount: buildAccount, toMarkdown: toMarkdown, toJson: toJson, badges: badges, MISSING_NOTES: MISSING_NOTES };
 });
 /* === re1-adapter.js END === */
@@ -9914,20 +10145,86 @@ function re1CardModel(c, qty, px, stop, lv, mode){
   const f = Object.assign({entry:e, stop:sl, side:'long', minStopDist: ms > 0 ? e * ms / 100 : undefined, ideaId: idea ? idea.id : ('c:' + c.id)}, spec);
   /* PC2 §1 — a row that was in the plan BEFORE the first fill is part of the first build (no add-on thesis); rows added after it are add-ons. 'topup' = Momentum 70 % → full within 5 trading days (first build too). */
   const rows = pc2Rows(c), lvx = lv != null ? lv : Math.min((c.lots || []).length, Math.max(0, rows.length - 1)), planned = !held || pc2RowPlanned(c, lvx);
+  const orderId = 'w:' + c.id + ':' + lvx;
+  const replaceOrderId = idea && idea.workingOrders.some(w=>w.id === orderId) ? orderId : undefined;
   const m = bucket === 'ladder'
     ? Re1Adapter.sizeComp(L, Object.assign(f, {kind: planned ? 'plan' : 'addon', riskPct: pc2PlanRisk(c), thesisDone: thesis, starterOn: !!(c.plan && c.plan.starter)}))
-    : Re1Adapter.sizeMomentum(L, Object.assign(f, {homeworkDone: mode === 'full' ? true : thesis, isFirstEntry: !held, isAddition: held && !planned && mode !== 'topup', planned: held && planned && mode !== 'topup', topUp: mode === 'topup', starterOn: !!(c.plan && c.plan.starter)}));
+    : Re1Adapter.sizeMomentum(L, Object.assign(f, {homeworkDone: mode === 'full' ? true : thesis, isFirstEntry: !held, replaceOrderId, newOrder: !replaceOrderId, isAddition: !replaceOrderId && held && !planned && mode !== 'topup', planned: !replaceOrderId && held && planned && mode !== 'topup', topUp: !replaceOrderId && mode === 'topup', starterOn: !!(c.plan && c.plan.starter)}));
   return {L, m, spec, e, sl};
 }
 function re1PlanGate(c, lv){
   try{
-    const rows = (c.plan && c.plan.ps1 && Array.isArray(c.plan.ps1.rows)) ? c.plan.ps1.rows : null, i = lv != null ? lv : 0, q = rows && rows[i] ? +rows[i].qty : null, px = rows && rows[i] ? +rows[i].px : +((c.plan || {}).entry);
-    const r = re1CardModel(c, q, px, +((c.plan || {}).stop), i); if(!r) return {ok:true, msg:''};
-    const lim = r.m.blocked ? r.m.allowedQty : r.m.qty, bad = r.m.reasons.filter(x=>['UNKNOWN_DATA','LOT_BELOW_MIN'].indexOf(x) < 0 || r.m.reasons.length === 1);
+    const rows = (c.plan && c.plan.ps1 && Array.isArray(c.plan.ps1.rows)) ? c.plan.ps1.rows : null, i = lv != null ? lv : 0;
+    const q = rows && rows[i] ? +rows[i].qty : null, px = rows && rows[i] ? +rows[i].px : +((c.plan || {}).entry);
+    const r = re1CardModel(c, q, px, +((c.plan || {}).stop), i); if(!r) return {ok:false, msg:'Risk could not be verified'};
+    const lim = r.m.blocked ? r.m.allowedQty : r.m.qty;
     if(r.m.blocked && r.m.reasons.some(x=>['NO_SNAPSHOT','SNAPSHOT_STALE','EQUITY_MISSING','FX_MISSING','SPEC_MISSING','COMP_LOCKED','ADDON_THESIS','SAT_LOCKED','PLAN_TOTAL_RISK','ADDON_TOTAL_RISK'].indexOf(x) >= 0)) return {ok:false, msg:r.m.reasonTexts[0], model:r.m};
     if(q > 0 && q > lim + 1e-9) return {ok:false, msg: (r.m.reasonTexts[0] ? r.m.reasonTexts[0] + ' — ' : '') + `Allowed now #${fmt0(lim)} (plan has #${fmt0(q)})`, model:r.m};
+    if (r.m.blocked && !(q > 0)) return {ok:false, msg:r.m.reasonTexts[0], model:r.m};
     return {ok:true, msg:'', model:r.m};
-  }catch(e){ console.warn('re1 gate:', e); return {ok:true, msg:''}; }
+  }catch(e){ console.warn('re1 gate:', e); return {ok:false, msg:'Risk could not be verified'}; }
+}
+function mpStockTerms(c, plan, level){
+  const row = plan && plan.ps1 && plan.ps1.rows && plan.ps1.rows[level];
+  return {entry:+(row ? row.px : plan && plan.entry), stop:+(plan && plan.stop),
+    qty:row ? +row.qty : (level === 0 ? wl1LevelQty(c, 0) : 0)};
+}
+function mpStockEdit(c, plan){
+  if(coreTrackOfCard(c) === 'ladder') return {ok:true};
+  const levels = Array.from(wl1PlacedSet(c));
+  if(!levels.length) return {ok:true};
+  re1Cache = {};
+  const L = re1L(c.acct), ideaId = 'c:' + c.id;
+  const idea = L && L.ideas.find(i=>i.id === ideaId);
+  const stockOrders = {}, changes = [];
+  for(const level of levels){
+    const next = mpStockTerms(c, plan, level), before = mpStockTerms(c, c.plan, level);
+    const partial = c.ln4 && c.ln4.stockPartial && c.ln4.stockPartial[level];
+    if(partial){ next.qty -= partial.qty; before.qty -= partial.qty; }
+    if(next.entry === before.entry && next.stop === before.stop && next.qty === before.qty) continue;
+    const id = 'w:' + c.id + ':' + level;
+    const original = idea && idea.workingOrders.find(w=>w.id === id);
+    const step = re1StockSpec(L, c.market || coreMarketOf(c.ticker)).lotStep;
+    if(!original || !(next.entry > next.stop && next.stop > 0 && next.qty > 0) ||
+      Math.abs(RiskEngine.floorLot(next.qty, step) - next.qty) > 1e-8){
+      return {ok:false, msg:'Verify the working order’s entry, stop and quantity before editing'};
+    }
+    stockOrders[level] = next;
+    changes.push({...next, replaceOrderId:id});
+  }
+  if(!changes.length) return {ok:true};
+  const factor = RiskEngine.momFactor(L.regime, L.eF) * (ftHwDone(c.ticker) ? 1 : L.P.hwFactor.mom);
+  const cap = L.mp.E * L.mp.riskPct * factor / 100;
+  const gate = Re1Adapter.replaceOrders(L, 'stock', ideaId, changes, cap);
+  return gate ? {ok:false, msg:gate.text} : {ok:true, lane:{stockOrders}};
+}
+function mpStockPlacement(c, level){
+  if(coreTrackOfCard(c) === 'ladder') return {};
+  return {stockOrders:{[level]:mpStockTerms(c, c.plan, level)}};
+}
+function mpStockWorking(c, level){
+  if(coreTrackOfCard(c) === 'ladder') return null;
+  const lane = c.ln4 || {}, at = (lane.placedLv || {})[level] || (level === (c.lots || []).length ? lane.placedAt : null);
+  if(!at || level < (c.lots || []).length) return null;
+  const saved = (lane.stockOrders || {})[level];
+  if(saved) return {...saved, at};
+  const plan = c.plan || {}, row = plan.ps1 && plan.ps1.rows && plan.ps1.rows[level];
+  return {entry:+(row ? row.px : plan.entry), stop:+plan.stop, qty:row && +row.qty > 0 ? +row.qty : null, at};
+}
+function mpStockFill(c, level, lot){
+  const working = mpStockWorking(c, level), lots = (c.lots || []).slice();
+  if(!working) return {lots:lots.concat(lot)};
+  const prior = ((c.ln4 || {}).stockPartial || {})[level];
+  const qty = lot.qty + (prior ? prior.qty : 0);
+  const combined = {...lot, qty, date:prior ? prior.date : lot.date,
+    px:prior ? (prior.px * prior.qty + lot.px * lot.qty) / qty : lot.px};
+  const remaining = working.qty - lot.qty;
+  if(remaining > 0){
+    return {lots, ln4:{stockOrders:{[level]:{entry:working.entry, stop:working.stop, qty:remaining}},
+      stockPartial:{[level]:combined}}};
+  }
+  return {lots:lots.concat(combined), ln4:{stockPartial:{[level]:null}, stockOrders:{[level]:null},
+    placedLv:{[level]:working.at}, placedAt:null}};
 }
 /* an actual fill is ALWAYS accepted; if it breaches a limit it carries flags (restricts new risk) */
 function re1FillFlags(c, qty, px, stop){
@@ -10051,7 +10348,7 @@ function re1PortBlock(id){
   const hb9 = hf9Budget(id);
   const row = (nm, line, u, cap, room, cls)=>`<div class="re1-pr" data-re1-row="${e(nm)}"><b>${e(nm)}</b><div><small>${line}</small>${bar(u, cap)}</div><span class="re1-chip ${cls || ''}">${room}</span></div>`;
   const rm = (cap, u)=>'room ' + re1Pct(Math.max(0, cap - (u || 0)), cap >= 6 ? 1 : 2);
-  const sharedRoom = 'room ' + re1Pct(Math.max(0,Math.min(mk.dayLimitPct-mk.dayPct,mk.weekLimitPct-mk.weekPct,mk.monthLimitPct-mk.monthPct)),3);
+  const sharedRoom = mk.unknownRisk.length ? 'Exposure unknown' : 'room ' + re1Pct(Math.max(0,Math.min(mk.dayLimitPct-mk.dayPct,mk.weekLimitPct-mk.weekPct,mk.monthLimitPct-mk.monthPct)),3);
   const dec = L.emergency.declinePct, mDec = b.monthEquity > 0 && b.currentEquity ? (b.monthEquity - b.currentEquity) / b.monthEquity * 100 : null, shown = dec != null ? dec : mDec;
   return `<div class="re1-pc" data-re1-port="${e(id)}">${head}
     ${row('Momentum · Stock', `week ${re1Pct(mU)} of ${re1Pct(mCap)} · entries ${mk.entriesWeek} of ${mk.perWeek}${hb9 ? ` · budget ${re1Money(hb9.mom.money)} per idea` : ''}`, mU, mCap, sharedRoom)}
@@ -10804,16 +11101,20 @@ function hf8Linked(i){   /* linked trades in ANY account of acctList (not only t
 }
 function hf8Ordered(i){
   if(!(i && i.ln4 && i.ln4.placedAt) || !hf8BooksReady()) return false;
-  return !hf8Linked(i).some(x=>x.trade.status === 'open' || x.trade.status === 'closed' || x.trade.status === 'cancelled');
+  const owner = pb2AcctOf(i);
+  return !!owner && !hf8Linked(i).some(x=>x.accId === owner &&
+    (x.trade.status === 'open' || x.trade.status === 'closed' || x.trade.status === 'cancelled'));
 }
 function hf8TradeMs(t){ const m = /^t(\d{10,})/.exec(String(t && t.id || '')); return m ? +m[1] : null; }
 /* a trade in any book that came from this plan's order and is not claimed by another plan · idea id first, then the order snapshot time, then asset+side+planned entry made after the order */
-function hf8FindTrade(i){
+function hf8FindTrade(i, account){
   if(!i || !hf8BooksReady()) return null;
   const sn = i.ln4 && i.ln4.snap && i.ln4.snap['0'], pAt = i.ln4 && i.ln4.placedAt ? Date.parse(i.ln4.placedAt) : null;
   const claimed = new Set(); (satIdeasList || []).forEach(x=>{ if(x && x.id !== i.id) Object.keys(x.accts || {}).forEach(a=>{ const sl = x.accts[a]; if(sl && sl.trade_id) claimed.add(sl.trade_id); }); });
   const ref = sn && +sn.entry > 0 ? +sn.entry : +i.entry; let best = null, bestR = 9;
+  const owner = account || (sn && sn.acct) || i.pb_acct;
   acctList.forEach(a=>{
+    if(owner && a.id !== owner) return;
     const bk = getBookSafe(a.id); if(!bk || !Array.isArray(bk.trades)) return;
     bk.trades.forEach(t=>{
       if(!t || claimed.has(t.id) || t.sym !== i.asset || (t.status !== 'plan' && t.status !== 'open' && t.status !== 'closed')) return;
@@ -10828,6 +11129,11 @@ function hf8FindTrade(i){
 }
 /* record that the order is done: flag off locally + in Firestore (plan stays; the link, if given, is saved with it) */
 function hf8Settle(i, accId, tid){
+  const snap = i.ln4 && i.ln4.snap && i.ln4.snap['0'];
+  const trade = accId && tid && getBookSafe(accId)?.trades?.find(t=>t.id === tid);
+  if(trade && trade.status !== 'cancelled' && snap && (!snap.acct || snap.acct === accId) && !trade.orderSnap){
+    trade.orderSnap = snap; trade.satIdea = i.id; saveBook(accId);
+  }
   const patch = {ln4:{placedAt:null, snap:null}};
   if(accId && tid){ patch.accts = {[accId]: {trade_id: tid}}; i.accts = Object.assign({}, i.accts || {}, {[accId]: Object.assign({}, (i.accts || {})[accId] || {}, {trade_id: tid})}); }
   i.ln4 = Object.assign({}, i.ln4 || {}, {placedAt:null, snap:null});
@@ -10840,9 +11146,12 @@ function hf8Repair(){
     if(!hf8BooksReady() || !stateFromServer || cl2aGateOn || acctCtx !== null || !serverConfirmed) return;
     (satIdeasList || []).forEach(i=>{
       if(!i || !i.v3 || !i.ln4 || !i.ln4.placedAt || hf8Done.has(i.id)) return;
-      const lk = hf8Linked(i).filter(x=>x.trade.status === 'open' || x.trade.status === 'closed' || x.trade.status === 'cancelled')[0];
-      if(lk){ hf8Done.add(i.id); console.info('HF8 repair · order flag cleared', i.id, lk.accId, lk.trade.status); hf8Settle(i, null, null); return; }
-      const m = hf8FindTrade(i);
+      const owner = Re1Adapter.levPlacementOwner(i, Object.fromEntries(acctList.map(a=>[a.id, getBookSafe(a.id)])));
+      if(!acctList.some(a=>a.id === owner)) return;
+      const lk = hf8Linked(i).find(x=>x.accId === owner &&
+        (x.trade.status === 'open' || x.trade.status === 'closed' || x.trade.status === 'cancelled'));
+      if(lk){ hf8Done.add(i.id); console.info('HF8 repair · order flag cleared', i.id, lk.accId, lk.trade.status); hf8Settle(i, lk.accId, lk.trade.id); return; }
+      const m = hf8FindTrade(i, owner);
       if(m && (m.trade.status === 'open' || m.trade.status === 'closed')){ hf8Done.add(i.id); console.info('HF8 repair · relinked + order flag cleared', i.id, m.accId, m.trade.id, m.trade.status); hf8Settle(i, m.accId, m.trade.id); }
     });
   }catch(e){ console.warn('hf8 repair', e); }
@@ -13987,7 +14296,7 @@ function ln4PortPills(){   /* RE-C1 — ONE chip, only when abnormal: Emergency 
       if(!L.basis.confirmedThisWeek && !L.basis.provisional){ parts.push(nm + 'snapshot due'); regOnly = false; }
       if(L.emergency.stopped){ parts.push(nm + 'Stopped · DD 20%'); red = true; regOnly = false; }
       else if(L.emergency.active){ parts.push(nm + 'Emergency ½'); red = true; regOnly = false; }
-      if(L.sat.step.locked){ parts.push(nm + 'SAT locked'); red = true; regOnly = false; }
+      if(L.sat.step.locked){ parts.push(nm + 'Lev locked · Step 4 loss · resets Mon'); red = true; regOnly = false; }
       if(L.comp.streak.locked){ parts.push(nm + 'COMP locked'); red = true; regOnly = false; }
     });
     const E = rm1Eff(); if(!E.demo && E.r.factor < 1) parts.push('Entries ' + Math.round(E.r.factor*100) + '% (regime)');
@@ -15078,6 +15387,7 @@ function ex2bDone(it, sn){
 }
 function ex2bUndo(sn){
   const L = sn.ln4 || {}, patch = {ln4:{placedAt:L.placedAt || null, snap:L.snap || null}, log:sn.log || []};
+  if(sn.kind === 'core') patch.ln4.stockOrders = {0:(L.stockOrders || {})[0] || null};
   if(L.reentry !== undefined) patch.ln4.reentry = L.reentry; else if(sn.kind === 'sat') patch.ln4.reentry = null;
   if(sn.kind === 'sat'){ patch.week = sn.week === undefined ? null : sn.week; patch.carried_from = sn.cf === undefined ? [] : sn.cf; }
   const it = bdById(sn.id); bdLogMem[sn.id] = (sn.log || []).slice();
@@ -17979,7 +18289,7 @@ function mpRules(acct, kind, opts){   /* → {riskPct, half, block:{reason, code
   acct = acct || mpSelAcct(); let L = null; try{ L = re1L(acct); }catch(e){}
   if(!L || !L.mp){ let m = null; try{ rk1Sync(); m = RiskEngine.mpFor(acct); }catch(e){} return {acct, riskPct: m ? (kind === "lev" ? m.levRisk : m.risk) : null, half:false, block:null, counters:null, streak:null, ok:false}; }
   const c = RiskEngine.mpCheck(L.mp, {kind: kind === 'lev' ? 'lev' : 'stock', riskMoney: opts && opts.riskMoney});
-  return {acct, ...RiskEngine.mpRate(L.mp,kind), half:L.mp.half, block: c ? {reason:c.text, code:c.reason, kind:c.code, roomMoney:c.roomMoney} : null, counters:L.mp.counters, streak:L.mp.streak, ok:L.mp.ok};
+  return {acct, ...RiskEngine.mpRate(L.mp,kind), half:L.mp.half, levLocked:!!L.sat?.step?.locked, block: c ? {reason:c.text, code:c.reason, kind:c.code, roomMoney:c.roomMoney} : null, counters:L.mp.counters, streak:L.mp.streak, ok:L.mp.ok};
 }
 /* ' · ½ risk' when the next trade of that plan's account is sized at half (Stock / Lev plans only; Core never) */
 function mpHalfTxt(it){
@@ -17987,7 +18297,14 @@ function mpHalfTxt(it){
 }
 let mpAcctSel = null;
 /* BL2 — the week limit (loss limit or entries per week) is hit: new entries open Mon */
-function mpWeekLocked(acct, kind){ try{ const b = mpRules(acct || mpSelAcct(), kind || 'stock').block; return !!(b && (b.code === 'week' || b.code === 'entriesWeek')); }catch(e){ return false; } }
+function mpWeekLocked(acct, kind){
+  try{
+    const {block, counters:k, levLocked} = mpRules(acct || mpSelAcct(), kind || 'stock');
+    if(kind === 'lev' && levLocked) return true;
+    return !!(block && (block.code === 'week' || block.code === 'entriesWeek' ||
+      (block.code === 'unknownExposure' && k && (k.entriesWeek >= k.perWeek || k.weekLimit != null && k.weekUsed >= k.weekLimit))));
+  }catch(e){ return false; }
+}
 function mpRowState(it){ try{ return mpWeekLocked(lr2AcctOf(it) || tdHome(), it && it.kind === 'sat' ? 'lev' : 'stock') ? 'Locked' : 'Blocked'; }catch(e){ return 'Blocked'; } }
 function mpSelAcct(){ const ids = (()=>{ try{ return td6bAccts(); }catch(e){ return []; } })(); if(!mpAcctSel){ try{ mpAcctSel = localStorage.getItem('dash.mpAcct') || null; }catch(e){} } return mpAcctSel && ids.includes(mpAcctSel) ? mpAcctSel : (ids[0] || tdHome()); }
 function mpPick(id){ mpAcctSel = id; try{ localStorage.setItem('dash.mpAcct', id); }catch(e){} try{ if(document.querySelector('[data-wk2-grid]')) wk2Redraw(); else todayRefresh(true); }catch(e){} }
@@ -17995,13 +18312,14 @@ function mpPick(id){ mpAcctSel = id; try{ localStorage.setItem('dash.mpAcct', id
 function mpHeaderHtml(){
   let r; try{ r = mpRules(mpSelAcct()); }catch(e){ return ''; }
   const k = r && r.counters; if(!k) return '';
-  const e = escHtml, n1 = v=>v == null ? '—' : (Math.round(v * 1000) / 1000).toString(), used = k.weekPct == null ? '—' : (k.weekPct > 0.00049 ? '−' + n1(k.weekPct) : '0');
+  const e = escHtml, n1 = v=>v == null ? '—' : (Math.round(v * 1000) / 1000).toString(), used = k.unknownRisk.length ? 'Exposure unknown' : k.weekPct == null ? '—' : (k.weekPct > 0.00049 ? '−' + n1(k.weekPct) : '0');
   const ids = (()=>{ try{ return td6bAccts(); }catch(er){ return []; } })(), a = acctList.find(x=>x.id === r.acct);
   const pill = ids.length > 1 && a ? `<button type="button" class="mp-ac" data-mp-acct="${e(r.acct)}" aria-label="Momentum risk account: ${e(re1Name(r.acct))} — tap to switch" onclick="mpPick('${e(ids[(ids.indexOf(r.acct) + 1) % ids.length])}')">${e(re1Name(r.acct))}</button>` : '';   /* MP1b — no M dot: the account is a plain-text switch (only with 2 accounts) */
+  const levNotice = r.levLocked ? '<span class="pill p-r" data-mp-lev-lock>Lev locked · Step 4 loss · resets Mon</span>' : '';
   const wl = mpWeekLocked(r.acct, 'stock') ? `<span class="pill p-r mp-wk" data-mp-weeklimit title="Momentum week limit reached">Week limit hit · new entries Mon</span>` : '';
   const st = r.streak || {};
   const sp = st.paused ? `<span class="pill pr mp-st" data-mp-streak="pause" title="Paused · until ${e(st.pausedUntilDow || '')}">L${st.n || 3} · paused</span>` : r.half ? `<span class="pill pa mp-st" data-mp-streak="L${st.n}">L${st.n} · ½ risk</span>` : '';
-  return `<div class="mp-hdr" data-mp-hdr data-mp-for="${e(r.acct)}"><span class="mp-l1"><b class="mp-nm">Momentum</b>${pill}<i>·</i><span data-mp-week>week <b>${used}</b>/${n1(k.weekLimitPct)}%</span><i>·</i><span data-mp-day>today <b>${k.entriesDay}</b>/${k.perDay}</span></span><span class="mp-l2"><span data-mp-entries>entries <b>${k.entriesWeek}</b>/${k.perWeek}</span><i>·</i><span data-mp-open>open <b>${k.open}</b>/${k.maxOpen} <span class="mut">(S ${k.stock}/${k.maxStock} · L ${k.lev}/${k.maxLev})</span></span>${sp}${wl}</span></div>`;
+  return `<div class="mp-hdr" data-mp-hdr data-mp-for="${e(r.acct)}"><span class="mp-l1"><b class="mp-nm">Momentum</b>${pill}<i>·</i><span data-mp-week>week <b>${used}</b>/${n1(k.weekLimitPct)}%</span><i>·</i><span data-mp-day>today <b>${k.entriesDay}</b>/${k.perDay}</span></span><span class="mp-l2"><span data-mp-entries>entries <b>${k.entriesWeek}</b>/${k.perWeek}</span><i>·</i><span data-mp-open>open <b>${k.open}</b>/${k.maxOpen} <span class="mut">(S ${k.stock}/${k.maxStock} · L ${k.lev}/${k.maxLev})</span></span>${sp}${wl}</span>${levNotice}</div>`;
 }
 function mpWrap(momHtml, satHtml){ return `<div class="mp-mom" data-mp-mom>${mpHeaderHtml()}${momHtml}${satHtml}</div>`; }
 /* ── Settings › Portfolio & Risk › Momentum risk (the one place to set these numbers) ── */
@@ -18450,7 +18768,7 @@ function ps1AddCalc(c, o, cx, v, out){
   let m;
   if(bucket === 'ladder') m = Re1Adapter.sizeComp(L, Object.assign(f, {kind:'addon', thesisDone: thesis, legacy: !!(idea && L.info[idea.id] && L.info[idea.id].nTranches > 2)}));
   else {
-    let used = 0; if(idea && E > 0){ const ini = idea.tranches.reduce((a,t)=>a + Math.max(0, (t.entry - (t.initialStop || t.stop)) * t.qty * (t.mult || 1) * (t.fx || 1)), 0); used = ini / (E * 0.0045 * L.eF); }
+    let used = 0; if(idea && E > 0){ const ini = idea.tranches.reduce((a,t)=>a + Math.max(0, (t.entry - (t.initialStop || t.stop)) * t.qty * (t.mult || 1) * (t.fx || 1)), 0); const effective = L.mp.riskPct * RiskEngine.momFactor(L.regime, L.eF) / 100; used = effective > 0 ? ini / (E * effective) : 1; }
     m = Re1Adapter.sizeMomentum(L, Object.assign(f, {homeworkDone: thesis, isFirstEntry:false, isAddition:true, usedFraction: Math.min(1, used)}));
     if(!thesis){ m.reasons = m.reasons.concat(['ADDON_THESIS']); m.reasonTexts = m.reasons.map(x=>Re1Adapter.rtext(x)); m.blocked = true; m.ok = false; }
   }
@@ -18739,6 +19057,15 @@ function coreNewOpen(acct, opt){
   try{ ps1Draw(); }catch(e){}
   try{ lrMktSync(); }catch(e){}
   coreNewIn();
+  if(mode === 'editw' && coreTrackOfCard(cur) === 'winner'){
+    coreNew.stockSizingOnOpen = mpStockFormSizing(coreNew);
+  }
+}
+function mpStockFormSizing(n){
+  return JSON.stringify([
+    ...['cnEntry', 'cnStop', 'cnRisk'].map(id=>coreNum(coreEl(id)?.value)),
+    n.ne, n.ns, n.pxE.map(coreNum), n.pxS.map(coreNum), n.spE.map(coreNum), n.pcS.map(coreNum)
+  ]);
 }
 /* TW1 — Update levels / Edit plan must load ALL saved entry + SL rows (plan.ps1.rows / .stops). Before: only plan.entry / plan.stop (row 1) were restored, so a 2–3 entry plan reopened with one row and a save dropped the rest. */
 function tw1LoadLevels(cur){
@@ -19139,8 +19466,19 @@ function coreNewSave(){
     const pl0 = cur.plan || {}, np = Object.assign({}, pl0, n.ps1Last ? {entry:n.ps1Last.rows[0].px, stop:n.ps1Last.stops[0].px, risk:n.ps1Last.typed, ps1:n.ps1Last} : {entry:rd.entry, stop:rd.stop});
     delete np.starter; delete np.addon; Object.assign(np, planX);
     pvTgtApply(np, tg); if(n.track === 'ladder'){ if(n.riskPct > 0) np.riskPct = n.riskPct; else delete np.riskPct; }   /* PC2 2d — absent = default */
-    pc2StampRows(np, pl0, now);
-    coreSheetClose(); coreWrite(cur.id, {plan:np, stop:np.stop}); return;
+    // Refreshing the sizing preview must not resize an existing broker order on a no-op save.
+    const keepSizing = n.stockSizingOnOpen && wl1PlacedSet(cur).size > 0 &&
+      n.stockSizingOnOpen === mpStockFormSizing(n);
+    if(keepSizing){
+      for(const key of ['entry', 'stop', 'risk', 'ps1']){
+        if(Object.hasOwn(pl0, key)) np[key] = pl0[key]; else delete np[key];
+      }
+    } else {
+      pc2StampRows(np, pl0, now);
+    }
+    const orderEdit = keepSizing ? {ok:true} : mpStockEdit(cur, np);
+    if(!orderEdit.ok){ const error = coreEl('cnErr'); error.textContent = orderEdit.msg; error.style.display = ''; return; }
+    coreSheetClose(); coreWrite(cur.id, {plan:np, stop:np.stop, ...(orderEdit.lane ? {ln4:orderEdit.lane} : {})}); return;
   }
   const id = coreNewId();
   const card = Object.assign({acct:n.acct, ticker:rd.ticker, market:rd.mk, strategy:'W', ...(n.track==='ladder' ? {track:'ladder'} : {}), plan:(n.ps1Last ? Object.assign({entry:n.ps1Last.rows[0].px, stop:n.ps1Last.stops[0].px, risk:n.ps1Last.typed, ps1:n.ps1Last}, planX) : Object.assign({entry:rd.entry, stop:rd.stop}, (coreEl('cnRisk') && coreNum(coreEl('cnRisk').value)>0) ? {risk:+coreNum(coreEl('cnRisk').value)} : {})), stop:(n.ps1Last ? n.ps1Last.stops[0].px : rd.stop), stopHistory:[], px:null, pxDate:null, emaW:null, lots:[], trade_id:null, status:'plan', created_at:now}, tfields, csf);
@@ -19207,12 +19545,15 @@ function coreBuy1Save(){
   if(c.plan && c.plan.ft) t.fastTrack = true;   /* PS1b §8 — Journal keeps a Fast-track tag */
   if(c.setup && Array.isArray(c.setup.acts) && c.setup.acts.length) t.setupTags = c.setup.acts.slice();   /* MP3 — Stage 1 tags → Journal stats per tag */
   try{ const fl = re1FillFlags(c, d.qty, d.px, d.stop); if(fl.length) t.re1Flags = fl; }catch(e){}   /* RE-C1 — fill accepted, breaches flagged */
+  const working = mpStockWorking(c, 0);
+  if(working) t.placedAt = working.at;
   B.trades.push(t);
   saveBook(A);
   const plan = c.plan || {};
   const hist = (+plan.stop !== d.stop) ? [{date:d.date, from:+plan.stop, to:d.stop}] : [];
+  const fill = mpStockFill(c, 0, Object.assign({n:1, date:d.date, px:d.px, qty:d.qty, f:cx.F.f, stop:d.stop}, plan.risk>0 ? {layer:'base', risk:+plan.risk} : {}));
   coreSheetClose();
-  coreWrite(c.id, {status:'open', trade_id:tid, stop:d.stop, stopHistory:hist, lots:[Object.assign({n:1, date:d.date, px:d.px, qty:d.qty, f:cx.F.f, stop:d.stop}, plan.risk>0 ? {layer:'base', risk:+plan.risk} : {})]});
+  coreWrite(c.id, {status:'open', trade_id:tid, stop:d.stop, stopHistory:hist, ...fill});
   render();
 }
 
@@ -19223,12 +19564,13 @@ function coreAddRe1(c, v, cx){
   try{ ps1AddCalc(c, {px, sl:+v.stop, acc:false}, cx, v, out); }catch(e){ console.warn('add-on re1:', e); }
   return {ok: !!(out.r && out.r.qty > 0), r: out.r, px, stop: +v.stop, blocked: out.blocked, model: out.model, warns: out.warns || [], why: out.why || []};
 }
-function coreBuyAddOpen(id){
+function coreBuyAddOpen(id, level){
   const c = coreCardsList.find(x=>x.id===id); if(!c) return;
   const cx = coreCtxC(c), v = coreView(c, cx); if(v.kind!=='open') return;
-  const s = coreAddRe1(c, v, cx);   /* AU1 — the add-on is sized by the engine (RE1), not the old addLot calculator */
+  const order = level != null ? mpStockWorking(c, level) : null;
+  const s = order ? {ok:true, blocked:[], r:{qty:order.qty || ''}, px:order.entry, stop:order.stop} : coreAddRe1(c, v, cx);   /* AU1 — the add-on is sized by the engine (RE1), not the old addLot calculator */
   if(!s.ok || s.blocked.length){ try{ if(s.blocked.length) showGuideToast([s.blocked[0]]); }catch(e){} return; }
-  coreDlg = {kind:'buyadd', id, stop:s.stop, rec:s.r.qty};
+  coreDlg = {kind:'buyadd', id, stop:s.stop, rec:s.r.qty, fillLevel:order ? level : null};
   coreSheet('buyadd', `<h3>Record add-on buy · ${escHtml(c.ticker)}</h3>
     <div class="ccF"><label>Actual buy price</label><input type="text" inputmode="decimal" id="caPx" value="${s.px}" oninput="coreBuyAddIn()"></div>
     <div class="ccF"><label>Quantity (suggested ${fmt0(s.r.qty)} · rounded down to the market lot)</label><input type="text" inputmode="decimal" id="caQty" value="${s.r.qty}" oninput="coreBuyAddIn()"></div>
@@ -19263,17 +19605,32 @@ function coreBuyAddSave(){
   const d = coreBuyAddRead(); if(!d) return;
   const c = d.c, A = c.acct, B = getBook(A), cx = coreCtxC(c);
   const t = B.trades.find(x=>x.id===c.trade_id); if(!t || t.status!=='open'){ coreSheetClose(); return; }
+  const level = coreDlg.fillLevel;
+  const order = level != null ? mpStockWorking(c, level) : null;
+  if(level != null && !order){ coreSheetClose(); return; }
+  if(order){
+    const flags = re1FillFlags(c, d.qty, d.px, d.stop);
+    if(flags.length) t.re1Flags = [...new Set([...(t.re1Flags || []), ...flags])];
+  }else{
+    re1Cache = {};
+    const current = {blocked:[], warns:[], why:[], r:null};
+    ps1AddCalc(c, {px:d.px, sl:d.stop, acc:false}, cx, coreView(c, cx), current);
+    if(current.blocked.length || !(current.r && current.r.qty >= d.qty)){
+      t.re1Flags = [...new Set([...(t.re1Flags || []), 'FILL_OVER_LIMIT', ...(current.model?.reasons || [])])];
+    }
+  }
   const oldSl = +t.sl, newQty = (+t.qty) + d.qty;
   if(!(t.sl0>0) && oldSl>0) t.sl0 = oldSl;   /* an old trade without sl0: keep the stop from before the move */
   t.entry = ((+t.entry)*(+t.qty) + d.px*d.qty) / newQty;
   t.qty = newQty;
   t.sl = d.stop;
   saveBook(A);
-  const lots = (c.lots || []).concat([{n:(c.lots||[]).length+1, date:d.date, px:d.px, qty:d.qty, f:cx.F.f, stop:d.stop}]);
+  const lot = {n:(c.lots||[]).length+1, date:d.date, px:d.px, qty:d.qty, f:cx.F.f, stop:d.stop};
+  const fill = order ? mpStockFill(c, level, lot) : {lots:(c.lots || []).concat(lot)};
   const hist = (c.stopHistory || []).slice();
   if(d.stop !== oldSl) hist.push({date:d.date, from:oldSl, to:d.stop});
   coreSheetClose();
-  coreWrite(c.id, {lots, stop:d.stop, stopHistory:hist});
+  coreWrite(c.id, {...fill, stop:d.stop, stopHistory:hist});
   render();
 }
 
@@ -27520,7 +27877,9 @@ function satV2PlanCalc(idea, accId, f2c){
         if(!(e2px > 0)) e2o.err = 'Enter entry 2'; else if(idea.bias==='Short' ? e2px >= s : e2px <= s) e2o.err = 'Entry 2 must be on the same side of SL';
         else { levels = [{price:e, splitPct:(1 - sh) * 100}, {price:e2px, splitPct: sh * 100}]; mi2 = ps1MinInfo(accId, idea.asset, e2px, s); }
       }
-      m = Re1Adapter.sizeSat(L, {entry:e, stop:s, tp:+idea.tp, side: idea.bias==='Short' ? 'short' : 'long', cond:{ema50: idea.ema50_ok, structure: idea.structure_ok, mss: idea.mss, legacy: mp3Placed(idea)}, product: re1DryKey(idea.asset), newsPct: newsSizePctNow(),
+      const working = L.ideas.find(x=>x.id === 's:' + idea.id);
+      const replaceOrderId = working && working.status === 'ordered' && working.workingOrders.length === 1 ? working.workingOrders[0].id : undefined;
+      m = Re1Adapter.sizeSat(L, {replaceOrderId, entry:e, stop:s, tp:+idea.tp, side: idea.bias==='Short' ? 'short' : 'long', cond:{ema50: idea.ema50_ok, structure: idea.structure_ok, mss: idea.mss, legacy: mp3Placed(idea)}, product: re1DryKey(idea.asset), newsPct: newsSizePctNow(),
         ideaId: (idea.id && idea.id !== '__pb2') ? ('s:' + idea.id) : undefined, reentry: rc, mult: cc.contract, fx, lotStep: cc.lotStep, minLot: cc.minLot, minStopDist: mi1 ? mi1.minDist : undefined, levels});
       if(m.qty > 0){
         if(levels && m.levels){ lot = m.levels[0].qty; lotDeal = m.qty; e2o.ok = m.levels.every(x=>x.qty > 0); if(e2o.ok) Object.assign(e2o, {lot1:m.levels[0].qty, lot2:m.levels[1].qty, d1:dist, d2:Math.abs(+idea.entry2 - s), avg:m.avgEntry}); else { e2o.err = 'Too small to split — use 1 entry'; lot = null; lotDeal = null; } }
@@ -27560,10 +27919,12 @@ function satV2PlanCalc(idea, accId, f2c){
 /* บันทึก order 1 บัญชี (แผน v2) — makeTradeObject เดิม + sleeve/setups/tf/size_limit */
 function satV2SaveSlot(ideaId, accId, offplanAcct){
   const idea = sat7dIdea(ideaId); if(!idea) return;
+  if(idea.ln4 && idea.ln4.placedAt && pb2AcctOf(idea) !== accId) return;
   const F = satV3F2c(idea, Date.now());
   const c = satV2PlanCalc(idea, accId, F);
   /* RE-C1 — an ACTUAL fill is always accepted: limit breaches are flagged on the trade, never refused. Quantity = what was ordered (Place order snapshot), else the engine size. */
-  const sn0 = idea.ln4 && idea.ln4.snap && idea.ln4.snap['0'], ordLot = sn0 && +sn0.lot > 0 ? +sn0.lot : null;
+  const snap = idea.ln4 && idea.ln4.snap && idea.ln4.snap['0'];
+  const sn0 = snap && (!snap.acct || snap.acct === accId) ? snap : null, ordLot = sn0 && +sn0.lot > 0 ? +sn0.lot : null;
   if(c.lot==null && ordLot == null) return;
   const re1Fl = [].concat(c.blocks || [], c.newsBlock ? [c.newsBlock] : []);
   if(ordLot != null) c.lot = ordLot;
@@ -27571,7 +27932,7 @@ function satV2SaveSlot(ideaId, accId, offplanAcct){
   const t = makeTradeObject({
     id: 't'+Date.now()+'_'+accId, date: thaiToday(),
     sym: idea.asset, port: 'satB', bias: idea.bias,
-    entry: idea.entry, sl: idea.sl, tp: tps.tp1,
+    entry: sn0 && sn0.entry > 0 ? sn0.entry : idea.entry, sl: sn0 && sn0.sl > 0 ? sn0.sl : idea.sl, tp: sn0 && sn0.tp > 0 ? sn0.tp : tps.tp1,
     tp2: v.tac ? tps.tp2 : undefined,
     qty: c.lot, mult: c.chosen ? c.chosen.cfg.contract : 1, cur: c.chosen ? c.chosen.cfg.cur : PORTS.satB.cur,
     invalidation: null, status: 'plan', prevTrade: null, unplannedMode: false,
@@ -27586,7 +27947,9 @@ function satV2SaveSlot(ideaId, accId, offplanAcct){
     setup_note: String(idea.setup_note || '').trim().slice(0, SAT_V2_NOTE_MAX),
     size_limit: v.limit, deal_lot: v.lotDeal, tp1_pct: v.tac ? tps.pct : undefined, tac_type: v.tac ? (c.tacType || undefined) : undefined
   });
-  if(c.e2 && c.e2.ok) t.entry2Plan = {px:c.e2.px, lot:c.e2.lot2, share:c.e2.share};   /* PS1b §7f — "Buy" fills entry 1 · entry 2 stays a pending add on the same idea (part of the same budget) */
+  if(sn0){ t.orderSnap = sn0; t.satIdea = ideaId; }
+  if(sn0 && sn0.orders && sn0.orders[1]) t.entry2Plan = {px:sn0.orders[1].entry, lot:sn0.orders[1].qty};
+  else if(c.e2 && c.e2.ok) t.entry2Plan = {px:c.e2.px, lot:c.e2.lot2, share:c.e2.share};   /* PS1b §7f — "Buy" fills entry 1 · entry 2 stays a pending add on the same idea (part of the same budget) */
   if(re1Fl.length) t.re1Flags = re1Fl.slice(0, 6);   /* RE-C1 — breach flags (accepted fill) */
   if(idea.ln4 && idea.ln4.reentry === true) t.reentry = true;
   if(c.ps1) t.ps1 = {E: c.ps1.E, riskPct: c.ps1.def, riskTHB: v.riskTHB, verifyFac: c.verify ? c.verify.fac : 1};
@@ -31242,11 +31605,13 @@ function bdItems(){
       const it = {id, kind:'core', tag:r.tag, sym:c.ticker, acct:c.acct, fam:bdFam(c.acct), row:r, ref:c, status:hold ? 'hold' : r.state === 'working' ? 'ord' : 'plan', entry, sl, tp, px, pct:null, R:null, inc:null, flags:{}, log:Array.isArray(c.log) ? c.log : []};
       /* PB1 §2c — multiple entry levels come from the existing plan rows (plan.ps1.rows) · filled levels = lots[] (no storage change) */
       { const rows = (pl.ps1 && Array.isArray(pl.ps1.rows) && pl.ps1.rows.length) ? pl.ps1.rows.map(x=>({px:+x.px, qty:+x.qty})) : [{px:+pl.entry, qty:null}];
-        it.levels = rows; it.nl = rows.length; it.k = hold ? Math.min(rows.length, Math.max(1, (c.lots || []).length)) : 0;
+        it.levels = rows; it.nl = rows.length;
+        it.k = hold ? Math.min(rows.length, Math.max(c.ln4 && c.ln4.stockPartial && c.ln4.stockPartial[0] ? 0 : 1, (c.lots || []).length)) : 0;
         /* per-level order flags: ln4.placedLv = {levelIndex: ISO} · legacy ln4.placedAt = the first unfilled level (flags below the filled count are ignored) */
         const plv = (c.ln4 && c.ln4.placedLv && typeof c.ln4.placedLv === 'object') ? c.ln4.placedLv : {}, placed = new Set();
         Object.keys(plv).forEach(k=>{ if(plv[k] && +k >= it.k && +k < rows.length) placed.add(+k); });
         if(c.ln4 && c.ln4.placedAt && it.k < rows.length) placed.add(it.k);
+        placed.forEach(level=>{ const order = c.ln4 && c.ln4.stockOrders && c.ln4.stockOrders[level]; if(order) rows[level] = {px:order.entry, qty:order.qty}; });
         it.placed = placed; it.lvOrdered = placed.size > 0; it.firstPlaced = placed.size ? Math.min(...placed) : null;
         if(!hold) it.status = placed.size ? 'ord' : 'plan'; }
       if(px){   /* PB1 §2c — % to entry = to the NEAREST UNFILLED level (plan/ordered: any level · holding: levels not filled yet) */
@@ -31281,6 +31646,7 @@ function bdItems(){
       if(i.ln4 && i.ln4.placedAt && !hf8BooksReady()) return;   /* HF8 — books not loaded yet: nothing for this plan until they are */
       const hold = rs === 'open', ord = !hold && hf8Ordered(i);
       let acct = ''; try{ const k = Object.keys(i.accts || {}).filter(a=>i.accts[a] && (i.accts[a].trade_id || i.accts[a].skip === false)); acct = k[0] || ''; }catch(e){}
+      if(ord || hold) acct = pb2AcctOf(i) || acct;
       if(!acct && i.pb_acct) acct = i.pb_acct;   /* PB1b — account chosen in the popup form */
       const it = {id, kind:'sat', tag:'SAT', sym:r.sym, acct, fam:acct ? bdFam(acct) : false, row:r, ref:i, status:hold ? 'hold' : ord ? 'ord' : 'plan', entry:+i.entry, sl:+i.sl, tp:+i.tp, px:null, pct:null, R:null, inc:null, flags:{}, log:Array.isArray(i.log) ? i.log : []};
       if(ord){ it.k = 0; it.nl = 1; it.levels = [{px:+i.entry, qty:null}]; it.placed = new Set([0]); it.lvOrdered = true; it.firstPlaced = 0; }   /* PB1b — one level: Cancel order / Filled ✓ work on Sat too */
@@ -31805,10 +32171,11 @@ function pc2HwIn(sym, k, v){
 function pc2HwResize(c){
   try{
     const pl = c.plan || {}, rows = pc2Rows(c), k = (c.lots || []).length; if(!rows.length || !rows.some(r=>r.qty > 0)) return;
+    const working = wl1PlacedSet(c);
     let f = RiskEngine.POLICY.hwFactor.mom; const fa = pl.ps1 && pl.ps1.engine && pl.ps1.engine.factors; const h = (fa || []).map(x=>/^HOMEWORK_(\d+)$/.exec(x)).filter(Boolean)[0]; if(h) f = +h[1] / 100; else if(fa && fa.length) return;
     const lot = (c.market || coreMarketOf(c.ticker)) === 'TH' ? 100 : 1;
     const one = (pl.ps1.rows || []).length === 1 && k === 0 ? pc2FullQty(Object.assign({}, c, {plan: pl})) : 0;
-    const nr = (pl.ps1.rows || []).map((r, i)=>i >= k && +r.qty > 0 ? Object.assign({}, r, {qty: one > 0 ? one : Math.floor(+r.qty / f / lot + 1e-9) * lot}) : r);
+    const nr = (pl.ps1.rows || []).map((r, i)=>i >= k && !working.has(i) && +r.qty > 0 ? Object.assign({}, r, {qty: one > 0 ? one : Math.floor(+r.qty / f / lot + 1e-9) * lot}) : r);
     const eng = Object.assign({}, pl.ps1.engine || {}, {factors:(fa || []).filter(x=>!/^HOMEWORK_/.test(x))});
     coreWrite(c.id, {plan: Object.assign({}, pl, {ps1: Object.assign({}, pl.ps1, {rows:nr, engine:eng})})});
     try{ const it = (coreCardsList || []).find(x=>x.id === c.id); if(it) it.plan = Object.assign({}, pl, {ps1: Object.assign({}, pl.ps1, {rows:nr, engine:eng})}); }catch(e){}
@@ -31989,7 +32356,7 @@ function bdFill(id, lv){ const it = bdById(id); if(!it) return;
   if(it.kind === 'core' && lv != null && lv !== it.k){
     ln4Toast('Review earlier levels before recording this fill'); bdOpen(id); return;
   }
-  bdWatch[id] = {k:'fill', at:Date.now(), lv:lv, n0:it.kind === 'core' ? (it.ref.lots || []).length : 0}; if(it.kind === 'core' && it.status === 'hold'){ coreBuyAddOpen(id); return; } ln4RecordFill(id); }
+  bdWatch[id] = {k:'fill', at:Date.now(), lv:lv, n0:it.kind === 'core' ? (it.ref.lots || []).length : 0}; if(it.kind === 'core' && it.status === 'hold'){ coreBuyAddOpen(id, lv != null ? lv : it.k); return; } ln4RecordFill(id); }
 function bdAddon(id){ const it = bdById(id); if(!it) return; bdWatch[id] = {k:'addon', at:Date.now(), n0:it.kind === 'core' ? (it.ref.lots || []).length : 0}; try{ coreBuyAddOpen(id); }catch(e){ coreOpenCard(id); } }
 function bdEditLv(id){
   const it = bdById(id); if(!it) return; bdSnap(id);
@@ -32017,10 +32384,10 @@ function bdCancelOrder(id){ const it = bdById(id); if(it && it.firstPlaced != nu
 function bdCancelLv(id, i){ const it = bdById(id); if(it && it.placed && it.placed.has(i)) re4Open(id, 'order', i); }
 function bdPlaceLv(id, i, ok){
   const it = bdById(id); if(!it) return;
-  if(it.kind === 'core' && !ok && !wl1PlaceGate(id, i)) return;   /* WL1 — homework cap (re-checked at Confirm) */
+  if(it.kind === 'core' && !wl1PlaceGate(id, i, !!ok)) return;   /* WL1 — homework cap (re-checked at Confirm) */
   if(it.kind === 'core' && !ok){ efCorePlaceOpen(id, i); return; }   /* EF1b — a later entry level opens the same confirm sheet */
   const lv = it.levels && it.levels[i];
-  bdWriteWithLog(it, {ln4:{placedLv:{[i]:new Date().toISOString()}}}, 'order', '#' + (i + 1) + ' order placed ' + (lv && lv.px > 0 ? td3Num(lv.px) : '—'));
+  bdWriteWithLog(it, {ln4:{placedLv:{[i]:new Date().toISOString()}, ...mpStockPlacement(it.ref, i)}}, 'order', '#' + (i + 1) + ' order placed ' + (lv && lv.px > 0 ? td3Num(lv.px) : '—'));
   try{ ln4Valid(id, it.sym, 'working'); ln4Toast(`${it.sym}: Order working ✓`); }catch(e){}
 }
 function bdReasonSave(id){
@@ -32611,7 +32978,7 @@ function re2EvData(now){
 function re2Room(acct){
   const L = re1L(acct); if(!L || !L.basis.ok) return null;
   const P = L.P, b = L.basis, eq = b.weekEquity, pc = v=>eq > 0 ? v / eq * 100 : null;
-  const k = L.mp.counters, mU = k.weekPct, sU = k.weekPct, room = Math.max(0, Math.min(k.dayLimitPct-k.dayPct,k.weekLimitPct-k.weekPct,k.monthLimitPct-k.monthPct)), st = L.sat.step, hh = L.comp.heat, ms = L.mom.state;
+  const k = L.mp.counters, mU = k.weekPct, sU = k.weekPct, room = k.unknownRisk.length ? null : Math.max(0, Math.min(k.dayLimitPct-k.dayPct,k.weekLimitPct-k.weekPct,k.monthLimitPct-k.monthPct)), st = L.sat.step, hh = L.comp.heat, ms = L.mom.state;
   const q = RiskEngine.satQueueCheck(L.ideas, acct, null).reasons.length;   /* HF5 — busy = a new Sat setup would be blocked by the queue rule */
   return {L, P, mom:{locked: !!RiskEngine.mpCheck(L.mp,{kind:'stock'}), left: Math.max(0,k.perWeek-k.entriesWeek), max:k.perWeek, cap: k.dayLimitPct, used: mU, room:room},
     sat:{step: st.step, rpt: P.sat.stepRpt[st.stepIndex], locked: st.locked || !!RiskEngine.mpCheck(L.mp,{kind:'lev'}), cap: k.dayLimitPct, used: sU, room:room, busy: q > 0},
@@ -33122,7 +33489,7 @@ function mpWeekText(risk, accts, pill){
   return parts.join(' · ') + (same ? `<span class="td6d-cap"> / ${caps[0]}%</span>` : '');
 }
 function lr2OpenRisk(acct){
-  try{ const L = re1L(acct); if(L && L.basis.ok && L.active && L.basis.weekEquity > 0) return L.active.weekUsed / L.basis.weekEquity * 100; }catch(e){}
+  try{ const L = re1L(acct); if(L && L.basis.ok && L.active && L.basis.weekEquity > 0) return L.mp.counters.weekPct; }catch(e){}
   return null;
 }
 function lr2Futures(acct){
@@ -33277,9 +33644,22 @@ function re4SatCancel(i, f, log){
 /* order cancel: reason first, then the existing cancel (only that level) · same stored fields on the plan */
 function bdCancelLvDo(id, i, f){
   const it = bdById(id); if(!it || !it.placed || !it.placed.has(i)) return;
-  const ln = {placedLv:{[i]:null}}; if(it.ref.ln4 && it.ref.ln4.placedAt && i === it.k) ln.placedAt = null;
-  if(it.kind === 'sat'){ ln.placedAt = null; ln.snap = null; }   /* PB1b — the order is gone → its snapshot goes with it (a new Place order takes a new one) */
-  bdWriteWithLog(it, Object.assign({ln4:ln}, f || {}), 'cancel', (it.nl > 1 ? '#' + (i + 1) + ' order cancelled' : 'Order cancelled'));   /* §2c — only that level */
+  const ln = {placedLv:{[i]:null}, stockOrders:{[i]:null}}; if(it.ref.ln4 && it.ref.ln4.placedAt && i === it.k) ln.placedAt = null;
+  const partial = it.kind === 'core' && it.ref.ln4 && it.ref.ln4.stockPartial && it.ref.ln4.stockPartial[i];
+  const patch = {ln4:ln};
+  if(partial){ ln.stockPartial = {[i]:null}; patch.lots = (it.ref.lots || []).concat(partial); }
+  if(it.kind === 'sat'){
+    const owner = pb2AcctOf(it.ref), slot = owner && it.ref.accts && it.ref.accts[owner];
+    const order = slot && getBookSafe(owner)?.trades?.find(t=>t.id === slot.trade_id && t.status === 'plan');
+    if(order){
+      order.status = 'cancelled'; order.cancelDate = thaiToday();
+      order.cancelledAt = new Date().toISOString(); order.cancelReason = f && f.cancelReason || null;
+      saveBook(owner);
+      patch.accts = {[owner]:{trade_id:null}};
+    }
+    ln.placedAt = null; ln.snap = null;
+  }
+  bdWriteWithLog(it, Object.assign(patch, f || {}), 'cancel', (it.nl > 1 ? '#' + (i + 1) + ' order cancelled' : 'Order cancelled'));   /* §2c — only that level */
 }
 /* ── restore (Journal › Not taken): plan-level records only — back to Planned, reason cleared ── */
 function re4Restore(id){
@@ -33430,7 +33810,9 @@ function bdDraftSave(){
   const now = new Date().toISOString(), cur = n.id ? coreCardsList.find(x=>x.id === n.id) : null;
   const e = rd.entry > 0 ? rd.entry : null, s = rd.stop > 0 ? rd.stop : null;
   if(cur){
-    const plan = Object.assign({}, cur.plan || {}, {entry:e, stop:s}); coreSheetClose(); coreWrite(cur.id, {plan, stop:s}); return;
+    const plan = Object.assign({}, cur.plan || {}, {entry:e, stop:s}), orderEdit = mpStockEdit(cur, plan);
+    if(!orderEdit.ok){ const error = coreEl('cnErr'); error.textContent = orderEdit.msg; error.style.display = ''; return; }
+    coreSheetClose(); coreWrite(cur.id, {plan, stop:s, ...(orderEdit.lane ? {ln4:orderEdit.lane} : {})}); return;
   }
   const id = coreNewId();
   coreSheetClose();
@@ -33448,7 +33830,16 @@ let pb2 = null, pb2HoldT = 0;
 function pb2Num(v){ if(v == null) return null; const n = parseFloat(String(v).replace(/,/g, '')); return n > 0 ? n : null; }
 function pb2Side(i){ return i && i.bias === 'Short' ? 'Sell' : 'Buy'; }
 function pb2AcctOf(i){
-  const A = sat7dAccts(); if(i && i.pb_acct && A.some(a=>a.id === i.pb_acct)) return i.pb_acct;
+  const A = sat7dAccts();
+  if(i && i.ln4 && i.ln4.placedAt){
+    const owner = Re1Adapter.levPlacementOwner(i, Object.fromEntries(A.map(a=>[a.id, getBookSafe(a.id)])));
+    return A.some(a=>a.id === owner) ? owner : null;
+  }
+  if(i){
+    const held = hf8Linked(i).filter(x=>x.trade.status === 'open' && A.some(a=>a.id === x.accId));
+    if(held.length === 1) return held[0].accId;
+  }
+  if(i && i.pb_acct && A.some(a=>a.id === i.pb_acct)) return i.pb_acct;
   try{ const k = Object.keys((i && i.accts) || {}).find(a=>i.accts[a] && i.accts[a].trade_id && A.some(x=>x.id === a)); if(k) return k; }catch(e){}
   return A[0] ? A[0].id : null;
 }
@@ -33599,7 +33990,9 @@ function pb2StepHtml(){
   if(s === 'place') return pb2PlaceHtml();
   if(s === 'cplace') return efCorePlaceHtml();
   if(pb2.sx1) return sx1FormHtml();
-  return `<div data-pb2-step="form">${pb2Hd(pb2Label(pb2.a), true)}<div id="pb2A"></div>${pb2InputsHtml()}<div id="pb2C"></div><div class="pb2-ft"><button type="button" class="go" data-pb2-draft onclick="pb2Save(true)">Save draft</button><button type="button" class="go p" data-enter-primary data-pb2-save onclick="pb2Save(false)">Save plan</button></div>${!pb2.id ? au2PlaceChoiceHtml() : ''}</div>`;
+  const amend = pb2.id && hf8Ordered(sat7dIdea(pb2.id)) ?
+    `<label class="pb2-q"><input type="checkbox" data-mp-lev-replace ${pb2.replaceWorking ? 'checked' : ''} onchange="pb2.replaceWorking=this.checked"> Also update the working order</label>` : '';
+  return `<div data-pb2-step="form">${pb2Hd(pb2Label(pb2.a), true)}<div id="pb2A"></div>${pb2InputsHtml()}<div id="pb2C"></div>${amend}<div class="pb2-ft"><button type="button" class="go" data-pb2-draft onclick="pb2Save(true)">Save draft</button><button type="button" class="go p" data-enter-primary data-pb2-save onclick="pb2Save(false)">Save plan</button></div>${!pb2.id ? au2PlaceChoiceHtml() : ''}</div>`;
 }
 function pb2Render(focusFirst){
   let ov = document.getElementById('bdPop');
@@ -33716,6 +34109,30 @@ function pb2CounterAsk(){
   document.querySelectorAll('.ln4-cs').forEach(x=>x.remove());
   document.body.insertAdjacentHTML('beforeend', `<div class="ln4-cs ui-sheet-backdrop" data-ln4-cs role="dialog" aria-modal="true"><div class="ln4-csb"><h3>Counter trend @ MSS</h3><p>EMA50 ✓ but Structure ✗ — entry is the MSS on the higher TF. Size = 60% of full.</p><div class="ln4-csr"><button type="button" data-ln4-cs-back onclick="ln4CounterBack()">Back</button><button type="button" class="p" data-ln4-cs-ok onclick="ln4CounterBack();if(pb2){pb2.cfm=true;pb2SaveDo(false);}">Save as counter trend</button></div></div></div>`);
 }
+function mpLevEdit(original, next, acct, replaceWorking){
+  if(!original || !original.ln4 || !original.ln4.placedAt || !hf8Ordered(original)) return {ok:true};
+  const owner = pb2AcctOf(original);
+  if(!owner || owner !== acct || original.asset !== next.asset || original.bias !== next.bias)
+    return {ok:false, msg:'Cancel the working order before changing its account, asset or side'};
+  if(!replaceWorking) return {ok:true};
+  re1Cache = {};
+  const L = re1L(owner), id = 's:' + original.id, working = L && L.ideas.find(x=>x.id === id);
+  if(!working || !working.workingOrders.length) return {ok:false, msg:'Verify the original working order before editing'};
+  const changes = working.workingOrders.map((order, level)=>({replaceOrderId:order.id,
+    entry:level ? order.entry : +next.entry, stop:+next.sl, qty:order.qty}));
+  if(changes.some(order=> !(order.stop > 0 && order.entry > 0 &&
+    (next.bias === 'Short' ? order.stop > order.entry : order.stop < order.entry))))
+    return {ok:false, msg:'Verify the replacement entry and stop'};
+  const model = pb2Calc(next, owner).model;
+  const cap = model && model.effPct != null ? L.mp.E * model.effPct / 100 : 0;
+  const gate = Re1Adapter.replaceOrders(L, 'lev', id, changes, cap);
+  if(gate) return {ok:false, msg:gate.text};
+  const oldSnap = original.ln4.snap && original.ln4.snap['0'] || {};
+  const orders = changes.map((order, level)=>({entry:order.entry, stop:order.stop, qty:order.qty,
+    mult:working.workingOrders[level].mult}));
+  return {ok:true, lane:{snap:{'0':{...oldSnap, t:original.ln4.placedAt, acct:owner,
+    entry:orders[0].entry, sl:orders[0].stop, tp:next.tp, lot:orders[0].qty, orders}}}};
+}
 function pb2SaveDo(draft){
   const s = pb2; if(!s) return;
   const i = pb2TmpIdea(), V = ln4VerifyOf(i), now = new Date().toISOString();
@@ -33725,9 +34142,13 @@ function pb2SaveDo(draft){
   const txt = s.sx1 ? (s.s1keep ? 'Setup checked · ' : `Bias plan · ${s.dir === 'Sell' ? 'Sell ↓' : 'Buy ↑'} · `) + (s.acts || []).map(mp3Short).join(' + ') + (patch.sx1_zone ? ' · zone ' + patch.sx1_zone : '') : `Levels · Entry ${i.entry ? td3Num(i.entry) : '—'} · SL ${i.sl ? td3Num(i.sl) : '—'} · TP ${i.tp ? td3Num(i.tp) : '—'}`;
   let id = s.id;
   if(id){
-    const it = bdById(id);
+    const it = bdById(id), ix = sat7dIdea(id);
+    const orderEdit = mpLevEdit(ix, i, s.acct, !draft && s.replaceWorking);
+    if(!orderEdit.ok){ ln4Toast(orderEdit.msg); return; }
+    if(orderEdit.lane) patch.ln4 = {...ix.ln4, ...orderEdit.lane};
     if(it) bdWriteWithLog(it, patch, 'edit', txt); else sat7dWrite('satIdeas', id, patch);
-    const ix = sat7dIdea(id); if(ix) Object.assign(ix, patch);
+    if(ix) Object.assign(ix, patch);
+    re1Cache = {};
     try{ efCarryAdopt(id); if(ix) efPickEnsure(ix); }catch(e){}   /* EF1 — editing a carried / unpicked plan keeps it valid this week */
   }else{
     id = 'i' + Date.now();
@@ -33844,7 +34265,7 @@ function efCorePlaceYes(){ const s = pb2; if(!s || s.step !== 'cplace') return; 
 function efCorePlaceYes0(s){
   const id = s.id, it = bdById(id); if(!it){ bdPopClose(); return; }
   if(s.t1){ pc2T1Yes(it); return; }
-  if(!wl1PlaceGate(id, s.lv != null ? s.lv : undefined)){   /* the engine is checked again at Confirm · HF3 — the reason is a line in the sheet */
+  if(!wl1PlaceGate(id, s.lv != null ? s.lv : undefined, true)){   /* the engine is checked again at Confirm · HF3 — the reason is a line in the sheet */
     const m = String(window.__wl1Msg || 'Blocked by the size engine').replace(/^Place order blocked — /, '');
     hf3Block(m, /homework not done/.test(m) ? `<button type="button" data-hf3-fix onclick="bdPopClose();wl1Go('${bdE(it.sym)}')">Do homework ›</button> <button type="button" data-hf3-fix onclick="bdPopClose();bdEditLv('${bdE(id)}')">Edit plan ›</button>` : `<button type="button" data-hf3-fix onclick="bdPopClose();bdEditLv('${bdE(id)}')">Edit plan ›</button>`, 'engine'); return;
   }
@@ -33854,7 +34275,7 @@ function efCorePlaceYes0(s){
   if(setup){ try{ const k = wlSymKey(it.sym), td = tv1Today(); glWrite(S=>{ const m = Object.assign({}, S.tvSetup || {}); m[k] = td; S.tvSetup = m; }); }catch(e){} }   /* EF1b — LN4 stats keep reading tvSetup[KEY] = today · LR-F2 11: Confirm ALWAYS records it (the tick is hidden + checked) */
   if(s.lv != null){ bdPlaceLv(id, s.lv, true); return; }
   const at = new Date().toISOString(), nm = it.sym;
-  bdWriteWithLog(it, {ln4:{placedAt:at}}, 'order', 'Order placed · Entry ' + (it.entry > 0 ? td3Num(it.entry) : '—'));
+  bdWriteWithLog(it, {ln4:{placedAt:at, ...mpStockPlacement(it.ref, 0)}}, 'order', 'Order placed · Entry ' + (it.entry > 0 ? td3Num(it.entry) : '—'));
   try{ ln4Valid(id, nm || '', 'working'); if(qk) ex2bDone(it, qsnap); else ln4Toast(`${nm || ''}: Order working ✓`); }catch(e){}
 }
 /* ── Place order = one-tap confirm (records only) ── */
@@ -33922,10 +34343,21 @@ function pb2PlaceYes(){ const s = pb2; if(!s || s.step !== 'place') return; retu
 function pb2PlaceYes0(s){
   const id = s.id, it = bdById(id), i = sat7dIdea(id); if(!it || !i){ bdPopClose(); return; }
   { const sw = sdWrongOf(i); if(sw){ hf3Block('Blocked · ' + sw.why, `<button type="button" data-hf3-fix onclick="sdFlip('${bdE(id)}')">${bdE(sw.btn)}</button>`, 'wrong'); return; } }   /* SD1 · HF3 — the line is in the sheet */
+  if(i.ln4 && i.ln4.placedAt){ hf3Block('This order is already working', '', 'engine'); return; }
+  re1Cache = {};
   const V = ln4VerifyOf(i), acc = pb2AcctOf(i), c = pb2Calc(i, acc), at = new Date().toISOString();
   { const bl = re1SatBlocks(c);
     if(bl.length){ if(hf5QueueOnly(c)){ hf3Block(hf5QueueText(c), hf5QueueBtnHtml(hf5QueueFix(c)), 'queue'); return; } hf3Block(bl[0], `<button type="button" data-hf3-fix onclick="pb2OpenEdit('${bdE(id)}', '', true)">Edit plan ›</button>`, 'engine'); return; }
     if(c.c && c.c.re1NeedsReentry && re1ReTap !== id){ hf3Block('Re-entry not confirmed', `<button type="button" data-hf3-fix onclick="hf3ReTick('${bdE(id)}')">Tick Re-entry ›</button>`, 'reentry'); return; } }
+  const model = c.model, cfg = c.c && c.c.chosen && c.c.chosen.cfg;
+  const legs = model && model.levels && model.levels.length > 1 ? model.levels : [{price:+i.entry, qty:c.lot}];
+  const orders = cfg ? legs.map(leg=>({entry:leg.price, stop:+i.sl, qty:leg.qty, mult:cfg.contract})) : [];
+  const fx = cfg && cfg.cur === 'USD' ? re1L(acc)?.fx : 1;
+  if(!acc || !model || model.blocked || !orders.length || orders.some(order=>
+    RiskEngine.mpOrderRisk({...order, fx}) === null || order.qty < cfg.minLot ||
+    Math.abs(RiskEngine.floorLot(order.qty, cfg.lotStep) - order.qty) > 1e-8)){
+    hf3Block((model && model.reasonTexts[0]) || 'Verify entry, stop and quantity before placing', '', 'engine'); return;
+  }
   { const rk = (s.repC && s.repC.length) ? s.repC[s.repI % s.repC.length] : null; const pk = efPickEnsure(i, rk);
     if(!pk.ok){
       if(pk.full || (!satIsPicked(i.asset) && satWeekPickList().length >= SAT_WEEK_PICK_MAX)){ hf3PickFull(); return; }
@@ -33935,7 +34367,7 @@ function pb2PlaceYes0(s){
   const isRe = !!(c.c && c.c.re1 && c.c.re1.reentry);
   let mac = ''; try{ mac = waMacroLabel(i.asset).state || ''; }catch(e){}
   const qk = !!(s.dec || s.quick), qsnap = qk ? ex2bSnap(it) : null;   /* EX2b — Mark placed commits at once and offers Undo */
-  const snap = {t:at, entry:+i.entry, sl:+i.sl, tp:+i.tp, dir:pb2Side(i), acct:acc, ema:V.ema, structure:V.st, mss:V.st === false ? V.mss : null, label:c.label, mult:V.fac, lot:c.lot, riskPct:(c.c && c.c.ps1 && c.c.ps1.def != null) ? c.c.ps1.def : null, riskAmt:c.risk == null ? null : Math.round(c.risk * 100) / 100, macro:mac, setupOk:true};
+  const snap = {t:at, entry:+i.entry, sl:+i.sl, tp:+i.tp, dir:pb2Side(i), acct:acc, ema:V.ema, structure:V.st, mss:V.st === false ? V.mss : null, label:c.label, mult:V.fac, lot:c.lot, orders, riskPct:(c.c && c.c.ps1 && c.c.ps1.def != null) ? c.c.ps1.def : null, riskAmt:c.risk == null ? null : Math.round(c.risk * 100) / 100, macro:mac, setupOk:true};
   if(isRe) snap.reentry = true;   /* HF4 — only keys that have a value (Firestore rejects undefined) */
   if(c.model) snap.re1 = {formula:c.model.formula, effPct:c.model.effPct, step:c.model.step, factors:c.model.factors};
   bdPopClose(); re1ReTap = null;
@@ -33954,7 +34386,7 @@ function pb2Filled(id){
     i.accts = Object.assign({}, i.accts || {}, {[acc]: ns});
   }
   if(!slot.trade_id){   /* HF8 — a trade of this plan's order already exists in some book → re-link it, never make a second one */
-    const ex = hf8FindTrade(i);
+    const ex = hf8FindTrade(i, acc);
     if(ex){
       console.info('HF8 relink', id, ex.accId, ex.trade.id, ex.trade.status);
       i.accts = Object.assign({}, i.accts || {}, {[ex.accId]: Object.assign({}, (i.accts || {})[ex.accId] || {}, {trade_id: ex.trade.id})});
@@ -38306,7 +38738,10 @@ function wl1PlacedSet(c){
 }
 function wl1WorkingQty(c, skipFirst){
   const p = Array.from(wl1PlacedSet(c)).sort((a, b)=>a - b); if(skipFirst) p.shift();
-  return p.reduce((a, i)=>a + wl1LevelQty(c, i), 0);
+  return p.reduce((a, i)=>{
+    const order = c.ln4 && c.ln4.stockOrders && c.ln4.stockOrders[i];
+    return a + (order ? +order.qty || 0 : wl1LevelQty(c, i));
+  }, 0);
 }
 function wl1Agg(sym, trk, o){
   o = o || {};
@@ -38329,8 +38764,19 @@ function wl1Check(sym, trk, addQty, o){
   return Object.assign({ok, allowed, total, msg}, a);
 }
 function wl1Say(msg){ window.__wl1Msg = msg; try{ sdToast(msg); }catch(e){ console.warn(msg); } }
-function wl1PlaceGate(id, lv){   /* RE-C1 — Place order gate = the engine (homework cap is part of the Momentum size; Core Pilot is the cap) */
+function wl1PlaceGate(id, lv, finalCheck){   /* RE-C1 — Place order gate = the engine (homework cap is part of the Momentum size; Core Pilot is the cap) */
   const c = (coreCardsList || []).find(x=>x.id === id); if(!c) return true;
+  if(finalCheck) re1Cache = {};
+  const level = lv != null ? lv : Math.min((c.lots || []).length, (wl1PlanRows(c) || [null]).length - 1);
+  if(finalCheck && wl1PlacedSet(c).has(level)){ wl1Say('This order is already working'); return false; }
+  const terms = mpStockTerms(c, c.plan, level);
+  if(finalCheck && coreTrackOfCard(c) !== 'ladder'){
+    const spec = re1StockSpec(re1L(c.acct), c.market || coreMarketOf(c.ticker));
+    if(!(terms.entry > terms.stop && terms.stop > 0 && terms.qty >= spec.minLot) ||
+      Math.abs(RiskEngine.floorLot(terms.qty, spec.lotStep) - terms.qty) > 1e-8){
+      wl1Say('Place order blocked — verify entry, stop and quantity'); return false;
+    }
+  }
   const g = re1PlanGate(c, lv); if(!g.ok){ wl1Say('Place order blocked — ' + g.msg); return false; }
   /* WL1 aggregate per stock across plans (Momentum 50% of full until the thesis is done · Compounder Pilot only) — still enforced at Place order */
   const rows = wl1PlanRows(c), k = coreEff(c).kind === 'open' ? (c.lots || []).length : 0, i = lv != null ? lv : Math.min(k, (rows ? rows.length : 1) - 1);

@@ -243,7 +243,10 @@
   function exitNet(idea, e) { return exitGross(idea, e) - (e.fees || 0) - (e.swap || 0); }
   /* realized events for period attribution: every exit event with its net; entry fees charged to the FIRST exit event (by time, id). */
   function realizedEvents(idea) {
-    var ex = (idea.exits || []).slice().sort(function (a, b) { return a.time - b.time || String(a.id) < String(b.id) ? -1 : 1; });
+    var ex = (idea.exits || []).slice().sort(function (a, b) {
+      var left = String(a.id), right = String(b.id);
+      return a.time - b.time || (left < right ? -1 : left > right ? 1 : 0);
+    });
     return ex.map(function (e, i) { return { id: e.id, time: e.time, net: exitNet(idea, e) - (i === 0 ? (idea.entryFees || 0) : 0) }; });
   }
   function ideaRealizedNet(idea) {
@@ -429,6 +432,33 @@
     var dir = dirOf(idea.side), s = 0; (idea.workingOrders || []).forEach(function (w) {
       if (pos(w.entry) && pos(w.stop) && pos(w.qty)) s += w.qty * Math.abs(w.entry - w.stop) * (w.mult > 0 ? w.mult : 1) * (w.fx > 0 ? w.fx : 1);
     }); return s;
+  }
+  function mpOrderRisk(order) {
+    if (![order.qty, order.entry, order.stop, order.mult, order.fx].every(pos)) return null;
+    var risk = order.qty * Math.abs(order.entry - order.stop) * order.mult * order.fx;
+    return num(risk) ? risk : null;
+  }
+  function mpExposure(ideas, costsFor) {
+    var known = 0, unknown = [];
+    ideas.forEach(function (idea) {
+      var orders = idea.workingOrders || [], incomplete = idea.riskUnknown === true ||
+        (idea.status === 'ordered' && !orders.length);
+      orders.forEach(function (order) {
+        var risk = mpOrderRisk(order);
+        if (risk === null) incomplete = true; else known += risk;
+      });
+      if (idea.status === 'holding') {
+        var tranches = liveTranches(idea);
+        var invalid = !tranches.length || tranches.some(function (x) {
+          var t = x.t;
+          return ![t.entry, t.stop, t.qty, t.mult, t.fx].every(pos);
+        });
+        if (invalid) incomplete = true;
+        else known += ideaResult(idea, costsFor ? costsFor(idea) : null).exposure;
+      }
+      if (incomplete) unknown.push(idea.id);
+    });
+    return { known: known, unknown: unknown };
   }
   /* Realized money per strategy/account for a period. gross = Σ over ideas of max(0, −idea period net) (wins never offset) · net = Σ idea period net. */
   function realizedPeriod(ideas, from, to) {
@@ -629,8 +659,15 @@
     var live = all.filter(isLive), levLive = live.filter(function (x) { return strat(x.strategy) === 'sat'; });
     var entered = all.filter(function (x) { return (x.status === 'ordered' || x.status === 'holding' || x.status === 'closed') && num(x.entryAt); });
     var eDay = entered.filter(function (x) { return inPeriod(x.entryAt, ds, de); }).length, eWeek = entered.filter(function (x) { return inPeriod(x.entryAt, ws, we); }).length;
-    var ex = exposures(live, i.costsFor), openRisk = ex.open + ex.reserved;
-    var wUse = realizedPeriod(all, ws, we).gross + openRisk, dUse = realizedPeriod(all, ds, de).gross + openRisk, mUse = realizedPeriod(all, ms, me).gross + openRisk;
+    var monthIdeas = i.monthIdeas ? i.monthIdeas.filter(function (x) {
+      var k = x && x.account === i.account ? strat(x.strategy) : null;
+      return k === 'winner' || k === 'sat';
+    }) : all;
+    var ex = mpExposure(live, i.costsFor);
+    var monthEx = monthIdeas === all ? ex : mpExposure(monthIdeas.filter(isLive), i.costsFor);
+    var unknownRisk = uniq(ex.unknown.concat(monthEx.unknown, i.unknownRisk || []));
+    var wUse = realizedPeriod(all, ws, we).gross + ex.known, dUse = realizedPeriod(all, ds, de).gross + ex.known;
+    var mUse = realizedPeriod(monthIdeas, ms, me).gross + monthEx.known;
     var wLim = E === null ? null : E * M.weekPct / 100, dLim = wLim === null ? null : wLim / 2, mLim = wLim === null ? null : wLim * 4;
     var closed = all.filter(function (x) { return x.status === 'closed' && closeTimeOf(x) !== null; }).map(function (x) { return { id: x.id, at: closeTimeOf(x), r: ideaR(x) }; })
       .sort(function (a, c) { return a.at - c.at || (String(a.id) < String(c.id) ? -1 : 1); });
@@ -642,27 +679,36 @@
     });
     var paused = pausedUntil !== null && now < pausedUntil, half = !paused && n >= M.halfAt;
     var riskPct = r6(half ? M.risk * M.halfFactor : M.risk);
-    var pc = function (x) { return E === null || x === null ? null : x / E * 100; };
+    var pc = function (x) { return E === null || x === null || unknownRisk.length ? null : x / E * 100; };
     return { ok: E !== null, account: i.account, E: E, M: M, baseRiskPct: r6(M.risk), riskPct: riskPct, levRiskPct: r6(M.levRisk * (half ? M.halfFactor : 1)), half: half,
       streak: { n: n, half: half, paused: paused, pausedUntil: paused ? pausedUntil : null, pausedUntilDow: paused ? DOW_NAME[dowBkk(pausedUntil - DAY)] : null, pausedAt: pausedAt },
       counters: { weekUsed: wUse, dayUsed: dUse, monthUsed: mUse, weekLimit: wLim, dayLimit: dLim, monthLimit: mLim,
         weekPct: pc(wUse), dayPct: pc(dUse), monthPct: pc(mUse), weekLimitPct: M.weekPct, dayLimitPct: r6(M.weekPct / 2), monthLimitPct: r6(M.weekPct * 4),
-        entriesDay: eDay, entriesWeek: eWeek, perDay: M.perDay, perWeek: M.perWeek, open: live.length, stock: live.length - levLive.length, maxStock: M.maxLev, lev: levLive.length, maxOpen: M.maxOpen, maxLev: M.maxLev, openRisk: openRisk },
+        entriesDay: eDay, entriesWeek: eWeek, perDay: M.perDay, perWeek: M.perWeek, open: live.length, stock: live.length - levLive.length, maxStock: M.maxLev, lev: levLive.length, maxOpen: M.maxOpen, maxLev: M.maxLev, openRisk: unknownRisk.length ? null : ex.known, unknownRisk: unknownRisk },
       ws: ws, ds: ds, ms: ms, nextWeekStart: we };
   }
-  /* c = {kind: 'stock' | 'lev', riskMoney?} -> null (free) | {code: 'MP_BLOCK', reason, text} | {code: 'MP_ROOM', reason, text, roomMoney}
-     Order: loss streak pause · month · week · day limits · entries per week · per day · open · lev slots. Managing open trades never calls this. */
+  /* The adapter verifies replacement identity and supplies its reservation at current, week and month FX.
+     A proven non-increasing replacement remains possible even when new risk is blocked. */
   function mpRate(st, kind) {
     return kind === 'lev' ? {riskPct: st.levRiskPct, baseRiskPct: st.M.levRisk} : {riskPct: st.riskPct, baseRiskPct: st.M.risk};
   }
   function mpCheck(st, c) {
     if (!st) return null; c = c || {}; var M = st.M, k = st.counters, lev = c.kind === 'lev';
     var blk = function (reason, text) { return { code: 'MP_BLOCK', reason: reason, text: text }; };
+    var credit = c.replacement;
+    var nonIncreasing = credit ? Math.min(credit.week, credit.month, credit.current) : 0;
+    if (credit && num(c.riskMoney) && c.riskMoney <= nonIncreasing + MEPS) return null;
+    function capped(reason, text) {
+      return nonIncreasing > 0 ? { code: 'MP_ROOM', reason: reason, text: text, roomMoney: nonIncreasing } : blk(reason, text);
+    }
+    if (k.unknownRisk && k.unknownRisk.length) return capped('unknownExposure', 'Momentum exposure is unknown · verify existing risk before adding risk');
+    var weekUsed = k.weekUsed - (credit ? credit.week : 0), dayUsed = k.dayUsed - (credit ? credit.week : 0);
+    var monthUsed = k.monthUsed - (credit ? credit.month : 0);
     if (!c.adding && st.streak.paused) return blk('pause', M.pauseAt + ' losses in a row · paused until ' + st.streak.pausedUntilDow + ' (rest of today + next trading day)');
     if (k.weekLimit !== null) {
-      if (k.monthUsed + MEPS >= k.monthLimit) return blk('month', 'Month loss limit hit (−' + pct2(k.monthLimitPct) + '%) · new entries open next month');
-      if (k.weekUsed + MEPS >= k.weekLimit) return blk('week', 'Week loss limit hit (−' + pct2(k.weekLimitPct) + '%) · new entries open Mon');
-      if (k.dayUsed + MEPS >= k.dayLimit) return blk('day', 'Day loss limit hit (−' + pct2(k.dayLimitPct) + '%) · new entries open tomorrow');
+      if (monthUsed + MEPS >= k.monthLimit) return capped('month', 'Month loss limit hit (−' + pct2(k.monthLimitPct) + '%) · new entries open next month');
+      if (weekUsed + MEPS >= k.weekLimit) return capped('week', 'Week loss limit hit (−' + pct2(k.weekLimitPct) + '%) · new entries open Mon');
+      if (dayUsed + MEPS >= k.dayLimit) return capped('day', 'Day loss limit hit (−' + pct2(k.dayLimitPct) + '%) · new entries open tomorrow');
     }
     if (!c.adding && k.entriesWeek >= M.perWeek) return blk('entriesWeek', 'Entries this week ' + k.entriesWeek + '/' + M.perWeek + ' · new entries open Mon');
     if (!c.adding && k.entriesDay >= M.perDay) return blk('entriesDay', 'Entries today ' + k.entriesDay + '/' + M.perDay + ' · next entry tomorrow');
@@ -670,9 +716,10 @@
     if (!c.adding && !lev && k.stock >= k.maxStock) return blk('stock', 'Stock slots full (' + k.stock + '/' + k.maxStock + ')');
     if (!c.adding && lev && k.lev >= M.maxLev) return blk('lev', 'Lev slots full (' + k.lev + '/' + M.maxLev + ') · next trade must be a stock');
     if (k.weekLimit !== null && num(c.riskMoney) && c.riskMoney > 0) {
-      var rw = k.weekLimit - k.weekUsed, rd = k.dayLimit - k.dayUsed, rm = k.monthLimit - k.monthUsed, room = Math.min(rw, rd, rm);
+      var rw = k.weekLimit - weekUsed, rd = k.dayLimit - dayUsed, rm = k.monthLimit - monthUsed;
+      var available = Math.min(rw, rd, rm), room = Math.max(nonIncreasing, available);
       if (room + MEPS < c.riskMoney) {
-        var w = room === rd && rd <= rw ? 'day' : room === rm && rm < rw ? 'month' : 'week';
+        var w = available === rd ? 'day' : available === rm && rm < rw ? 'month' : 'week';
         return { code: 'MP_ROOM', reason: 'room', roomMoney: Math.max(0, room), text: 'Only ' + pct2(Math.max(0, room) / st.E * 100) + '% room left on the ' + w + ' loss limit · this trade risks ' + pct2(c.riskMoney / st.E * 100) + '%' };
       }
     }
@@ -883,7 +930,7 @@
   }
 
   return {
-    POLICY: POLICY, RISK_DEFAULTS: RISK_DEFAULTS, RISK_BOUNDS: RISK_BOUNDS, riskValidate: riskValidate, applyRisk: applyRisk, setRiskSets: setRiskSets, riskFor: riskFor, policyFor: policyFor, setMpConfig: setMpConfig, mpFor: mpFor, mpValidate: mpValidate, mpState: mpState, mpRate: mpRate, mpCheck: mpCheck, MP_BOUNDS: MP_BOUNDS, riskDerived: riskDerived, REASONS: REASONS, EPS: EPS,
+    POLICY: POLICY, RISK_DEFAULTS: RISK_DEFAULTS, RISK_BOUNDS: RISK_BOUNDS, riskValidate: riskValidate, applyRisk: applyRisk, setRiskSets: setRiskSets, riskFor: riskFor, policyFor: policyFor, setMpConfig: setMpConfig, mpFor: mpFor, mpValidate: mpValidate, mpState: mpState, mpOrderRisk: mpOrderRisk, mpRate: mpRate, mpCheck: mpCheck, MP_BOUNDS: MP_BOUNDS, riskDerived: riskDerived, REASONS: REASONS, EPS: EPS,
     bkk: bkk, outcome: outcome,
     resolveCosts: resolveCosts, exitCost: exitCost,
     ideaResult: ideaResult, ideaRealizedNet: ideaRealizedNet, realizedEvents: realizedEvents, netBreakevenStop: netBreakevenStop, ammoReleased: ammoReleased, rMultiple: rMultiple,

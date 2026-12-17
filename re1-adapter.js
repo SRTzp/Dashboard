@@ -39,12 +39,17 @@
     EQUITY_SNAPSHOT: 'No confirmed equity snapshot — entered-capital PROXY used for the dry run',
     EXIT_REASON: 'Exit reason (stop / target / manual) is not recorded — whipsaw re-entry cannot be derived from history',
     ORDER_TIME: 'Working order has no placed-at time — 1-day stale-order reminder cannot be derived',
+    ORDER_ACCOUNT: 'Working order has no verified account owner',
     ORDER_QTY: 'Working order has no quantity — reservation Unknown',
     CARD_NO_TRADE: 'Open card has no matching open trade row'
   };
 
   /* MP1 — earliest of: tranche opened (ISO or date-only = 12:00 Bangkok) · working order placed-at · the Sat idea's placedAt. null when none is known. */
-  function dateMs(v) { var m = isoMs(v); return m !== null ? m : (typeof v === 'string' ? R.bkk.noonOf(v) : null); }
+  function dateMs(v) {
+    if (num(v)) return v;
+    if (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v)) return R.bkk.noonOf(v);
+    return isoMs(v);
+  }
   function entryAtOf(tranches, wo, placedAt) {
     var c = [];
     (tranches || []).forEach(function (t) { var m = dateMs(t.openedAt); if (m !== null) c.push(m); });
@@ -71,6 +76,47 @@
     if (pos(x) && pos(tp) && (long ? x >= tp - 1e-9 : x <= tp + 1e-9)) return 'target';
     return pos(x) ? 'manual' : null;
   }
+  function levOrderSnapshot(idea) {
+    var lane = idea.ln4 || {}, snapshot = lane.snap && lane.snap['0'];
+    return snapshot && (!snapshot.t || dateMs(snapshot.t) === dateMs(lane.placedAt)) ? snapshot : null;
+  }
+  function levPlacementOwner(idea, books) {
+    var snapshot = levOrderSnapshot(idea);
+    if (snapshot && snapshot.acct) return snapshot.acct;
+    if (idea.pb_acct) return idea.pb_acct;
+    var slots = idea.accts || {};
+    var active = Object.keys(slots).filter(function (id) { return slots[id] && !slots[id].skip; });
+    var linked = active.filter(function (id) {
+      var trades = books && books[id] && books[id].trades || [];
+      return trades.some(function (t) { return t && t.id === slots[id].trade_id; });
+    });
+    if (linked.length === 1) return linked[0];
+    return active.length === 1 && !slots[active[0]].trade_id ? active[0] : null;
+  }
+  function stockPlacement(card) {
+    var lane = card && card.ln4 || {}, levels = lane.placedLv || {};
+    var times = Object.keys(levels).map(function (key) { return { at: dateMs(levels[key]) }; });
+    // Older fills cleared placedAt. Recover only an entry order explicitly followed by its first fill.
+    var log = card && card.log;
+    if (Array.isArray(log)) {
+      var first = null;
+      log.some(function (event) {
+        if (!event) return false;
+        var message = String(event.txt || '');
+        if (event.k === 'order' && /^(Order placed · Entry|#1 order placed )/.test(message)) first = dateMs(event.t);
+        if (event.k === 'cancel' && /^(Order cancelled|#1 order cancelled)$/.test(message)) first = null;
+        if (event.k !== 'fill' || !/^#1 filled @ /.test(message)) return false;
+        if (first !== null && first <= dateMs(event.t)) times.push({ at: first });
+        return true;
+      });
+    }
+    return entryAtOf([], times, lane.placedAt);
+  }
+  function sharedMpState(now, account, A, basis, costsFor, policy) {
+    var ideas = A.ideas.concat(A.mpOnly);
+    return R.mpState({ now: now, account: account, ideas: basis.ok ? fxIdeas(ideas, A.fx, basis.weekFx) : ideas,
+      monthIdeas: basis.ok ? fxIdeas(ideas, A.fx, basis.monthFx) : ideas, unknownRisk: A.mpUnattributed, basis: basis, costsFor: costsFor, cfg: policy });
+  }
   /* Build engine ideas for ONE account. Returns {ideas, info:{id→meta}, excluded:[...]} */
   function buildAccount(src, acc, miss) {
     var B = (src.books && src.books[acc.id]) || {}, S = B.settings || {}, trades = Array.isArray(B.trades) ? B.trades : [];
@@ -78,8 +124,12 @@
     var cards = (src.cards || []).filter(function (c) { return c && c.acct === acc.id; });
     var ideasDocs = (src.ideas || []);
     var cardByTrade = {}; cards.forEach(function (c) { if (c.trade_id) cardByTrade[c.trade_id] = c; if (c.acc_trade_id) cardByTrade[c.acc_trade_id] = c; });
-    var slotByTrade = {}, slotIdea = {};
-    ideasDocs.forEach(function (i) { var sl = i && i.accts && i.accts[acc.id]; if (sl && sl.trade_id) { slotByTrade[sl.trade_id] = i; } });
+    var slotByTrade = {};
+    ideasDocs.forEach(function (i) {
+      var slot = i && i.accts && i.accts[acc.id];
+      if (!slot || slot.skip) return;
+      [slot.trade_id, slot.pyr_trade_id].concat(slot.pyr_trade_ids || []).forEach(function (id) { if (id) slotByTrade[id] = i; });
+    });
     // group trade rows by posGroup first, then by owner (card / sat idea / loose)
     var byPg = {}; trades.forEach(function (t) { if (!t) return; var g = t.posGroup || t.id; (byPg[g] = byPg[g] || []).push(t); });
     var groups = {};   // ownerKey -> {rows, card, idea}
@@ -89,7 +139,7 @@
       var key = card ? 'c:' + card.id : idea ? 's:' + idea.id : 'g:' + g;
       var G = groups[key] || (groups[key] = { key: key, rows: [], card: card, idea: idea }); G.rows = G.rows.concat(rows);
     });
-    var out = [], info = {}, excluded = [];
+    var out = [], info = {}, excluded = [], mpOnly = [], mpUnattributed = [];
 
     Object.keys(groups).forEach(function (key) {
       var G = groups[key], rows = G.rows.filter(function (t) { return t.status !== 'cancelled'; });
@@ -100,8 +150,8 @@
       else if (port === 'core') { strategy = 'winner'; assumed = true; miss.add('STRATEGY', t0.id); }
       else { miss.add('PORT', t0.id); excluded.push({ id: t0.id, sym: t0.sym, why: 'PORT' }); return; }
       var cur = t0.cur || portCur[port] || null, usd = cur === 'USD';
-      if (usd && fx === null) { miss.add('FX', t0.id); excluded.push({ id: key, sym: t0.sym, why: 'FX' }); return; }
-      var efx = usd ? fx : 1, mult = pos(n(t0.mult)) ? n(t0.mult) : 1, side = t0.bias === 'Short' ? 'short' : 'long';
+      var missingFx = usd && fx === null;
+      var efx = usd ? fx : 1, side = t0.bias === 'Short' ? 'short' : 'long';
       // tranches: key = accelerator flag + entry price
       var trs = {}, exits = [], hist = G.card && Array.isArray(G.card.stopHistory) && G.card.stopHistory.length ? G.card.stopHistory : null;
       var anyOpen = false, anyPlan = false, lastExit = null, sl0Missing = false;
@@ -109,9 +159,12 @@
         if (t.status === 'plan') { anyPlan = true; return; }
         var tk = (t.acc ? 'a' : 'b') + '|' + t.entry, T = trs[tk];
         var init = pos(n(t.sl0)) ? n(t.sl0) : (hist && pos(n(hist[0].from)) && !t.acc ? n(hist[0].from) : null);
-        if (!T) T = trs[tk] = { id: key + '#' + tk, entry: n(t.entry), qty: 0, stop: null, initialStop: init, mult: n(t.mult) > 0 ? n(t.mult) : 1, fx: efx, stopConfirmed: false, acc: !!t.acc, openedAt: t.openedAt || t.date || null };
+        if (!T) T = trs[tk] = { id: key + '#' + tk, entry: n(t.entry), qty: 0, stop: null, initialStop: init, mult: pos(n(t.mult)) ? n(t.mult) : (strategy === 'sat' ? n((src.specs && src.specs[symKey(t.sym)] || {}).contract) : 1), fx: efx, currency: cur, stopConfirmed: false, acc: !!t.acc, openedAt: t.openedAt || t.date || null };
         T.qty += n(t.qty) || 0;
-        if (t.status === 'open') { anyOpen = true; T.stop = n(t.sl); }
+        if (t.status === 'open') {
+          anyOpen = true; T.stop = n(t.sl);
+          if (!pos(n(t.qty))) T.riskUnknown = true;
+        }
         else if (t.status === 'closed') {
           if (T.stop === null) T.stop = n(t.sl);
           var tm = tradeTime(t, miss); if (lastExit === null || tm.ms > lastExit) lastExit = tm.ms;
@@ -129,23 +182,43 @@
       });
       miss.add('COSTS', key);
       // working orders
-      var wo = [], placedAt = null;
-      if (G.idea) {   // Sat: idea.ln4.placedAt = Ordered
-        var pl = G.idea.ln4 && G.idea.ln4.placedAt; if (pl && !(typeof hf8Ordered === 'function' && !hf8Ordered(G.idea))) placedAt = pl;
-      }
+      var wo = [], placedAt = G.idea && levPlacementOwner(G.idea, src.books) === acc.id && G.idea.ln4 && G.idea.ln4.placedAt;
+      var levSpec = G.idea && src.specs && src.specs[symKey(G.idea.asset)] || {};
       var status = anyOpen ? 'holding' : (tranches.length && !anyPlan ? 'closed' : (anyPlan ? (placedAt ? 'ordered' : 'planned') : 'planned'));
       if (G.idea && anyPlan && placedAt) rows.forEach(function (t) {
         if (t.status !== 'plan') return;
         if (!pos(n(t.qty))) miss.add('ORDER_QTY', t.id);
         if (isoMs(placedAt) === null) miss.add('ORDER_TIME', t.id);
-        wo.push({ id: 'w:' + t.id, qty: n(t.qty), entry: n(t.entry), stop: n(t.sl), mult: mult, fx: efx, at: isoMs(placedAt) });
+        wo.push({ id: 'w:' + t.id, qty: n(t.qty), entry: n(t.entry), stop: n(t.sl), mult: pos(n(t.mult)) ? n(t.mult) : n(levSpec.contract), fx: efx, currency: cur, at: dateMs(placedAt) });
+      });
+      if (strategy === 'sat') rows.forEach(function (t) {
+        var snap = t.orderSnap;
+        if (t.status === 'open' && t.entry2Plan && snap && Array.isArray(snap.orders) && snap.orders[1] &&
+            (!snap.acct || snap.acct === acc.id)) {
+          var second = snap.orders[1];
+          wo.push({id:'w:' + t.id + ':1', qty:n(second.qty), entry:n(second.entry), stop:n(second.stop),
+            mult:n(second.mult), fx:efx, currency:cur, at:dateMs(snap.t)});
+        }
       });
       var idea = { id: key, account: acc.id, strategy: strategy, side: side, status: status, product: symKey(t0.sym), sym: t0.sym, tranches: tranches, exits: exits, entryFees: 0, workingOrders: wo, rowIds: rows.map(function (t) { return t.id; }) };
-      idea.entryAt = entryAtOf(tranches, wo, placedAt);   /* MP1 — when the order was placed / first filled (null = unknown: not counted as an entry) */
+      var timestamps = rows.reduce(function (all, t) {
+        var ownSnapshot = t.orderSnap && (!t.orderSnap.acct || t.orderSnap.acct === acc.id);
+        all.push({ at: dateMs(t.placedAt) }, { at: ownSnapshot ? dateMs(t.orderSnap.t) : null });
+        if (t.status !== 'plan') all.push({ at: dateMs(t.openedAt || t.date) });
+        return all;
+      }, []);
+      timestamps.push({ at: stockPlacement(G.card) });
+      idea.entryAt = entryAtOf(tranches, wo.concat(timestamps), placedAt);
+      idea.riskUnknown = tranches.some(function (t) { return t.riskUnknown === true; });
       if (status === 'closed') idea.closedAt = lastExit;
       if (G.card) { idea.cardId = G.card.id; idea.market = marketOf(t0.sym, G.card); }
       else idea.market = marketOf(t0.sym, null);
       if (!G.card && port === 'core' && idea.market === null) miss.add('EXCHANGE', t0.id);
+      if (missingFx) {
+        miss.add('FX', t0.id); excluded.push({ id: key, sym: t0.sym, why: 'FX' });
+        if (strategy !== 'ladder' && (status === 'holding' || status === 'ordered')) mpOnly.push(idea);
+        return;
+      }
       out.push(idea);
       info[key] = { strategy: strategy, assumedStrategy: assumed, sym: t0.sym, card: G.card ? G.card.id : null, satIdea: G.idea ? G.idea.id : null, cur: cur, hasAcc: tranches.some(function (T) { return T.acc; }), nTranches: tranches.length };
     });
@@ -153,46 +226,94 @@
     // cards without any trade row: Core working orders (plan.ps1.rows with placed flags) / drafts
     cards.forEach(function (c) {
       if (c.status === 'closed' || c.archived === true) return;
-      var has = Object.keys(info).some(function (k) { return info[k].card === c.id; });
-      if (c.status === 'open' && !has) { miss.add('CARD_NO_TRADE', c.id); return; }
-      var track = coreTrack(c), pl = c.plan || {}, rowsP = pl.ps1 && Array.isArray(pl.ps1.rows) ? pl.ps1.rows : null;
-      var market = marketOf(c.ticker, c), cur = market === 'TH' ? 'THB' : 'USD';
-      if (cur === 'USD' && fx === null) { miss.add('FX', c.id); return; }
-      var efx = cur === 'USD' ? fx : 1, k = (c.lots || []).length, plv = (c.ln4 && c.ln4.placedLv && typeof c.ln4.placedLv === 'object') ? c.ln4.placedLv : {}, wo = [];
-      var levels = rowsP && rowsP.length ? rowsP : (pos(n(pl.entry)) ? [{ px: pl.entry, qty: null }] : []);
-      levels.forEach(function (lv, j) {
-        var placed = (plv[j] && j >= k) || (c.ln4 && c.ln4.placedAt && j === k);
-        if (!placed) return;
-        if (!pos(n(lv.qty))) miss.add('ORDER_QTY', c.id);
-        wo.push({ id: 'w:' + c.id + ':' + j, qty: n(lv.qty), entry: n(lv.px), stop: n(pl.stop), mult: 1, fx: efx, at: isoMs(plv[j]) !== null ? isoMs(plv[j]) : isoMs(c.ln4 && c.ln4.placedAt) });
-        if (isoMs(plv[j]) === null && isoMs(c.ln4 && c.ln4.placedAt) === null) miss.add('ORDER_TIME', c.id);
-      });
-      if (has) {   // holding card with extra placed levels → attach reservation to the existing idea
-        var ex = out.filter(function (i) { return info[i.id] && info[i.id].card === c.id; })[0];
-        if (ex && wo.length) ex.workingOrders = ex.workingOrders.concat(wo);
+      var id = 'c:' + c.id, existing = out.concat(mpOnly).find(function (i) { return i.id === id; });
+      if (c.status === 'open' && !existing) {
+        miss.add('CARD_NO_TRADE', c.id);
+        if (coreTrack(c) === 'winner') mpOnly.push({ id: 'c:' + c.id, account: acc.id, strategy: 'winner',
+          status: 'holding', entryAt: stockPlacement(c), riskUnknown: true });
         return;
       }
-      var id = 'c:' + c.id, idea = { id: id, account: acc.id, strategy: track, side: 'long', status: wo.length ? 'ordered' : 'planned', product: symKey(c.ticker), sym: c.ticker, tranches: [], exits: [], entryFees: 0, workingOrders: wo, entryAt: entryAtOf([], wo, null),
-        cardId: c.id, market: market, plan: { entry: n(pl.entry), stop: n(pl.stop), tp: n(pl.tp || pl.target), levels: levels.map(function (l) { return { px: n(l.px), qty: n(l.qty) }; }), starter: !!pl.starter } };
+      var track = coreTrack(c), pl = c.plan || {}, rowsP = pl.ps1 && Array.isArray(pl.ps1.rows) ? pl.ps1.rows : null;
+      var market = marketOf(c.ticker, c), cur = market === 'TH' ? 'THB' : 'USD';
+      if (cur === 'USD' && fx === null) miss.add('FX', c.id);
+      var efx = cur === 'USD' ? fx : 1, k = (c.lots || []).length, plv = (c.ln4 && c.ln4.placedLv && typeof c.ln4.placedLv === 'object') ? c.ln4.placedLv : {}, wo = [];
+      var levels = rowsP && rowsP.length ? rowsP : (pos(n(pl.entry)) ? [{ px: pl.entry, qty: null }] : []);
+      var placedLevels = Object.assign({}, plv);
+      if (!placedLevels[k] && c.ln4 && c.ln4.placedAt) placedLevels[k] = c.ln4.placedAt;
+      Object.keys(placedLevels).forEach(function (j) {
+        if (Number(j) < k || !placedLevels[j]) return;
+        var lv = levels[j] || {}, saved = c.ln4 && c.ln4.stockOrders && c.ln4.stockOrders[j];
+        if (!pos(n(saved ? saved.qty : lv.qty))) miss.add('ORDER_QTY', c.id);
+        wo.push({ id: 'w:' + c.id + ':' + j, qty: n(saved ? saved.qty : lv.qty), entry: n(saved ? saved.entry : lv.px), stop: n(saved ? saved.stop : pl.stop), mult: 1, fx: efx, currency: cur, at: dateMs(placedLevels[j]) });
+        if (dateMs(placedLevels[j]) === null) miss.add('ORDER_TIME', c.id);
+      });
+      if (existing) {
+        if (wo.length) {
+          existing.workingOrders = existing.workingOrders.concat(wo);
+          if (existing.status === 'planned' || existing.status === 'closed') existing.status = 'ordered';
+          existing.entryAt = entryAtOf(existing.tranches, existing.workingOrders.concat([{ at: existing.entryAt }]), null);
+        }
+        return;
+      }
+      var idea = { id: id, account: acc.id, strategy: track, side: 'long', status: wo.length ? 'ordered' : 'planned', product: symKey(c.ticker), sym: c.ticker, tranches: [], exits: [], entryFees: 0, workingOrders: wo, entryAt: entryAtOf([], wo, null),
+        cardId: c.id, market: market, plan: { entry: n(pl.entry), stop: n(pl.stop), tp: n(pl.tp || pl.target), levels: levels.filter(Boolean).map(function (l) { return { px: n(l.px), qty: n(l.qty) }; }), starter: !!pl.starter } };
+      if (efx === null) {
+        if (wo.length && track === 'winner') mpOnly.push(idea);
+        return;
+      }
       out.push(idea); info[id] = { strategy: track, sym: c.ticker, card: c.id, cur: cur, nTranches: 0, plannedOnly: true };
     });
     // Sat ideas of this account with no trade yet (drafts / planned)
     ideasDocs.forEach(function (i) {
-      var sl = i && ((i.accts && i.accts[acc.id]) || (i.pb_acct === acc.id && i.ln4 && i.ln4.placedAt && !(typeof hf8Ordered === 'function' && !hf8Ordered(i)) ? {} : null)); if (!i || !sl || sl.skip) return;   /* HF5 — a Place-order plan (pb_acct, no account slot until Filled) is a live working order */
-      var has = Object.keys(info).some(function (k) { return info[k].satIdea === i.id; });
-      if (has || i.status === 'closed' || i.status === 'cancelled') return;
-      var placed = i.ln4 && i.ln4.placedAt, id = 's:' + i.id;
-      var cur = (src.specs && src.specs[symKey(i.asset)] && src.specs[symKey(i.asset)].cur) || 'USD';
-      var efx = cur === 'USD' ? fx : 1; if (efx === null) { miss.add('FX', i.id); return; }
-      var mult = (src.specs && src.specs[symKey(i.asset)] && pos(n(src.specs[symKey(i.asset)].contract))) ? n(src.specs[symKey(i.asset)].contract) : null;
-      var snap0 = i.ln4 && i.ln4.snap && i.ln4.snap['0'], qty = pos(n(sl.lot)) ? n(sl.lot) : (snap0 && pos(n(snap0.lot)) ? n(snap0.lot) : null), wo = [];   /* HF5 — no slot lot yet: the lot stored with the order snapshot */
-      if (placed && qty !== null && mult !== null) wo.push({ id: 'w:' + i.id, qty: qty, entry: n(i.entry), stop: n(i.sl), mult: mult, fx: efx, at: isoMs(placed) });
-      if (placed && (qty === null || mult === null)) miss.add('ORDER_QTY', i.id);
-      out.push({ id: id, account: acc.id, strategy: 'sat', side: i.bias === 'Short' ? 'short' : 'long', status: placed ? 'ordered' : 'planned', product: symKey(i.asset), sym: i.asset, tranches: [], exits: [], entryFees: 0, workingOrders: wo, entryAt: placed ? dateMs(placed) : null,
-        plan: { entry: n(i.entry), stop: n(i.sl), tp: n(i.tp), lot: qty } });
+      if (!i || i.status === 'closed' || i.status === 'cancelled') return;
+      var slot = i.accts && i.accts[acc.id], owner = levPlacementOwner(i, src.books);
+      var globalPlaced = i.ln4 && i.ln4.placedAt;
+      if (globalPlaced && !owner && !(slot && slot.skip) && (slot || !Object.keys(i.accts || {}).length)) {
+        miss.add('ORDER_ACCOUNT', i.id);
+        mpUnattributed.push('s:' + i.id);
+      }
+      if ((slot && slot.skip) || (!slot && owner !== acc.id)) return;
+      var has = out.concat(mpOnly).some(function (idea) { return idea.id === 's:' + i.id; });
+      if (has) return;
+      var placed = owner === acc.id ? globalPlaced : null, id = 's:' + i.id;
+      var cancelled = placed && slot && slot.trade_id && trades.find(function (t) {
+        return t && t.id === slot.trade_id && t.status === 'cancelled';
+      });
+      if (cancelled) {
+        var cancelledAt = isoMs(cancelled.cancelledAt);
+        var nextPlacement = cancelledAt !== null ? dateMs(placed) > cancelledAt :
+          cancelled.cancelDate && R.bkk.dayKey(dateMs(placed)) > cancelled.cancelDate;
+        if (!nextPlacement) placed = null;
+      }
+      var spec = src.specs && src.specs[symKey(i.asset)] || {};
+      var cur = spec.cur || 'USD', efx = cur === 'USD' ? fx : 1;
+      var snap0 = placed && levOrderSnapshot(i);
+      var qty = pos(n(snap0 && snap0.lot)) ? n(snap0.lot) : n(slot && slot.lot);
+      var wo = placed ? [{ id: 'w:' + i.id, qty: qty,
+        entry: n(snap0 && 'entry' in snap0 ? snap0.entry : i.entry),
+        stop: n(snap0 && 'sl' in snap0 ? snap0.sl : i.sl),
+        mult: n(spec.contract), fx: efx, currency: cur, at: dateMs(placed) }] : [];
+      if (placed && snap0 && Array.isArray(snap0.orders) && snap0.orders.length) {
+        wo = snap0.orders.map(function (order, j) {
+          return {id:'w:' + i.id + (j ? ':' + j : ''), qty:n(order.qty), entry:n(order.entry), stop:n(order.stop),
+            mult:n(order.mult), fx:efx, currency:cur, at:dateMs(placed)};
+        });
+      }
+      if (placed && !pos(qty)) miss.add('ORDER_QTY', i.id);
+      if (placed && !pos(n(spec.contract))) miss.add('LOT_SPEC', i.id);
+      var idea = { id: id, account: acc.id, strategy: 'sat', side: i.bias === 'Short' ? 'short' : 'long',
+        status: placed ? 'ordered' : 'planned', product: symKey(i.asset), sym: i.asset, tranches: [], exits: [],
+        entryFees: 0, workingOrders: wo, entryAt: dateMs(placed),
+        plan: { entry: n(i.entry), stop: n(i.sl), tp: n(i.tp), lot: qty } };
+      if (efx === null) {
+        miss.add('FX', i.id);
+        if (placed) mpOnly.push(idea);
+        return;
+      }
+      out.push(idea);
       info[id] = { strategy: 'sat', sym: i.asset, satIdea: i.id, cur: cur, nTranches: 0, plannedOnly: true };
     });
-    return { ideas: out, info: info, excluded: excluded, fx: fx, S: S };
+    return { ideas: out, mpOnly: mpOnly, mpUnattributed: mpUnattributed, info: info, excluded: excluded, fx: fx, S: S };
   }
 
   /* ── helpers on engine results ── */
@@ -280,7 +401,7 @@
       var ideas = A.ideas, wk0 = R.bkk.weekStart(now), mo0 = R.bkk.monthStart(now);
       var live = ideas.filter(function (i) { return i.status === 'holding' || i.status === 'ordered'; });
 
-      var shared = R.mpState({now:now,account:acc.id,ideas:basis.ok ? fxIdeas(ideas,A.fx,basis.weekFx) : ideas,basis:basis,costsFor:costsFor,cfg:PB});
+      var shared = sharedMpState(now, acc.id, A, basis, costsFor, PB);
       applyRates(PB, shared);
       out.mp = shared;
       // Satellite state from history
@@ -288,7 +409,7 @@
       var attempts = satI.filter(function (i) { return i.status === 'closed' && num(i.closedAt) && i.closedAt > 0; }).map(function (i) { return { id: i.id, closeAt: i.closedAt, net: R.ideaRealizedNet(i) }; });
       var step = R.satStepState(attempts, now, PB);
       var dayAtt = satI.filter(function (i) { return i.tranches.length || i.status === 'ordered'; }).map(function (i) {
-        var t0 = i.tranches[0]; var start = t0 && isoMs(t0.openedAt) !== null ? isoMs(t0.openedAt) : (t0 && R.bkk.noonOf(t0.openedAt)); if (start == null) start = i.workingOrders[0] && i.workingOrders[0].at || null;
+        var t0 = i.tranches[0], start = i.entryAt;
         return { id: i.id, product: i.product, startAt: start, status: i.status === 'closed' ? 'closed' : i.status === 'ordered' ? 'working' : 'open', net: i.status === 'closed' ? R.ideaRealizedNet(i) : null, exitReason: i.exits[0] && i.exits[0].reason || null };
       }).filter(function (a) { return num(a.startAt); });
       var queue = satI.filter(function (i) { return i.status === 'ordered' || i.status === 'holding'; });
@@ -324,7 +445,8 @@
       out.emergency = realSnaps && realSnaps.length ? (function () { var last = realSnaps[realSnaps.length - 1]; var e = R.emergencyStep(null, last, basis.ok ? { equity: basis.monthEquity, at: basis.monthAt } : null, S.cashFlows || []); return { state: e.active ? 'ACTIVE' : 'off', declinePct: e.declinePct, factor: e.factor }; })() : { state: 'n/a', reason: 'no confirmed equity snapshots — Emergency cannot be evaluated; shown as off (factor 1)', factor: 1 };
 
       // Positions & working orders: old vs engine
-      var ctx = { P: PB, weekEquity: basis.ok ? basis.weekEquity : null, fx: A.fx, homework: src.homework || {}, satStepIndex: step.stepIndex, regime: regime, emergencyFactor: 1, starterOn: false,
+      var currentEmergency = liveEmergency(basis.snaps || [], S.cashFlows || [], S.re1 && S.re1.peak);
+      var ctx = { P: PB, weekEquity: basis.ok ? basis.weekEquity : null, fx: A.fx, homework: src.homework || {}, satStepIndex: step.stepIndex, regime: regime, emergencyFactor: currentEmergency.factor, starterOn: false,
         spec: function (i) { return (src.specs && src.specs[symKey(i.sym)]) || null; },
         minStopPct: function (i) { var ms = S.psRisk && S.psRisk.minStop; var v = ms && (ms[i.sym] != null ? ms[i.sym] : ms[symKey(i.sym)]); return pos(n(v)) ? n(v) : null; } };
       var rowsOut = [];
@@ -355,11 +477,17 @@
       });
       out.positions = rowsOut;
 
-      // Orders that would be blocked today (Ordered + complete Planned), evaluated as a NEW order against everything else
-      var blocked = [], ddStopNow = basis.ok && liveEmergency(basis.snaps || [], S.cashFlows || [], S.re1 && S.re1.peak).stopped === true;
+      // Review new candidates against the shared ledger and retain the existing reservations for ordered ideas.
+      var blocked = [], ddStopNow = basis.ok && currentEmergency.stopped === true;
       ideas.filter(function (i) { return i.status === 'ordered' || i.status === 'planned'; }).forEach(function (i) {
         var others = ideas.filter(function (x) { return x !== i; }), plan = i.plan || {}, w = i.workingOrders, e0 = w[0] ? w[0].entry : plan.entry, s0 = w[0] ? w[0].stop : plan.stop;
-        var risk = w.length ? sumBy(w, function (x) { return pos(x.qty) && pos(x.entry) && pos(x.stop) ? x.qty * Math.abs(x.entry - x.stop) * (x.mult > 0 ? x.mult : 1) * (x.fx > 0 ? x.fx : 1) : 0; }) : (plan.levels && pos(s0) ? sumBy(plan.levels, function (l) { return pos(l.qty) && pos(l.px) ? l.qty * Math.abs(l.px - s0) : 0; }) : null);
+        var spec = ctx.spec(i), unit = i.strategy === 'sat' ? spec && n(spec.contract) : 1;
+        var fx = A.info[i.id].cur === 'USD' ? A.fx : 1;
+        var candidate = w.length ? w : (plan.levels || [{px:plan.entry, qty:plan.lot}]).map(function (l) {
+          return {qty:l.qty, entry:l.px, stop:s0, mult:unit, fx:fx};
+        });
+        var amounts = candidate.map(R.mpOrderRisk);
+        var risk = amounts.length && amounts.every(num) ? sumBy(amounts, function (x) { return x; }) : null;
         var r = [], f = [];
         if (!basis.ok) r = r.concat(basis.reasons);
         else if (i.strategy === 'winner') { var c = R.momentumCheck({ now: now, account: acc.id, basis: basis, ideas: others, costsFor: costsFor, candidate: { ideaId: i.id, isAddition: false, riskMoney: risk === null ? null : risk }, cfg: PB }); r = c.reasons; f = c.flags; }
@@ -374,10 +502,13 @@
           var h2 = R.compHeat(fxIdeas(others, A.fx, basis.weekFx), acc.id, costsFor, basis.weekEquity, basis.currentEquity); if (risk !== null && h2.money + risk > basis.weekEquity * R.POLICY.comp.heatCapPct / 100 + 1e-7) r.push('COMP_HEAT');
           f = f.concat(regime.flags);
         }
-        if (basis.ok && i.status === 'planned' && (i.strategy === 'winner' || i.strategy === 'sat')) {
+        if (basis.ok && (i.strategy === 'winner' || i.strategy === 'sat')) {
           r = r.filter(function (x) { return ['AMMO_EXHAUSTED','MONEY_WEEK','MONEY_MONTH'].indexOf(x) < 0; });
-          var gate = R.mpCheck(shared, {kind:i.strategy === 'sat' ? 'lev' : 'stock',riskMoney:risk});
-          if (gate) r.push(gate.code);
+          if (risk === null) r.push('UNKNOWN_DATA');
+          if (i.status === 'planned') {
+            var gate = R.mpCheck(shared, {kind:i.strategy === 'sat' ? 'lev' : 'stock',riskMoney:risk});
+            if (gate) r.push(gate.code);
+          }
         }
         if (basis.ok && ddStopNow) r.unshift('DD_STOP');
         if (r.length) blocked.push({ id: i.id, sym: i.sym, strategy: i.strategy, status: i.status, reasons: Array.from(new Set(r)), flags: Array.from(new Set(f)), candidateRisk: risk });
@@ -418,8 +549,8 @@
       P('### Exposure and budget usage (this week / month)');
       var m = a.momentum, sb = a.satellite.budget, c = a.compounder;
       P('| Strategy | Week | Month | Notes |'); P('|---|---|---|---|');
-      var k = a.mp.counters;
-      P('| Momentum · Stock + Lev | ' + money(k.weekUsed) + ' / ' + money(k.weekLimit) + ' | ' + money(k.monthUsed) + ' / ' + money(k.monthLimit) + ' | day ' + money(k.dayUsed) + ' / ' + money(k.dayLimit) + ' · entries ' + k.entriesDay + '/' + k.perDay + ' today, ' + k.entriesWeek + '/' + k.perWeek + ' this week |');
+      var k = a.mp.counters, riskMoney = function (used) { return k.unknownRisk.length ? 'Unknown' : money(used); };
+      P('| Momentum · Stock + Lev | ' + riskMoney(k.weekUsed) + ' / ' + money(k.weekLimit) + ' | ' + riskMoney(k.monthUsed) + ' / ' + money(k.monthLimit) + ' | day ' + riskMoney(k.dayUsed) + ' / ' + money(k.dayLimit) + ' · entries ' + k.entriesDay + '/' + k.perDay + ' today, ' + k.entriesWeek + '/' + k.perWeek + ' this week |');
       P('| Momentum · Stock | ' + a.mp.riskPct + '% per trade | shared | open ' + k.stock + '/' + k.maxStock + ' |');
       P('| Momentum · Lev | ' + a.mp.levRiskPct + '% per trade | shared | open ' + k.lev + '/' + k.maxLev + ' · Step ' + a.satellite.step + (a.satellite.locked ? ' **LOCKED**' : '') + ' |');
       P('| Core | heat ' + money(c.heatMoney) + ' = ' + f2(c.heatPctWeekStart) + '% of week-start equity (' + f2(c.heatPctCurrent) + '% of current) / cap ' + c.heatCapPct + '% | — | streak ' + c.streak + '/6' + (c.locked ? ' **LOCKED**' : '') + ' · regime ' + Math.round(c.regimeFactor * 100) + '%' + (c.regimeFresh ? '' : ' (stale)') + ' |'); P('');
@@ -550,14 +681,14 @@
     });
     var ff = src.ff || {};
     var regime = R.regimeFromFundflow(ff.demo ? null : ff, now), signals = regime.signals;   /* RM1: same shared reader as build() and every view */
-    var mp = R.mpState({ now: now, account: acctId, ideas: basis.ok ? fxIdeas(ideas, fx, basis.weekFx) : ideas, basis: basis, costsFor: costsFor, cfg: PA });   /* MP1 — the ONE shared Momentum state (counters · streak · half risk) */
+    var mp = sharedMpState(now, acctId, A, basis, costsFor, PA);   /* MP1 — the ONE shared Momentum state (counters · streak · half risk) */
     applyRates(PA, mp);   /* 2 losses in a row: the next trade is sized at half risk (policy copy of THIS account only) */
     var momState = basis.ok ? R.momentumState({ now: now, account: acctId, ideas: ideas, costsFor: costsFor, cfg: PA }) : null;
     var satI = ideas.filter(function (i) { return i.strategy === 'sat'; });
     var attempts = satI.filter(function (i) { return i.status === 'closed' && num(i.closedAt) && i.closedAt > 0; }).map(function (i) { return { id: i.id, closeAt: i.closedAt, net: R.ideaRealizedNet(i) }; });
     var step = R.satStepState(attempts, now, PA);
     var dayAtt = satI.filter(function (i) { return i.tranches.length || i.status === 'ordered'; }).map(function (i) {
-      var t0 = i.tranches[0], start = t0 ? (isoMs(t0.openedAt) !== null ? isoMs(t0.openedAt) : R.bkk.noonOf(t0.openedAt)) : null; if (start == null && i.workingOrders[0]) start = i.workingOrders[0].at || null;
+      var t0 = i.tranches[0], start = i.entryAt;
       var ex = i.exits[i.exits.length - 1] || null;
       return { id: i.id, product: i.product, startAt: start, status: i.status === 'closed' ? 'closed' : i.status === 'ordered' ? 'working' : 'open', net: i.status === 'closed' ? R.ideaRealizedNet(i) : null, exitReason: ex && ex.reason || null, reentry: !!i.reentry, closeAt: i.closedAt || null, side: i.side, entry: t0 ? t0.entry : null };
     }).filter(function (a) { return num(a.startAt); });
@@ -605,7 +736,7 @@
   /* RE-D §2 — ideas re-priced at a snapshot's FX (USD tranches / working orders only). Used for the week / month USAGE; the candidate order stays at the current rate. */
   function fxIdeas(ideas, cur, to) {
     if (!pos(to) || !pos(cur) || Math.abs(to - cur) < 1e-12) return ideas;
-    return ideas.map(function (i) { var c = Object.assign({}, i); c.tranches = (i.tranches || []).map(function (t) { return t.fx === cur ? Object.assign({}, t, { fx: to }) : t; }); c.workingOrders = (i.workingOrders || []).map(function (w) { return w.fx === cur ? Object.assign({}, w, { fx: to }) : w; }); return c; });
+    return ideas.map(function (i) { var c = Object.assign({}, i); c.tranches = (i.tranches || []).map(function (t) { return (t.currency === 'USD' || (!t.currency && t.fx === cur)) ? Object.assign({}, t, { fx: to }) : t; }); c.workingOrders = (i.workingOrders || []).map(function (w) { return (w.currency === 'USD' || (!w.currency && w.fx === cur)) ? Object.assign({}, w, { fx: to }) : w; }); return c; });
   }
   function otherIds(ideas, id) { return ideas.filter(function (i) { return i.id !== id; }); }
   function mergeDual(w, m, kind) {   /* week fields from the week-basis run, month fields from the month-basis run */
@@ -655,29 +786,77 @@
     policy.mom.rptPct = mp.riskPct;
     policy.sat.stepRpt = policy.sat.stepRpt.map(function () { return mp.levRiskPct; });
   }
+  function mpTarget(L, kind, id) {
+    var strategy = kind === 'lev' ? 'sat' : 'winner';
+    return id && L.ideas.find(function (i) { return i.id === id && i.account === L.acct && i.strategy === strategy; });
+  }
+  function replacementRisk(L, idea, order) {
+    function riskIn(ideas) {
+      var priced = ideas.find(function (i) { return i.id === idea.id; });
+      var working = priced && priced.workingOrders.find(function (w) { return w.id === order.id; });
+      return working ? R.mpOrderRisk(working) : null;
+    }
+    var week = riskIn(L.ideasW), month = riskIn(L.ideasM), current = R.mpOrderRisk(order);
+    return [week, month, current].every(num) ? { week: week, month: month, current: current } : null;
+  }
+  function replaceOrders(L, kind, ideaId, changes, maxRisk) {
+    var idea = L && mpTarget(L, kind, ideaId);
+    var unverified = {code:'MP_BLOCK', reason:'replacementUnknown', text:'Verify the original order and replacement quantity and stop'};
+    if (!idea || !changes.length) return unverified;
+    var credit = {week:0, month:0, current:0}, risk = 0, seen = new Set();
+    for (var change of changes) {
+      var original = idea.workingOrders.find(function (w) { return w.id === change.replaceOrderId; });
+      var old = original && replacementRisk(L, idea, original);
+      var next = original && R.mpOrderRisk(Object.assign({}, original, change));
+      if (!old || !num(next) || seen.has(original.id)) return unverified;
+      seen.add(original.id);
+      risk += next;
+      credit.week += old.week; credit.month += old.month; credit.current += old.current;
+    }
+    if (risk <= Math.min(credit.week, credit.month, credit.current) + 1e-7) return null;
+    if (!L.mp.ok || L.emergency.stopped) return {code:'MP_BLOCK', reason:'basis', text:'Risk increases require usable equity and an active risk budget'};
+    var held = R.ideaResult(idea, L.costsFor(idea)).exposure;
+    var remaining = idea.workingOrders.filter(function (w) { return !seen.has(w.id); }).map(R.mpOrderRisk);
+    if (held === null || remaining.some(function (x) { return x === null; })) return unverified;
+    if (num(maxRisk) && held + sumBy(remaining, function (x) { return x; }) + risk > maxRisk + 1e-7) {
+      return {code:'MP_BLOCK', reason:'orderBudget', text:'Replacement exceeds this idea’s configured risk budget'};
+    }
+    return R.mpCheck(L.mp, {kind:kind, adding:true, replacement:credit, riskMoney:risk});
+  }
   function mpApply(L, m, kind, f) {
     var mp = L && L.mp; if (!mp || !mp.ok) return m;
     m.mp = Object.assign({half: mp.half, kind: kind}, R.mpRate(mp, kind));
-    f = f || {};
-    var me = f.ideaId ? L.ideas.filter(function (i) { return i.id === f.ideaId; })[0] : null;
-    var adding = f.isAddition === true || f.topUp === true || (me && me.status === 'holding' && f.planned === true);
-    var managing = !adding && me && (me.status === 'ordered' || me.status === 'holding');
-    // MP2: only the shared ledger gates new entries. Preserve setup, queue and safety checks.
-    var k = mp.counters, pct = function (x) { return Math.max(0,x) / mp.E * 100; };
+    var me = mpTarget(L, kind, f.ideaId), holding = me && me.status === 'holding';
+    var adding = f.isAddition === true || f.topUp === true || (holding && f.planned === true);
+    var ordered = me && me.status === 'ordered';
+    var replacing = !adding && (f.replaceOrderId != null || ordered && !f.newOrder);
+    var orders = me && (me.status === 'holding' || me.status === 'ordered') ? me.workingOrders : [];
+    var original = replacing && (f.replaceOrderId != null ?
+      orders.find(function (w) { return w.id === f.replaceOrderId; }) : orders.length === 1 && orders[0]);
+    var credit = original ? replacementRisk(L, me, original) : null;
+    var k = mp.counters;
+    var pct = function (x) { return k.unknownRisk.length ? null : Math.max(0,x) / mp.E * 100; };
     var day = k.dayLimit-k.dayUsed, week = k.weekLimit-k.weekUsed, month = k.monthLimit-k.monthUsed;
     m.room = {dayPct:pct(day), weekPct:pct(week), monthPct:pct(month), ideasUsed:k.entriesWeek, ideasMax:k.perWeek};
     m.roomPct = pct(Math.min(day,week,month));
     m.roomLine = (kind === 'lev' && m.roomLine ? m.roomLine.split(' · week room')[0] + ' · ' : '') +
-      'Shared room ' + f2(m.roomPct,3) + '% · entries ' + k.entriesWeek + '/' + k.perWeek;
+      'Shared room ' + (m.roomPct === null ? 'unknown' : f2(m.roomPct,3) + '%') + ' · entries ' + k.entriesWeek + '/' + k.perWeek;
     m.reasons = m.reasons.filter(function (x) { return ['AMMO_EXHAUSTED','MONEY_WEEK','MONEY_MONTH','ACTIVE_WEEK','ACTIVE_MONTH'].indexOf(x) < 0; });
     m.allowedQty = m.reasons.length ? 0 : m.qty;
     numTexts(finish(m,{roomPct:m.roomPct, queue:m.queue}));
-    if (managing) return m;
-    var c = R.mpCheck(mp, { kind: kind, riskMoney: m.money, adding: adding });
+
+    var badTarget = adding && (!holding || R.ideaResult(me, L.costsFor(me)).remainingQty <= 0 || f.replaceOrderId != null);
+    var c = badTarget ? {code:'MP_BLOCK', reason:'invalidTarget', text:'An add-on needs a holding of the same type in this account'} :
+      replacing && !credit ? {code:'MP_BLOCK', reason:'replacementUnknown', text:'Verify which working order is being replaced and its original risk'} :
+      R.mpCheck(mp, {kind:kind, riskMoney:m.money, adding:adding || replacing || Boolean(ordered && f.newOrder), replacement:credit});
     if (!c) return m;
     if (m.reasons.indexOf(c.code) < 0) { m.reasons.push(c.code); m.reasonTexts.push(c.text); } m.mpReason = c.reason; m.mpText = c.text;
     if (c.code === 'MP_BLOCK') m.allowedQty = 0;
-    else if (m.sizing && m.qty > 0) { var uv = (f.mult > 0 ? f.mult : 1) * (f.fx > 0 ? f.fx : 1); m.allowedQty = Math.min(m.allowedQty || 0, allowedQty(c.roomMoney, m.sizing.actualDistance * uv, f.lotStep, f.minLot, m.qty)); }
+    else if (m.sizing && m.qty > 0 && m.allowedQty > 0) {
+      var distance = m.levels && m.levels.length > 1 ?
+        Math.max.apply(null, m.levels.map(function (level) { return Math.abs(level.price - f.stop); })) : m.sizing.actualDistance;
+      m.allowedQty = allowedQty(c.roomMoney, distance * f.mult * f.fx, f.lotStep, f.minLot, m.qty);
+    }
     m.blocked = true; m.ok = false; return m;
   }
   /* ── Momentum (new order · addition · edit) ──
@@ -697,10 +876,13 @@
     if (z.reasons.length) { m.reasons = z.reasons.slice(); return finish(m); }
     m.qty = z.qty; m.money = z.actualRisk; m.moneyPct = z.actualRiskPct; m.sizingDistance = z.sizingDistance; m.minStopApplied = z.minStopApplied; m.avgEntry = z.avgEntry || f.entry;
     /* PC2 §1 / 2e / 2f — rows that follow a fill. planned = in the plan before the first fill (first build) · topUp = Momentum 70 % → full within 5 days (first build) · isAddition = add-on (homework + total-risk rule). */
-    var extra = [], meM = L.ideas.filter(function (i) { return i.id === f.ideaId; })[0] || null, heldQ = meM ? totQty(meM) : 0, uvM = (f.mult > 0 ? f.mult : 1) * (f.fx > 0 ? f.fx : 1);
+    var extra = [], meM = mpTarget(L, 'stock', f.ideaId), heldQ = meM ? totQty(meM) : 0, uvM = (f.mult > 0 ? f.mult : 1) * (f.fx > 0 ? f.fx : 1);
     m.fit = null;
-    if (heldQ > 0 && (f.isAddition === true || f.planned === true || f.topUp === true) && z.actualDistance > 0) {
-      var prM = R.ideaResult(meM, L.costsFor(meM)), existM = prM.exposure === null ? prM.principalRisk : prM.exposure, eqM = L.basis.weekEquity;
+    if (meM && (heldQ > 0 && (f.isAddition === true || f.planned === true || f.topUp === true) ||
+        meM.status === 'ordered' && f.newOrder) && z.actualDistance > 0) {
+      var prM = R.ideaResult(meM, L.costsFor(meM)), eqM = L.basis.weekEquity;
+      var working = sumBy(meM.workingOrders, function (w) { return R.mpOrderRisk(w) || 0; });
+      var existM = (prM.exposure === null ? prM.principalRisk : prM.exposure) + working;
       var budPct = base * ef * (f.topUp === true || f.homeworkDone === true ? 1 : L.P.hwFactor.mom), budMoney = eqM * budPct / 100, newRisk = z.actualRisk || 0;
       if (f.isAddition === true && f.topUp !== true && f.homeworkDone !== true) extra.push('ADDON_THESIS');
       var roomQ = R.floorLot(Math.max(0, budMoney - existM) / (z.actualDistance * uvM), f.lotStep);
@@ -852,6 +1034,6 @@
       rNow: null, firstTranche: i.tranches[0] || null };
   }
 
-  return { live: live, liveBasis: liveBasis, liveEmergency: liveEmergency, sizeMomentum: sizeMomentum, sizeSat: sizeSat, sizeComp: sizeComp, stopInfo: stopInfo, unitCosts: unitCosts, asOfAt: asOfAt, rtext: rtext, f2: f2, pctTxt: pctTxt,
+  return { live: live, liveBasis: liveBasis, liveEmergency: liveEmergency, levPlacementOwner: levPlacementOwner, replaceOrders: replaceOrders, sizeMomentum: sizeMomentum, sizeSat: sizeSat, sizeComp: sizeComp, stopInfo: stopInfo, unitCosts: unitCosts, asOfAt: asOfAt, rtext: rtext, f2: f2, pctTxt: pctTxt,
     build: build, buildAccount: buildAccount, toMarkdown: toMarkdown, toJson: toJson, badges: badges, MISSING_NOTES: MISSING_NOTES };
 });

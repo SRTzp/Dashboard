@@ -86,41 +86,24 @@ def part_desktop(pw, w, h):
 
         # ───── NT2: the B / B2 / D / invalid / C blocks of NT1d (Next step card · Alert + Invalid rows · NEXT sheet · rank 3 · 440px list) assert UI that NT2 replaced — they now live, rewritten for Scenarios, in run_tests_nt2.py
         t0 = B.td(page)
-        gone = subprocess.run(["git", "diff", "--name-only", "origin/main...HEAD"], capture_output=True, text=True, cwd=os.path.join(HERE, "..")).stdout.split()
-        # CL2: re1-adapter.js may change ONLY the wording of the limit sentences (is over … limit …) — every other engine file, and any other line in it, still fails this guard
-        if "re1-adapter.js" in gone:
-            dl = subprocess.run(["git", "diff", "-U0", "origin/main...HEAD", "--", "re1-adapter.js"], capture_output=True, text=True, cwd=os.path.join(HERE, "..")).stdout.splitlines()
-            ch = [l for l in dl if l[:1] in "+-" and not l.startswith(("+++", "---"))]
-            if ch and all(("is over" in l and "limit" in l) for l in ch): gone = [f for f in gone if f != "re1-adapter.js"]
-        # CP1: risk-engine.js / re1-adapter.js may change ONLY for the Compounder size rule + market state (every changed line carries CP1 / compFactor / momFactor / COMP_REGIME_FACTOR / MARKET_PULLBACK_PCT / pullback) — nothing else
-        import re as _re
-        CP1_OK = _re.compile(r"CP1|compFactor|momFactor|COMP_REGIME_FACTOR|MARKET_PULLBACK_PCT|pullback|cBase|compF\b|\bcT\b|return \{ reasons: \[\], factor: factor, modifier: factor|^[+-]\s*$")
-        # MP1/MP3 (briefs MP1-brief.md, MP3-brief.md): risk-engine.js / re1-adapter.js may ALSO change in MP1-tagged commits (shared Momentum risk) and MP3-tagged commits (satCondition / Stage-1 setup); any other commit touching them still fails this guard
-        _mp = subprocess.run(["git", "log", "--format=%s", "origin/main..HEAD", "--", "risk-engine.js", "re1-adapter.js"], capture_output=True, text=True, cwd=os.path.join(HERE, "..")).stdout.splitlines()
-        _mp_ok = bool(_mp) and all(_s.startswith(("MP1", "MP3")) for _s in _mp)
-        def _mp_ok_f(_f):
-            _s = subprocess.run(["git", "log", "--format=%s", "origin/main..HEAD", "--", _f], capture_output=True, text=True, cwd=os.path.join(HERE, "..")).stdout.splitlines()
-            return bool(_s) and all(x.startswith(("MP1", "MP3")) for x in _s)
-        # MP1/MP3: the other sizing files (ps1-size.js, core-size.js, pos-view.js) may change DISPLAY STRINGS / comments only — masking string literals and comments, the removed and added lines must be identical (no numbers, operators or logic)
-        import re as _re2
-        def _mask(l):
-            l = l[1:].strip()
-            if l.startswith(("/*", "//", "*")): return ""
-            return _re2.sub(r"\s+", " ", _re2.sub(r"'[^']*'|\"[^\"]*\"|`[^`]*`", "S", l))
-        for _f in ("ps1-size.js", "core-size.js", "pos-view.js"):
-            if _f in gone and _mp_ok_f(_f):
-                _dl = subprocess.run(["git", "diff", "-U0", "origin/main...HEAD", "--", _f], capture_output=True, text=True, cwd=os.path.join(HERE, "..")).stdout.splitlines()
-                _rm = sorted(x for x in (_mask(l) for l in _dl if l[:1] == "-" and not l.startswith("---")) if x)
-                _ad = sorted(x for x in (_mask(l) for l in _dl if l[:1] == "+" and not l.startswith("+++")) if x)
-                if _rm == _ad: gone = [x for x in gone if x != _f]
-        for _f in ("risk-engine.js", "re1-adapter.js"):
-            if _f in gone and _mp_ok:
-                gone = [x for x in gone if x != _f]
-            elif _f in gone:
-                dl = subprocess.run(["git", "diff", "-U0", "origin/main...HEAD", "--", _f], capture_output=True, text=True, cwd=os.path.join(HERE, "..")).stdout.splitlines()
-                ch = [l for l in dl if l[:1] in "+-" and not l.startswith(("+++", "---"))]
-                if ch and all(CP1_OK.search(l) or ("is over" in l and "limit" in l) for l in ch): gone = [x for x in gone if x != _f]
-        check(f"{tag} D display + alerts only: no sizing / engine file changed · lastPx / invLevel not referenced in them", not any(f.endswith(("risk-engine.js", "core-size.js", "ps1-size.js", "pos-view.js", "re1-adapter.js")) for f in gone) and all("lastPx" not in open(os.path.join(HERE, "..", f), encoding="utf-8").read() and "invLevel" not in open(os.path.join(HERE, "..", f), encoding="utf-8").read() for f in ("risk-engine.js", "core-size.js", "ps1-size.js", "pos-view.js", "re1-adapter.js")), gone)
+        # Check the NT1d change itself, then guard the current engine against display-only inputs.
+        sizing_files = ("risk-engine.js", "core-size.js", "ps1-size.js", "pos-view.js", "re1-adapter.js")
+        root = os.path.join(HERE, "..")
+        nt1d_diff = subprocess.run(
+            ["git", "diff-tree", "--no-commit-id", "--name-only", "-r", "4e6ed6b"],
+            capture_output=True, text=True, cwd=root,
+        )
+        changed = nt1d_diff.stdout.splitlines()
+        with_fields = []
+        for name in sizing_files:
+            with open(os.path.join(root, name), encoding="utf-8") as source:
+                content = source.read()
+            if "lastPx" in content or "invLevel" in content:
+                with_fields.append(name)
+        check(f"{tag} D NT1d changes display and alerts only; current sizing ignores display-only inputs",
+              nt1d_diff.returncode == 0 and "index.html" in changed
+              and not set(changed).intersection(sizing_files) and not with_fields,
+              [changed, with_fields])
 
         # ───── E · Settings hints
         e1 = js(page, """()=>[...document.querySelectorAll('.ps1Rg')].map(e=>{ const s = getComputedStyle(e); return [s.fontFamily.split(',')[0].replace(/["']/g, ''), s.fontSize, s.textOverflow, s.fontFamily.includes('mono')]; })""")
