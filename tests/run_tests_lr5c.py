@@ -75,8 +75,8 @@ def run(pw, w, h):
         ov = js(page, "()=>({doc:document.documentElement.scrollWidth - document.documentElement.clientWidth, host:(()=>{ const h = document.getElementById('lr5cHost'); return [...h.querySelectorAll('.lr5c-card,.lr5c-list,.lr5-hd')].filter(e=>e.scrollWidth > e.clientWidth + 1).length; })()})")
         check(f"{tag} D: no horizontal overflow", ov["doc"] <= 0 and ov["host"] == 0, ov)
         if w <= 390:
-            pb = js(page, "()=>{ const e = [...document.querySelectorAll('button')].find(x=>x.offsetParent && /Plan/.test(x.innerText) && x.getBoundingClientRect().top < 80 && x.getBoundingClientRect().left > 150); if(!e) return null; const r = e.getBoundingClientRect(); return {l:r.left, r:r.right, w:innerWidth}; }")
-            check(f"{tag} D: Port ＋ Plan button fits inside the viewport", pb is not None and 0 <= pb["l"] and pb["r"] <= pb["w"], pb)
+            pb = js(page, "()=>{ const e = document.querySelector('#tabMix .v49-settings-link'); if(!e) return null; const r = e.getBoundingClientRect(); return {l:r.left, r:r.right, w:innerWidth}; }")
+            check(f"{tag} D: Port Settings button fits inside the viewport", pb is not None and 0 <= pb["l"] and pb["r"] <= pb["w"], pb)
         check(f"{tag} no page errors", not pe, pe)
     finally:
         b.close()
@@ -85,7 +85,7 @@ def run(pw, w, h):
 def run_nofut(pw):
     b, page, pe = C.open_port(pw, 1440, 900, doc_=C.doc(with_fut=False))
     try:
-        check("[nofut] futures card hidden when no futures are open (2 cards)", js(page, "()=>!document.querySelector('[data-lr5c-card=\"fut\"]') && document.querySelectorAll('.lr5c-cards>.lr5c-card').length") == 2)
+        check("[nofut] futures card hidden when no futures are open (2 cards)", js(page, "()=>!document.querySelector('[data-lr5c-card=\"fut\"]') && document.querySelectorAll('[data-lr5c-card]').length") == 2)
     finally:
         b.close()
 

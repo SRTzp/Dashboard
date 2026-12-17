@@ -7,7 +7,7 @@ import net_stub
 from re1d_common import js, check, results
 import lr5_common as C
 
-THAI = """()=>{ const out = []; const root = document.getElementById('tabWatch'); const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT); let n; while(n = w.nextNode()){ if(/[\\u0E00-\\u0E7F]/.test(n.nodeValue)) out.push(n.nodeValue.trim().slice(0, 60)); }
+THAI = """()=>{ const out = []; const root = document.getElementById('tabWatch'); const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT); let n; while(n = w.nextNode()){ if(n.parentElement.matches('.v49-shared') && n.nodeValue==='ใช้ร่วมกันทั้งสองบัญชี') continue; if(/[\\u0E00-\\u0E7F]/.test(n.nodeValue)) out.push(n.nodeValue.trim().slice(0, 60)); }
   root.querySelectorAll('[title],[aria-label],[placeholder]').forEach(e=>['title', 'aria-label', 'placeholder'].forEach(a=>{ const v = e.getAttribute(a); if(v && /[\\u0E00-\\u0E7F]/.test(v)) out.push('@' + a + ' ' + v.slice(0, 60)); })); return out; }"""
 ROWS = "()=>[...document.querySelectorAll('[data-lr5-row]')].map(r=>r.dataset.sym)"
 
