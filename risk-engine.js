@@ -32,7 +32,7 @@
     regime: { table: { green: { green: 1.0, red: 0.80 }, red: { green: 0.80, red: 0.60 } }, fallback: 0.80, freshDays: 4, smaFast: 20, smaSlow: 50 },
     active: { weeklyPct: 3.0, monthlyPct: 12.0 },
     /* MP1 — Momentum = Stock + Lev: type-specific risk with shared limits per account (mpFor / policyFor). lossR / winR: a loss = closed at <= lossR (R), a win that clears the streak = closed at >= winR. */
-    mp: { risk: 0.40, levRisk: 0.25, weekPct: 1.2, maxOpen: 3, maxLev: 2, perDay: 2, perWeek: 6, lossR: -0.5, winR: 1, halfAt: 2, pauseAt: 3, halfFactor: 0.5 },
+    mp: { risk: 0.40, levRisk: 0.25, weekPct: 1.2, maxOpen: 3, maxLev: 2, perDay: 2, perWeek: 6, levAttempts: 2, lossR: -0.5, winR: 1, halfAt: 2, pauseAt: 3, halfFactor: 0.5 },
     emergency: { triggerPct: 10, recoverPct: 5, factor: 0.5, stopPct: 20, stopRecoverPct: 15 },   /* AU2: DD_STOP vs the confirmed-equity PEAK (ddStopStep) — stops at 20 %, lifts within 15 %; the 10 % half-size rule keeps its month-start basis */
     snapshot: { blockAfterDays: 14 }
   };
@@ -85,7 +85,9 @@
   /* MP2 — maxLev stores the common per-type limit for compatibility. setMpConfig({byAcct:{acctId:{risk, levRisk, weekPct}}, maxOpen, maxLev, perDay, perWeek}) stores each account's validated set (invalid / missing -> defaults).
      day = week / 2 · month = week x 4 (the old ratios, now relative to the week). */
   var MP_BOUNDS = { levRisk: [0.10, 0.60], risk: [0.10, 0.60], weekPct: [0.30, 5], maxOpen: [1, 10], maxLev: [0, 10], perDay: [1, 10], perWeek: [1, 30] };
-  var MP_SETS = {}, MP_SHARED = { maxOpen: 3, maxLev: 2, perDay: 2, perWeek: 6 };
+  var MP_SETS = {}, MP_SHARED = { maxOpen: 3, maxLev: 2, perDay: 2, perWeek: 6, levAttempts: 2 };
+  /* MP2-R3 — Max Lev attempts / product / day (1, 2 or 3 · default 2 = the old 'setup + one re-entry'). Shared by both accounts; counting stays per account. Anything else -> 2. */
+  function levAttemptsOf(v) { v = Number(v); return v === 1 || v === 2 || v === 3 ? v : 2; }
   function mpValidate(c, accountOnly) {
     c = c || {}; var D = POLICY.mp, e = [], v = {};
     ['risk', 'levRisk', 'weekPct'].concat(accountOnly ? [] : ['maxOpen', 'maxLev', 'perDay', 'perWeek']).forEach(function (k) {
@@ -101,12 +103,13 @@
   function setMpConfig(c) {
     c = c || {}; MP_SETS = {}; var sh = mpValidate(c, false);
     MP_SHARED = sh.ok ? { maxOpen: sh.values.maxOpen, maxLev: sh.values.maxLev, perDay: sh.values.perDay, perWeek: sh.values.perWeek } : { maxOpen: POLICY.mp.maxOpen, maxLev: POLICY.mp.maxLev, perDay: POLICY.mp.perDay, perWeek: POLICY.mp.perWeek };
+    MP_SHARED.levAttempts = levAttemptsOf(c.levAttempts);
     var by = c.byAcct && typeof c.byAcct === 'object' ? c.byAcct : {};
     Object.keys(by).forEach(function (k) { var v = mpValidate(by[k], true); MP_SETS[k] = v.ok ? v.values : POLICY.mp; });
   }
   function mpFor(acct) {
     var a = MP_SETS[acct] || POLICY.mp;
-    return { risk: a.risk, levRisk: a.levRisk, maxStock: MP_SHARED.maxLev, weekPct: a.weekPct, dayPct: r6(a.weekPct / 2), monthPct: r6(a.weekPct * 4), maxOpen: MP_SHARED.maxOpen, maxLev: MP_SHARED.maxLev, perDay: MP_SHARED.perDay, perWeek: MP_SHARED.perWeek,
+    return { risk: a.risk, levRisk: a.levRisk, maxStock: MP_SHARED.maxLev, weekPct: a.weekPct, dayPct: r6(a.weekPct / 2), monthPct: r6(a.weekPct * 4), maxOpen: MP_SHARED.maxOpen, maxLev: MP_SHARED.maxLev, perDay: MP_SHARED.perDay, perWeek: MP_SHARED.perWeek, levAttempts: MP_SHARED.levAttempts,
       lossR: POLICY.mp.lossR, winR: POLICY.mp.winR, halfAt: POLICY.mp.halfAt, pauseAt: POLICY.mp.pauseAt, halfFactor: POLICY.mp.halfFactor };
   }
   function riskDerived() { return { momWeekly: POLICY.mom.weeklyPct, momMonthly: POLICY.mom.monthlyPct, satWeekly: POLICY.sat.weeklyPct, satMonthly: POLICY.sat.monthlyPct }; }
@@ -588,21 +591,25 @@
     (ideas || []).forEach(function (i) { if (strat(i.strategy) === 'sat' && i.status === 'ordered') (i.workingOrders || []).forEach(function (w) { if (num(w.at) && now - w.at > lim) out.push({ ideaId: i.id, orderId: w.id }); }); });
     return out;
   }
-  /* Daily: one setup per product per Bangkok day + ONE re-entry after a whipsaw stop-out while the setup is still valid.
-     o = {now, product, attempts:[{id, product, startAt, status:'working|open|closed|cancelled', net, exitReason:'stop'|'target'|'manual'|..., reentry:bool}],
+  /* Daily: attempt 1 per product per Bangkok day is free; attempt k (2..N) only after the PREVIOUS attempt was a stop-out loss (whipsaw), nothing still working/open, and the re-entry checklist is complete.
+     N = o.maxAttempts (else the Settings value, 1..3, default 2). N = 1 -> any 2nd attempt is SAT_DAILY_LIMIT. Attempt N+1 -> SAT_REENTRY_USED. Cancelled attempts never count.
+     o = {now, product, attempts:[{id, product, startAt, status:'working|open|closed|cancelled', net, exitReason:'stop'|'target'|'manual'|..., reentry:bool}], maxAttempts?,
           reentry:{ confirmed, setupValid, sameDirectionZone, trendUnchanged, candleClosedSince } (one-tap confirm at Place order)} */
   function satDailyCheck(o) {
+    var N = levAttemptsOf(o.maxAttempts == null ? MP_SHARED.levAttempts : o.maxAttempts);
     var ds = dayStart(o.now), de = ds + DAY;
-    var today = (o.attempts || []).filter(function (a) { return a.product === o.product && a.status !== 'cancelled' && inPeriod(a.startAt, ds, de); });
+    var today = (o.attempts || []).filter(function (a) { return a.product === o.product && a.status !== 'cancelled' && inPeriod(a.startAt, ds, de); })
+      .map(function (a, i) { return { a: a, i: i }; }).sort(function (x, y) { return (x.a.startAt - y.a.startAt) || (x.i - y.i); }).map(function (x) { return x.a; });
     if (!today.length) return res([], [], { reentry: false });
     var used = today.filter(function (a) { return a.reentry === true; }).length;
-    if (today.length >= 2 || used > 0) return res(['SAT_REENTRY_USED'], [], {});
-    var first = today[0];
-    if (!(first.status === 'closed' && first.exitReason === 'stop' && outcome(first.net) === 'loss')) return res(['SAT_DAILY_LIMIT'], [], {});
+    if (N === 1) return res(['SAT_DAILY_LIMIT'], [], {});
+    if (today.length >= N || used >= N - 1) return res(['SAT_REENTRY_USED'], [], {});
+    var first = today[0], prev = today[today.length - 1];
+    if (today.some(function (a) { return a.status !== 'closed'; }) || !(prev.exitReason === 'stop' && outcome(prev.net) === 'loss')) return res(['SAT_DAILY_LIMIT'], [], {});
     var r = o.reentry || {};
     var ok = r.confirmed === true && r.setupValid === true && r.sameDirectionZone === true && r.trendUnchanged === true && r.candleClosedSince === true;
-    if (!ok) return res(['SAT_REENTRY_COND'], [], { reentry: true });
-    return res([], ['SAT_REENTRY_TAG'], { reentry: true, originalAttemptId: first.id });
+    if (!ok) return res(['SAT_REENTRY_COND'], [], { reentry: true, attemptNo: today.length + 1 });
+    return res([], ['SAT_REENTRY_TAG'], { reentry: true, originalAttemptId: first.id, attemptNo: today.length + 1 });
   }
   /* Budget: max(0, −weekly net realized) + open + reserved + candidate <= 1.20 % of week-start equity (monthly 4.80 % of month-start equity) */
   function satBudgetCheck(i) {
@@ -626,7 +633,7 @@
     var cond = satCondition(i.condition); reasons = reasons.concat(cond.reasons); flags = flags.concat(cond.flags);
     var ord = satEntryOrder(i.order); reasons = reasons.concat(ord.reasons);
     var q = satQueueCheck(i.ideas, i.account, i.candidateId); reasons = reasons.concat(q.reasons);
-    var d = satDailyCheck({ now: i.now, product: i.product, attempts: i.dayAttempts, reentry: i.reentry }); reasons = reasons.concat(d.reasons); flags = flags.concat(d.flags);
+    var d = satDailyCheck({ now: i.now, product: i.product, attempts: i.dayAttempts, reentry: i.reentry, maxAttempts: i.maxAttempts }); reasons = reasons.concat(d.reasons); flags = flags.concat(d.flags);
     var rpt = satEffectiveRpt(st, cond.factor, i.emergencyFactor, i.cfg);
     var bud = satBudgetCheck({ basis: i.basis, now: i.now, account: i.account, ideas: i.ideas, costsFor: i.costsFor, candidateRisk: i.candidateRisk, cfg: i.cfg });
     reasons = reasons.concat(bud.reasons); flags = flags.concat(bud.flags);
@@ -930,7 +937,7 @@
   }
 
   return {
-    POLICY: POLICY, RISK_DEFAULTS: RISK_DEFAULTS, RISK_BOUNDS: RISK_BOUNDS, riskValidate: riskValidate, applyRisk: applyRisk, setRiskSets: setRiskSets, riskFor: riskFor, policyFor: policyFor, setMpConfig: setMpConfig, mpFor: mpFor, mpValidate: mpValidate, mpState: mpState, mpOrderRisk: mpOrderRisk, mpRate: mpRate, mpCheck: mpCheck, MP_BOUNDS: MP_BOUNDS, riskDerived: riskDerived, REASONS: REASONS, EPS: EPS,
+    POLICY: POLICY, RISK_DEFAULTS: RISK_DEFAULTS, RISK_BOUNDS: RISK_BOUNDS, riskValidate: riskValidate, applyRisk: applyRisk, setRiskSets: setRiskSets, riskFor: riskFor, policyFor: policyFor, setMpConfig: setMpConfig, levAttemptsOf: levAttemptsOf, mpFor: mpFor, mpValidate: mpValidate, mpState: mpState, mpOrderRisk: mpOrderRisk, mpRate: mpRate, mpCheck: mpCheck, MP_BOUNDS: MP_BOUNDS, riskDerived: riskDerived, REASONS: REASONS, EPS: EPS,
     bkk: bkk, outcome: outcome,
     resolveCosts: resolveCosts, exitCost: exitCost,
     ideaResult: ideaResult, ideaRealizedNet: ideaRealizedNet, realizedEvents: realizedEvents, netBreakevenStop: netBreakevenStop, ammoReleased: ammoReleased, rMultiple: rMultiple,

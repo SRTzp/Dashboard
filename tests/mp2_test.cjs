@@ -94,4 +94,47 @@ for(const [at,qty,reason] of [[now,600,'day'],[now-day,1200,'week'],[now-8*day,4
  const st=state([idea]);eq(R.mpCheck(st,{kind:'lev'}).reason,reason);
  eq(R.mpCheck(st,{kind:'stock'}).reason,reason);
 }
+
+// ── MP2-R3 interaction (adapter): at N=3 attempt 3 passes the attempt rule, but every other limit still blocks it · and with room it is allowed
+{
+ const good={confirmed:true,setupValid:true,sameDirectionZone:true,trendUnchanged:true,candleClosedSince:true};
+ const st=(i,hh,loss,over={})=>({id:'s'+i,sym:'GOLD',port:'satB',status:'closed',bias:'Long',cur:'THB',entry:100,sl:99,sl0:99,qty:loss,mult:1,exitPrice:99,exitReason:'stop',product:'GOLD',
+  date:'2026-11-18',openedAt:'2026-11-18T0'+hh+':00:00+07:00',exitDate:'2026-11-18',closedAt:new Date(now-(10-hh)*3600000).toISOString(),...over});
+ const cfg=(o={})=>R.setMpConfig(ui.mp1Cfg({version:2,levAttempts:3,...o}));
+ const third=(id,trades,o={})=>{ const L=live(id,trades); if(o.lock)L.sat.step.locked=true; return {L,m:A.sizeSat(L,{...order,reentry:good})}; };
+ const attemptRule=m=>m.reasons.some(r=>r==='SAT_REENTRY_USED'||r==='SAT_REENTRY_COND'||r==='SAT_DAILY_LIMIT');
+ for(const id of ids){
+  cfg({perDay:5,perWeek:20,weekPct:5,maxOpen:10,maxLev:10});   // roomy limits → attempt 3 is allowed, tagged as a re-entry
+  let r=third(id,[st(1,1,100),st(2,2,100)]);
+  eq(attemptRule(r.m),false);eq(r.m.reentry,true);eq(r.m.flags.includes('SAT_REENTRY_TAG'),true);eq(r.m.mpReason??null,null);
+  r=third(id,[st(1,1,100),st(2,2,100),st(3,3,100)]);   // a 4th attempt is refused by the attempt rule
+  eq(r.m.reasons.includes('SAT_REENTRY_USED'),true);
+  cfg({perDay:5,perWeek:20,weekPct:5,maxOpen:10,maxLev:10,levAttempts:2});   // N=2: the same 3rd attempt is refused
+  eq(third(id,[st(1,1,100),st(2,2,100)]).m.reasons.includes('SAT_REENTRY_USED'),true);
+  cfg({levAttempts:1});   // N=1: the 2nd attempt is DAILY_LIMIT
+  eq(third(id,[st(1,1,100)]).m.reasons.includes('SAT_DAILY_LIMIT'),true);
+  cfg();   // N=3 with the default limits (2 entries / day) → the shared Entries / Day cap blocks attempt 3
+  r=third(id,[st(1,1,100),st(2,2,100)]);eq(attemptRule(r.m),false);eq(r.m.mpReason,'entriesDay');eq(r.m.blocked,true);
+  cfg({perDay:5,perWeek:20,maxOpen:10,maxLev:10});   // the daily loss limit (default week 1.2% → day 0.6% = 6,000): two full losses of 3,500
+  r=third(id,[st(1,1,3500),st(2,2,3500)]);eq(attemptRule(r.m),false);eq(r.m.mpReason,'day');eq(r.m.blocked,true);
+  // the losing-streak pause: two stop-outs today + a loss before them = 3 in a row → pause
+  r=third(id,[trade(1,'satB'),st(1,1,100),st(2,2,100)]);eq(attemptRule(r.m),false);eq(r.m.mpReason,'pause');eq(r.m.blocked,true);
+  cfg({perDay:5,perWeek:20,weekPct:5,maxOpen:10,maxLev:10});   // the Lev weekly lock
+  r=third(id,[st(1,1,100),st(2,2,100)],{lock:true});eq(attemptRule(r.m),false);eq(r.m.reasons.includes('SAT_LOCKED'),true);
+ }
+ // account isolation: MAIN's two stop-outs do not touch FAM's count
+ cfg({perDay:5,perWeek:20,weekPct:5,maxOpen:10,maxLev:10,levAttempts:2});
+ const bk={now,costsOn:false,accounts:ctx.acctList,books:{},cards:[],ideas:[],ff:{ratios:{ACWI_BIL:signal,HYG_IEI:signal}},specs:{},portCur:{core:'THB',satB:'THB'},homework:{}};
+ for(const id of ids)bk.books[id]={settings:{fx:1,capital:{core:1e6},equitySnapshots:[{id:'s',bkkDate:'2026-11-16',equity:1e6,confirmed:true}]},trades:id==='main'?[st(1,1,100),st(2,2,100)]:[]};
+ const Lm=A.live(bk,'main'),Lf=A.live(bk,'fam');
+ eq(Lm.sat.dayAtt.length,2);eq(Lf.sat.dayAtt.length,0);
+ eq(A.sizeSat(Lm,{...order,reentry:good}).reasons.includes('SAT_REENTRY_USED'),true);eq(attemptRule(A.sizeSat(Lf,{...order,reentry:good})),false);
+ R.setMpConfig(ui.mp1Cfg(old));   // restore
+}
+// ── MP2-R3 settings: shared.mp1.levAttempts · default 2 · saved with the form · invalid → 2
+eq(ui.mp1Cfg({version:2}).levAttempts,2);eq(ui.mp1Cfg({version:2,levAttempts:3}).levAttempts,3);eq(ui.mp1Cfg({version:2,levAttempts:7}).levAttempts,2);eq(ui.mp1Cfg(null).levAttempts,2);
+ui.mp1FormFill();eq(ui.mp1FormRead().levAttempts,2);
+fields.mp1_levAttempts.value='3';ui.mp1Save();eq(shared.mp1.levAttempts,3);eq(shared.mp1.version,2);eq(ui.mp1Cfg(shared.mp1).levAttempts,3);
+fields.mp1_levAttempts.value='1';ui.mp1Save();eq(shared.mp1.levAttempts,1);
+fields.mp1_levAttempts.value='2';ui.mp1Save();eq(shared.mp1.levAttempts,2);
 console.log('MP2:',count,'checks passed');
