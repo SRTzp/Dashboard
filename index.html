@@ -6328,6 +6328,7 @@ html body #bdBoard .pv-card .pv-r1{gap:5px}html body #bdBoard .pv-card .pv-r1 .s
 .mp1-cell .rk1-in{width:78px;flex:none}.mp1-pair{display:flex!important;gap:6px}.mp1-pair .rk1-in{flex:1 1 0;min-width:0;width:auto}.mp1-pair .rk1-in input{padding-left:4px}
 .mp1-one .mp1-span{grid-column:2/-1;display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding-top:4px}.mp1-one .mp1-span .rk1-in{width:64px}.mp1-one .rk1-in input{padding-right:8px}
 .mp1-row .sub{color:var(--muted)}
+.mp2r3-seg{width:132px;flex:none}.mp2r3-seg button{padding:5px 0;min-height:32px;font-size:.88rem;cursor:pointer}.mp2r3-help{flex:1 1 100%;font-size:.78rem;color:var(--muted);line-height:1.35}
 @media (max-width:600px){.mp1-head{display:none}.mp1-row{display:block}.mp1-lab{padding:0 0 2px}.mp1-cell{display:grid;grid-template-columns:96px minmax(0,1fr);gap:4px 8px;align-items:center;padding:3px 0}.mp1-cell .rk2-who{display:flex;align-items:center;gap:6px}.mp1-one .mp1-span{padding-top:0}}
 
 .td6b-card{background:#fff;border-radius:16px;box-shadow:var(--vs1-sh,0 1px 2px rgba(20,22,26,.06),0 4px 14px rgba(20,22,26,.05));padding:14px 18px;border-top:3px solid #ccc;min-width:0}
@@ -7965,7 +7966,7 @@ html body .nt1b-rd,.ng1-ov {
     regime: { table: { green: { green: 1.0, red: 0.80 }, red: { green: 0.80, red: 0.60 } }, fallback: 0.80, freshDays: 4, smaFast: 20, smaSlow: 50 },
     active: { weeklyPct: 3.0, monthlyPct: 12.0 },
     /* MP1 — Momentum = Stock + Lev: type-specific risk with shared limits per account (mpFor / policyFor). lossR / winR: a loss = closed at <= lossR (R), a win that clears the streak = closed at >= winR. */
-    mp: { risk: 0.40, levRisk: 0.25, weekPct: 1.2, maxOpen: 3, maxLev: 2, perDay: 2, perWeek: 6, lossR: -0.5, winR: 1, halfAt: 2, pauseAt: 3, halfFactor: 0.5 },
+    mp: { risk: 0.40, levRisk: 0.25, weekPct: 1.2, maxOpen: 3, maxLev: 2, perDay: 2, perWeek: 6, levAttempts: 2, lossR: -0.5, winR: 1, halfAt: 2, pauseAt: 3, halfFactor: 0.5 },
     emergency: { triggerPct: 10, recoverPct: 5, factor: 0.5, stopPct: 20, stopRecoverPct: 15 },   /* AU2: DD_STOP vs the confirmed-equity PEAK (ddStopStep) — stops at 20 %, lifts within 15 %; the 10 % half-size rule keeps its month-start basis */
     snapshot: { blockAfterDays: 14 }
   };
@@ -8018,7 +8019,9 @@ html body .nt1b-rd,.ng1-ov {
   /* MP2 — maxLev stores the common per-type limit for compatibility. setMpConfig({byAcct:{acctId:{risk, levRisk, weekPct}}, maxOpen, maxLev, perDay, perWeek}) stores each account's validated set (invalid / missing -> defaults).
      day = week / 2 · month = week x 4 (the old ratios, now relative to the week). */
   var MP_BOUNDS = { levRisk: [0.10, 0.60], risk: [0.10, 0.60], weekPct: [0.30, 5], maxOpen: [1, 10], maxLev: [0, 10], perDay: [1, 10], perWeek: [1, 30] };
-  var MP_SETS = {}, MP_SHARED = { maxOpen: 3, maxLev: 2, perDay: 2, perWeek: 6 };
+  var MP_SETS = {}, MP_SHARED = { maxOpen: 3, maxLev: 2, perDay: 2, perWeek: 6, levAttempts: 2 };
+  /* MP2-R3 — Max Lev attempts / product / day (1, 2 or 3 · default 2 = the old 'setup + one re-entry'). Shared by both accounts; counting stays per account. Anything else -> 2. */
+  function levAttemptsOf(v) { v = Number(v); return v === 1 || v === 2 || v === 3 ? v : 2; }
   function mpValidate(c, accountOnly) {
     c = c || {}; var D = POLICY.mp, e = [], v = {};
     ['risk', 'levRisk', 'weekPct'].concat(accountOnly ? [] : ['maxOpen', 'maxLev', 'perDay', 'perWeek']).forEach(function (k) {
@@ -8034,12 +8037,13 @@ html body .nt1b-rd,.ng1-ov {
   function setMpConfig(c) {
     c = c || {}; MP_SETS = {}; var sh = mpValidate(c, false);
     MP_SHARED = sh.ok ? { maxOpen: sh.values.maxOpen, maxLev: sh.values.maxLev, perDay: sh.values.perDay, perWeek: sh.values.perWeek } : { maxOpen: POLICY.mp.maxOpen, maxLev: POLICY.mp.maxLev, perDay: POLICY.mp.perDay, perWeek: POLICY.mp.perWeek };
+    MP_SHARED.levAttempts = levAttemptsOf(c.levAttempts);
     var by = c.byAcct && typeof c.byAcct === 'object' ? c.byAcct : {};
     Object.keys(by).forEach(function (k) { var v = mpValidate(by[k], true); MP_SETS[k] = v.ok ? v.values : POLICY.mp; });
   }
   function mpFor(acct) {
     var a = MP_SETS[acct] || POLICY.mp;
-    return { risk: a.risk, levRisk: a.levRisk, maxStock: MP_SHARED.maxLev, weekPct: a.weekPct, dayPct: r6(a.weekPct / 2), monthPct: r6(a.weekPct * 4), maxOpen: MP_SHARED.maxOpen, maxLev: MP_SHARED.maxLev, perDay: MP_SHARED.perDay, perWeek: MP_SHARED.perWeek,
+    return { risk: a.risk, levRisk: a.levRisk, maxStock: MP_SHARED.maxLev, weekPct: a.weekPct, dayPct: r6(a.weekPct / 2), monthPct: r6(a.weekPct * 4), maxOpen: MP_SHARED.maxOpen, maxLev: MP_SHARED.maxLev, perDay: MP_SHARED.perDay, perWeek: MP_SHARED.perWeek, levAttempts: MP_SHARED.levAttempts,
       lossR: POLICY.mp.lossR, winR: POLICY.mp.winR, halfAt: POLICY.mp.halfAt, pauseAt: POLICY.mp.pauseAt, halfFactor: POLICY.mp.halfFactor };
   }
   function riskDerived() { return { momWeekly: POLICY.mom.weeklyPct, momMonthly: POLICY.mom.monthlyPct, satWeekly: POLICY.sat.weeklyPct, satMonthly: POLICY.sat.monthlyPct }; }
@@ -8521,21 +8525,25 @@ html body .nt1b-rd,.ng1-ov {
     (ideas || []).forEach(function (i) { if (strat(i.strategy) === 'sat' && i.status === 'ordered') (i.workingOrders || []).forEach(function (w) { if (num(w.at) && now - w.at > lim) out.push({ ideaId: i.id, orderId: w.id }); }); });
     return out;
   }
-  /* Daily: one setup per product per Bangkok day + ONE re-entry after a whipsaw stop-out while the setup is still valid.
-     o = {now, product, attempts:[{id, product, startAt, status:'working|open|closed|cancelled', net, exitReason:'stop'|'target'|'manual'|..., reentry:bool}],
+  /* Daily: attempt 1 per product per Bangkok day is free; attempt k (2..N) only after the PREVIOUS attempt was a stop-out loss (whipsaw), nothing still working/open, and the re-entry checklist is complete.
+     N = o.maxAttempts (else the Settings value, 1..3, default 2). N = 1 -> any 2nd attempt is SAT_DAILY_LIMIT. Attempt N+1 -> SAT_REENTRY_USED. Cancelled attempts never count.
+     o = {now, product, attempts:[{id, product, startAt, status:'working|open|closed|cancelled', net, exitReason:'stop'|'target'|'manual'|..., reentry:bool}], maxAttempts?,
           reentry:{ confirmed, setupValid, sameDirectionZone, trendUnchanged, candleClosedSince } (one-tap confirm at Place order)} */
   function satDailyCheck(o) {
+    var N = levAttemptsOf(o.maxAttempts == null ? MP_SHARED.levAttempts : o.maxAttempts);
     var ds = dayStart(o.now), de = ds + DAY;
-    var today = (o.attempts || []).filter(function (a) { return a.product === o.product && a.status !== 'cancelled' && inPeriod(a.startAt, ds, de); });
+    var today = (o.attempts || []).filter(function (a) { return a.product === o.product && a.status !== 'cancelled' && inPeriod(a.startAt, ds, de); })
+      .map(function (a, i) { return { a: a, i: i }; }).sort(function (x, y) { return (x.a.startAt - y.a.startAt) || (x.i - y.i); }).map(function (x) { return x.a; });
     if (!today.length) return res([], [], { reentry: false });
     var used = today.filter(function (a) { return a.reentry === true; }).length;
-    if (today.length >= 2 || used > 0) return res(['SAT_REENTRY_USED'], [], {});
-    var first = today[0];
-    if (!(first.status === 'closed' && first.exitReason === 'stop' && outcome(first.net) === 'loss')) return res(['SAT_DAILY_LIMIT'], [], {});
+    if (N === 1) return res(['SAT_DAILY_LIMIT'], [], {});
+    if (today.length >= N || used >= N - 1) return res(['SAT_REENTRY_USED'], [], {});
+    var first = today[0], prev = today[today.length - 1];
+    if (today.some(function (a) { return a.status !== 'closed'; }) || !(prev.exitReason === 'stop' && outcome(prev.net) === 'loss')) return res(['SAT_DAILY_LIMIT'], [], {});
     var r = o.reentry || {};
     var ok = r.confirmed === true && r.setupValid === true && r.sameDirectionZone === true && r.trendUnchanged === true && r.candleClosedSince === true;
-    if (!ok) return res(['SAT_REENTRY_COND'], [], { reentry: true });
-    return res([], ['SAT_REENTRY_TAG'], { reentry: true, originalAttemptId: first.id });
+    if (!ok) return res(['SAT_REENTRY_COND'], [], { reentry: true, attemptNo: today.length + 1 });
+    return res([], ['SAT_REENTRY_TAG'], { reentry: true, originalAttemptId: first.id, attemptNo: today.length + 1 });
   }
   /* Budget: max(0, −weekly net realized) + open + reserved + candidate <= 1.20 % of week-start equity (monthly 4.80 % of month-start equity) */
   function satBudgetCheck(i) {
@@ -8559,7 +8567,7 @@ html body .nt1b-rd,.ng1-ov {
     var cond = satCondition(i.condition); reasons = reasons.concat(cond.reasons); flags = flags.concat(cond.flags);
     var ord = satEntryOrder(i.order); reasons = reasons.concat(ord.reasons);
     var q = satQueueCheck(i.ideas, i.account, i.candidateId); reasons = reasons.concat(q.reasons);
-    var d = satDailyCheck({ now: i.now, product: i.product, attempts: i.dayAttempts, reentry: i.reentry }); reasons = reasons.concat(d.reasons); flags = flags.concat(d.flags);
+    var d = satDailyCheck({ now: i.now, product: i.product, attempts: i.dayAttempts, reentry: i.reentry, maxAttempts: i.maxAttempts }); reasons = reasons.concat(d.reasons); flags = flags.concat(d.flags);
     var rpt = satEffectiveRpt(st, cond.factor, i.emergencyFactor, i.cfg);
     var bud = satBudgetCheck({ basis: i.basis, now: i.now, account: i.account, ideas: i.ideas, costsFor: i.costsFor, candidateRisk: i.candidateRisk, cfg: i.cfg });
     reasons = reasons.concat(bud.reasons); flags = flags.concat(bud.flags);
@@ -8863,7 +8871,7 @@ html body .nt1b-rd,.ng1-ov {
   }
 
   return {
-    POLICY: POLICY, RISK_DEFAULTS: RISK_DEFAULTS, RISK_BOUNDS: RISK_BOUNDS, riskValidate: riskValidate, applyRisk: applyRisk, setRiskSets: setRiskSets, riskFor: riskFor, policyFor: policyFor, setMpConfig: setMpConfig, mpFor: mpFor, mpValidate: mpValidate, mpState: mpState, mpOrderRisk: mpOrderRisk, mpRate: mpRate, mpCheck: mpCheck, MP_BOUNDS: MP_BOUNDS, riskDerived: riskDerived, REASONS: REASONS, EPS: EPS,
+    POLICY: POLICY, RISK_DEFAULTS: RISK_DEFAULTS, RISK_BOUNDS: RISK_BOUNDS, riskValidate: riskValidate, applyRisk: applyRisk, setRiskSets: setRiskSets, riskFor: riskFor, policyFor: policyFor, setMpConfig: setMpConfig, levAttemptsOf: levAttemptsOf, mpFor: mpFor, mpValidate: mpValidate, mpState: mpState, mpOrderRisk: mpOrderRisk, mpRate: mpRate, mpCheck: mpCheck, MP_BOUNDS: MP_BOUNDS, riskDerived: riskDerived, REASONS: REASONS, EPS: EPS,
     bkk: bkk, outcome: outcome,
     resolveCosts: resolveCosts, exitCost: exitCost,
     ideaResult: ideaResult, ideaRealizedNet: ideaRealizedNet, realizedEvents: realizedEvents, netBreakevenStop: netBreakevenStop, ammoReleased: ammoReleased, rMultiple: rMultiple,
@@ -18288,6 +18296,7 @@ function mp1Cfg(raw){   /* stored values (or the defaults) → the engine config
   const by = {}, ids = re1Accts(), rb = raw && raw.byAcct && typeof raw.byAcct === 'object' && !Array.isArray(raw.byAcct) ? raw.byAcct : {};
   ids.forEach(id=>{ const o = rb[id] && typeof rb[id] === 'object' ? rb[id] : {}; by[id] = {risk: o.risk != null ? o.risk : MP1_DEF.risk, levRisk: o.levRisk ?? MP1_DEF.levRisk, weekPct: o.weekPct != null ? o.weekPct : MP1_DEF.weekPct}; });
   const c = {byAcct: by}; ['maxOpen', 'maxLev', 'perDay', 'perWeek'].forEach(k=>{ c[k] = raw && raw[k] != null ? raw[k] : MP1_DEF[k]; });
+  c.levAttempts = RiskEngine.levAttemptsOf(raw && raw.levAttempts);   /* MP2-R3 */
   return c;
 }
 function mpRules(acct, kind, opts){   /* → {riskPct, half, block:{reason, code}|null, counters, streak} · kind 'lev' | 'stock' (lev adds the lev-slot rule) · opts.riskMoney = this trade's risk (adds the room check) */
@@ -18335,6 +18344,7 @@ function mp1FormRead(){
   const out = {byAcct:{}, caps:{}, shared:{}}, v = id=>{ const el = document.getElementById(id); return !el || el.value === '' ? NaN : parseFloat(el.value); };
   mp1Acts().forEach(a=>{ out.byAcct[a.id] = {risk:v(mp1Id(a.id, 'risk')), levRisk:v(mp1Id(a.id, 'levRisk')), weekPct:v(mp1Id(a.id, 'week'))}; out.caps[a.id] = {core:v(mp1Id(a.id, 'core')), mom:v(mp1Id(a.id, 'mom'))}; });
   ['maxOpen', 'maxLev', 'perDay', 'perWeek'].forEach(k=>{ out.shared[k] = v('mp1_' + k); });
+  out.levAttempts = v('mp1_levAttempts');   /* MP2-R3 — kept out of .shared (those four are the validated caps) */
   out.tp = {s1:v('mp1_tpS1'), s2:v('mp1_tpS2'), l1:v('mp1_tpL1'), l2:v('mp1_tpL2')};   /* MP3 */
   return out;
 }
@@ -18357,16 +18367,20 @@ function mp1FormFill(){
     + one('open', 'Max open · per type', `${box('mp1_maxOpen', 'Max open trades', '')}<span class="mut"> · </span>${box('mp1_maxLev', 'Max trades per type', '')}<span class="mut"> same for both accounts</span>${err(['mp1_maxOpen', 'mp1_maxLev'])}`)
     + one('entries', 'New entries · day / week', `${box('mp1_perDay', 'New entries per day', '')}<span class="mut"> / </span>${box('mp1_perWeek', 'New entries per week', '')}<span class="mut"> same for both accounts</span>${err(['mp1_perDay', 'mp1_perWeek'])}`)
     + one('tp', 'TP (R, ½ each)', `<span class="mp3-tp" data-mp3-tp><span class="mut">Stock</span> ${box('mp1_tpS1', 'Stock TP1 in R', 'R')}<span class="mut">/</span>${box('mp1_tpS2', 'Stock TP2 in R', 'R')}<span class="mut">Lev</span> ${box('mp1_tpL1', 'Lev TP1 in R', 'R')}<span class="mut">/</span>${box('mp1_tpL2', 'Lev TP2 in R', 'R')}</span>${err(['mp1_tpS1', 'mp1_tpS2', 'mp1_tpL1', 'mp1_tpL2'])}`)
+    + one('att', 'Max Lev attempts / product / day', `<span class="seg mp2r3-seg" role="group" aria-label="Max Lev attempts per product per day" data-mp2r3-seg>${[1, 2, 3].map(n=>`<button type="button" data-mp2r3-n="${n}" aria-pressed="false" onclick="mp2r3Pick(${n})">${n}</button>`).join('')}</span><input type="hidden" id="mp1_levAttempts" data-mp1-in><span class="mp2r3-help">Attempt 2+ only after a stop-out, with the re-entry checklist</span>`)
     + one('streak', 'Losing streak', `<span class="sub" data-mp1-streak>2 in a row → ½ risk until a ≥1R win · 3 in a row → pause rest of day + next trading day · loss = closed ≤ −0.5R</span>`)
     + row('caps', 'Allocation caps % <span class="mut">(Core · Momentum)</span>', a=>`<span class="mp1-pair">${box(mp1Id(a.id, 'core'), 'Core cap · ' + re1Name(a.id))}${box(mp1Id(a.id, 'mom'), 'Momentum cap · ' + re1Name(a.id))}</span><span class="rk2-mon num" data-mp1-mon="${e(a.id)}|caps"></span>${err([mp1Id(a.id, 'core'), mp1Id(a.id, 'mom')])}`);
   const cfg = mp1Cfg(mp1Raw()), set = (id, v)=>{ const el = document.getElementById(id); if(el) el.value = v == null ? '' : String(v); };
   list.forEach(a=>{ const c = cfg.byAcct[a.id] || MP1_DEF, cp = mpCapsOf((getBook(a.id) || {}).settings || {}, a.id);
     set(mp1Id(a.id, 'risk'), c.risk.toFixed(2)); set(mp1Id(a.id, 'levRisk'), (+c.levRisk).toFixed(2)); set(mp1Id(a.id, 'week'), +(+c.weekPct).toFixed(2)); set(mp1Id(a.id, 'core'), cp.core); set(mp1Id(a.id, 'mom'), cp.mom); });
   ['maxOpen', 'maxLev', 'perDay', 'perWeek'].forEach(k=>set('mp1_' + k, cfg[k]));
+  set('mp1_levAttempts', cfg.levAttempts); try{ mp2r3Paint(); }catch(er){}   /* MP2-R3 */
   { const s = mp3Tp('stock'), l = mp3Tp('lev'); set('mp1_tpS1', s[0]); set('mp1_tpS2', s[1]); set('mp1_tpL1', l[0]); set('mp1_tpL2', l[1]); }   /* MP3 */
   try{ mp1Snap = JSON.stringify(mp1FormRead()); }catch(er){ mp1Snap = null; }
   mp1Derived();
 }
+function mp2r3Paint(){ const el = document.getElementById('mp1_levAttempts'), n = el ? parseInt(el.value, 10) : NaN; document.querySelectorAll('[data-mp2r3-n]').forEach(b=>{ const on = +b.getAttribute('data-mp2r3-n') === n; b.classList.toggle('on-cur', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); }); }
+function mp2r3Pick(n){ const el = document.getElementById('mp1_levAttempts'); if(!el) return; el.value = String(n); mp2r3Paint(); try{ crOnInput(); }catch(e){} }
 function mp1FormErrs(){   /* → {inputId: text} · out of bounds = inline message, Save stays off */
   const er = {}; if(!document.querySelector('[data-mp1-grid] [data-mp1-in]')) return er;
   const B = RiskEngine.MP_BOUNDS, f = mp1FormRead(), pc = (a, b)=>`Use ${a}–${b}`;
@@ -18400,9 +18414,10 @@ function mp1Derived(){   /* live read-only cells: day · month · ฿ per box ·
 function mp1Save(){   /* shared.mp1 only when a field changed · caps into each account's book (mpCaps) · the old values are never deleted */
   if(!document.querySelector('[data-mp1-grid] [data-mp1-in]') || !mp1FormDirty()) return;
   if(Object.keys(mp1FormErrs()).length) return;
-  const f = mp1FormRead(), S = sh(), old = mp1Raw(S) || {}, keep = old.byAcct && typeof old.byAcct === 'object' ? old.byAcct : {}, by = {};
+  const f = mp1FormRead(), lvA = RiskEngine.levAttemptsOf(f.levAttempts);
+  const S = sh(), old = mp1Raw(S) || {}, keep = old.byAcct && typeof old.byAcct === 'object' ? old.byAcct : {}, by = {};
   mp1Acts().forEach(a=>{ by[a.id] = {risk:+f.byAcct[a.id].risk.toFixed(2), levRisk:+f.byAcct[a.id].levRisk.toFixed(2), weekPct:+f.byAcct[a.id].weekPct.toFixed(2)}; });
-  S.mp1 = Object.assign({}, old, {version:2, byAcct:Object.assign({}, keep, by)}, f.shared, {tp:{stock:[f.tp.s1, f.tp.s2], lev:[f.tp.l1, f.tp.l2]}});
+  S.mp1 = Object.assign({}, old, {version:2, byAcct:Object.assign({}, keep, by)}, f.shared, {levAttempts:lvA}, {tp:{stock:[f.tp.s1, f.tp.s2], lev:[f.tp.l1, f.tp.l2]}});
   const was = (()=>{ try{ return JSON.parse(mp1Snap || '{}').caps || {}; }catch(e){ return {}; } })();
   mp1Acts().forEach(a=>{   /* an account's caps are written only if ITS two inputs changed */
     const B = getBook(a.id); if(!B || !B.settings) return; const c = f.caps[a.id];

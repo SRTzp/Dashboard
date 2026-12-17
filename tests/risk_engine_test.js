@@ -550,5 +550,66 @@ const costsOf = () => C;
   eq(q([sat('p', 'long', 100, 90, 95, { qty: 2 })]).allowed, true, 'HF5 partial: half the risk cut with 2 shares → allowed');
 }
 
+// ═══ MP2-R3 · Max Lev attempts / product / day (N = 1 · 2 · 3, default 2) ═══
+{
+  const good = { confirmed: true, setupValid: true, sameDirectionZone: true, trendUnchanged: true, candleClosedSince: true };
+  const stop = (id, h, o) => Object.assign({ id, product: 'XAU', startAt: T('2026-11-18T0' + h + ':00:00'), status: 'closed', net: -1000, exitReason: 'stop' }, o || {});
+  const chk = (att, N, re, o) => R.satDailyCheck(Object.assign({ now: NOW, product: 'XAU', attempts: att, reentry: re === undefined ? good : re, maxAttempts: N }, o || {}));
+  const one = [stop('a1', 1)], two = [stop('a1', 1), stop('a2', 2, { reentry: true })], three = two.concat([stop('a3', 3, { reentry: true })]);
+  // default = 2 (the old behaviour) when nothing is set
+  eq(R.levAttemptsOf(undefined), 2, 'R3 default 2'); eq(R.levAttemptsOf(0), 2, 'R3 0 → 2'); eq(R.levAttemptsOf(4), 2, 'R3 4 → 2'); eq(R.levAttemptsOf('3'), 3, 'R3 "3" → 3');
+  eq(R.mpFor('main').levAttempts, 2, 'R3 mpFor default 2'); eq(R.POLICY.mp.levAttempts, 2, 'R3 POLICY default 2');
+  eq(R.satDailyCheck({ now: NOW, product: 'XAU', attempts: one, reentry: good }).allowed, true, 'R3 no N given → 2 → re-entry allowed');
+  has(R.satDailyCheck({ now: NOW, product: 'XAU', attempts: two, reentry: good }), 'SAT_REENTRY_USED', 'R3 no N given → 3rd refused');
+  // N = 1
+  eq(chk([], 1).allowed, true, 'R3 N=1 first attempt allowed');
+  has(chk(one, 1), 'SAT_DAILY_LIMIT', 'R3 N=1 2nd attempt → DAILY_LIMIT'); has(chk(one, 1, {}), 'SAT_DAILY_LIMIT', 'R3 N=1 2nd (no checklist) → DAILY_LIMIT'); has(chk(two, 1), 'SAT_DAILY_LIMIT', 'R3 N=1 3rd → DAILY_LIMIT');
+  // N = 2 = today
+  eq(chk(one, 2).allowed, true, 'R3 N=2 re-entry after stop allowed'); eq(chk(one, 2).attemptNo, 2, 'R3 N=2 attemptNo 2'); eq(chk(one, 2).originalAttemptId, 'a1', 'R3 N=2 original');
+  has(chk(two, 2), 'SAT_REENTRY_USED', 'R3 N=2 3rd → REENTRY_USED'); has(chk(one, 2, {}), 'SAT_REENTRY_COND', 'R3 N=2 incomplete → COND');
+  // N = 3
+  eq(chk(one, 3).allowed, true, 'R3 N=3 2nd allowed after stop'); eq(chk(one, 3).attemptNo, 2, 'R3 N=3 2nd attemptNo 2');
+  const t3 = chk(two, 3); eq(t3.allowed, true, 'R3 N=3 3rd allowed after 2nd stop + checklist'); has(t3, 'SAT_REENTRY_TAG', 'R3 N=3 3rd tagged'); eq(t3.originalAttemptId, 'a1', 'R3 N=3 3rd original = FIRST attempt'); eq(t3.attemptNo, 3, 'R3 N=3 attemptNo 3');
+  has(chk(two.slice(0, 1).concat([stop('a2', 2, { exitReason: 'target', net: 900, reentry: true })]), 3), 'SAT_DAILY_LIMIT', 'R3 N=3 3rd after a target → DAILY_LIMIT');
+  has(chk(two.slice(0, 1).concat([stop('a2', 2, { exitReason: 'manual', net: -300, reentry: true })]), 3), 'SAT_DAILY_LIMIT', 'R3 N=3 3rd after a manual exit → DAILY_LIMIT');
+  has(chk(two.slice(0, 1).concat([stop('a2', 2, { exitReason: 'stop', net: 0, reentry: true })]), 3), 'SAT_DAILY_LIMIT', 'R3 N=3 3rd after a break-even stop → DAILY_LIMIT');
+  has(chk(two.slice(0, 1).concat([stop('a2', 2, { status: 'working', net: null, exitReason: null, reentry: true })]), 3), 'SAT_DAILY_LIMIT', 'R3 N=3 2nd still working → DAILY_LIMIT');
+  has(chk(two.slice(0, 1).concat([stop('a2', 2, { status: 'open', net: null, exitReason: null, reentry: true })]), 3), 'SAT_DAILY_LIMIT', 'R3 N=3 2nd still open → DAILY_LIMIT');
+  has(chk(three, 3), 'SAT_REENTRY_USED', 'R3 N=3 4th → REENTRY_USED');
+  has(chk(two, 3, {}), 'SAT_REENTRY_COND', 'R3 N=3 3rd with no checklist → COND'); has(chk(one, 3, {}), 'SAT_REENTRY_COND', 'R3 N=3 2nd with no checklist → COND');
+  for (const k of Object.keys(good)) has(chk(two, 3, Object.assign({}, good, { [k]: false })), 'SAT_REENTRY_COND', 'R3 N=3 3rd needs ' + k);
+  has(chk([stop('a1', 1, { exitReason: 'target', net: 500 })], 3), 'SAT_DAILY_LIMIT', 'R3 N=3 2nd after a win → DAILY_LIMIT');
+  // order of the list never matters — the latest attempt by start time is "the previous one"
+  eq(chk(two.slice().reverse(), 3).allowed, true, 'R3 N=3 attempts given newest-first');
+  // cancelled attempts do not count
+  eq(chk([stop('c0', 0, { status: 'cancelled', net: null, exitReason: null })].concat(one), 2).allowed, true, 'R3 N=2 a cancelled attempt does not use the slot');
+  eq(chk([stop('c0', 0, { status: 'cancelled', net: null, exitReason: null })].concat(two), 3).allowed, true, 'R3 N=3 cancelled ignored (3rd allowed)');
+  has(chk([stop('c0', 0, { status: 'cancelled', net: null, exitReason: null })].concat(three), 3), 'SAT_REENTRY_USED', 'R3 N=3 cancelled ignored (4th still refused)');
+  eq(chk([stop('c0', 1, { status: 'cancelled', net: null, exitReason: null })], 1).allowed, true, 'R3 N=1 only a cancelled attempt → free');
+  // Bangkok day boundary + products + accounts
+  const late = [stop('y1', 1, { startAt: T('2026-11-17T23:59:00') }), stop('y2', 2, { startAt: T('2026-11-17T23:59:30'), reentry: true })];
+  eq(chk(late, 3).reasons.length, 0, 'R3 N=3 yesterday (Bangkok) attempts are not counted'); eq(chk(late, 1).allowed, true, 'R3 N=1 day boundary resets');
+  eq(R.satDailyCheck({ now: T('2026-11-19T00:00:00'), product: 'XAU', attempts: two, reentry: good, maxAttempts: 3 }).reasons.length, 0, 'R3 N=3 next Bangkok day resets');
+  eq(R.satDailyCheck({ now: T('2026-11-18T23:59:59'), product: 'XAU', attempts: three, reentry: good, maxAttempts: 3 }).reasons[0], 'SAT_REENTRY_USED', 'R3 N=3 23:59:59 still same day');
+  eq(chk(two, 3, good, { product: 'BTC' }).allowed, true, 'R3 N=3 other product has its own count');
+  // accounts: the engine counts what it is given — the adapter hands each account only its own attempts
+  const main = [stop('m1', 1, { account: 'main' })], fam = [stop('f1', 1, { account: 'fam' }), stop('f2', 2, { reentry: true, account: 'fam' })];
+  eq(chk(main, 3).attemptNo, 2, 'R3 MAIN counts its own (attempt 2)'); eq(chk(fam, 3).attemptNo, 3, 'R3 FAM counts its own (attempt 3)'); has(chk(fam, 2), 'SAT_REENTRY_USED', 'R3 FAM at N=2 refused while MAIN allowed'); eq(chk(main, 2).allowed, true, 'R3 MAIN at N=2 allowed');
+  // setting round-trip through setMpConfig (shared by both accounts); invalid → 2; does not disturb the other shared values
+  R.setMpConfig({ maxOpen: 4, maxLev: 3, perDay: 3, perWeek: 7, levAttempts: 3 });
+  eq(R.mpFor('main').levAttempts, 3, 'R3 mpFor main = 3'); eq(R.mpFor('fam').levAttempts, 3, 'R3 mpFor fam = 3 (shared)'); eq(R.mpFor('main').perDay, 3, 'R3 other shared values kept');
+  eq(R.satDailyCheck({ now: NOW, product: 'XAU', attempts: two, reentry: good }).allowed, true, 'R3 setting N=3 is read by satDailyCheck');
+  eq(R.satCheck({ now: NOW, account: 'main', ideas: [], attempts: [], basis: basis(), condition: { ema50: true, structure: true }, order: { side: 'long', entry: 100, stop: 99, tp: 102 }, product: 'XAU', dayAttempts: two, reentry: good, candidateRisk: 1 }).reasons.includes('SAT_REENTRY_USED'), false, 'R3 satCheck reads the setting too');
+  R.setMpConfig({ maxOpen: 4, maxLev: 3, perDay: 3, perWeek: 7, levAttempts: 1 }); has(R.satDailyCheck({ now: NOW, product: 'XAU', attempts: one, reentry: good }), 'SAT_DAILY_LIMIT', 'R3 setting N=1 read by satDailyCheck');
+  R.setMpConfig({ levAttempts: 9 }); eq(R.mpFor('main').levAttempts, 2, 'R3 invalid → 2'); R.setMpConfig({}); eq(R.mpFor('main').levAttempts, 2, 'R3 reset → 2');
+  // interaction at N = 3: attempt 3 passes the daily-attempt rule but every other limit still blocks it
+  const gate = Object.assign({ now: NOW, account: 'main', ideas: [], attempts: [], basis: basis(), condition: { ema50: true, structure: true }, order: { side: 'long', entry: 100, stop: 99, tp: 102 }, product: 'XAU', dayAttempts: two, reentry: good, maxAttempts: 3, candidateRisk: 1 });
+  const g0 = R.satCheck(gate); no(g0, 'SAT_REENTRY_USED', 'R3 gate: attempt 3 passes the attempt rule'); no(g0, 'SAT_LOCKED', 'R3 gate: not locked'); no(g0, 'MONEY_WEEK', 'R3 gate: budget fine');
+  const lost = [-0.13, -0.30, -0.195, +0.60, -0.13].map((x, i) => ({ id: 'L' + i, closeAt: T('2026-11-16T0' + (1 + i) + ':00:00'), net: x * 10000 }));
+  const gl = R.satCheck(Object.assign({}, gate, { attempts: lost })); has(gl, 'SAT_LOCKED', 'R3 gate: Lev weekly lock still blocks attempt 3'); no(gl, 'SAT_REENTRY_USED', 'R3 gate: ... and not through the attempt rule');
+  const bigLoss = [loser(8000, { id: 'b1', strategy: 'sat', exitAt: T('2026-11-17T09:00:00'), reason: 'stop' })];
+  has(R.satCheck(Object.assign({}, gate, { ideas: bigLoss })), 'MONEY_WEEK', 'R3 gate: weekly loss limit still blocks attempt 3');
+}
+
 console.log((f ? 'FAIL ' : 'PASS ') + (n - f) + '/' + n + ' risk-engine assertions');
 process.exit(f ? 1 : 0);
