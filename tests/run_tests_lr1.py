@@ -46,14 +46,14 @@ def run(pw, w, h):
             check(f"{tag} B: phone — the same six labels sit in the bottom bar", pos == "fixed", pos)
             hb = js(page, "()=>[...document.querySelectorAll('.topbar>.brand, .topbar #acSw, .topbar .hbtns')].map(e=>e.offsetParent!==null)")
             check(f"{tag} B: phone header = logo · M/F switch · + Plan (and ⋯)", all(hb), hb)
-        # V4.9: global shortcut in More and a dedicated Plan action.
-        js(page, "()=>document.getElementById('hdrMoreBtn').click()"); page.wait_for_timeout(180)
-        t = sp(js(page, "()=>document.querySelector('#moreMenu #hdrPlanBtn').innerText"))
-        check(f"{tag} B: primary button reads {'+ Plan' if w == 390 else '+ New plan'}", t == ("＋ Plan" if w == 390 else "＋ New plan"), t)
-        bg = js(page, "()=>getComputedStyle(document.getElementById('hdrPlanBtn')).backgroundColor")
+        new_plan = page.locator('.hbtns > #hdrPlanBtn')
+        t = sp(new_plan.inner_text())
+        check(f"{tag} B: primary button reads {'+ Plan' if w == 390 else '+ New plan'}",
+              new_plan.is_visible() and t == ("＋ Plan" if w == 390 else "＋ New plan"), t)
+        bg = new_plan.evaluate("(button)=>getComputedStyle(button).backgroundColor")
         check(f"{tag} B: New plan uses V4.9 blue", bg == "rgb(6, 102, 207)", bg)
-        js(page, "()=>document.getElementById('hdrPlanBtn').click()"); page.wait_for_timeout(300)
-        check(f"{tag} B: + New plan opens the new-plan chooser (same handler)", js(page, "()=>!!document.getElementById('bdPop')"))
+        new_plan.click()
+        check(f"{tag} B: + New plan opens the new-plan chooser (same handler)", page.locator('#bdPop').is_visible())
         js(page, "()=>bdPopClose()")
         # ── B · ⋯ menu: moved buttons reach the same handlers
         js(page, "()=>{ window.__h = []; ['openSettings','openIndustryManager','openSystemSettings'].forEach(n=>{ window[n] = ()=>window.__h.push(n); }); }")
@@ -69,7 +69,8 @@ def run(pw, w, h):
             js(page, "(l)=>[...document.querySelectorAll('#moreMenu .lrMiLbl')].find(b=>b.innerText.trim()===l).closest('button').click()", lab); page.wait_for_timeout(120)
         called = js(page, "()=>window.__h")
         check(f"{tag} B: menu items call openSettings / openIndustryManager / openSystemSettings", called == ["openSettings", "openIndustryManager", "openSystemSettings"], called)
-        check(f"{tag} B: only More in header actions", js(page, "()=>document.querySelectorAll('.hbtns>button').length===1 && !!document.querySelector('.hbtns>#hdrMoreBtn')"))
+        actions = js(page, "()=>[...document.querySelectorAll('.hbtns > button')].map(b=>b.id)")
+        check(f"{tag} B: header actions are Plan and More", actions == ["hdrPlanBtn", "hdrMoreBtn"], actions)
         # ── B · ⋯ menu closes: after a choice · outside click · Esc · when a sheet opens
         shown = "()=>document.getElementById('moreMenu').classList.contains('show')"
         opn = "()=>{ if(!document.getElementById('moreMenu').classList.contains('show')) document.getElementById('hdrMoreBtn').click(); }"
@@ -91,8 +92,17 @@ def run(pw, w, h):
         check(f"{tag} B: ⋯ menu closes when the New-plan chooser opens", not js(page, shown))
         js(page, "()=>bdPopClose()")
         # ── C · pills
-        pills = js(page, "()=>[...document.querySelectorAll('#acSw .acSwB')].map(b=>[b.dataset.acsw,b.innerText.trim(),b.getAttribute('aria-pressed'),b.getBoundingClientRect().width])")
-        check(f"{tag} C: full account names and one selected account", [x[0] for x in pills]==['main','fam'] and all(x[1].lower().startswith(p) and x[3]>=44 for x,p in zip(pills,['main','fam'])) and sum(x[2]=='true' for x in pills)==1, pills)
+        pills = js(page, """phone=>[...document.querySelectorAll('#acSw .acSwB')].map(b=>{
+          const label = b.querySelector(phone ? '.acSwL.p' : '.acSwL.m');
+          return {id:b.dataset.acsw, name:b.getAttribute('aria-label'), text:label.innerText.trim(),
+                  visible:label.getClientRects().length > 0, selected:b.getAttribute('aria-pressed'),
+                  width:b.getBoundingClientRect().width};
+        })""", w == 390)
+        check(f"{tag} C: account pills show {'M / F' if w == 390 else 'full names'} and expose full accessible names",
+              [p["id"] for p in pills] == ["main", "fam"] and sum(p["selected"] == "true" for p in pills) == 1
+              and all(p["visible"] and p["width"] >= 44 and p["name"].startswith(name)
+                      and (p["text"] == name[0] if w == 390 else p["text"].startswith(name))
+                      for p, name in zip(pills, ("Main", "Family"))), pills)
         # ── C · confirm sheet account band (Main, then Family)
         js(page, "()=>{ switchTab('today'); todayRefresh(true); efCorePlaceOpen('pA'); }"); page.wait_for_timeout(500)
         bd = js(page, "()=>{const b=document.querySelector('[data-lr-band]');if(!b)return null;const n=b.querySelector('[data-lr-band-name]'),d=b.querySelector('[data-lr-band-detail]'),p=b.querySelector('.lr-acc'),r=e=>e.getBoundingClientRect();return {pill:p.innerText.trim(),name:n.innerText.trim(),bold:+getComputedStyle(n).fontWeight>=600,det:d.innerText.trim(),sameRow:Math.abs(r(p).top-r(n).top)<12,below:r(d).top>=r(n).bottom-1,fits:r(b).right<=innerWidth+1&&r(d).right<=r(b).right+1,text:b.innerText}}")

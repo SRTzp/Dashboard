@@ -44,7 +44,7 @@ def partA(page, tag, w):
     goto_plan(page, "main")
     b = board(page)
     check(f"{tag} A: header = N planned · N ordered · N holding · week risk X% / cap (VS2c wording; phone: 'Week risk X% / cap · closest to entry first')", re.search(r"^\d+ planned · \d+ ordered · \d+ holding · week risk [\d.]+% / [\d.]+%$", b["sum"]) is not None or (w <= 600 and re.search(r"^Week risk [\d.]+% / [\d.]+% · closest to entry first$", b["sum"]) is not None), b["sum"])
-    check(f"{tag} A: V4.9 strategy tabs map to original port keys", b["chips"]==["all","COMP","MMT","SAT"] and js(page,"()=>[...document.querySelectorAll('[data-bd-chip]')].map(x=>x.textContent.trim())")==['ทั้งหมด','Core','Stock','Lev'], b["chips"])
+    check(f"{tag} A: V4.9 strategy tabs map to original port keys", b["chips"]==["all","COMP","MMT","SAT"] and js(page,"()=>[...document.querySelectorAll('[data-bd-chip]')].map(x=>x.textContent.trim())")==['All','Core','Stock','Lev'], b["chips"])
     # open risk = Today's per-account value
     mine = js(page, "()=>re1Pct(lr2OpenRisk('main'),3)"); today = js(page, "()=>{ switchTab('today'); todayRefresh(true); const e=document.querySelector('[data-lr2-orisk]'); return e ? e.innerText.replace(/\\s+/g,' ') : ''; }")
     page.wait_for_timeout(300); goto_plan(page, "main")

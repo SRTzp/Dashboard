@@ -266,13 +266,13 @@ def j4(pw, w):
         ok = click(page, "[onclick*=coreBuy1Save]", "Save buy", J)[0]; page.wait_for_timeout(700)
         js(page, "()=>{ switchTab('plan'); bdSetSeg('hold'); bdRender(); }"); page.wait_for_timeout(500)
         card = sel_text(page, "[data-bd-card]")
-        step(J, w, "Holding card #42 @ 100 · stop 90", ok and card and "#42 @ 100" in card and "stop 90" in card, card)
+        step(J, w, "Holding card #42 @ 100 · SL 90", ok and card and "#42 @ 100" in card and re.search(r"\bSL\s+90\b", card) is not None, card)
         if SHOTS_ON: pass
         ok = click(page, "[data-bd-card] [onclick*=coreStopOpen]", "Move stop", J)[0]
         page.locator("#csStop").fill("95"); page.wait_for_timeout(400)
         ok &= click(page, "[onclick*=coreStopSave]", "Save stop", J)[0]; page.wait_for_timeout(600)
         card = sel_text(page, "[data-bd-card]")
-        step(J, w, "Move stop › 90 → 95 saved on the card", ok and card and "stop 95" in card, card)
+        step(J, w, "Move stop › 90 → 95 saved on the card", ok and card and re.search(r"\bSL\s+95\b", card) is not None, card)
         ok = click(page, "[data-bd-card] .bd-tk, [data-bd-card]", "open card", J)[0]
         ok &= click(page, "[data-bd-close]", "Close trade", J)[0]
         page.locator("#cpExitPrice").fill("112"); page.wait_for_timeout(150)
