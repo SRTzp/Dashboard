@@ -3,7 +3,7 @@
 Screenshots → tests/screenshots/pv1-*.png (env PV1_SHOTS = other folder)."""
 import lib_phase39 as _P39
 if __name__ == "__main__": _P39.TD6B_LEGACY = True   # TD6c: this suite checks the pre-TD6 Daily layout (dev hook dash.td6bLegacy) — see tests/TD6_retired.md
-import os, sys, json
+import os, sys, json, re
 from playwright.sync_api import sync_playwright
 from pv1_common import *
 import copy
@@ -158,7 +158,7 @@ def partC(pw, w, h):
         # ── Planned OK (short): six numbers, valid with stop above entry
         c = card_txt(page, "ps")
         check("[%s] C: Planned Short card — Long/Short word (PV1b: now Blocked here: min stop not set in this fixture)" % tag, js(page, "()=>{const c=document.querySelector('[data-bd-card=ps]'); return c.querySelector('[data-pv-dir]').dataset.pvDir==='Short'}"), c)
-        check("[%s] C: Planned card money line — Stop · Risk · Reward · R (PV1b)" % tag, all(x in c for x in ("stop 75,000", "Risk −$595", "reward +$7.3k", "12.3R")), c)
+        check("[%s] C: Planned card money line — Stop · Risk · Reward · R (PV1b)" % tag, re.search(r"\bSL\s*75,000\b", c) and all(x in c for x in ("Risk −$595", "reward +$7.3k", "12.3R")), c)
         # ── Blocked: chip replaces Ready, reason, fix button names the fix, not sized
         cb = card_txt(page, "pb")
         check("[%s] C: blocked plan → amber warning with the fix named (PC2), no ⚑ Ready" % tag, js(page, "()=>{const c=document.querySelector('[data-bd-card=pb]'); return !!c.querySelector('[data-pc2-warn]') && !c.querySelector('[data-re2-ready]')}"), cb)
@@ -177,7 +177,7 @@ def partC(pw, w, h):
         ch = card_txt(page, "ccmwdlk56w91") or card_txt(page, "cN")
         hid = js(page, "()=>bdItems().find(x=>x.sym==='NVDA').id")
         ch = card_txt(page, hid)
-        check("[%s] C: Holding card — stop · if stopped · value+weight · P&L (PV1b)" % tag, all(x in ch for x in ("stop 110", "If stopped −$528", "value $1.8k (1.2%)", "+$53")), ch)   # EF1b: exact money under 10k
+        check("[%s] C: Holding card — stop · if stopped · value+weight · P&L (PV1b)" % tag, re.search(r"\bSL\s*110\b", ch) and all(x in ch for x in ("If stopped −$528", "value $1.8k (1.2%)", "+$53")), ch)   # EF1b: exact money under 10k
         check("[%s] C: holding card — Long word and homework chip" % tag, js(page, "(i)=>document.querySelector('[data-bd-card=\"'+i+'\"] [data-pv-dir]').dataset.pvDir==='Long'", hid) and "CORE" in ch)
         # ── More ▾
         js(page, "(i)=>document.querySelector('[data-bd-card=\"'+i+'\"]').click()", hid); page.wait_for_timeout(400)

@@ -8,7 +8,7 @@ import net_stub
 from re1d_common import js, check, results
 import wl2_common as W
 
-RGB = {"mut": "rgb(95, 102, 114)", "ink": "rgb(20, 22, 26)", "amb": "rgb(154, 91, 0)"}
+RGB = {"mut": "rgb(82, 97, 121)", "ink": "rgb(25, 26, 30)", "amb": "rgb(154, 91, 0)"}
 ROWS = "()=>[...document.querySelectorAll('[data-lr5-row]')].map(r=>r.dataset.sym)"
 
 

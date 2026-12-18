@@ -38,7 +38,7 @@ def sections(pw):
           return {sec:s.dataset.td6bSec, txt:l.innerText.replace(/\\s+/g, ' ').trim(), dot:getComputedStyle(d).backgroundColor, dotR:getComputedStyle(d).borderRadius, n:rows.length, hair:cs.borderTopWidth, mt:Math.round(parseFloat(cs.marginTop)), rowB:rows.map(r=>getComputedStyle(r).borderTopWidth), rowBg:rows.map(r=>getComputedStyle(r).backgroundColor), labCol:getComputedStyle(l).color}; })""")
         check(f"{t} label row = dot + name + count ('PLANNED · 1') with the right dot colour (amber · green · blue · grey)", all(x["dot"] == DOT[x["sec"]] and x["txt"].lower().startswith(NAME[x["sec"]].lower() + " · ") and x["txt"].split("· ")[-1].isdigit() for x in lab), lab)
         check(f"{t} label text stays small grey caps — only the dot carries the colour", all(x["labCol"] == lab[0]["labCol"] for x in lab) and js(page, "()=>getComputedStyle(document.querySelector('[data-td6d-lab]')).textTransform") == "uppercase", lab[0]["labCol"])
-        check(f"{t} ONE hairline per section (above the label), 14 px above it", all(x["hair"] == "1px" and x["mt"] == 14 for x in lab), [(x["sec"], x["hair"], x["mt"]) for x in lab])
+        check(f"{t} ONE hairline per section (above the label), with 6 px spacing", all(x["hair"] == "1px" and x["mt"] == 6 for x in lab), [(x["sec"], x["hair"], x["mt"]) for x in lab])
         check(f"{t} no border between rows of the same section · no tinted backgrounds", all(all(w == "0px" for w in x["rowB"]) and all(c in ("rgba(0, 0, 0, 0)", "transparent") for c in x["rowBg"]) for x in lab), lab[0])
         di = js(page, "()=>td6bItems().length && td6bDoNow(td6bItems()).map(x=>x.key)"); ren = js(page, "()=>[...document.querySelectorAll('[data-td6b-di]')].map(e=>e.dataset.td6bDi)")
         check(f"{t} Do now order unchanged (the same keys, same order as td6bDoNow())", di == ren and len(ren) == 3, [di, ren])
@@ -77,8 +77,29 @@ def phone(pw, w):
         cut = js(page, """()=>{ const bad = []; document.querySelectorAll('.lr2-status, [data-td6b-do], [data-td6b-market], .td6b-card').forEach(c=>{ [c, ...c.querySelectorAll('*')].forEach(e=>{ if(!e.getClientRects().length) return; const cs = getComputedStyle(e); if(cs.textOverflow === 'ellipsis') bad.push('ell:' + (e.className || e.tagName)); if(!e.childElementCount && /…|\\.\\.\\./.test(e.textContent)) bad.push('text:' + e.textContent.slice(0, 20)); if(e.scrollWidth > e.clientWidth + 1 && cs.overflowX !== 'visible' && e.clientWidth > 0 && !/^(svg|path)$/i.test(e.tagName)) bad.push('clip:' + (e.className || e.tagName)); }); }); return bad.slice(0, 6); }""")
         check(f"{t} no '…' and no clipped text (scrollWidth ≤ clientWidth) in header · Do now · Market · cards", cut == [], cut)
         # ---- Do now
-        dn = js(page, """()=>[...document.querySelectorAll('[data-td6b-di]')].map(e=>{ const r = e.getBoundingClientRect(), k = [...e.children].map(c=>c.getBoundingClientRect()); const pc = e.querySelector('.pc'); return {h:Math.round(r.height), oneRow:Math.max(...k.map(x=>x.top + x.height / 2)) - Math.min(...k.map(x=>x.top + x.height / 2)) < 14, txt:e.innerText.replace(/\\s+/g, ' ').trim(), dark:!!e.querySelector('button.btn.pri'), pcClip:pc.scrollWidth > pc.clientWidth + 1}; })""")
-        check(f"{t} Do now rows: chip · bar · ticker · short detail · action on ONE line, detail never cut", len(dn) == 3 and all(x["oneRow"] and not x["pcClip"] for x in dn), dn)
+        dn = js(page, r"""()=>[...document.querySelectorAll('[data-td6b-di]')].map(e=>{
+          const row = e.getBoundingClientRect(), content = e.querySelector('.pc');
+          const fields = [...e.querySelectorAll(':scope > .v49-do-index, :scope > .pill, .pc > b, .pc > .m, :scope > button')];
+          const inside = field => {
+            const walker = document.createTreeWalker(field, NodeFilter.SHOW_TEXT);
+            let node, rects = [];
+            while ((node = walker.nextNode())) {
+              if (!node.textContent.trim()) continue;
+              const range = document.createRange();
+              range.selectNodeContents(node);
+              rects.push(...[...range.getClientRects()].filter(r=>r.width && r.height));
+            }
+            return rects.length > 0 && rects.every(r=>r.left >= row.left - 1 && r.right <= row.right + 1
+                                                      && r.top >= row.top - 1 && r.bottom <= row.bottom + 1);
+          };
+          const missing = fields.filter(field=>!inside(field)).map(field=>field.className || field.tagName);
+          return {complete:fields.length === 5 && !missing.length, missing, top:row.top, bottom:row.bottom,
+                  txt:e.innerText.replace(/\s+/g, ' ').trim(), dark:!!e.querySelector('button.btn.pri'),
+                  pcClip:content.scrollWidth > content.clientWidth + 1};
+        })""")
+        check(f"{t} Do now stacks three tasks, each with a visible index, timing, ticker, detail and action",
+              len(dn) == 3 and all(x["complete"] and not x["pcClip"] for x in dn)
+              and all(a["bottom"] <= b["top"] + 1 for a, b in zip(dn, dn[1:])), dn)
         check(f"{t} Do now: short detail (no 'buy' word) · only row 1 has the dark button", not any("buy " in x["txt"] for x in dn) and [x["dark"] for x in dn] == [True, False, False], dn)
         # ---- limit chip + skipped chip (short phone words)
         chip = js(page, "()=>{ const c = document.querySelector('[data-mp-weeklimit]'); return c ? c.innerText.replace(/\\s+/g, ' ').trim() : null; }")

@@ -125,7 +125,7 @@ def desk(pw, w, h):
         st = js(page, "()=>{ const b = document.querySelector('[data-rs2-row][data-sym=PLTR] [data-rs2-add]'); const i = wlItemOf('PLTR'); return {a:b.dataset.rs2Add, d:b.disabled, t:b.innerText.trim(), v:wlView, trk:i ? wl1TrkOf(i) : null, sel:rs2.sel} }")
         check(f"{tag} 4 + adds PLTR to Momentum and shows ✓ (now a menu button) in the same row — still on Screen, no navigation", st["a"] == "done" and not st["d"] and st["t"] == "✓" and st["trk"] == "winner" and st["v"] == "screen" and before["v"] == "screen", st)
         col = js(page, "()=>getComputedStyle(document.querySelector('[data-rs2-row][data-sym=PLTR] [data-rs2-add]')).color")
-        check(f"{tag} 4 the ✓ is muted (grey, not a button)", col == "rgb(95, 102, 114)" or col.startswith("rgb(9") or col.startswith("rgb(1"), col)
+        check(f"{tag} 4 the ✓ is muted (grey, not a button)", col == "rgb(82, 97, 121)", col)
         # ---- 5 Add to (detail)
         js(page, "()=>rs2Pick('APP')"); page.wait_for_timeout(250)
         pr = js(page, "()=>[...document.querySelectorAll('[data-rs2-addto]')].map(b=>[b.dataset.rs2Addto, b.getAttribute('aria-pressed'), b.innerText.trim()])")

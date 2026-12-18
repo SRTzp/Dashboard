@@ -84,8 +84,12 @@ AUDIT_JS = r"""(safeTop)=>{
   for(let i = 0; i < boxes.length; i++){ for(let j = i + 1; j < boxes.length; j++){
     const a = boxes[i].r, b = boxes[j].r, ix = Math.min(a.right, b.right) - Math.max(a.left, b.left), iy = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
     if(ix > 4 && iy > 4 && !boxes[i].e.contains(boxes[j].e) && !boxes[j].e.contains(boxes[i].e) && fixedOf(boxes[i].e) === fixedOf(boxes[j].e)){
-      const px = Math.max(a.left, b.left) + ix / 2, py = Math.max(a.top, b.top) + iy / 2, t = px >= 0 && py >= 0 && px <= W && py <= H ? document.elementFromPoint(px, py) : null;   /* only a REAL stacking: the topmost thing at the shared point is one of the two (clipped / hidden overlap is not a bug) */
-      if(t && (boxes[i].e.contains(t) || boxes[j].e.contains(t))) out.push({c:3, el:sig(boxes[i].e) + ' × ' + sig(boxes[j].e), w:'boxes overlap ' + Math.round(ix) + 'x' + Math.round(iy) + ' · "' + txt(boxes[i].e) + '" / "' + txt(boxes[j].e) + '"'});
+      const px = Math.max(a.left, b.left) + ix / 2, py = Math.max(a.top, b.top) + iy / 2;
+      const stack = px >= 0 && py >= 0 && px <= W && py <= H ? document.elementsFromPoint(px, py) : [];
+      const first = boxes[i].e, second = boxes[j].e;
+      // A scrolled control keeps its layout bounds even where its scroll container clips it.
+      if(stack.length && (first.contains(stack[0]) || second.contains(stack[0])) &&
+          stack.some(el=>first.contains(el)) && stack.some(el=>second.contains(el))) out.push({c:3, el:sig(boxes[i].e) + ' × ' + sig(boxes[j].e), w:'boxes overlap ' + Math.round(ix) + 'x' + Math.round(iy) + ' · "' + txt(boxes[i].e) + '" / "' + txt(boxes[j].e) + '"'});
     }
   } }
   boxes.forEach(b=>{ const r = b.r, x = r.left + r.width / 2, y = r.top + r.height / 2; if(x < 0 || y < 0 || x > W || y > H) return; const t = document.elementFromPoint(x, y); if(t && t !== b.e && !b.e.contains(t) && !t.contains(b.e) && !fixedOf(t) && ctl(t) && ctl(t) !== b.e) out.push({c:3, el:sig(b.e), w:'centre covered by ' + sig(t) + ' · "' + txt(b.e) + '"'}); });

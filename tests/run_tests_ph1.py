@@ -98,18 +98,37 @@ def plan(pw):
     try:
         S.go(page, "plan"); page.add_style_tag(content=HIDE_NAV)
         js(page, "()=>{ bdSeg = 'ord'; bdRender(); }"); page.wait_for_timeout(300)
-        e = js(page, """()=>{ const n = document.querySelector('[data-pc2-empty]'); if(!n) return null; const v = [...n.children].filter(c=>c.getClientRects().length); const k = document.querySelector('.bd-k');
-          return {vis:v.map(c=>c.innerText.trim()), lines:Math.round(n.getBoundingClientRect().height / 15), cls:v.map(c=>c.className)}; }""")
-        check(f"{tag} empty orders = ONE label line 'AT BROKER · NONE' (section-label style)", e and e["vis"] == ["AT BROKER · NONE"] and "bd-k" in e["cls"][0], e)
+        empty_orders(page, tag)
     finally:
         b.close()
     b, page, ce, pe = launch(pw, 1440, 900, d=d, c={})
     try:
-        S.go(page, "plan"); js(page, "()=>{ bdRender(); }"); page.wait_for_timeout(300)
-        e = js(page, "()=>{ const n = document.querySelector('[data-pc2-empty]'); return n ? [...n.children].filter(c=>c.getClientRects().length).map(c=>c.innerText.replace(/\\s+/g,' ').trim()) : null }")
-        check("[plan 1440] desktop unchanged: the two-line note stays", e and e[0].startswith("Nothing waiting at the broker.") and "AT BROKER" not in " ".join(e), e)
+        S.go(page, "plan")
+        js(page, """()=>{
+          const items = bdItems;
+          bdItems = () => items().filter(it => it.status !== 'plan' && it.status !== 'ord');
+          bdRender();
+        }""")
+        empty_orders(page, "[plan 1440]", desktop=True)
     finally:
         b.close()
+
+
+def empty_orders(page, tag, desktop=False):
+    e = js(page, """desktop=>{
+      const root = document.querySelector(desktop ? '.v49-orders' : '[data-bd-col=ord]');
+      const notes = [...root.querySelectorAll('.bd-none')].filter(n=>n.getClientRects().length);
+      const note = notes[0], range = document.createRange();
+      if(note) range.selectNodeContents(note);
+      const head = root.querySelector(desktop ? ':scope > .bd-ch' : '.bd-ch');
+      return {text:note?.innerText.trim(), count:head.querySelector('.bd-n').innerText,
+              notes:notes.length, lines:range.getClientRects().length,
+              fits:!!note && note.scrollWidth <= note.clientWidth + 1,
+              cards:root.querySelectorAll('[data-bd-card]').length};
+    }""", desktop)
+    expected = "Nothing here" if desktop else "Nothing waiting at the broker."
+    check(f"{tag} {('Orders' if desktop else 'Ordered')} shows zero and a single visible empty-state line",
+          e == {"text": expected, "count": "0", "notes": 1, "lines": 1, "fits": True, "cards": 0}, e)
 
 
 def flow(pw):

@@ -37,11 +37,20 @@ def a_calm(pw):
             t = js(page, V.TAG_JS)
             check(f"[A {name}] port / kind tags (COMP · MMT · SAT · FLOW …) are plain text: no fill, no border", not t, t[:4])
             lab = js(page, V.LABEL_JS)
-            ok = all(k.startswith("11px | 0.77px") for k, v in lab.items() if not all(x.startswith(("span.lbl:NOT TAKEN", "th")) for x in v))
-            check(f"[A {name}] caps labels = one style (11px · .07em)", ok, {k: v[:2] for k, v in lab.items() if not k.startswith("11px | 0.77px")})
+            side_styles = {
+                "span.pv-dir.l:LONG": "11px | 0.15px | rgb(0, 104, 70)",
+                "span.pv-dir.s:SHORT": "11px | 0.15px | rgb(161, 26, 56)",
+            }
+            wrong = [(label, style) for style, labels in lab.items() for label in labels
+                     if not label.startswith(("span.lbl:NOT TAKEN", "th"))
+                     and (style != side_styles[label] if label in side_styles
+                          else not style.startswith("11px | 0.77px"))]
+            check(f"[A {name}] caps labels use 11px · .07em and Plan direction badges use the V4.9 style",
+                  not wrong and (name != "plan" or any(label in side_styles for labels in lab.values() for label in labels)),
+                  wrong)
             if name == "today":
                 bg = js(page, "()=>getComputedStyle(document.body).backgroundColor")
-                check("[A] page background is soft grey #F3F4F6", bg == "rgb(243, 244, 246)", bg)
+                check("[A] page background is soft grey #F2F4F8", bg == "rgb(242, 244, 248)", bg)
                 c = js(page, "()=>{ const a = document.querySelector('.re2-act'), cs = getComputedStyle(a); return {r: cs.borderTopLeftRadius, sh: cs.boxShadow !== 'none', bg: cs.backgroundColor}; }")
                 check("[A] card = white · radius 16 · light shadow", c["r"] == "16px" and c["sh"] and c["bg"] == "rgb(255, 255, 255)", c)
                 # port colours: 3px left bar on a row of each port (synthetic rows so the three ports are covered)

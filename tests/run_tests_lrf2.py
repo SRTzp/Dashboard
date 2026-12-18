@@ -83,15 +83,20 @@ def run(pw, w, h):
         # 8 header
         hd = js(page, """()=>{ const v = document.querySelector('.lr2-viewrow'), t = document.querySelector('[data-lr2-title]'), d = document.querySelector('[data-lr2-date]'), sw = document.querySelector('[data-td3-sw]');
           const tr = t.getBoundingClientRect(), dr = d.getBoundingClientRect(), sr = sw.getBoundingClientRect(), vr = v.getBoundingClientRect();
+          const status = v.querySelector('.td6d-stat')?.getBoundingClientRect();
+          const compactPhone = status && dr.left >= tr.right - 1 && dr.right <= sr.left + 1
+            && status.top >= Math.max(tr.bottom, dr.bottom, sr.bottom) - 1
+            && status.top <= Math.max(tr.bottom, dr.bottom, sr.bottom) + 4
+            && Math.abs(vr.bottom - status.bottom) <= 1;
           const bl = el=>{ const r = document.createRange(); r.selectNodeContents(el); const b = r.getClientRects(); return b.length ? Math.round(b[0].bottom) : null; };
           const sb = sw.querySelector('button'); const sbb = (()=>{ const r = document.createRange(); r.selectNodeContents(sb); return Math.round(r.getClientRects()[0].bottom); })();
-          return {title: t.innerText, date: d.innerText.replace(/\\s+/g, ' '), tip: d.title, vh: Math.round(vr.height), oneRow: dr.top < tr.bottom && sr.top < tr.bottom + 20 && sr.left > dr.left, titleBottom: bl(t), dateBottom: bl(d), swTextBottom: sbb, over: d.scrollWidth > d.clientWidth + 1, us: !!(d.querySelector('[data-lrf-us]') && d.querySelector('[data-lrf-us]').getClientRects().length), tabs: [...document.querySelectorAll('[data-td3-tab]')].map(x=>x.dataset.td3Tab).join('')}; }""")
+          return {title: t.innerText, date: d.innerText.replace(/\\s+/g, ' '), tip: d.title, vh: Math.round(vr.height), compactPhone, oneRow: dr.top < tr.bottom && sr.top < tr.bottom + 20 && sr.left > dr.left, titleBottom: bl(t), dateBottom: bl(d), swTextBottom: sbb, over: d.scrollWidth > d.clientWidth + 1, us: !!(d.querySelector('[data-lrf-us]') && d.querySelector('[data-lrf-us]').getClientRects().length), tabs: [...document.querySelectorAll('[data-td3-tab]')].map(x=>x.dataset.td3Tab).join('')}; }""")
         if w > 600:
             ok = re.match(r"^[A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2} · US market opens \d\d:\d\d ICT$", hd["date"]) is not None
         else:
             ok = re.match(r"^[A-Z][a-z]{2} \d{1,2}( · US \d\d:\d\d)?$", hd["date"]) is not None and (w > 380 or not hd["us"])
             if w > 380: ok = ok and hd["us"]
-        check(f"{tag} 8 header = ONE row (Today · date · Daily/Weekend); phone (MD1): Today · goal · switch, date under, date format for this width", ok and (hd["oneRow"] or w <= 600) and hd["vh"] <= (48 if w > 600 else 64) and not hd["over"] and "US market opens" in hd["tip"] and hd["tabs"] == "dw", hd)
+        check(f"{tag} 8 title, date and Daily/Weekend share a row, with the phone status immediately below", ok and hd["oneRow"] and (hd["vh"] <= 48 if w > 600 else hd["compactPhone"]) and not hd["over"] and "US market opens" in hd["tip"] and hd["tabs"] == "dw", hd)
         check(f"{tag} 8 title and control share one baseline (±3px)", abs(hd["titleBottom"] - hd["swTextBottom"]) <= 3 and (w <= 600 or abs(hd["titleBottom"] - hd["dateBottom"]) <= 3), hd)
         ov = js(page, "()=>document.documentElement.scrollWidth - innerWidth")
         check(f"{tag} no overflow · no page errors", ov <= 0 and not pe, [ov, pe])

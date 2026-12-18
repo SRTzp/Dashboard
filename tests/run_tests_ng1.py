@@ -13,7 +13,14 @@ SHOT = os.environ.get("NG1_SHOTS"); SHOTS = H.SHOTS
 def pop(page): return js(page, "()=>{ const o = document.querySelector('[data-ng1]'); if(!o) return null; const c = o.querySelector('[data-ng1-card]'); const r = c.getBoundingClientRect(); return {title:o.querySelector('[data-ng1-title]').innerText, hint:o.querySelector('.ng1-h').innerText, rows:[...o.querySelectorAll('[data-ng1-row]')].map(x=>({sym:x.dataset.ng1Row, why:x.querySelector('[data-ng1-why]').innerText, act:(x.querySelector('[data-ng1-act]')||{}).innerText || '', h:Math.round(x.getBoundingClientRect().height), ah:x.querySelector('[data-ng1-act]') ? Math.round(x.querySelector('[data-ng1-act]').getBoundingClientRect().height) : 0})), more:(o.querySelector('[data-ng1-more]')||{}).innerText || '', w:Math.round(r.width), l:Math.round(r.left), r:Math.round(r.right), role:c.getAttribute('role'), live:c.getAttribute('aria-live'), focus:document.activeElement === c, bar:!!o.querySelector('.ng1-bar i'), txt:o.innerText}; }")
 def sheet(page): return js(page, "()=>{ const s = document.querySelector('[data-ex2-sheet]'); return s ? s.dataset.ex2Sheet : null; }")
 def set_card(page, sym, patch):
-    js(page, "([s, p])=>{ coreCardsList.forEach(c=>{ if(c.ticker === s) Object.assign(c, p); }); (coreCardsRaw || []).forEach(c=>{ if(c.ticker === s) Object.assign(c, p); }); re1Cache = {}; todayRefresh(true); }", [sym, patch]); page.wait_for_timeout(350)
+    # A Firestore snapshot rebuilds the card lists from the stored document.
+    assert js(page, "([s, p])=>coreWrite(coreCardsRaw.find(c=>c.ticker === s).id, p)", [sym, patch])
+    page.wait_for_function("([s, p])=>coreCardsList.some(c=>c.ticker === s && Object.entries(p).every(([k, v])=>c[k] === v))", arg=[sym, patch])
+
+
+def reset_hits(page):
+    js(page, "()=>{ EX2.hitSent = {}; ln4Write(o=>{ o.ex2 = o.ex2 || {}; o.ex2.hit = {}; }); }")
+    page.wait_for_timeout(500)
 def fresh(page, ago_h=None, ids=None, first=True):
     """reset the nudge state: no pop-up on screen, stored lastAt = now − ago_h hours (None = never shown), session 'first' flag"""
     js(page, "([a, ids, f])=>{ ng1Close(true); document.querySelectorAll('[data-ng1]').forEach(n=>n.remove()); clearTimeout(NG1.t); NG1.t = 0; NG1.first = f; if(a == null) localStorage.removeItem('dash.nudge'); else localStorage.setItem('dash.nudge', JSON.stringify({lastAt:Date.now() - a * 3600000, ids:ids || []})); }", [ago_h, ids, first])
@@ -33,7 +40,7 @@ def run(pw, w):
         H.mk(page, "s1", "XAUUSD", "Short", created_at="2026-10-02T01:00:00Z"); page.wait_for_timeout(300)
         # two Planned rows that need a decision: KO (plan 4 d old) · CCC (entry hit on a past close)
         set_card(page, "CCC", {"pxDate": "2026-10-01"})
-        js(page, "()=>{ ln4Write(o=>{ o.ex2 = o.ex2 || {}; o.ex2.hit = {}; }); EX2.hitSent = {}; todayRefresh(true); }"); page.wait_for_timeout(500)
+        reset_hits(page)
         set_card(page, "KO", {"created_at": "2026-09-28T01:00:00Z"})
         due = js(page, "()=>ng1Items().map(r=>[r.sym, r.reason, r.label])")
         check(f"{t} due list = the two Planned rows that need a decision (KO · CCC), nothing else", sorted(x[0] for x in due) == ["CCC", "KO"] and all(x[2] == "Decide ›" for x in due), due)
@@ -104,11 +111,12 @@ def run(pw, w):
         check(f"{t} never on the Weekend view", pop(page) is None)
         js(page, "()=>{ td3Mode = 'd'; }")
         set_card(page, "KO", {"created_at": "2026-10-02T01:00:00Z"}); set_card(page, "CCC", {"pxDate": "2026-10-02"})
-        js(page, "()=>{ ln4Write(o=>{ o.ex2 = o.ex2 || {}; o.ex2.hit = {}; }); EX2.hitSent = {}; todayRefresh(true); }"); page.wait_for_timeout(500)
+        reset_hits(page)
         fresh(page); run_now(page)
         check(f"{t} nothing due → never shows (empty list: {js(page, '()=>ng1Items().length')})", pop(page) is None and js(page, "()=>ng1Items().length") == 0)
         # ---------- closing ways (back to two due rows)
-        set_card(page, "CCC", {"pxDate": "2026-10-01"}); js(page, "()=>{ EX2.hitSent = {}; todayRefresh(true); }"); page.wait_for_timeout(500)
+        set_card(page, "CCC", {"pxDate": "2026-10-01"})
+        reset_hits(page)
         set_card(page, "KO", {"created_at": "2026-09-28T01:00:00Z"})
         def show():
             fresh(page); run_now(page); return pop(page)

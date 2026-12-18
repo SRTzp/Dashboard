@@ -2630,6 +2630,8 @@ body.lf-lean .tdAs .nm{white-space:nowrap;overflow-wrap:normal;word-break:keep-a
   .ui-sheet-backdrop{align-items:flex-end}
   .ui-sheet{width:100%;max-width:none;border-radius:var(--r-card) var(--r-card) 0 0;max-height:86vh;
     padding-bottom:calc(16px + env(safe-area-inset-bottom,0px))}
+  .core-sheet > .ui-sheet .ps1Frm{display:contents}
+  .core-sheet > .ui-sheet .ps1Hh{position:sticky;top:0;z-index:4;background:var(--card)}
 }
 
 /* PF2 — Flow Macro ไตรมาส: แถว1 = ▸ ไตรมาส · vNNN · ป้าย → headline (บรรทัดเอง ห่อได้) → ชิป Asset (เฉพาะตอนพับ · ห่อ ไม่ซ่อน) */
@@ -5400,7 +5402,7 @@ html body .lr5 .hw2-latest .hw1-lnk{margin-left:auto}
 html body .lr5 .hw2-tiles{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 html body .lr5 .hw2-t{border:1px solid #ECEEF1;border-radius:10px;padding:8px 10px;display:grid;grid-template-columns:minmax(0,1fr) 96px;gap:6px;align-items:center;min-height:72px;box-sizing:border-box;height:100%}
 html body .lr5 .hw2-t.nochart{grid-template-columns:minmax(0,1fr)}
-html body .lr5 .hw2-t .ask{font-size:11px;color:var(--lr-muted)}html body .lr5 .hw2-t .ans{font-size:14px;line-height:1.3}html body .lr5 .hw2-t .ans b{font-variant-numeric:tabular-nums}
+html body .lr5 .hw2-t .ask{font-size:11px;color:var(--lr-muted)}html body .lr5 .hw2-t .ans{font-size:14px;line-height:1.3}html body .lr5 .hw2-t .ans b{font-family:Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums}
 html body .lr5 .hw2-t .why{font-size:11px;color:var(--lr-text2);font-variant-numeric:tabular-nums}
 html body .lr5 .hw2-sp{display:flex;justify-content:flex-end;gap:3px;height:28px}
 html body .lr5 .hw2-sp .s{display:block;position:relative;width:20px;height:28px}
@@ -6749,9 +6751,9 @@ html body .nt1b-rd,.ng1-ov {
 #mainWrap header #acSw .acSwB.on{background:white;color:#17263e;font-weight:600;box-shadow:0 1px 3px #14264a20}
 #mainWrap header #acSw :is(.lr-acc,.acSwD){display:none}
 #mainWrap header #acSw .acSwL.m{display:block;max-width:8em;text-overflow:ellipsis;overflow:hidden}
-#mainWrap header .hbtns{position:relative;margin:0;gap:0}
-#mainWrap header .hbtns #hdrMoreBtn{border:0;border-radius:50%;min-height:0;min-width:0;width:34px;height:34px;display:grid;place-items:center;padding:0;color:#2b486c;background:#ffffffb3;box-shadow:none}
-#mainWrap #hdrPlanBtn{background:#0666cf;color:#fff;border:none;border-radius:22px;height:40px;padding:0 16px;display:flex;align-items:center;justify-content:center;gap:4px;width:100%}
+#mainWrap header .hbtns{position:relative;margin:0;gap:6px;flex:none}
+#mainWrap header .hbtns #hdrMoreBtn{border:0;border-radius:50%;min-height:44px;min-width:44px;width:44px;height:44px;display:grid;place-items:center;padding:0;color:#2b486c;background:#ffffffb3;box-shadow:none}
+#mainWrap header.topbar .hbtns>#hdrPlanBtn{background:#0666cf;color:#fff;border:0;border-radius:22px;height:44px;min-height:44px;min-width:44px;padding:0 12px;display:flex;align-items:center;justify-content:center;gap:4px;width:auto;white-space:nowrap}
 #hdrPlanBtn .lrPlP{display:none}
 @media(max-width:1100px){
  #mainWrap header #tabsMain .tabbtn{padding-inline:8px}
@@ -6765,12 +6767,29 @@ html body .nt1b-rd,.ng1-ov {
  #mainWrap .topbar .brandMark{width:28px;height:28px;border-radius:8px;padding:6px}
  #mainWrap header #acSw .acSwB{font-size:12px;padding-inline:10px}
  #mainWrap header #acSw .acSwL.m{max-width:5em}
+}
+@media(max-width:900px) and (orientation:portrait){
  #mainWrap header #tabsMain{position:fixed;inset:auto 0 0;width:auto;z-index:30;background:#ffffffed;backdrop-filter:blur(16px);height:calc(66px + env(safe-area-inset-bottom));padding:4px 5px calc(4px + env(safe-area-inset-bottom));border-top:1px solid #dddee4;gap:0}
  #mainWrap header #tabsMain .tabbtn{flex:1;flex-direction:column;gap:4px;font-size:11px;padding:5px 0;height:52px}
  #mainWrap header #tabsMain .tabbtn.on{background:none}
  #mainWrap #tabsMain svg{display:block;width:22px;height:22px}
  #mainWrap #hdrPlanBtn .lrPlN{display:none}
  #mainWrap #hdrPlanBtn .lrPlP{display:inline}
+}
+@media(max-width:900px) and (orientation:landscape){
+ #mainWrap header.topbar #tabsMain{position:relative;inset:auto;width:auto}
+ #mainWrap header #tabsMain .tabbtn{padding-inline:5px;font-size:12px}
+ #mainWrap #hdrPlanBtn .lrPlN{display:none}
+ #mainWrap #hdrPlanBtn .lrPlP{display:inline}
+}
+@media(max-width:560px){
+ #mainWrap .topbar .brandName,#mainWrap header #acSw .acSwL.m{display:none}
+ #mainWrap header #acSw .acSwB .acSwL.p{display:inline-flex}
+ #mainWrap #bdBoard button[data-pc2-hw],
+ #mainWrap #tabWatch .lr5-hd [data-wl1-segs] button,
+ html body .ps1Hh button[data-lf-x]{min-width:44px;min-height:44px}
+ html body .ps1Hd button[data-ps1-add]{min-width:44px!important;min-height:44px!important}
+ #mainWrap header #acSw .acSwB{min-width:44px;min-height:44px;height:44px;padding:0}
 }
 html body:has(#mainWrap:not([style*="none"])){padding-top:env(safe-area-inset-top)}
 @media(min-width:901px){html body:has(#mainWrap:not([style*="none"])){padding-inline:0}}
@@ -6779,9 +6798,7 @@ html body:has(#mainWrap:not([style*="none"])){padding-top:env(safe-area-inset-to
 #mainWrap header #acSw .acSwB .acSwL.m{font:inherit;letter-spacing:0}
 #mainWrap header #tabsMain .tabbtn.on{color:var(--v49-blue)}
 #mainWrap header #tabsMain :is(#tabBtnPlan,#tabBtnToday).on{color:#1b62ca}
-#mainWrap #bdBoard .v49-new-plan{margin-left:auto;order:2;background:#0666cf;color:white;padding:0 16px;height:40px;min-height:40px;border-radius:24px;font:550 14px/1.42 var(--v49-font);border:0;box-shadow:none}
 @media(max-width:900px){
- #mainWrap #bdBoard .v49-new-plan{height:39px;min-height:39px}
  #mainWrap #bdBoard .bd-head{display:flex;align-items:center;flex-wrap:wrap}
 }
 #mainWrap .v49-ideas-source{display:flex;align-items:center;flex-wrap:wrap;gap:5px;padding:13px 12px 0}
@@ -6860,7 +6877,7 @@ html body:has(#mainWrap:not([style*="none"])){padding-top:env(safe-area-inset-to
   <div class="hdrSub" id="hdrSub"></div><!-- HD1 — ช่องเดียวใน header: Plan = Core|Sat · Port = รวม|บัญชี (ย้าย node เดิมเข้ามา ไม่ clone) -->
 
   <div class="hbtns">
-    <!-- LR1·B — ＋ New plan (primary) · ⋯ menu holds the tool buttons (moved, ids/handlers unchanged) -->
+    <button type="button" id="hdrPlanBtn" class="hdrPlus lr-btn pri" onclick="goPlanTop()" title="New plan (T)" aria-label="New plan (T)"><span class="lrPlI" aria-hidden="true">＋</span><span class="lrPlN">New plan</span><span class="lrPlP">Plan</span></button>
 
     <button class="iconOnlyMobile" id="hdrMoreBtn" onclick="toggleMoreMenu(event)" title="More" aria-label="More" aria-haspopup="true" aria-expanded="false"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16M4 12h16M4 19h16M8 3v4m8 3v4m-8 3v4"></path></svg></button>
   </div>
@@ -6868,7 +6885,6 @@ html body:has(#mainWrap:not([style*="none"])){padding-top:env(safe-area-inset-to
 </header>
 
 <div class="moreMenu" id="moreMenu" role="menu" aria-label="More menu">
-      <button id="hdrPlanBtn" class="hdrPlus lr-btn pri" onclick="goPlanTop()" title="Go to Plan (T)" aria-label="Go to Plan (T)"><span class="lrPlI" aria-hidden="true">＋</span><span class="lrPlN">New plan</span><span class="lrPlP">Plan</span></button>
   <div class="mmSec mmSync">
     <div class="syncbadge" id="syncBadge" onclick="retrySync()"><span class="sdot"></span><span id="syncText">—</span> · <span id="authedAs" style="opacity:.7"></span></div>
   </div>
@@ -16542,6 +16558,7 @@ function todayRefresh(force){
       if(host._rrHtml===h && host.firstChild){ tdBalance(); try{ splitFit(TD_SPLIT); }catch(e){} return; }   /* RR1 — HTML เหมือนเดิมทุกตัวอักษร = ไม่แตะ DOM (PF3: แค่ตรวจสมดุลคอลัมน์ซ้ำ — ไม่ย้ายถ้าอยู่ถูกที่แล้ว) */
       const sy = (activeTab==='today' && !cl2aGateOn) ? (window.pageYOffset || document.documentElement.scrollTop || 0) : null;   /* TD4c — วาดใหม่แล้วอยู่ตำแหน่งเดิม (กด Change/US-TH/Next batch ฯลฯ ไม่เด้งขึ้นบน) */
       const sn5 = td5Snap(); host.innerHTML = h; host._rrHtml = h; td5Restore(sn5);
+      rxFitMarks(host);
       if(sy != null && sy > 0){ tdFocusFit(); tdBalance(); try{ splitFit(TD_SPLIT); }catch(e){} const ny = window.pageYOffset || document.documentElement.scrollTop || 0; if(Math.abs(ny - sy) > 1) window.scrollTo(0, sy); return; }
     }catch(e){ console.warn('today html:', e); }
     tdFocusFit(); tdBalance(); try{ splitFit(TD_SPLIT); }catch(e){}
@@ -17281,7 +17298,7 @@ function swipeStartOk(e, t){
 /* SW2 — iPhone portrait: ปัดซ้าย/ขวากลางจอ = Today Daily|Weekend · แผน Core|Sat (ไม่วน · ไม่เปลี่ยนแท็บหลัก — แท็บหลักยังปัดจาก #tabsMain เท่านั้น) */
 (function(){
   const NEVER = SWIPE_NEVER_SEL + ', [data-td3-sw], [role=tablist], .scopeBtn, .topbar, #tabsMain, .overlay, [role=dialog], [contenteditable=""], [contenteditable="true"]';
-  const HINT = {today:'Swipe ← → to switch Daily / Weekend', plan:'Swipe ← → to switch Planned / Ordered / Holding', watch:'Swipe ← → to switch Momentum / Core / Ideas / Screen'};
+  const HINT = {today:'Swipe ← → to switch Daily / Weekend', plan:'Swipe ← → to switch Setup / Planned / Ordered / Holding', watch:'Swipe ← → to switch Momentum / Core / Ideas / Screen'};
   let sx=0, sy=0, st=0, tracking=false;
   const eatClick = ev=>{ ev.stopPropagation(); ev.preventDefault(); };
   function phone(){ try{ return window.innerWidth <= 560 && window.matchMedia('(orientation: portrait)').matches; }catch(e){ return false; } }
@@ -32153,7 +32170,7 @@ function pc2CardHtml(it){
   }
   /* ── line 2 levels ── */
   const lvl = [], tgtTxt = it.tp > 0 ? N(it.tp) : '';
-  const metric = (label, value, hook, extra = '')=>`<span class="v49-plan-metric" ${hook}><small>${label}</small><strong>${value}</strong>${extra}</span>`;
+  const metric = (label, value, hook, extra = '')=>`<span class="v49-plan-metric" ${hook === 'data-pv-qty' ? '' : hook}><small>${label}</small><strong ${hook === 'data-pv-qty' ? hook : ''}>${value}</strong>${extra}</span>`;
   let t1 = null, tot = null;
   if(sat){
     const qty = plan || ord ? pv.plannedQty : pv.heldQty;
@@ -32380,15 +32397,15 @@ function bdBoardHtml(){
   const items = bdFiltered(), by = bdSorted(items), e = bdE, cur = bdChipNow(), hid = bdHiddenItems();
   by.setup = by.plan.filter(bdSetup);
   by.plan = by.plan.filter(it=>!bdSetup(it));
-  const chips = ['all', ...['COMP','MMT','SAT'].filter(k=>bdPortsOn().includes(k))].map(k=>`<button type="button" class="bd-chip${cur === k ? ' on' : ''}" data-bd-chip="${k}" aria-pressed="${cur === k}" onclick="bdSetChip('${k}')">${({all:'ทั้งหมด', COMP:'Core', MMT:'Stock', SAT:'Lev'})[k]}</button>`).join('');
+  const chips = ['all', ...['COMP','MMT','SAT'].filter(k=>bdPortsOn().includes(k))].map(k=>`<button type="button" class="bd-chip${cur === k ? ' on' : ''}" data-bd-chip="${k}" aria-pressed="${cur === k}" onclick="bdSetChip('${k}')">${({all:'All', COMP:'Core', MMT:'Stock', SAT:'Lev'})[k]}</button>`).join('');
   const seg = `<div class="bd-seg" role="tablist" data-bd-seg>${BD_SEGS.map(s=>`<button type="button" role="tab" class="${bdSeg === s ? 'on' : ''}" aria-selected="${bdSeg === s}" data-bd-segbtn="${s}" onclick="bdSetSeg('${s}')">${BD_SEG_L[s]} <b>${by[s].length}</b></button>`).join('')}</div>`;
   const hp = {}; hid.forEach(x=>{ (hp[x.tag] = hp[x.tag] || []).push(x); });
   const hidden = Object.keys(hp).map(k=>`<details class="bd-hid" data-bd-hidden="${k}"><summary>Hidden port: ${k} (${hp[k].length})</summary>${hp[k].map(bdCardHtml).join('')}</details>`).join('');
-  return `<div class="bd-head"><h2>Plan</h2><span class="v49-plan-account">${e(lr2AcctWord([bdActAcct()]))} · แผนและสถานะ</span><button type="button" class="v49-new-plan" onclick="goPlanTop()">＋ Plan</button></div>
+  return `<div class="bd-head"><h2>Plan</h2><span class="v49-plan-account">${e(lr2AcctWord([bdActAcct()]))}</span></div>
     <div class="bd-chips" data-bd-chips>${chips}</div><div class="bd-frow" data-bd-frow>${seg}</div>
     <div class="bd-cols v49-plan-lanes" data-bd-cols data-pc2-cols>
       ${bdColHtml('setup', by.setup)}
-      <div class="v49-orders"><h2 class="bd-ch">คำสั่ง <span class="bd-n">${by.plan.length + by.ord.length}</span></h2>${bdColHtml('plan', by.plan)}${bdColHtml('ord', by.ord)}</div>
+      <div class="v49-orders"><h2 class="bd-ch">Orders <span class="bd-n">${by.plan.length + by.ord.length}</span></h2>${bdColHtml('plan', by.plan)}${bdColHtml('ord', by.ord)}</div>
       ${bdColHtml('hold', by.hold)}
     </div><div class="v49-risk-tape">${mpHeaderHtml(bdActAcct())}${bdSummary(items)}</div>${hidden}`;
 }
@@ -32904,9 +32921,19 @@ function rxHtml(marks, pv, hold, lead){
 }
 /* RX1 — "no new line": a mark set that would wrap onto an extra line on a narrow row / card is hidden there (it stays on the card in the Plan tab, the Place sheet and the wide layouts). Re-checked after every render and on resize. */
 let rxFitQ = 0;
+function rxFitMarks(root){
+  root.querySelectorAll('.rx-m[data-rx-fit]').forEach(mark=>{
+    const line = mark.closest('[data-re2-cardline]') || mark.parentElement;
+    if(!line || !line.getClientRects().length) return;
+    mark.hidden = false;
+    const withMarks = line.getBoundingClientRect().height;
+    mark.hidden = true;
+    mark.hidden = withMarks > line.getBoundingClientRect().height + 1.5;
+  });
+}
 function rxFit(){
   rxFitQ = 0;
-  try{ document.querySelectorAll('.rx-m[data-rx-fit]').forEach(m=>{ const p = m.parentElement; if(!p || !p.getClientRects().length) return; m.hidden = false; const a = p.getBoundingClientRect().height; m.hidden = true; const b = p.getBoundingClientRect().height; m.hidden = a > b + 1.5; }); }catch(e){}
+  rxFitMarks(document);
 }
 try{ new MutationObserver(()=>{ if(!rxFitQ) rxFitQ = requestAnimationFrame(rxFit); }).observe(document.documentElement, {childList:true, subtree:true}); window.addEventListener('resize', ()=>{ if(!rxFitQ) rxFitQ = requestAnimationFrame(rxFit); }); }catch(e){}
 /* RX1 — plan form: while TP is empty the TP box shows the strategy's marks as tappable hint text; tap one → TP = that price. host = the wrapper around the TP input. */
@@ -34954,6 +34981,10 @@ function tw1TipShow(el){
   const n = el && el.getAttribute('data-tw1-name'); if(!n) return;
   tw1TipHide(); if(el.hasAttribute('title')){ el.setAttribute('data-tw1-title', el.getAttribute('title')); el.removeAttribute('title'); }   /* no double tooltip */
   const t = document.createElement('div'); t.className = 'tw1-tip'; t.setAttribute('role', 'tooltip'); t.setAttribute('data-tw1-tip', ''); t.textContent = n; document.body.appendChild(t); tw1Tip = {t, el};
+  tw1TipPosition();
+}
+function tw1TipPosition(){
+  const {t, el} = tw1Tip;
   const r = el.getBoundingClientRect(), tr = t.getBoundingClientRect(), W = document.documentElement.clientWidth;
   let x = r.left + r.width / 2 - tr.width / 2; x = Math.max(8, Math.min(W - tr.width - 8, x));
   let y = r.top - tr.height - 6; if(y < 8) y = r.bottom + 6;
@@ -34977,7 +35008,11 @@ function tw1TipHide(){
   const end = ()=>{ clearTimeout(tw1LpT); tw1LpT = 0; if(tw1Tip && tw1LpDone) tw1TipHide(); };
   document.addEventListener('touchend', end, {capture:true, passive:true}); document.addEventListener('touchcancel', end, {capture:true, passive:true});
   document.addEventListener('contextmenu', e=>{ if(hit(e) && (tw1LpDone && Date.now() - tw1LpDone < 3000 || e.pointerType === 'touch' || 'ontouchstart' in window)) e.preventDefault(); }, true);   /* no callout popup after a long-press */
-  window.addEventListener('scroll', tw1TipHide, {passive:true, capture:true});
+  window.addEventListener('scroll', ()=>{
+    if(!tw1Tip) return;
+    if(!tw1TipT && tw1Tip.el.matches(':hover')) tw1TipPosition();
+    else tw1TipHide();
+  }, {passive:true, capture:true});
 })();
 /* ══ LR4 — Flow tab matches Flow.dc.html / FlowPhone.dc.html: header · glance · asset tiles · RRG chart + speed list · Calendar / Macro tabs · Details. Same data as before (no new source, no RRG / regime change). ══ */
 function lr4Phone(){ try{ return window.matchMedia('(max-width:560px)').matches; }catch(e){ return false; } }
@@ -35135,7 +35170,7 @@ function lr4RrgHtml(){
     const top = (q, k)=>rrgSortRows(rows.filter(x=>x.quad === q)).slice(0, k).map(x=>e(lr4Name(x.sym))).join(' · ');
     const l = top('lead', 3), i = top('imp', 2), g = top('lag', 2);
     body = lr4ChartHtml(rows, true) + `<div class="lr4-arrows">${l ? `<span class="g">↗ ${l}</span>` : ''}${i ? `<span class="b">⤴ ${i}</span>` : ''}${g ? `<span class="r">↘ ${g}</span>` : ''}</div>${all}`;
-  }else body = `<div class="lr4-rbody">${lr4ChartHtml(rows, false)}<details class="v49-rrg-details"><summary>Sector rotation details</summary><div class="lr4-speed" data-lr4-speed>${lr4SpeedHtml(rows)}<div class="allr">${all}</div></div></details></div>`;
+  }else body = `<div class="lr4-rbody">${lr4ChartHtml(rows, false)}<details class="v49-rrg-details" open><summary>Sector rotation details</summary><div class="lr4-speed" data-lr4-speed>${lr4SpeedHtml(rows)}<div class="allr">${all}</div></div></details></div>`;
   return `<section class="lr4-card lr4-rrg" data-bd-rrg data-lr4-rrg aria-label="Sectors versus SPY"><div class="lr4-rh"><h2>RRG <small>Sector &amp; Industry vs SPY</small></h2>${ph ? '' : `<span class="nt" data-rrg-note${ntS}>${e(asof)}</span>`}<span class="sp"></span>${seg}</div>${ph && warn ? `<div class="nt" data-rrg-note${ntS}>${e(asof)}</div>` : ''}${body}</section>`;
 }
 /* RRG-HOLD — tap/click a dot or label → small popover: full name + Holdings ↗ · Esc / outside tap closes */
@@ -35895,7 +35930,7 @@ function wl5Header(mode, nMatch){
   if(on && wl1Trk === 'ladder') return `<div class="lr5-hd wc2-hd" data-lr5-head><h1 class="lr5-h1">Watch</h1><div class="wc2-chips" data-wc2-chips>${segs}<span class="wc2-pk">${picks}</span>${add}</div>
     ${sum}<span class="lr5-sp"></span>${search}</div>`;   /* WC2 D — phone: chips row scrolls sideways with the icon actions at its end */
   return `<div class="lr5-hd" data-lr5-head><h1 class="lr5-h1">Watch</h1>${segs}
-    ${mode === 'idea' ? '<span class="v49-shared">ใช้ร่วมกันทั้งสองบัญชี</span><span class="lr5-sp"></span>' + hdI.right : sum + picks + '<span class="lr5-sp"></span>' + search + add}</div>`;
+    ${mode === 'idea' ? '<span class="v49-shared">Shared across both accounts</span><span class="lr5-sp"></span>' + hdI.right : sum + picks + '<span class="lr5-sp"></span>' + search + add}</div>`;
 }
 function rs2Pickers(){
   if(rs2.view === 'ind') return `<button type="button" class="lr5-pick rs2-morebtn" data-rs2-more-filters aria-label="Filter" aria-pressed="${rs2.fOpen}" onclick="rs2FilterToggle()"><span class="ic">${WL5_IC_FILT}</span></button>`;
@@ -36999,7 +37034,7 @@ function splitInit(h, o){ if(!o.id) o.id = o.key; splitDef(o); SPLITS[o.id] = o;
 /* Watch › My ideas — list (left) / detail */
 const NT1_LW = {def:380, min:300, max:520, det:760};
 let nt1ListW = null;
-const NT1_SPLIT = {id:'nt', key:'nt.listW', def:330, min:300, max:520, minOther:760, box:'.nt1m', pane:'.nt1-list', cssVar:'--nt-list', dir:1, cls:'nt1-rz', attr:'data-nt1-rz', label:'Resize the list', get:()=>nt1ListW, set:v=>{ nt1ListW = v; }};
+const NT1_SPLIT = {id:'nt', key:'nt.listW', def:380, min:300, max:520, minOther:760, box:'.nt1m', pane:'.nt1-list', cssVar:'--nt-list', dir:1, cls:'nt1-rz', attr:'data-nt1-rz', label:'Resize the list', get:()=>nt1ListW, set:v=>{ nt1ListW = v; }};
 splitDef(NT1_SPLIT); SPLITS.nt = NT1_SPLIT;
 const nt1RzLoad = ()=>splitLoad(NT1_SPLIT), nt1RzMax = ()=>splitMax(NT1_SPLIT), nt1RzApply = (w, save)=>splitApply(NT1_SPLIT, w, save), nt1RzReset = ()=>splitReset(NT1_SPLIT), nt1RzFit = ()=>splitFit(NT1_SPLIT), nt1RzHtml = ()=>splitHtml(NT1_SPLIT);
 /* Today — right column (Ideas / To do / Risk room) */
@@ -39163,7 +39198,7 @@ html body #tabToday .td6c-dg .pc .m {font-size:12px;color:var(--v49-muted);overf
 }
 html body #tabToday .td6c-dg .td6b-di > button {grid-column:3;grid-row:1 / span 2;justify-self:end;color:var(--v49-blue)}
 html body #tabToday .td6c-dg .td6b-di.v49-do-first {background:#eff5ff;border:0;border-radius:13px;padding:8px 10px;margin-bottom:4px}
-html body #tabToday .td6c-dg .v49-do-first .btn {background:#e2efff;border:0;color:#0659b9}
+html body #tabToday .td6c-dg .v49-do-first .btn.pri {background:#14161a;border:0;color:#fff}
 html body #tabToday .td6b-bar.td6b-mk {background:var(--v49-tape);border:0;color:#fff}
 html body #tabToday .td6b-mk :is(.lab,.td6d-mh,.td6b-lk,.td6b-mkl) {color:inherit}
 html body #tabToday .td6b-mk :is(.td6b-a,.td6b-r) {color:#ffc579}
@@ -39206,10 +39241,28 @@ html body #tabToday .td6b-card.sat .td6b-note {grid-column:1/-1}
 }
 @media (max-width:900px) {
   html body #tabToday .td6c-dg .td6b-di {min-height:44px}
-  html body #tabToday .v49-strategy button {min-height:36px}
+  html body #tabToday .v49-strategy button {min-height:44px}
 }
 
-/* Plan — Setup, Orders and Holding on desktop; use the same card nodes in the four phone views. */
+@media (min-width:1200px) {
+  html body:has(#tabToday:not([style*="none"]) [data-td6b-do]) {padding-bottom:16px}
+  html body #tabToday .tdWrap[data-ln3-today]:has(> [data-td6b-do]) {row-gap:6px}
+  html body #tabToday :is(.td6b-bar,.td6b-card,.td6c-todo) {line-height:1.3}
+  html body #tabToday .td6b-bar.td6b-do {padding-block:8px;margin-bottom:6px}
+  html body #tabToday .td6c-dg .v49-do-first:not(:only-child) {padding-block:7px}
+  html body #tabToday .td6c-dg .td6b-di:not(.v49-do-first) {min-height:30px}
+  html body #mainWrap #tabToday .v49-risk-tape {margin-bottom:7px;padding-block:7px}
+  html body #tabToday .td6b-cards .td6b-card {padding-block:7px}
+  html body #tabToday .td6b-cards .td6b-hd {margin-block:2px 4px}
+  html body #tabToday .td6b-cards .td6b-sec {margin-top:6px;padding-top:2px}
+  html body #tabToday .td6b-cards .td6b-it {padding-block:3px}
+  html body #tabToday .td6b-cards .vs2-plan .vs2-vals {margin-block:1px 3px;padding-block:2px}
+  html body #tabToday .td6b-cards .vs2-hold .vs2-prices {margin-block:1px}
+  html body #tabToday .td6b-bar.td6b-mk {padding-block:4px}
+  html body #tabToday .td6c-todo {padding-block:3px}
+}
+
+/* Plan — Setup, Orders and Holding on desktop; four status tabs on mobile. */
 html body #bdBoard .bd-head {margin:0 0 10px;gap:6px 14px}
 html body #bdBoard .bd-head .bd-chips {margin:0}
 html body #bdBoard .bd-chip {font:600 13px/1 var(--v49-font);border:0;background:transparent;color:#526179}
@@ -39256,7 +39309,7 @@ html body #bdBoard .pc2-l2 > .v49-plan-metric {flex:1 1 22%;min-width:0}
 html body #bdBoard .pc2-l2 > [data-pv-entry] {order:0}
 html body #bdBoard .pc2-l2 > [data-pv-held] {order:0;flex:1 1 22%;align-self:center;color:#394961;font-weight:600}
 html body #bdBoard .pc2-l2 > [data-pv-stop] {order:1;text-align:center}
-html body #bdBoard .pc2-l2 > [data-pv-qty] {order:2;text-align:right}
+html body #bdBoard .pc2-l2 > .v49-plan-metric:has([data-pv-qty]) {order:2;text-align:right}
 html body #bdBoard .pc2-l2 > :is([data-pc2-cap],[data-pc2-t1]) {flex-basis:100%;font-size:12px}
 html body #bdBoard .pc2-l2 > .v49-plan-metric small {display:block;color:#617087;font-size:12px;font-weight:500}
 html body #bdBoard .pc2-l2 > .v49-plan-metric strong {
@@ -39281,12 +39334,14 @@ html body #bdBoard .bd-w1 {display:inline}
 }
 @media (max-width:900px) {
   html body #bdBoard .bd-frow .bd-seg {display:flex!important;margin:3px 0 10px;padding:3px;gap:2px}
+  html body #bdBoard [data-bd-seg] {position:sticky;top:env(safe-area-inset-top,0px);z-index:4}
+  html body #bdBoard .bd-frow {display:contents}
   html body #bdBoard .v49-plan-lanes {display:block}
   html body #bdBoard .v49-orders {display:contents}
   html body #bdBoard .bd-col:not(.bd-on),html body #bdBoard .v49-plan-lanes .bd-ch {display:none}
   html body #bdBoard .bd-col.bd-on {display:block}
   html body #bdBoard :is(.bd-card,.sx2-r) {padding:10px 14px}
-  html body #bdBoard .bd-frow .bd-seg button {min-height:39px;font-size:12px}
+  html body #bdBoard .bd-frow .bd-seg button {min-height:44px;font-size:12px}
 }
 
 /* Flow — the chart gets the main column and keeps the existing calendar and details controls. */
@@ -39328,8 +39383,11 @@ html body #tabWatch :is(.nt1-list,.nt1-det,.lr5t,.rs2-body,.wc1-dp) {background:
 html body #tabWatch :is(.nt1-r[aria-selected="true"],.lr5r[aria-selected="true"],.lr5r.sel,.nt1-r.sel) {background:var(--v49-wash)}
 html body #tabWatch :is(.nt1-sj,.nt1-vw,.nt1-filters button) {border-radius:8px}
 html body #tabWatch .nt1-dt {font:660 18px/1.3 var(--v49-font);letter-spacing:-.25px}
+html body #tabWatch :is(.lr5-dp .lr5-main,[data-ic1-review] [data-ic1-drop].pri) {background:#14161a;border-color:#14161a;color:#fff}
 html body #tabWatch .nt1-r1 {gap:12px;grid-template-columns:1fr 1.25fr}
 html body #tabWatch .nt1-r1.one {grid-template-columns:1fr}
+html body #mainWrap #tabWatch .lr5-list .lr5-tbl,
+html body #mainWrap #tabJournal .lr5-tbl {border:0}
 html body #tabJournal :is(.lr5-k,.lr5-tbl) {padding:12px 15px}
 html body #tabJournal .lr5-k b {letter-spacing:-.4px}
 html body #tabJournal .lr5-k:first-child {background:#edf8f2}
@@ -39352,7 +39410,6 @@ html body :is(#setOverlay,#sysOverlay,#uiPrefOverlay) :is(input:not([type="check
   background:#f7f9fc;border-color:#d9e0eb;border-radius:9px;color:#182841
 }
 @media (min-width:901px) {
-  html body #tabWatch .lr5.nt1 .lr5m.nt1m {grid-template-columns:var(--nt-list,clamp(275px,24vw,330px)) minmax(0,1fr);gap:14px}
   html body #tabMix .lr5c-cards {grid-template-columns:minmax(0,1.3fr) repeat(calc(var(--n) - 1),minmax(0,1fr))}
 }
 @media (max-width:900px) {
@@ -39451,7 +39508,6 @@ html body #bdBoard [data-bd-status="plan"] .pc2-nx button.go.pc2-b.p {
 @media(max-width:600px){
  #mainWrap #bdBoard .bd-head{display:grid;grid-template-columns:1fr auto;gap:2px}
  #mainWrap #bdBoard .bd-head .v49-plan-account{grid-column:1;grid-row:2;padding:0}
- #mainWrap #bdBoard .bd-head .v49-new-plan{grid-column:2;grid-row:1/3}
  #mainWrap #bdBoard .bd-head h2{font-size:28px}
  #mainWrap .v49-risk-tape .mp-hdr{display:grid;grid-template-columns:repeat(4,auto);gap:4px 6px}
  #mainWrap .v49-risk-account{grid-column:1/-1}

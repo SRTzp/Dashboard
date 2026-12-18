@@ -34,14 +34,24 @@ def run(pw, w):
         js(page, HIDE); page.wait_for_timeout(500)
         q = js(page, Q)
         check(f"{t} no horizontal overflow", q["over"] is False)
-        check(f"{t} header has no 'shared risk' words and no M dot; title Momentum · week · today · entries · open", "shared risk" not in q["hdrTxt"] and "week" in q["hdrTxt"] and "today" in q["hdrTxt"] and "entries" in q["hdrTxt"] and "open" in q["hdrTxt"] and js(page, "()=>!document.querySelector('[data-mp-hdr] .lr-acct, [data-mp-hdr] .acct-dot')"), q["hdrTxt"])
+        check(f"{t} header has no 'shared risk' words and no M dot; title Momentum · week · today · entries · open", "shared risk" not in q["hdrTxt"] and all(label in q["hdrTxt"].lower() for label in ("week", "today", "entries", "open")) and q["hdrTxt"].startswith("Momentum Main") and js(page, "()=>!document.querySelector('[data-mp-hdr] .lr-acct, [data-mp-hdr] .acct-dot')"), q["hdrTxt"])
         check(f"{t} Momentum cards are titled Stock / Lev (not 'Momentum · Stock')", "Stock" in q["names"] and "Lev" in q["names"] and not any("Momentum ·" in n for n in q["names"]), str(q["names"]))
         check(f"{t} room line gone from Stock + Lev", q["roomsMom"] == 0)
-        check(f"{t} header ≤ 2 lines", q["hdr"]["h"] <= 2 * q["lh"] + 6, str(q["hdr"]))
+        check(f"{t} header has its account title followed by the four visible metrics",
+              js(page, """()=>{ const h = document.querySelector('[data-mp-hdr]'), r = h.getBoundingClientRect();
+                  const fields = [...h.querySelectorAll('[data-mp-week],[data-mp-day],[data-mp-entries],[data-mp-open]')];
+                  return fields.length === 4 && fields.every(e=>{const f=e.getBoundingClientRect();return f.width>0 && f.left>=r.left && f.right<=r.right+1;});
+              }"""), q["hdr"])
         if w > 600:
             check(f"{t} header is ONE line", q["hdr"]["h"] <= q["lh"] + 8, str(q["hdr"]))
-            check(f"{t} frame top = Core top (±2px)", abs(q["frame"]["t"] - q["core"]["t"]) <= 2, f'{q["frame"]["t"]} vs {q["core"]["t"]}')
-            check(f"{t} frame wraps both cards (header inside the frame)", js(page, "()=>{ const f = document.querySelector('[data-mp-mom]'); return !!f.querySelector('[data-mp-hdr]') && !!f.querySelector('[data-td6b-card=mom]') && !!f.querySelector('[data-td6b-card=sat]') && getComputedStyle(f).borderRadius === '18px'; }"))
+            check(f"{t} risk strip is above Core", q["frame"]["t"] + q["frame"]["h"] <= q["core"]["t"], [q["frame"], q["core"]])
+            check(f"{t} the risk strip spans the three cards above their board", js(page, """()=>{
+                const strip = document.querySelector('[data-mp-mom]');
+                const board = document.querySelector('[data-td6b-cards]');
+                const a = strip.getBoundingClientRect(), b = board.getBoundingClientRect();
+                return !!strip.querySelector('[data-mp-hdr]') && board.querySelectorAll('[data-td6b-card]').length === 3
+                    && a.bottom <= b.top && Math.abs(a.width - b.width) <= 1;
+            }"""))
             check(f"{t} Core keeps its room line", q["roomCore"] >= 1)
         else:
             check(f"{t} Core, Stock, Lev folded by default", q["open"] == 0)
