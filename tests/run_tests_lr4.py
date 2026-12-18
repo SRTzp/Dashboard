@@ -66,6 +66,14 @@ def run(pw, w, h):
         check(f"{tag} B: a cached row without a tail draws the dot only", dot == [0, 1], dot)
         # --- speed list (desktop) + phone arrows
         if w > 600:
+            detail = page.locator('.v49-rrg-details > summary')
+            speed = page.locator('[data-lr4-speed]')
+            initially_visible = speed.is_visible()
+            detail.click()
+            closed = speed.is_hidden()
+            detail.click()
+            check(f"{tag} B: visible rotation details can be collapsed and reopened from the RRG",
+                  initially_visible and closed and speed.is_visible())
             sp = js(page, "()=>({g:[...document.querySelectorAll('[data-lr4-grp]')].map(x=>x.dataset.lr4Grp), rest:(document.querySelector('[data-lr4-rest] summary')||{}).innerText||'', chips:[...document.querySelectorAll('.lr4-speed .sp2')].map(x=>x.innerText)})")
             check(f"{tag} B: speed list = Leading / Improving / Lagging + collapsed 'Weakening (n)'", sp["g"] == ["lead", "imp", "lag"] and sp["rest"].startswith("Weakening (6)") and any("speeding up" in c for c in sp["chips"]) and any("1d · new" in c for c in sp["chips"]), sp)
         else:

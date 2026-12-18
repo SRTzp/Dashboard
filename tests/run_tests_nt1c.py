@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """NT1c — (1) Today › Ideas card never truncates with "…" (title wraps, short pills, button stays right) at 1280 / 1440 / 390 ·
-(2) Watch › Ideas: filter chips + Find + + Idea (AI generated: chips + Import JSON) live in the top row of the list card → the page header is ONE line at 1280 / 1440.
+(2) Watch › Ideas: the heading precedes the strategy tabs. In the list card, source tabs precede filters and their Find or Import JSON control.
 Run: python3 tests/run_tests_nt1c.py"""
 import lib_phase39 as _P39
 if __name__ == "__main__": _P39.TD6B_LEGACY = True   # TD6c: this suite checks the pre-TD6 Daily layout (dev hook dash.td6bLegacy) — see tests/TD6_retired.md
@@ -52,16 +52,26 @@ def part_watch(pw, w, h):
         T.extra_ai(page); N.goto_watch(page)
         for seg in ("my", "ai"):
             (T.to_my if seg == "my" else T.to_ai)(page); page.wait_for_timeout(250)
-            m = js(page, """()=>{ const h = document.querySelector('[data-lr5-head]'), kids = [...h.children].filter(e=>e.getClientRects().length && e.getBoundingClientRect().width > 0), tops = kids.map(e=>Math.round(e.getBoundingClientRect().top + e.getBoundingClientRect().height / 2));
-              const lt = document.querySelector('[data-nt1-lt]'), list = document.querySelector('[data-nt1-list]'), hr = h.getBoundingClientRect();
-              return {oneLine: Math.max(...tops) - Math.min(...tops) <= 6, hh: Math.round(hr.height), inList: !!(lt && list && list.contains(lt)), chipsInList: !!(lt && lt.querySelector('[data-nt1-chips]')), chipsInHead: !!h.querySelector('[data-nt1-chips]'),
-                headTxt: h.innerText.replace(/\\s+/g, ' '), ltTxt: lt ? lt.innerText.replace(/\\s+/g, ' ') : '', ltTop: lt ? Math.round(lt.getBoundingClientRect().top - list.getBoundingClientRect().top) : null}; }""")
-            check(f"{tag} 2 {seg}: header is ONE line (no wrap)", m["oneLine"] and m["hh"] <= 80, m)
-            check(f"{tag} 2 {seg}: chips live in the top row of the list card, not in the header", m["inList"] and m["chipsInList"] and not m["chipsInHead"] and m["ltTop"] <= 2, m)
+            m = js(page, r"""()=>{
+              const h = document.querySelector('[data-lr5-head]'), title = h.querySelector('h1'), scope = h.querySelector('.v49-shared');
+              const tabs = h.querySelector('[data-wl1-segs]'), list = document.querySelector('[data-nt1-list]');
+              const source = list.querySelector('[data-nt1-segs]'), filters = list.querySelector('[data-nt1-lt]');
+              const tr = title.getBoundingClientRect(), sr = scope.getBoundingClientRect(), nav = tabs.getBoundingClientRect();
+              const table = list.querySelector('.nt1-lb').getBoundingClientRect(), chips = filters.getBoundingClientRect();
+              const onRow = (a, b) => Math.max(a.top, b.top) < Math.min(a.bottom, b.bottom);
+              return {header: title.innerText === 'Watch' && onRow(tr, sr) && tr.right <= sr.left + 1
+                        && nav.top >= Math.max(tr.bottom, sr.bottom) - 1 && nav.bottom <= list.getBoundingClientRect().top + 1
+                        && tabs.querySelectorAll('[role=tab]').length === 4 && tabs.scrollWidth <= tabs.clientWidth + 1,
+                filters: !!filters.querySelector('[data-nt1-chips]') && !h.querySelector('[data-nt1-chips]')
+                        && source.getBoundingClientRect().bottom <= chips.top + 1 && chips.bottom <= table.top + 1,
+                headTxt:h.innerText.replace(/\s+/g,' '), ltTxt:filters.innerText.replace(/\s+/g,' ')};
+            }""")
+            check(f"{tag} 2 {seg}: title and shared-account label above the four strategy tabs", m["header"], m)
+            check(f"{tag} 2 {seg}: the list shows source tabs, then filter chips, then ideas", m["filters"], m)
             if seg == "my":
                 check(f"{tag} 2 my: list top row = All · Due · Markets · Stocks · Lev · Plan + ⌕ (NT1d: + Idea is in the title row)", all(x in m["ltTxt"] for x in ("All", "Due", "Markets", "Stocks", "Lev", "Plan", "⌕")) and "+ Idea" not in m["ltTxt"] and "⌕" not in m["headTxt"], m)   # NT1d v6: + Idea moves to the title row
-                ia = js(page, "()=>{ const b = document.querySelector('[data-nt1-new]'), h = document.querySelector('[data-lr5-head]'); const r = b.getBoundingClientRect(); return [h.contains(b), r.right <= innerWidth + 1, r.left >= 0]; }")
-                check(f"{tag} 2 + Idea sits in the title row (header stays one line) and inside the viewport", all(ia), ia)
+                ia = js(page, "()=>{ const b = document.querySelector('[data-nt1-new]'), h = document.querySelector('[data-lr5-head]'); const r = b.getBoundingClientRect(); return [h.contains(b), r.right <= innerWidth + 1, r.left >= 0, r.bottom <= h.querySelector('[data-wl1-segs]').getBoundingClientRect().top + 1]; }")
+                check(f"{tag} 2 + Idea sits in the title row above the strategy tabs and inside the viewport", all(ia), ia)
                 page.click("[data-nt1-find]"); page.wait_for_timeout(200)
                 check(f"{tag} 2 ⌕ Find still opens the search field (in the card)", js(page, B.VIS, "[data-nt1-q]") and js(page, "()=>!!document.querySelector('[data-nt1-lt] [data-nt1-q]')"))
                 js(page, "()=>{ myFindOpen = false; myQ = ''; renderWatchlist(); }")

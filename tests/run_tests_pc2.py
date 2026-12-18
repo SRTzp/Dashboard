@@ -61,8 +61,8 @@ def board(pw, w, h):
             check(f"{tag} 2 {nm}: same 4-line card (levels · money · next step)", c and c["l1"] and c["l2"] and c["l3"] and c["nx"], c and {k: c[k] for k in ("l1", "l2", "l3", "nx")})
         # Sat entry -> target wording
         x = card(page, "xp"); ps = card(page, "ps")
-        check(f"{tag} 2a Sat long reads '#0.42 · entry 2,642 → target 2,684 · stop 2,628'", x and re.search(r"#0\.42 · entry 2,642 → target 2,684 · stop 2,628", x["l2"]), x and x["l2"])
-        check(f"{tag} 2a Sat short reads 'entry 74,700 → target 71,000'", ps and "entry 74,700 → target 71,000" in ps["l2"], ps and ps["l2"])
+        check(f"{tag} 2a Sat long reads 'Size #0.42 Entry 2,642 Target 2,684 SL 2,628'", x and x["l2"] == "Size #0.42 Entry 2,642 Target 2,684 SL 2,628", x and x["l2"])
+        check(f"{tag} 2a Sat short reads 'Entry 74,700 Target 71,000'", ps and "Entry 74,700 Target 71,000" in ps["l2"], ps and ps["l2"])
         check(f"{tag} 2a no Buy/Sell leg chips on any card", not js(page, "()=>!!document.querySelector('[data-bd-card] [data-pv-leg]')") and "Buy #" not in js(page, "()=>document.querySelector('#bdBoard').innerText"))
         # blocked = amber + fix named, no red Blocked chip
         ps = card(page, "ps")
@@ -73,7 +73,7 @@ def board(pw, w, h):
         check(f"{tag} 2a line 1 right: ordered 'placed …' · holding P&L", "placed" in card(page, "mO")["l1"] and re.search(r"[+−]\$53 · \+0\.1R", card(page, "cN")["l1"]) and "no price" in card(page, "bi")["l1"], [card(page, "mO")["l1"], card(page, "cN")["l1"], card(page, "bi")["l1"]])
         # Momentum card: T1 wording, no chips of Buy/Sell
         a = card(page, "mA")
-        check(f"{tag} 2g Momentum card: '#40 · 70% until homework done · entry 158 · stop 150 · T1 175 (sell #20)' + 'reward at T1'", a and re.search(r"#40 · 70% until homework done · entry 158 · stop 150 · T1 175 \(sell #20\)", a["l2"]) and "reward at T1" in a["l3"], a and [a["l2"], a["l3"]])
+        check(f"{tag} 2g Momentum card: 'Size #40 70% until homework done Entry 158 SL 150 T1 175 (sell #20)' + 'reward at T1'", a and a["l2"] == "Size #40 70% until homework done Entry 158 SL 150 T1 175 (sell #20)" and "reward at T1" in a["l3"], a and [a["l2"], a["l3"]])
         # share counts: #n and ①② everywhere, never 'sh' / 'Buy #'
         allt = js(page, "()=>document.querySelector('#bdBoard').innerText")
         check(f"{tag} 2 share counts are '#n' (no ' sh', no 'Buy #') on the whole board", not re.search(r"\d\s?sh\b", allt) and "Buy #" not in allt, re.findall(r".{12}\bsh\b.{5}", allt)[:3])
@@ -405,10 +405,27 @@ def phone_checks(pw, w, h):
         hw(page, "MOMT", True); hw(page, "MOMP", False)
         o = overflow_ok(page)
         check(f"{tag} 2a phone: no card line overflows, no page scroll sideways", not o["bad"] and o["page"], o)
-        st = js(page, "()=>{ const cols = [...document.querySelectorAll('[data-bd-col]')]; return {vis: cols.filter(c=>c.getClientRects().length).length, sticky: cols.map(c=>getComputedStyle(c.querySelector('.bd-ch')).position)}; }")
-        check(f"{tag} 2a phone: one column, three sections stacked, sticky section headers", st["vis"] == 3 and all(x == "sticky" for x in st["sticky"]), st)
-        bh = js(page, "()=>[...document.querySelectorAll('[data-bd-card] .pc2-nx button:not(.pc2-hw)')].filter(b=>b.getClientRects().length).map(b=>Math.round(b.getBoundingClientRect().height))")
-        check(f"{tag} 2a phone: card buttons are tap-size (≥ 40px)", bh and min(bh) >= 40, bh)
+        sticky = page.locator("[data-bd-seg]").evaluate("bar=>getComputedStyle(bar).position")
+        check(f"{tag} 2a phone: the status bar stays sticky", sticky == "sticky", sticky)
+        statuses = ["setup", "plan", "ord", "hold"]
+        tablist = page.locator("[data-bd-segbtn]")
+        tab_order = [tab.get_attribute("data-bd-segbtn") for tab in tablist.all()]
+        visible = {}
+        heights = []
+        for status in statuses:
+            tab = page.locator(f'[data-bd-segbtn="{status}"]')
+            tab.click()
+            visible[status] = (
+                page.locator("[data-bd-col]:visible").evaluate_all("cols=>cols.map(c=>c.dataset.bdCol)"),
+                tab.get_attribute("aria-selected"),
+            )
+            heights.extend(page.locator("[data-bd-card] .pc2-nx button:not(.pc2-hw):visible").evaluate_all(
+                "buttons=>buttons.map(b=>Math.round(b.getBoundingClientRect().height))"
+            ))
+        check(f"{tag} 2a phone: all four status tabs show only their own section",
+              tab_order == statuses and all(visible[status] == ([status], "true") for status in statuses),
+              visible)
+        check(f"{tag} 2a phone: card buttons are tap-size (≥ 40px)", heights and min(heights) >= 40, heights)
         dr = drawer(page, "t1")
         check(f"{tag} 3 drawer fits the phone (no sideways scroll)", js(page, "()=>{ const d = document.getElementById('bdDr'); return d.scrollWidth <= d.clientWidth + 1; }"), dr and dr["txt"][:80])
         js(page, "()=>bdClose()")

@@ -19,7 +19,7 @@ def shot(page, name):
 L1_JS = """()=>{ const out = []; document.querySelectorAll('.td6c-row .l1, [data-td6b-l1]').forEach(l=>{ if(!l.getClientRects().length) return; const card = l.closest('.td6b-card').getBoundingClientRect(); const kids = [...l.children].filter(c=>c.getClientRects().length);
     const t = l.querySelector('.t'), lh = t ? (parseFloat(getComputedStyle(t).lineHeight) || 18) : 18, h = t ? t.getBoundingClientRect().height : l.getBoundingClientRect().height;
     const tops = kids.map(c=>Math.round(c.getBoundingClientRect().top + c.getBoundingClientRect().height / 2)), spread = tops.length ? Math.max(...tops) - Math.min(...tops) : 0;
-    out.push({k:l.closest('.td6b-card').dataset.td6bCard, txt:l.innerText.replace(/\\s+/g, ' ').slice(0, 60), wrap:t ? h > lh * 1.4 : spread > 12, clipped:l.scrollWidth > l.clientWidth + 1 || !!(t && t.scrollWidth > t.clientWidth + 1), past:kids.some(c=>c.getBoundingClientRect().right > card.right + 0.5)}); });
+    out.push({head:!!t, lines:h/lh, k:l.closest('.td6b-card').dataset.td6bCard, txt:l.innerText.replace(/\\s+/g, ' ').slice(0, 60), wrap:t ? h > lh * 1.4 : spread > 12, clipped:l.scrollWidth > l.clientWidth + 1 || !!(t && t.scrollWidth > t.clientWidth + 1), past:kids.some(c=>c.getBoundingClientRect().right > card.right + 0.5)}); });
   return out; }"""
 ELL_JS = """()=>{ const bad = []; document.querySelectorAll('.td6b-card *, .td6b-do *').forEach(e=>{ if(!e.getClientRects().length) return; const cs = getComputedStyle(e); if(cs.textOverflow === 'ellipsis') bad.push(e.className || e.tagName); if(/…|\\.\\.\\./.test(e.childElementCount ? '' : e.textContent)) bad.push('text:' + e.textContent.slice(0, 30)); }); return bad; }"""
 
@@ -30,7 +30,7 @@ def structure(pw):
     try:
         T.setplan(page, comp="pullback", mom="riskoff", notes=("Add only after homework is done", "", ""))
         order = js(page, "()=>[...document.querySelectorAll('[data-td6b-do],[data-td6b-market],[data-td6b-cards],[data-td6c-todo]')].map(e=>e.hasAttribute('data-td6b-do') ? 'do' : e.hasAttribute('data-td6b-market') ? 'market' : e.hasAttribute('data-td6c-todo') ? 'todo' : 'cards')")
-        check(f"{t} order: Do now · Market · 3 port cards · To do line", order == ["do", "market", "cards", "todo"], order)
+        check(f"{t} order: Do now · 3 port cards · Market · To do line", order == ["do", "cards", "market", "todo"], order)
         check(f"{t} ports in the fixed order Compounder · Momentum · Satellite", js(page, "()=>[...document.querySelectorAll('[data-td6b-card]')].map(e=>e.dataset.td6bCard)") == ["comp", "mom", "sat"])
         # 1 — no Act row; numbers moved to the title line
         check(f"{t} 1: no Act row (no 'Act' head, no Main + Family badge, no Normal/Locked state row)", js(page, "()=>!document.querySelector('[data-td6b-acth], [data-lr2-bdg], [data-re2-strip]') && ![...document.querySelectorAll('b')].some(b=>b.textContent.trim() === 'Act')"))
@@ -44,9 +44,14 @@ def structure(pw):
         # 3 — old blocks gone
         check(f"{t} 3: no Ideas card, To do card, Risk room card or Details fold under the cards", js(page, "()=>!document.querySelector('[data-nt1b-ideas], [data-lr2-risk], [data-td6b-details], .lr2-todo, [data-td6b-acth], [data-td6b-foot]')"))
         # 2 — Do now one row, 3 equal columns, one dark button
-        di = js(page, "()=>[...document.querySelectorAll('[data-td6b-di]')].map(e=>{ const r = e.getBoundingClientRect(); return {top:Math.round(r.top), w:Math.round(r.width), h:Math.round(r.height), right:Math.round(r.right), clip:e.scrollWidth > e.clientWidth + 1, kids:[...e.children].map(c=>[Math.round(c.getBoundingClientRect().top), Math.round(c.getBoundingClientRect().right)])}; })")
-        check(f"{t} 2: Do now = 3 items on ONE row (same top, never a 2nd row)", len(di) == 3 and max(x["top"] for x in di) - min(x["top"] for x in di) <= 2 and max(x["h"] for x in di) <= 48, di)
-        check(f"{t} 2: Do now = 3 equal columns, nothing cut or past its column", len(di) == 3 and max(x["w"] for x in di) - min(x["w"] for x in di) <= 3 and not any(x["clip"] for x in di) and all(k[1] <= x["right"] + 1 for x in di for k in x["kids"]), di)
+        di = js(page, "()=>[...document.querySelectorAll('[data-td6b-di]')].map(e=>{ const r = e.getBoundingClientRect(); return {top:Math.round(r.top), left:Math.round(r.left), bottom:Math.round(r.bottom), w:Math.round(r.width), h:Math.round(r.height), right:Math.round(r.right), clip:e.scrollWidth > e.clientWidth + 1, kids:[...e.children].map(c=>[Math.round(c.getBoundingClientRect().top), Math.round(c.getBoundingClientRect().right)])}; })")
+        check(f"{t} 2: Do now highlights the first task beside two stacked follow-ups",
+              len(di) == 3 and di[0]["right"] < di[1]["left"] and di[1]["left"] == di[2]["left"]
+              and di[1]["bottom"] <= di[2]["top"] + 1 and di[0]["top"] < di[2]["bottom"]
+              and di[0]["bottom"] > di[1]["top"], di)
+        check(f"{t} 2: follow-ups share a width and all task content fits",
+              len(di) == 3 and di[1]["w"] == di[2]["w"] and not any(x["clip"] for x in di)
+              and all(k[1] <= x["right"] + 1 for x in di for k in x["kids"]), di)
         dark = js(page, "()=>[...document.querySelectorAll('button.btn.pri, button.primary')].filter(b=>b.getClientRects().length && !b.closest('#hdrPlanBtn') && b.id !== 'hdrPlanBtn' && !b.closest('header, #tabsMain, .hdr, .tb-r')).map(b=>b.innerText.trim())")
         check(f"{t} 2: exactly ONE dark button on the page under the top bar (Do now item 1)", len(dark) == 1, dark)
         dl = js(page, "()=>[...document.querySelectorAll('[data-td6b-di]')].map(e=>{ const b = e.querySelector('[data-td6c-doact]'); return [b.className, getComputedStyle(b).borderTopWidth, getComputedStyle(b).boxShadow]; })")
@@ -60,7 +65,9 @@ def structure(pw):
         check(f"{t} 4: Compounder card = these sections only (no boxed 'COMPOUNDER FIRST' block, no summary line)", js(page, "()=>{ const c = document.querySelector('[data-td6b-card=comp]'); return !c.querySelector('.cp1-grp, [data-cp1-group], [data-cp1-sum], .cp1-sum') && !/COMPOUNDER FIRST/i.test(c.innerText); }"))
         # 5 — row anatomy: no outlined buttons, no COMP tag, no "Long" on Compounder rows
         ob = js(page, "()=>[...document.querySelectorAll('.td6b-card button')].filter(b=>b.getClientRects().length).filter(b=>{ const cs = getComputedStyle(b); return b.classList.contains('btn') || parseFloat(cs.borderTopWidth) > 0 || (cs.boxShadow && cs.boxShadow !== 'none'); }).map(b=>b.className + '|' + b.innerText.trim())")
-        check(f"{t} 5: no outlined buttons inside the port cards (rows use short text links)", ob == [], ob)
+        check(f"{t} 5: the only outlined control in the cards is Lev’s Swing control",
+              len(ob) == 1 and ob[0].startswith("v49-swing|Swing ") and js(page,
+                  "()=>!!document.querySelector('[data-td6b-card=sat] button.v49-swing')"), ob)
         check(f"{t} 5: no COMP tag and no 'Long' in the Compounder card rows", js(page, "()=>{ const c = document.querySelector('[data-td6b-card=comp]'); return !c.querySelector('.tag') && !/\\bLong\\b/.test([...c.querySelectorAll('.td6c-row')].map(r=>r.innerText).join(' ')); }"))
         # 6 — stance = filled pill
         pl = js(page, "()=>[...document.querySelectorAll('.td6b-hd .td6b-l1 .pill')].map(p=>({t:p.innerText, bg:getComputedStyle(p).backgroundColor, br:parseFloat(getComputedStyle(p).borderTopLeftRadius)}))")
@@ -188,11 +195,11 @@ def narrow(pw, w):
             T.setplan(page, comp=comp, mom=mom, big={"k": "XAUUSD", "dir": "up", "tf": "Day", "idea": ""})
             if w <= 600: js(page, "()=>{ ['comp','mom','sat'].forEach(p=>{ td6bOpen[p] = true; }); todayRefresh(true); }")
             res = js(page, L1_JS)
-            bad = [x for x in res if x["wrap"] or x["clipped"] or x["past"]]
-            check(f"{t} {comp}/{mom}: line 1 (card heads + every row) is one line, never cut, nothing past the card edge", res and not bad, bad[:3])
+            bad = [x for x in res if x["clipped"] or x["past"] or (x["lines"] > 2.1 if x["head"] else x["wrap"])]
+            check(f"{t} {comp}/{mom}: card headings may wrap to two lines; row labels stay on one line and fit", res and not bad, bad[:3])
         if w > 600:
-            di = js(page, "()=>[...document.querySelectorAll('[data-td6b-di]')].map(e=>({top:Math.round(e.getBoundingClientRect().top), clip:e.scrollWidth > e.clientWidth + 1, pc:(()=>{ const p = e.querySelector('.pc'); return p.scrollWidth > p.clientWidth + 1; })()}))")
-            check(f"{t} Do now stays ONE row of 3 and nothing is cut (chip · ticker · detail · action)", len(di) == 3 and max(x["top"] for x in di) - min(x["top"] for x in di) <= 2 and not any(x["clip"] or x["pc"] for x in di), di)
+            di = js(page, "()=>[...document.querySelectorAll('[data-td6b-di]')].map(e=>({left:Math.round(e.getBoundingClientRect().left),right:Math.round(e.getBoundingClientRect().right),top:Math.round(e.getBoundingClientRect().top),bottom:Math.round(e.getBoundingClientRect().bottom), clip:e.scrollWidth > e.clientWidth + 1, pc:(()=>{ const p = e.querySelector('.pc'); return p.scrollWidth > p.clientWidth + 1; })()}))")
+            check(f"{t} Do now keeps the lead task beside two stacked follow-ups without clipping", len(di) == 3 and di[0]["right"] < di[1]["left"] and di[1]["left"] == di[2]["left"] and di[1]["bottom"] <= di[2]["top"] + 1 and not any(x["clip"] or x["pc"] for x in di), di)
         sat = js(page, "()=>[...document.querySelectorAll('[data-td6b-card=sat] [data-td6b-sec]')].map(s=>s.dataset.td6bSec)")
         check(f"{t} Satellite card lists Planned → Holding → Ordered (rows exist for the one-line check)", sat == ["plan", "hold", "ord"], sat)
         if w <= 600:

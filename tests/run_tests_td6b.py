@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""TD6b — Today Daily = Do now · Market · 3 port cards (heads from the Weekend plan). Fixtures: pullback week with full plan · no plan · regime changed · Sat with / without Big move · empty ports · 8+ items in a section.
+"""TD6b — Today Daily = Do now · 3 port cards · Market (heads from the Weekend plan). Fixtures: pullback week with full plan · no plan · regime changed · Sat with / without Big move · empty ports · 8+ items in a section.
 Run: python3 tests/run_tests_td6b.py   (TD6_SHOTS=1 writes docs/screenshots/td6-{today-1440,today-390,noplan-1440,weekend-1440,weekend-390}.png)"""
 import sys, os
 from playwright.sync_api import sync_playwright
@@ -30,7 +30,13 @@ def setplan(page, comp="pullback", mom="riskoff", sat=(("XAUUSD", "up"), ("BTCUS
 
 
 def l1(page, port):
-    return js(page, "(p)=>{ const h = document.querySelector('[data-td6b-card='+p+'] [data-td6b-l1]'); if(!h) return null; const t = h.querySelector('.t'); const lh = parseFloat(getComputedStyle(t).lineHeight) || 18; return {txt:t.textContent, full:h.dataset.full, short:h.dataset.short, h:h.getBoundingClientRect().height, lh, fits:h.scrollWidth <= h.clientWidth + 1, ws:getComputedStyle(h).whiteSpace}; }", port)
+    return js(page, """(p)=>{
+        const h = document.querySelector('[data-td6b-card='+p+'] [data-td6b-l1]');
+        const t = h.querySelector('.t'), r = t.getBoundingClientRect();
+        const lh = parseFloat(getComputedStyle(t).lineHeight) || 18;
+        return {txt:t.innerText, full:h.dataset.full, short:h.dataset.short, lines:r.height/lh,
+                fits:r.width > 0 && t.scrollWidth <= t.clientWidth + 1 && h.scrollWidth <= h.clientWidth + 1};
+    }""", port)
 
 
 def structure(pw):
@@ -38,11 +44,17 @@ def structure(pw):
     t = "[1440]"
     try:
         order = js(page, "()=>[...document.querySelectorAll('[data-td6b-do],[data-td6b-market],[data-td6b-cards]')].map(e=>e.hasAttribute('data-td6b-do') ? 'do' : e.hasAttribute('data-td6b-market') ? 'market' : 'cards')")
-        check(f"{t} order: Do now · Market · 3 port cards", order == ["do", "market", "cards"], order)
+        check(f"{t} order: Do now · 3 port cards · Market", order == ["do", "cards", "market"], order)
         cards = js(page, "()=>[...document.querySelectorAll('[data-td6b-card]')].map(e=>e.dataset.td6bCard)")
-        check(f"{t} cards: Core | (Momentum header over Stock + Lev) side by side", cards == ["comp", "mom", "sat"] and js(page, "()=>{ const r=[...document.querySelectorAll('[data-td6b-card]')].map(e=>e.getBoundingClientRect()); const h=document.querySelector('[data-mp-hdr]').getBoundingClientRect(), f=document.querySelector('[data-mp-mom]').getBoundingClientRect(); return Math.abs(r[0].top - f.top) <= 2 && h.top >= f.top &&  r[1].top === r[2].top && h.bottom <= r[1].top && r[0].right <= r[1].left + 1 && r[1].right <= r[2].left + 1; }   /* MP1b: the Momentum frame (header = its title row) is level with Core */"), cards)
+        check(f"{t} cards: Core, Stock and Lev side by side below the Momentum strip",
+              cards == ["comp", "mom", "sat"] and js(page, """()=>{
+                  const [core,stock,lev] = [...document.querySelectorAll('[data-td6b-card]')].map(e=>e.getBoundingClientRect());
+                  const strip = document.querySelector('[data-mp-hdr]').getBoundingClientRect();
+                  return strip.bottom <= core.top && core.top === stock.top && stock.top === lev.top
+                      && core.right <= stock.left + 1 && stock.right <= lev.left + 1;
+              }"""), cards)
         bars = js(page, "()=>[...document.querySelectorAll('[data-td6b-card]')].map(e=>getComputedStyle(e).borderTopColor + '|' + getComputedStyle(e).borderTopWidth)")
-        check(f"{t} 3px top bar in the port colours (teal #187566 · blue #2a5bbf · purple #7b4fc4)", bars == ["rgb(24, 117, 102)|3px", "rgb(42, 91, 191)|3px", "rgb(123, 79, 196)|3px"], bars)
+        check(f"{t} port cards have the V4.9 1px neutral border", bars == ["rgb(224, 230, 238)|1px"] * 3, bars)
         # numbers: risk room in each header = re2Room
         rm = js(page, "()=>{ const f = v=>(Math.round(v * 100) / 100).toString(); const a = td6bAccts(), out = {}; ['comp','mom','sat'].forEach(p=>{ const want = a.map(x=>{ const R = re2Room(x); return R ? f(R[p].room) + '/' + f(R[p].cap) + '%' : null; }).filter(Boolean); out[p] = [document.querySelector('[data-td6b-card='+p+'] [data-td6b-room]').textContent, want]; }); return out; }")   # MP1b: only Core keeps a room line
         check(f"{t} each card header shows that port's risk room (same numbers as re2Room)", all(all(w in v[0] for w in v[1]) and v[1] for k, v in rm.items() if k == 'comp') and rm['mom'][0] == '' and rm['sat'][0] == '', rm)
@@ -98,20 +110,27 @@ def heads(pw, w):
     t = "[%d heads]" % w
     try:
         txt = {}
+        if w <= 600:
+            js(page, "()=>{ for (const p of ['comp', 'mom', 'sat']) td6bOpen[p] = true; todayRefresh(true); }")
         for port, stance, _ in STANCES:
             comp, mom = ("pullback", "riskoff")
             if port == "comp": comp = stance
             else: mom = stance
             setplan(page, comp=comp, mom=mom, notes=("", "", ""))
             r = l1(page, port); txt[(port, stance)] = r
-            check(f"{t} {port} · {stance}: line 1 is ONE line (never wraps, never cut)", r and r["h"] <= r["lh"] * 1.6 + 14 and r["fits"] and r["ws"] == "nowrap", r)
+            check(f"{t} {port} · {stance}: stance fits within two lines without clipping", r and 0 < r["lines"] <= 2.1 and r["fits"], r)
         want = {("comp", "pullback"): ("Pullback 75% — buy quality near 40-wk", "Buy first · near 40-wk"), ("comp", "riskon"): ("Uptrend 100% — add at 10-wk, or hold & run", "Add-on / Run · 10-wk"),
                 ("mom", "riskoff"): ("Risk-off 60% — only strongest RS", "Selective · strongest RS"), ("mom", "riskon"): ("Risk-on 100% — leaders of top sectors", "Bullish · sector leaders")}
         check(f"{t} fixed default sentences (full + short forms) per stance", all((txt[k]["full"], txt[k]["short"]) == v for k, v in want.items()), {str(k): (txt[k]["full"], txt[k]["short"]) for k in txt})
         used = {str(k): ("short" if txt[k]["txt"] == txt[k]["short"] else "full") for k in txt}
         if w >= 1280: check(f"{t} desktop uses the full form where it fits (Comp pullback)", used[str(("comp", "pullback"))] == "full", used)
         setplan(page, big=None)
-        r = l1(page, "sat"); check(f"{t} Satellite line 1 'Focus · XAU ↑ · BTC ↓ · TP 2–3R' (or the short Swing form) on one line", r and r["fits"] and ("XAUUSD ↑" in r["txt"] or "XAU" in r["txt"]) and "2–3R" in r["txt"] and r["h"] <= r["lh"] * 1.6 + 14, r)
+        swing = js(page, """()=>{
+            const b = document.querySelector('[data-td6b-card=sat] .v49-swing'), r = b.getBoundingClientRect();
+            return {text:b.innerText, title:b.title, fits:r.width > 0 && b.scrollWidth <= b.clientWidth + 1};
+        }""")
+        check(f"{t} Lev Swing control shows XAU ↑ and BTC ↓, with TP 2–3R in its tooltip",
+              swing["text"] == "Swing XAU ↑ · BTC ↓" and swing["title"] == "Swing · TP 2–3R" and swing["fits"], swing)
         check(f"{t} no page errors", not pe, pe[:3])
     finally:
         b.close()
@@ -133,10 +152,11 @@ def plan_states(pw):
         setplan(page, reg={"comp": "riskon" if js(page, "()=>td6DefStance('comp')") == "pullback" else "pullback", "mom": js(page, "()=>td6DefStance('mom')")})
         check(f"{t} regime changed since the plan → amber 'regime changed · review ›' (plan is never overwritten)", js(page, "()=>document.querySelectorAll('[data-td6b-regchg]').length") == 1 and js(page, "()=>td6Ports(wpWeekKey()).comp.stance") == "pullback", "")
         setplan(page, big={"k": "XAUUSD", "dir": "up", "tf": "Day", "idea": ""})
-        s2 = js(page, "()=>document.querySelector('[data-td6b-card=sat] [data-td6b-l2]').innerText")
-        check(f"{t} Satellite with Big move → 'Big move · XAUUSD ↑ · Day · run trend ›'", "Big move" in s2 and "↑" in s2 and "Day" in s2, s2)
+        big = page.locator('[data-td6b-card=sat] .v49-big-move')
+        check(f"{t} Lev shows a Big Move control for XAU ↑ · Day", big.is_visible() and big.inner_text() == "Big Move XAU ↑ · Day")
         setplan(page, big=None)
-        check(f"{t} Satellite without Big move → grey 'No big move'", "No big move" in js(page, "()=>document.querySelector('[data-td6b-card=sat] [data-td6b-l2]').innerText"), "")
+        swing = page.locator('[data-td6b-card=sat] .v49-swing')
+        check(f"{t} Lev with no Big Move shows only the Swing control", big.count() == 0 and swing.is_visible())
         w = js(page, "()=>{ const o = td3NewsModel; td3NewsModel = ()=>({hasDocs:true, now:Date.now(), list:[{id:'n1', ts:Date.now() + 5 * 3600000, e:{name:'CPI'}}, {id:'n2', ts:Date.now() + 30 * 3600000, e:{name:'NFP'}}]}); const r = td6bNewsWarn(); td3NewsModel = o; return r; }")
         check(f"{t} news warning = first key event within 24 h ('CPI <day> <time>'; a 30 h one is ignored)", w.startswith("CPI ") and "NFP" not in w, w)
         js(page, "()=>{ td6bNewsWarn = ()=>'CPI Wed 20:30'; todayRefresh(true); }")

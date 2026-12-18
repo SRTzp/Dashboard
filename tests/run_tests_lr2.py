@@ -216,8 +216,13 @@ def partFix(page, tag, w):
     js(page, "()=>{ lr2DetOpen = false; switchTab('today'); todayRefresh(true); }"); page.wait_for_timeout(300)
     h = js(page, """()=>{ const v = document.querySelector('.lr2-viewrow'), st = document.querySelector('[data-ln4-status]'), g = document.querySelector('[data-lr2-glance]'), sw = document.querySelector('[data-td3-sw]'), t = document.querySelector('[data-lr2-title]'), d = document.querySelector('[data-lr2-date]');
       const rv = v.getBoundingClientRect(), rg = g.getBoundingClientRect(), rs = sw.getBoundingClientRect(), rt = t.getBoundingClientRect();
-      return {title: t.innerText, date: d.innerText, hv: Math.round(rv.height), gap: Math.round(rg.top - rv.bottom), swInRow: rs.top >= rv.top - 1 && rs.bottom <= rv.bottom + 1, titleLeft: rt.left < rs.left, filled: rt.width > 20}; }""")
-    check(f"{tag} F2: Daily/Weekend sits in the page-header row with 'Today' + date (no empty band above the glance)", h["title"] == "Today" and re.match(r"^[A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2}( · US market opens \d\d:\d\d ICT)?$|^[A-Z][a-z]{2} \d{1,2}( · US \d\d:\d\d)?$", h["date"]) and h["swInRow"] and h["titleLeft"] and h["hv"] <= (48 if wide else 64), h)
+      const rd = d.getBoundingClientRect(), status = v.querySelector('.td6d-stat')?.getBoundingClientRect();
+      const compactPhone = status && rd.left >= rt.right - 1 && rd.right <= rs.left + 1
+        && Math.max(rd.top, rt.top, rs.top) < Math.min(rd.bottom, rt.bottom, rs.bottom)
+        && status.top >= Math.max(rt.bottom, rd.bottom, rs.bottom) - 1 && status.top <= Math.max(rt.bottom, rd.bottom, rs.bottom) + 4
+        && Math.abs(rv.bottom - status.bottom) <= 1;
+      return {title: t.innerText, date: d.innerText, hv: Math.round(rv.height), gap: Math.round(rg.top - rv.bottom), swInRow: rs.top >= rv.top - 1 && rs.bottom <= rv.bottom + 1, titleLeft: rt.left < rs.left, filled: rt.width > 20, compactPhone}; }""")
+    check(f"{tag} F2: Today, date and Daily/Weekend share a row, with the phone status immediately below", h["title"] == "Today" and re.match(r"^[A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2}( · US market opens \d\d:\d\d ICT)?$|^[A-Z][a-z]{2} \d{1,2}( · US \d\d:\d\d)?$", h["date"]) and h["swInRow"] and h["titleLeft"] and (h["hv"] <= 48 if wide else h["compactPhone"] and 0 <= h["gap"] <= 8), h)
     nm = js(page, "()=>RRG_SYMS.map(r=>[r.s, lr2SecShort(r.s)])")
     bad = [x for x in nm if not x[1] or len(x[1]) > 12 or x[1] == x[0] or re.search(r"\d", x[1])]
     check(f"{tag} F3: every RRG symbol has a short sector name (≤12 chars, not the ticker): {len(nm)} checked", not bad and len({x[1] for x in nm}) == len(nm), bad)

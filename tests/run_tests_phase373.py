@@ -304,15 +304,26 @@ def run(pw, w, h):
         # ── 12 / 10 iPhone ──
         if w <= 560:
             plan(page)
-            check(f"{tag} 10 iPhone: chips scroll row (nowrap) + segmented control with counts", cnt(page, "[data-bd-seg] button") == 3 and js(page, "()=>getComputedStyle(document.querySelector('[data-bd-chips]')).whiteSpace") == "nowrap")
-            js(page, "()=>bdSetSeg('plan')"); settle(page, 300)
-            vis = js(page, "()=>[...document.querySelectorAll('[data-bd-col]')].filter(e=>getComputedStyle(e).display!=='none').map(e=>e.dataset.bdCol)")
-            check(f"{tag} 10 iPhone: PC2 one column, sections stacked", vis == ["plan", "ord", "hold"], vis)
+            statuses = ["setup", "plan", "ord", "hold"]
+            tabs = page.locator("[data-bd-segbtn]")
+            check(f"{tag} 10 iPhone: chips scroll row (nowrap) + four status tabs with counts",
+                  [tab.get_attribute("data-bd-segbtn") for tab in tabs.all()] == statuses
+                  and tabs.locator("b").count() == len(statuses)
+                  and js(page, "()=>getComputedStyle(document.querySelector('[data-bd-chips]')).whiteSpace") == "nowrap")
+            visible = {}
+            for status in statuses:
+                page.locator(f'[data-bd-segbtn="{status}"]').click()
+                visible[status] = js(page, "()=>[...document.querySelectorAll('[data-bd-col]')].filter(e=>e.getClientRects().length).map(e=>e.dataset.bdCol)")
+            check(f"{tag} 10 iPhone: all four status sections reachable in their own tabs",
+                  all(visible[status] == [status] for status in statuses), visible)
             check(f"{tag} 10 no horizontal scroll on Plan", ovf(page) <= 0, ovf(page))
         else:
             plan(page)
-            vis = js(page, "()=>[...document.querySelectorAll('[data-bd-col]')].filter(e=>getComputedStyle(e).display!=='none').length")
-            check(f"{tag} 1 Mac: 3 columns side by side", vis == 3, vis)
+            lanes = js(page, """()=>[...document.querySelectorAll('.v49-plan-lanes > *')].filter(e=>e.getClientRects().length)
+                .map(e=>({m:e.matches('.v49-orders') ? [...e.querySelectorAll('[data-bd-col]')].map(c=>c.dataset.bdCol) : [e.dataset.bdCol], x:e.getBoundingClientRect().left}))""")
+            check(f"{tag} 1 Mac: Setup, Orders (Planned + Ordered), Holding side by side",
+                  [lane["m"] for lane in lanes] == [["setup"], ["plan", "ord"], ["hold"]]
+                  and lanes[0]["x"] < lanes[1]["x"] < lanes[2]["x"], lanes)
         check(f"{tag} console: no errors", not ce and not pe, [ce[:2], pe[:2]])
     finally:
         b.close()
@@ -351,15 +362,15 @@ def iphone(pw):
         js(page, "()=>bdSetSeg('plan')")
         swipe(-120)
         check(f"{tag} 12 content swipe left → Ordered", seg() == "ord", seg())
-        check(f"{tag} 12 first-use hint text", "Planned / Ordered / Holding" in txt(page, "#td3Toast"), txt(page, "#td3Toast"))
+        check(f"{tag} 12 first-use hint text", "Setup / Planned / Ordered / Holding" in txt(page, "#td3Toast"), txt(page, "#td3Toast"))
         swipe(-120)
         check(f"{tag} 12 swipe left → Holding", seg() == "hold", seg())
         swipe(-120)
         check(f"{tag} 12 no wrap at the last segment", seg() == "hold", seg())
-        swipe(120); swipe(120); swipe(120)
-        check(f"{tag} 12 swipe right back to Planned, no wrap at the first", seg() == "plan", seg())
+        swipe(120); swipe(120); swipe(120); swipe(120)
+        check(f"{tag} 12 swipe right back to Setup, no wrap at the first", seg() == "setup", seg())
         swipe(-120, x=10)
-        check(f"{tag} 12 ignored from the screen edge", seg() == "plan", seg())
+        check(f"{tag} 12 ignored from the screen edge", seg() == "setup", seg())
         swipe(-120, y=1, x=195)
         js(page, "()=>bdSetSeg('plan')")
         check(f"{tag} 10 last segment remembered per device (localStorage)", js(page, "()=>localStorage.getItem('dash.bdSeg')") == "plan", js(page, "()=>localStorage.getItem('dash.bdSeg')"))

@@ -108,14 +108,35 @@ def tests(pw, w, h):
         # ── 4 · header ──
         setb(page, [tr(1, day="2026-09-29")])
         T.go_today(page)
-        hd = js(page, "()=>{ const h=document.querySelector('[data-mp-hdr]'); if(!h) return null; const r=h.getBoundingClientRect(); const t=h.innerText.replace(/\\s+/g,' ').trim(); return {t, h:Math.round(r.height), l1:Math.round((h.querySelector('.mp-l1')||h).getBoundingClientRect().height), l2:Math.round((h.querySelector('.mp-l2')||h).getBoundingClientRect().height), for:h.dataset.mpFor, n:document.querySelectorAll('[data-mp-hdr]').length}; }")
-        check(f"{tag} 4 shared Momentum header on Today (one strip): 'Momentum … week … today n/2 … entries n/6 … open n/3 (lev n/2)'", hd and hd["n"] == 1 and "Momentum" in hd["t"] and re.search(r"week\s*[−0-9.]+\s*/\s*1\.2%", hd["t"]) and "today 0/2" in hd["t"] and "entries 1/6" in hd["t"] and "open 1/3 (S 1/2 · L 0/2)" in hd["t"], hd)
+        hd = js(page, r"""()=>{
+            const shown = [...document.querySelectorAll('[data-mp-hdr]')].filter(h => h.getClientRects().length);
+            const h = shown[0];
+            if (!h) return null;
+            const r = h.getBoundingClientRect(), rect = e => e.getBoundingClientRect().toJSON();
+            const title = h.querySelector('.v49-risk-account');
+            const fields = [...h.querySelectorAll('[data-mp-week],[data-mp-day],[data-mp-entries],[data-mp-open]')];
+            return {t:h.innerText.replace(/\s+/g, ' ').trim(), n:shown.length, insideToday:!!h.closest('#tabToday'),
+                    title:rect(title), fields:fields.map(rect), bounds:r.toJSON()};
+        }""")
+        check(f"{tag} 4 one visible Today strip: 'Momentum Main · Week · Today · Entries · Open'",
+              hd and hd["n"] == 1 and hd["insideToday"] and hd["t"].startswith("Momentum Main ")
+              and re.search(r"week\s*[−0-9.]+\s*/\s*1\.2%", hd["t"], re.I)
+              and "today 0/2" in hd["t"].lower() and "entries 1/6" in hd["t"].lower()
+              and "open 1/3 (s 1/2 · l 0/2)" in hd["t"].lower(), hd)
         check(f"{tag} 4 header numbers = mpRules('main') (one source)", hd and rules(page)["op"] == 1 and rules(page)["ew"] == 1 and rules(page)["ed"] == 0, hd)
         if w <= 600:
-            check(f"{tag} 4 iPhone: the strip is 2 lines (each ≤ 26 px) and never overflows", hd and hd["h"] <= 64 and T.ovf(page) <= 0, hd)   # MP1b: one inline header, ≤ 2 lines
+            fields = hd["fields"] if hd else []
+            check(f"{tag} 4 iPhone: account title above one row of four metrics, all fully inside the strip",
+                  len(fields) == 4 and fields[0]["top"] >= hd["title"]["bottom"] - 1
+                  and all(abs(f["top"] - fields[0]["top"]) <= 1 for f in fields)
+                  and all(left["right"] <= right["left"] + 1 for left, right in zip(fields, fields[1:]))
+                  and all(f["width"] > 0 and f["left"] >= hd["bounds"]["left"] - 1
+                          and f["right"] <= hd["bounds"]["right"] + 1
+                          and f["bottom"] <= hd["bounds"]["bottom"] + 1 for f in [hd["title"], *fields])
+                  and T.ovf(page) <= 0, hd)
         else:
             pos = js(page, "()=>{ const f=document.querySelector('[data-mp-mom]').getBoundingClientRect(), h=document.querySelector('[data-mp-hdr]').getBoundingClientRect(), m=document.querySelector('[data-td6b-card=mom]').getBoundingClientRect(), s=document.querySelector('[data-td6b-card=sat]').getBoundingClientRect(), c=document.querySelector('[data-td6b-card=comp]').getBoundingClientRect(); return {hl:Math.round(h.left), hr:Math.round(h.right), mb:Math.round(h.bottom), mt:Math.round(m.top), st:Math.round(s.top), ml:Math.round(m.left), sr:Math.round(s.right), ct:Math.round(c.top), ht:Math.round(h.top), ft:Math.round(f.top), fl:Math.round(f.left), fr:Math.round(f.right)}; }")
-            check(f"{tag} 4 header is the title row of the Momentum frame (inside it, over Stock + Lev only; frame top level with Core)", pos["hl"] >= pos["fl"] and pos["hr"] <= pos["fr"] and pos["mb"] <= pos["mt"] and pos["mt"] == pos["st"] and abs(pos["ct"] - pos["ft"]) <= 2, pos)   # MP1b
+            check(f"{tag} 4 one full-width header above the three aligned port cards", pos["hl"] >= pos["fl"] and pos["hr"] <= pos["fr"] and pos["mb"] <= pos["ct"] and pos["ct"] == pos["mt"] == pos["st"] and pos["fl"] < pos["ml"] < pos["sr"] <= pos["fr"] + 1, pos)
         titles = js(page, "()=>[...document.querySelectorAll('[data-td6b-card]')].map(e=>e.dataset.td6bCard+'|'+(e.querySelector('b,h3,.td6b-nm')||e).innerText.split('\\n')[0].trim())")
         check(f"{tag} 1 Today cards are named Core · Stock · Lev", [t.split('|')[1] for t in titles] == ["Core", "Stock", "Lev"], titles)   # MP1b: titles inside the Momentum frame
         # half risk label + streak chip on the header
