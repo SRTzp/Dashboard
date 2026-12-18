@@ -280,7 +280,6 @@ def j4(pw, w):
         js(page, "()=>{ try{ bdClose(); }catch(e){} }")
         goto(page, "journal", J); page.wait_for_timeout(700)
         jt = js(page, "()=>document.body.innerText.replace(/\\s+/g,' ')")
-        import re
         m = re.search(r"AAPL.{0,70}?\+([\d.]+)R.{0,12}\+\$([\d,]+)", jt)
         step(J, w, "Close (win) → Journal shows AAPL with R and $", ok and m is not None, jt[jt.find("AAPL"):][:200])
         step(J, w, "no console errors / page errors · strict mock saw no nested-array / undefined write · no Not-saved bar", not ce and not pe and not strict(page), [(ce + pe)[:2], strict(page)])
