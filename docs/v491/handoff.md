@@ -1,6 +1,7 @@
 # V4.9.1 handoff
 
 - Branch `v491` in `/tmp/dashboard-v491`. The local page sequence builds on the all-page WIP `da16b83`.
+- [Overnight triage](regression-triage.md) covers all 53 failed suites at `ee637a9` and selected reruns at `187213c`. Verify Plan safety actions and Journal trade details. Current Today has four tap-target patterns outside the legacy IPH1 run.
 - Next page: **Plan** after Journal review. Check the Stage 1 / Stage 2 workflow and optional Ready choice with the owner before changing order behavior.
 - Watch compares the mockup and Dashboard using the same mock-Firebase fixture. Side-by-side and pixel-diff PNGs are in `/tmp/v491-watch-tests-review`. The requested `~/Documents/Dashboard/v491-review` destination is outside the writable workspace.
 - Watch phone detail at 390×844 improved from 68.42% to 50.06% unmatched pixels. It uses the My ideas label, round close control, compact Edit row, and the mockup result-button styling. Results stay disabled before the effective check date and tapping shows the date. The Edit sheet contains the actions menu. Pixel parity remains open.
