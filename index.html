@@ -16516,14 +16516,14 @@ function tdHtmlLean(M){
 const TD4_STG = {reduce:'Reduce', pause:'Pause', recover:'Recover'};
 function td4RiskClose(){ const el = document.getElementById('td4RiskSheet'); if(el) el.remove(); document.removeEventListener('keydown', td4RiskKey, true); }
 function td4RiskKey(e){ if(e.key === 'Escape'){ e.preventDefault(); td4RiskClose(); } }
-function td4RiskOpen(scope){
+function td4RiskOpen(scope, acct){
   const M = tdLast; if(!M) return;
   td4RiskClose();
   const el = document.createElement('div'); el.id = 'td4RiskSheet'; el.className = 'td4-rsheet'; el.setAttribute('data-td4-rsheet', scope || '');
   let context = '';
   if(scope === 'momentum'){
     try{
-      const r = mpRules(mpSelAcct()), reasons = [r.block?.reason, r.levLocked ? 'Lev locked after a Step 4 loss. New Lev entries reopen Monday.' : '',
+      const r = mpRules(acct || mpSelAcct()), reasons = [r.block?.reason, r.levLocked ? 'Lev locked after a Step 4 loss. New Lev entries reopen Monday.' : '',
         r.streak?.paused ? `Paused until ${r.streak.pausedUntilDow || 'the next eligible trading day'}` : r.half ? 'Half risk until the next qualifying win.' : ''].filter(Boolean);
       context = `<div class="v491-risk-sheet-context"><b>Momentum · ${escHtml(re1Name(r.acct))}</b>${[...new Set(reasons)].map(reason=>`<div>${escHtml(reason)}</div>`).join('')}</div>`;
     }catch(e){ console.warn('Momentum risk details:', e); }
@@ -20348,7 +20348,8 @@ function lrSwPick(tab, v){
 function lrSwitchHtml(tab, cls){
   if(acctList.length < 2) return '';
   const cur = lrSwCur(tab), e = escHtml, b = (v, inner)=>`<button type="button" class="${cur === v ? 'on' : ''}" data-lr-sw-v="${e(v)}"${['port','journal'].includes(tab) && v !== acctActive && v !== 'both' && v !== cur ? ' data-v491-park="nav.extraScope"' : ''} aria-pressed="${cur === v}" onclick="lrSwPick('${e(tab)}','${e(v)}')">${inner}</button>`;
-  return `<div class="lr-sw ${cls || ''}" role="group" aria-label="Account" data-lr-sw="${e(tab)}">${acctList.slice(0, 4).map(a=>b(a.id, `${lrAcctPill(a)}<span>${lrAcctShort(a)}</span>`)).join('')}${b('both', '<span>Both</span>')}</div>`;
+  const showBadges = tab !== 'port' || v491Parking.has('nav.extraScope');
+  return `<div class="lr-sw ${cls || ''}" role="group" aria-label="Account" data-lr-sw="${e(tab)}">${acctList.slice(0, 4).map(a=>b(a.id, `${showBadges ? lrAcctPill(a) : ''}<span>${lrAcctShort(a)}</span>`)).join('')}${b('both', '<span>Both</span>')}</div>`;
 }
 
 function lr5Phone(){ try{ return window.matchMedia('(max-width:560px)').matches; }catch(e){ return false; } }
@@ -21461,12 +21462,10 @@ function lr5cIsFut(sym){ try{ const pr = PRODUCTS[productNorm(sym)]; return !!(p
 /* every account (the view picks which to show) — values in ฿ · account-currency figure = ฿ ÷ that account's fx when its currency is USD */
 function lr5cData(){
   const accs = acctList.map(a=>{
-    const id = a.id, o = {id, a, tag:lrAcctTag(a), usd:false, fx:1, E:null, held:0, fut:0, nFut:0, lev:null, risk:null, riskTHB:null, rows:new Map()};
+    const id = a.id, o = {id, a, tag:lrAcctTag(a), usd:false, fx:1, E:null, held:0, fut:0, nFut:0, lev:null, allocation:{}, rows:new Map()};
     try{ o.usd = lrDef(id).currency === 'USD'; }catch(e){}
     try{ const E = ps1E(id); o.E = E > 0 ? E : null; }catch(e){}
     try{ o.lev = lr2Futures(id); }catch(e){}
-    try{ o.risk = lr2OpenRisk(id); }catch(e){}
-    try{ const L = re1L(id); if(L && L.basis && L.basis.ok && L.active && L.basis.weekEquity > 0) o.riskTHB = L.active.weekUsed; }catch(e){}
     try{
       withAccount(id, ()=>{
         const fx = +state.settings.fx > 0 ? +state.settings.fx : 1; o.fx = fx;
@@ -21480,11 +21479,10 @@ function lr5cData(){
           let row = o.rows.get(sym); if(!row){ row = {sym, bucket:b, fut:!!pr, qty:0, thb:0, risk:0}; o.rows.set(sym, row); }
           const card = coreCardOfTrade(t, id);
           const lev = t.port === 'satB' ? (satIdeasList || []).find(item=>item.accts?.[id]?.trade_id === t.id) : null;
-          const price = t.port === 'satB' ? +lev?.lastPx?.v : +card?.px || nt1bPx({type:'stock', key:sym});
-          const quoted = Number.isFinite(price) && price > 0;
-          const marked = pr ? Math.abs(q) * price * pr.perPoint * (+t.mult || 1) : q * price * (t.mult || 1) * cf;
-          row.market = (row.market || 0) + (quoted ? marked : thb);
-          row.quoted = !!row.quoted || quoted;
+          const price = t.port === 'satB' ? +lev?.lastPx?.v : nt1bPx({type:'stock', key:sym}) || +card?.px;
+          const unit = pr ? pr.perPoint : cf;
+          const value = Number.isFinite(price) && price > 0 ? Math.abs(q) * price * (+t.mult || 1) * unit : Math.abs(thb);
+          o.allocation[b] = (o.allocation[b] || 0) + value;
           row.qty += q; row.thb += thb; row.risk += r;
         });
       });
@@ -21494,7 +21492,7 @@ function lr5cData(){
   });
   const ids = lrSwIds('port'), sel = accs.filter(x=>ids.includes(x.id));
   const syms = new Map();
-  sel.forEach(x=>x.rows.forEach(r=>{ let g = syms.get(r.sym); if(!g){ g = {sym:r.sym, bucket:r.bucket, fut:r.fut, thb:0, risk:0, per:{}}; syms.set(r.sym, g); } g.thb += r.thb; g.market = (g.market || 0) + r.market; g.quoted = !!g.quoted || r.quoted; g.risk += r.risk; g.per[x.id] = r; if(r.fut) g.fut = true; }));
+  sel.forEach(x=>x.rows.forEach(r=>{ let g = syms.get(r.sym); if(!g){ g = {sym:r.sym, bucket:r.bucket, fut:r.fut, thb:0, risk:0, per:{}}; syms.set(r.sym, g); } g.thb += r.thb; g.risk += r.risk; g.per[x.id] = r; if(r.fut) g.fut = true; }));
   const rows = [...syms.values()].sort((a, b)=>b.thb - a.thb || a.sym.localeCompare(b.sym));
   const total = sel.every(x=>x.E != null) && sel.length ? sel.reduce((s, x)=>s + x.E, 0) : null;
   return {accs, sel, rows, total, multi:sel.length > 1};
@@ -21514,18 +21512,19 @@ function lr5cCards(D, phone){
   } else {
     tv = `<div class="lr5c-card" data-lr5c-card="total"><span class="lbl">Total value · at cost</span><b class="num" data-lr5c-total>${one.E == null ? '—' : lr5cFmt(conv(one, one.E), cur(one))}</b><div class="lr5c-leg num"><span>Held ${lr5cFmt(conv(one, one.held), cur(one))}</span><span>Cash ${one.cash == null ? '—' : lr5cFmt(conv(one, one.cash), cur(one))}</span></div></div>`;
   }
-  /* Open risk */
-  const rsk = D.sel.filter(x=>x.risk != null), rTHB = rsk.reduce((s, x)=>s + (x.riskTHB || 0), 0);
-  const rbig = rsk.length ? (multi ? lr5cFmt(rTHB, '฿') : lr5cFmt(conv(one, rTHB), cur(one))) : '—';
-  const rl = D.sel.map(x=>`<span>${multi ? pill(x) + ' ' : ''}${x.risk == null ? '—' : `<b>${re1Pct(x.risk,3)}</b> of ${mpWeekCap(x.id)}%`}</span>`).join('');
   const riskRows = D.sel.map(x=>{
     const k = mpRules(x.id)?.counters;
     const known = k && !k.unknownRisk.length && Number.isFinite(k.weekUsed) && k.weekLimit > 0;
     const pct = known ? Math.max(0, Math.min(100, k.weekUsed / k.weekLimit * 100)) : 0;
     const left = known ? '฿' + Math.round(Math.max(0,k.weekLimit-k.weekUsed)).toLocaleString('en-US') : '—';
-    return `<div class="v491-risk-account"><b>${e(lr2AcctWord([x.id]))}</b><div class="v491-ticket-foot"><small>Week · ${known ? re1Pct(k.weekPct,3) : '—'} / ${k?.weekLimitPct ?? '—'}%</small><span>${left} เหลือ</span></div><div class="v491-port-week-bar"><i style="width:${pct}%"></i></div></div>`;
+    const cap = k?.weekLimitPct == null ? '—' : k.weekLimitPct + '%';
+    return `<div class="v491-risk-account" data-lr5c-week="${e(x.id)}">
+      <div class="v491-port-row"><div><b>${e(lr2AcctWord([x.id]))}</b><small>Week · ${known ? re1Pct(k.weekPct,3) : '—'} / ${cap}</small></div><span>${left} เหลือ</span></div>
+      <div class="v491-port-week-bar" aria-hidden="true"><i style="width:${pct}%"></i></div>
+    </div>`;
   }).join('');
-  const rk = `<div class="lr5c-card" data-lr5c-card="risk"><header class="v491-port-risk"><h2>Momentum risk</h2><button type="button" onclick="td4RiskOpen('momentum')">Risk ›</button></header><div data-lr5c-risk>${riskRows}</div><div class="v491-risk-info">Stock และ Lev ใช้เพดานร่วมกันภายในบัญชีเดียว</div><small class="lr5c-fine">วงเงินที่เหลือ · คำนวณจากความเสี่ยงสัปดาห์นี้</small></div>`;
+  const riskAction = multi ? '<span class="v491-holding-account">Read only</span>' : `<button type="button" data-port-acct="${e(one.id)}" onclick="td4RiskOpen('momentum',this.dataset.portAcct)">Risk ›</button>`;
+  const rk = `<div class="lr5c-card" data-lr5c-card="risk"><header class="v491-port-risk"><h2>Momentum risk</h2>${riskAction}</header><div data-lr5c-risk>${riskRows}</div><div class="v491-risk-info">Stock และ Lev ใช้เพดานร่วมกันภายในบัญชีเดียว</div><small class="lr5c-fine">วงเงินที่เหลือ · คำนวณจากความเสี่ยงสัปดาห์นี้</small></div>`;
   /* Futures leverage — only accounts with open futures */
   const fa = D.sel.filter(x=>x.lev != null && x.nFut > 0);
   let ft = '';
@@ -21563,20 +21562,21 @@ function lr5cHoldHtml(D, phone){
 }
 function v491PortHoldings(D){
   const e = escHtml, one = D.sel[0], symbol = !D.multi && one.usd ? '$' : '฿';
-  const amount = x=>lr5cFmt(symbol === '$' ? x / one.fx : x, symbol);
+  const amount = x=>symbol + Math.round(symbol === '$' ? x / one.fx : x).toLocaleString('en-US');
   const base = D.multi ? D.total : one.E;
   const cash = D.sel.every(x=>x.cash != null) ? D.sel.reduce((sum,x)=>sum + x.cash,0) : null;
-  const group = bucket=>D.rows.filter(row=>row.bucket === bucket).reduce((sum,row)=>sum+row.market,0);
-  const groups = [['COMP','Core'],['MMT','Stock'],['SAT','Lev']].map(([key,label])=>[key,label,group(key)]).filter(group=>group[2]>0);
-  const total = groups.reduce((sum,group)=>sum+group[2],0);
-  const labels = groups.map(([key,label,value])=>`<span class="v491-holding-${key}">${label} ${lr5cPct(total ? value / total * 100 : null)}</span>`).join('');
-  const bar = groups.map(([key,label,value])=>`<i class="v491-holding-${key}" style="width:${value/total*100}%"></i>`).join('');
-  return `<section data-lr5c-list class="v491-port-list">
-    <div class="v491-holding-alloc"><span>มูลค่าสถานะ · ไม่รวมเงินสด</span>${labels}<div class="v491-holding-bar">${bar}</div></div>
+  const groups = [['COMP','Core'],['MMT','Stock'],['SAT','Lev']].map(([key,label])=>({
+    key, label, value:D.sel.reduce((sum,acct)=>sum + (acct.allocation[key] || 0),0)
+  })).filter(group=>group.value > 0);
+  const total = groups.reduce((sum,group)=>sum + group.value,0);
+  const labels = groups.map(({key,label,value})=>`<span><i class="v491-holding-${key}" aria-hidden="true"></i>${label} ${Math.round(value / total * 1000) / 10}%</span>`).join('');
+  const bar = groups.map(({key,value})=>`<i class="v491-holding-${key}" style="width:${value/total*100}%"></i>`).join('');
+  return `<section data-lr5c-list class="v491-port-list" aria-label="Holdings">
+    ${total > 0 ? `<div class="v491-holding-alloc"><small>มูลค่าสถานะ · ไม่รวมเงินสด</small><div class="v491-holding-legend">${labels}</div><div class="v491-holding-bar" aria-hidden="true">${bar}</div></div>` : ''}
     <small>ต้นทุน · % ของฐาน · P&amp;L หากถึง Stop</small>
     ${D.rows.map(row=>{
       const qty = D.sel.filter(a=>row.per[a.id]).map(a=>`${D.multi ? e(lrAcctShortPlain(a.a)) + ' ' : ''}${lr5cQty(row.per[a.id].qty)}`).join(' · ');
-      return `<div class="v491-port-row" data-lr5c-row="${e(row.sym)}"><div><b>${e(row.sym)}</b> ${D.sel.filter(a=>row.per[a.id]).map(a=>`<span class="v491-holding-account">${e(lr2AcctWord([a.id]))}</span>`).join(' ')}<small>${qty} · ${amount(row.market)}${row.fut ? ' notional' : base > 0 ? ' · ' + lr5cPct(row.market/base*100) : ''}</small></div><b class="v491-port-stop">${row.risk > 0 ? '−' + amount(row.risk) : '—'}</b></div>`;
+      return `<div class="v491-port-row" data-lr5c-row="${e(row.sym)}"><div><b>${e(row.sym)}</b> ${D.sel.filter(a=>row.per[a.id]).map(a=>`<span class="v491-holding-account">${e(lr2AcctWord([a.id]))}</span>`).join(' ')}<small>${qty} · ${amount(row.thb)}${row.fut ? ' notional' : base > 0 ? ' · ' + fmt2(row.thb/base*100) + '%' : ''}</small></div><b class="v491-port-stop">${row.risk > 0 ? '−' + amount(row.risk) : '—'}</b></div>`;
     }).join('')}
     <div class="v491-port-row" data-lr5c-cashrow><div><span>Cash</span><small>เงินสด</small></div><span>${cash == null ? '—' : amount(cash)}</span></div></section>`;
 }
@@ -21586,17 +21586,20 @@ function lr5cRender(){
   const phone = lr5Phone(), D = lr5cData(), C = lr5cCards(D, phone), sw = lrSwitchHtml('port');
   const note = D.multi ? '<span class="lr5c-note" data-lr5c-note>Read-only · plans, sizing and risk rules stay per account</span>' : '';
   const exposure = D.sel.reduce((n, x)=>n + x.held + x.fut, 0), selected = D.sel[0];
-  const fx = D.sel.map(x=>`${D.multi ? escHtml(x.tag) + ' ' : ''}${fmt2(x.fx)}`).join(' · ');
-  const figures = `<div class="v49-port-figure"><small>Holdings</small><b>${D.rows.length}</b><small>สถานะเปิด</small></div><div class="v49-port-figure"><small>Exposure</small><b>${lr5cFmt(!D.multi && selected.usd ? exposure / selected.fx : exposure, !D.multi && selected.usd ? '$' : '฿')}</b><small>ต้นทุน / notional</small></div><div class="v49-port-figure"><small>FX</small><b>${fx}</b><small>THB / USD</small></div>`;
+  const fx = D.sel.map(x=>`${D.multi ? escHtml(x.tag) + ' ' : ''}${x.fx.toFixed(2)}`).join(' · ');
+  const figures = `<div class="v49-port-figure"><small>Holdings</small><b>${D.rows.length}</b><small>สถานะเปิด</small></div><div class="v49-port-figure"><small>Exposure</small><b>${(!D.multi && selected.usd ? '$' : '฿') + Math.round(!D.multi && selected.usd ? exposure / selected.fx : exposure).toLocaleString('en-US')}</b><small>ต้นทุน / notional</small></div><div class="v49-port-figure"><small>FX</small><b>${fx}</b><small>THB / USD</small></div>`;
   const basis = D.sel.map(x=>re1L(x.id)?.basis);
   const week = basis.length && basis.every(b=>b?.ok && b.weekEquity > 0)
     ? basis.reduce((total,b)=>total + b.weekEquity,0) : null;
   const weekFigure = `<div class="v49-port-figure"><small>Week equity</small><b data-lr5c-total>${week == null ? '—' : '฿' + Math.round(week).toLocaleString('en-US')}</b><small>${escHtml(D.multi ? 'Both' : lrAcctShortPlain(selected.a))}</small></div>`;
   const summary = `<section class="lr5c-cards v49-port-tape" aria-label="Totals">${v491Parking.has('port.totalValue') ? C.tv : weekFigure}${figures}</section>`;
+  const scope = escHtml(D.multi ? 'Both' : lr2AcctWord([selected.id]));
   const settings = '<button type="button" class="v49-settings-link" onclick="openSettings()">Settings ›</button>';
+  const holdings = v491Parking.has('port.holdingsTable') ? lr5cHoldHtml(D,phone) : v491PortHoldings(D);
+  const futures = C.ft ? `<div data-v491-park="port.futures">${C.ft}</div>` : '';
   host.innerHTML = phone
-    ? `<div class="lr5 lr5c lr5-ph" data-lr5c-view="phone"><header class="lr5-hd"><div class="v491-page-title"><h1>Port</h1><small>${escHtml(lr2AcctWord([acctActive]))} · ต้นสัปดาห์</small></div>${settings}</header>${summary}<div class="v491-port-holdings"><header><h2 class="v49-section-title">Holdings</h2>${sw}</header>${v491Parking.has('port.holdingsTable') ? lr5cHoldHtml(D,true) : v491PortHoldings(D)}</div><div class="lr5c-two">${C.rk}<div data-v491-park="port.futures">${C.ft}</div></div>${D.multi ? '<div class="lr5c-note" data-v491-park="port.accountNote">Read-only · plans and risk rules stay per account</div>' : ''}</div>`
-    : `<div class="lr5 lr5c" data-lr5c-view="desktop"><div class="lr5-hd"><div class="v491-page-title"><h1>Port</h1><small>${escHtml(lr2AcctWord([acctActive]))} · ต้นสัปดาห์</small></div><span data-v491-park="port.accountNote">${note}</span>${settings}</div>${summary}<div class="v49-port-grid"><div class="v491-port-holdings"><header><h2 class="v49-section-title">Holdings</h2>${sw}</header>${v491Parking.has('port.holdingsTable') ? lr5cHoldHtml(D,false) : v491PortHoldings(D)}</div><aside aria-label="Risk and leverage">${C.rk}<div data-v491-park="port.futures">${C.ft}</div></aside></div></div>`;
+    ? `<div class="lr5 lr5c lr5-ph" data-lr5c-view="phone"><header class="lr5-hd"><div class="v491-page-title"><h1>Port</h1><small>${scope} · ต้นสัปดาห์</small></div>${settings}</header>${summary}<div class="v491-port-holdings"><header><h2 class="v49-section-title">Holdings</h2>${sw}</header>${holdings}</div><div class="lr5c-two">${C.rk}${futures}</div>${D.multi ? '<div class="lr5c-note" data-v491-park="port.accountNote">Read-only · plans and risk rules stay per account</div>' : ''}</div>`
+    : `<div class="lr5 lr5c" data-lr5c-view="desktop"><div class="lr5-hd"><div class="v491-page-title"><h1>Port</h1><small>${scope} · ต้นสัปดาห์</small></div><span data-v491-park="port.accountNote">${note}</span>${settings}</div>${summary}<div class="v49-port-grid"><div class="v491-port-holdings"><header><h2 class="v49-section-title">Holdings</h2>${sw}</header>${holdings}</div><aside aria-label="Risk and leverage">${C.rk}${futures}</aside></div></div>`;
 }
 (function(){ let ph = null; window.addEventListener('resize', ()=>{ const now = lr5Phone(); if(ph === null){ ph = now; return; } if(now !== ph){ ph = now; try{ if(activeTab === 'mix') lr5cRender(); }catch(e){} } }); try{ ph = lr5Phone(); }catch(e){} })();
 function renderPortfolioMix(){
@@ -39937,7 +39940,7 @@ html body #bdBoard [data-bd-status="plan"] .pc2-nx button.go.pc2-b.p {
   --v491-page-review-hero: linear-gradient(115deg,#113640,#126652);
   --v491-page-accent-top: -168px;
   --v491-page-accent-right: -93px;
-  --v491-page-port-min: 270px;
+  --v491-page-port-min: 310px;
   --v491-page-port-max: 418px;
 }
 /* Shared mockup values are declared in the v491 token block. */
@@ -41182,17 +41185,22 @@ html body #mainWrap #tabWatch .nt1-chartl a {position:static;color:var(--v491-co
 #tabJournal .v491-journal-trade small {display:block;font-weight:var(--v491-weight-400);color:var(--v491-color-696d78)}
 #tabJournal .v491-journal-tradehead h2 {margin:0}
 #tabMix :is(.v491-port-row,.v491-port-risk,.v491-holding-alloc) {display:flex;align-items:center;justify-content:space-between;gap:var(--v491-space-9px)}
-#tabMix .v491-port-row {padding-block:var(--v491-space-12px);border-top:var(--v491-space-1px) solid var(--v491-color-e9eaef)}
+#tabMix .v491-port-row {padding-block:var(--v491-space-11px);min-height:46px}
+#tabMix .v491-port-row + .v491-port-row {border-top:var(--v491-space-1px) solid var(--v491-color-e9eaef)}
+#tabMix .v491-port-list > .v491-port-row:last-child {padding-bottom:0}
+#tabMix [data-lr5c-cashrow].v491-port-row {font-weight:var(--v491-weight-400)}
 #tabMix .v491-port-row small,#tabMix .v491-port-list > small {display:block;color:var(--v491-color-696d78)}
 #tabMix .v491-port-stop {color:var(--v491-color-c23437)}
 #tabMix .v491-port-risk h2 {margin:0;font-size:var(--v491-type-17px)}
 #tabMix .v491-port-risk button {border:0;background:none;color:var(--v491-color-0666cf);cursor:pointer}
-#tabMix .v491-holding-alloc {flex-wrap:wrap;padding-block:var(--v491-space-9px)}
-#tabMix .v491-holding-bar {width:100%;height:var(--v491-space-6px);border-radius:var(--v491-radius-10px);overflow:hidden;display:flex}
-#tabMix .v491-holding-bar i {background:currentColor}
-#tabMix .v491-holding-COMP {color:var(--v491-color-087b58)}
-#tabMix .v491-holding-MMT {color:var(--v491-color-0666cf)}
-#tabMix .v491-holding-SAT {color:var(--v491-color-7653be)}
+#tabMix .v491-holding-alloc {flex-wrap:wrap;gap:var(--v491-space-6px) var(--v491-space-16px);padding-block:var(--v491-space-12px);color:var(--v491-color-696d78)}
+#tabMix .v491-holding-legend {display:flex;gap:var(--v491-space-12px);flex-wrap:wrap;font-size:var(--v491-type-12px)}
+#tabMix .v491-holding-legend i {display:inline-block;width:var(--v491-space-7px);height:var(--v491-space-7px);border-radius:50%;margin-right:var(--v491-space-5px)}
+#tabMix .v491-holding-bar {flex:1 0 100%;height:var(--v491-space-6px);border-radius:var(--v491-radius-10px);overflow:hidden;display:flex;gap:var(--v491-space-2px);margin-top:var(--v491-space-4px)}
+#tabMix :is(.v491-holding-bar,.v491-holding-legend) i {background:currentColor}
+#tabMix .v491-holding-COMP {color:#14967f}
+#tabMix .v491-holding-MMT {color:#4077d2}
+#tabMix .v491-holding-SAT {color:#9068cf}
 html:not([data-v491-restored~="weekend.strategyShortcut"]) .v491-week-editor:not([open]):has([data-v491-park="weekend.strategyShortcut"]) {display:none!important}
 html:not([data-v491-restored~="weekend.taskTicks"]) .v491-week-list .td3-wk > .nm {display:block}
 @media(max-width:900px) {
@@ -41511,8 +41519,41 @@ html body #mainWrap #tabJournal .v491-journal-tabs .nt1-jseg {flex:0 1 auto;orde
 #tabMix .v491-port-week-bar {height:var(--v491-space-6px);background:var(--v491-color-e9eaef);border-radius:var(--v491-radius-10px);margin-block:var(--v491-space-9px);overflow:hidden}
 #tabMix .v491-port-week-bar i {height:100%;display:block;background:var(--v491-color-0666cf)}
 #tabMix .v491-risk-info {background:#eef5ff;border-radius:var(--v491-radius-10px);padding:var(--v491-space-10px);margin-bottom:var(--v491-space-8px)}
+#tabMix .lr5c {gap:0;font-family:var(--v491-font-stack-1);color:var(--v491-color-191a1e)}
+#tabMix .v49-settings-link {background:none;border:0;box-shadow:none;color:var(--v491-color-0666cf);padding:0}
+#tabMix [data-lr-sw="port"] {width:auto}
+#tabMix [data-lr-sw="port"] button {flex:0 0 auto;font-size:var(--v491-type-13px);height:30px;min-height:30px}
+#tabMix .v491-port-risk button {box-shadow:none;min-height:0;padding:0;font-size:var(--v491-type-13px);font-weight:var(--v491-weight-600)}
+#tabMix .v491-risk-info {background:#eef0ff;font-size:var(--v491-type-13px);margin:0 0 var(--v491-space-8px)}
+#tabMix .v491-port-list > small,#tabMix .v491-port-row small {font-size:var(--v491-type-12px)}
+#tabMix .v491-port-row > div {min-width:0;overflow-wrap:anywhere}
+#tabMix .v491-port-stop {white-space:nowrap}
+#tabMix .v491-risk-account .v491-port-row {padding-block:var(--v491-space-9px)}
+html body #mainWrap #tabMix .lr5c .lr5-hd {min-height:39px;margin:0 0 var(--v491-space-10px);padding:0}
+html body #mainWrap #tabMix .v49-port-tape {padding:var(--v491-space-15px) var(--v491-space-4px);margin:0 0 var(--v491-space-14px);border-radius:var(--v491-radius-17px)}
+#tabMix .v49-port-tape .v49-port-figure {padding:0 var(--v491-space-22px);gap:var(--v491-space-3px)}
+#tabMix .v49-port-tape .v49-port-figure:first-child {padding-left:0}
+#tabMix .v49-port-tape .v49-port-figure:first-child b {font-size:var(--v491-type-27px)}
+#tabMix .v49-port-tape .v49-port-figure small {margin:1px 0;color:var(--v491-page-strip-muted)}
+#tabMix .v491-port-week-bar {margin:0 0 var(--v491-space-10px)}
+#tabMix .v491-port-holdings header {margin-bottom:var(--v491-space-3px)}
+html body #mainWrap #tabMix .lr5c-card[data-lr5c-card="risk"] {display:block}
 @media(min-width:901px) {
-  html body #mainWrap #tabMix .v49-port-tape {grid-template-columns:1.3fr .72fr 1.16fr .82fr}
+  html body #mainWrap #tabMix .v49-port-tape {grid-template-columns:minmax(0,1.3fr) minmax(0,.72fr) minmax(0,1.16fr) minmax(0,.82fr)}
+  html body #mainWrap #tabMix .v49-port-grid {margin-top:0}
+  html body #mainWrap #tabMix :is(.v491-port-holdings,.lr5c-card[data-lr5c-card="risk"]) {padding-inline:var(--v491-space-18px)}
+}
+@media(max-width:900px) {
+  html body:has(#tabMix:not([style*="none"])) {padding-inline:env(safe-area-inset-left,0px) env(safe-area-inset-right,0px)}
+  html body #mainWrap:has(#tabMix:not([style*="none"])) header #acSw .acSwL.p {display:none}
+  html body #mainWrap #tabMix {padding-top:0}
+  html body #mainWrap #tabMix .lr5c .lr5-hd {margin:0 var(--v491-space-2px) var(--v491-space-15px);height:55px}
+  html body #mainWrap #tabMix .lr5c .lr5-hd .v491-page-title {gap:var(--v491-space-3px)}
+  html body #mainWrap #tabMix .v49-port-tape {row-gap:var(--v491-space-15px);padding-inline:var(--v491-space-17px);margin-bottom:var(--v491-space-12px)}
+  #tabMix .lr5c-card[data-lr5c-card="risk"] .lr5c-fine {display:block}
+  #tabMix .v49-port-tape .v49-port-figure:nth-child(odd) {border:0;padding:0}
+  #tabMix .v49-port-tape .v49-port-figure:nth-child(even) {padding-inline:var(--v491-space-15px) 0}
+  #tabMix .lr5c-two {grid-template-columns:minmax(0,1fr)}
 }
 @media(max-width:900px) {
   html body.lf-lean #mainWrap > .topbar {padding-inline:var(--v491-space-16px);margin-bottom:var(--v491-space-6px)}
