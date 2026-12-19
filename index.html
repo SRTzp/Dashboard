@@ -4378,7 +4378,7 @@ a.rh-tk{color:inherit;text-decoration:none}a.rh-tk:hover{text-decoration:underli
 .lr4-rbody{display:flex;flex-wrap:wrap;gap:20px;align-items:flex-start}
 .lr4-fig{margin:0;flex:0 1 560px;min-width:0}.lr4-fig .box{width:560px;max-width:100%;border-radius:12px;overflow:hidden;border:1px solid var(--lr-line);line-height:0}
 .lr4-fig svg{width:100%;height:auto;display:block}.lr4-fig .ql text{font:600 11px Inter,sans-serif;letter-spacing:.04em;text-transform:uppercase}
-.lr4-fig text.pt{font:600 11px var(--lr-mono);fill:#14161A;paint-order:stroke;stroke:rgba(255,255,255,.85);stroke-width:3px;stroke-linejoin:round}
+.lr4-fig text.pt{paint-order:stroke;stroke-linejoin:round}
 .lr4-fig figcaption{display:flex;justify-content:space-between;gap:10px;font-size:12px;color:var(--lr-muted);padding-top:6px;width:560px;max-width:100%}
 .lr4-speed{flex:1 1 300px;min-width:0;display:flex;flex-direction:column}
 .lr4-speed .lbl{padding:12px 0 6px}.lr4-speed .lbl:first-child{padding-top:0}.lr4-speed .g-g{color:var(--lr-gain-ink)}.lr4-speed .g-b{color:var(--lr-mmt)}.lr4-speed .g-r{color:var(--lr-loss-ink)}
@@ -33052,10 +33052,10 @@ function v491IndustryHtml(){
   const rows = typeof ln4HotSectors === 'function' ? ln4HotSectors().slice(0, 2) : [];
   const quadrants = {lead:'Leading',imp:'Improving',weak:'Weakening',lag:'Lagging',flat:'Neutral'};
   const rrg = bdRrgRows();
-  return `<h2>Industry focus</h2><div class="v491-industry-links"><button type="button" onclick="lr4AllSectors()">ทุกกลุ่ม ›</button><button type="button" onclick="switchTab('watch');wlSetView('screen')">Screen ›</button></div>${rows.map(row=>{
+  return `<div class="v491-industry-head"><h2>Industry focus</h2><div class="v491-industry-links"><button type="button" onclick="lr4AllSectors()">ทุกกลุ่ม ›</button><button type="button" onclick="switchTab('watch');wlSetView('screen')">Screen ›</button></div></div>${rows.map(row=>{
     const sector = rrg.find(x=>x.sym === row.etf);
     const name = row.name || WL2_SHORT[row.etf] || row.etf;
-    return `<div class="v491-industry-row"><div><b>${bdE(name)}</b><small>${bdE(row.etf)}${sector ? ' · ' + quadrants[sector.quad] : ''}</small></div><button type="button" onclick="rhOpen('${bdE(row.etf)}',this)">${bdE(row.etf)} ›</button></div>`;
+    return `<div class="v491-industry-row"><div><b>${bdE(name)}</b><small>${bdE(row.etf)}${sector ? ' · ' + quadrants[sector.quad] : ''}</small></div><button type="button" data-v491-industry-sector="${bdE(row.etf)}">${bdE(row.etf)} ›</button></div>`;
   }).join('')}`;
 }
 function bdFlowTopRender(){
@@ -35288,7 +35288,6 @@ function v491FlowTools(){
   if(tools.open) tools.scrollIntoView({block:'nearest'});
 }
 function lr4HeadHtml(){
-  const ph = lr4Phone();
   const wks = [-1, 0, 1].map(n=>{ return `<option value="${n}"${n === bdMacroWk ? ' selected' : ''}>${bdE(lr4WeekRange(Calc.wiAddDays(wiCurMon(), 7 * n)))}</option>`; }).join('');
   const wkSel = lr4WeekRange(Calc.wiAddDays(wiCurMon(), 7 * bdMacroWk));
   return `<div class="lr4-head v491-flow-head" data-lr4-head><div class="lr4-ht"><h1>Flow</h1><label class="lr4-wk" data-lr4-week><span class="lr4-wkb"><span class="lr4-wkg" aria-hidden="true">${bdE(wkSel)} · เหตุการณ์สัปดาห์นี้</span><select class="lr4-wksel" data-bd-wk aria-label="Week" onchange="bdMacroWkSet(this.value)">${wks}</select></span></label></div><span class="sp"></span><span class="lr4-same" data-lr4-same data-v491-park="flow.sharedCaption">Same in Main and Family</span><button type="button" class="lr4-btn" data-lr4-import onclick="v491FlowTools()">Flow tools</button></div>`;
@@ -35345,7 +35344,8 @@ function bdMacroSecHtml(){
   return `<section class="lr4-sec" data-v491-park="flow.assetTiles" aria-label="Which asset moves this week"><div class="lr4-sh"><span class="lbl">Which asset moves this week</span><span class="nt">tap for reason, catalysts, quarter view</span><span class="sp"></span>${cur && vis.length ? `<button type="button" class="lr4-lnk" data-bd-addasset onclick="waSheetOpen()">＋ Asset</button>` : ''}</div>${body}</section>`;
 }
 /* 4 · RRG chart (5-bar tails) + speed list — rows are the existing rrgCompute rows (tail = last 5 bars, same formula) */
-const LR4_QC = {lead:'#087b58', weak:'#ae5808', lag:'#c23437', imp:'#0666cf', flat:'#7B818C'};
+const LR4_QC = {lead:'#067552', weak:'#995a0a', lag:'#b13d50', imp:'#2762bc', flat:'#7B818C'};
+const LR4_QF = {lead:'#e4f7f0', weak:'#fff6e6', lag:'#fff0f2', imp:'#ecf4ff', flat:'#f2f3f6'};
 const LR4_QG = {lead:'g', weak:'a', lag:'r', imp:'b', flat:'n'};
 function lr4Name(sym){ try{ return lr2SecShort(sym); }catch(e){ return sym; } }
 function lr4ChipFor(x){
@@ -35362,15 +35362,20 @@ function lr4Pts(x){   /* HF6 — tails are stored flat (tailF); a legacy nested 
   return out.length >= 2 ? out : [[+x.ratio, +x.mom]];
 }
 function lr4ChartHtml(rows, ph){
-  const W = ph ? 340 : 700, H = ph ? 310 : 370, pad = ph ? 8 : 14;
+  const W = ph ? 340 : 950, H = ph ? 323 : 473, pad = ph ? 8 : 14;
+  const fontSize = ph ? 13 : 20;
   let dx = 2.5, dy = 2.5;
   rows.forEach(x=>lr4Pts(x).forEach(p=>{ dx = Math.max(dx, Math.abs(p[0] - 100)); dy = Math.max(dy, Math.abs(p[1] - 100)); }));
   dx *= 1.12; dy *= 1.12;
   const X = v=>+(W / 2 + (v - 100) / dx * (W / 2 - pad)).toFixed(1), Y = v=>+(H / 2 - (v - 100) / dy * (H / 2 - pad)).toFixed(1);
-  const mk = Object.keys(LR4_QC).map(q=>`<marker id="lr4a-${q}${ph ? 'p' : ''}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="${ph ? 6 : 7}" markerHeight="${ph ? 6 : 7}" orient="auto"><path d="M0 0L10 5L0 10z" fill="${LR4_QC[q]}"></path></marker>`).join('');
   const hc = W / 2, hv = H / 2;
-  const bg = `<rect x="${hc}" y="0" width="${W - hc}" height="${hv}" fill="#e4f7f0"/><rect x="${hc}" y="${hv}" width="${W - hc}" height="${H - hv}" fill="#fff6e6"/><rect x="0" y="${hv}" width="${hc}" height="${H - hv}" fill="#fff0f2"/><rect x="0" y="0" width="${hc}" height="${hv}" fill="#ecf4ff"/><line x1="${hc}" y1="0" x2="${hc}" y2="${H}" stroke="#D6DAE0"/><line x1="0" y1="${hv}" x2="${W}" y2="${hv}" stroke="#D6DAE0"/>`;
-  const ql = `<g class="ql"><text x="${W - 10}" y="18" text-anchor="end" fill="#0E6B4C">Leading</text><text x="${W - 10}" y="${H - 10}" text-anchor="end" fill="#9A5B00">Weakening</text><text x="10" y="${H - 10}" fill="#A62D27">Lagging</text><text x="10" y="18" fill="#0666cf">Improving</text></g>`;
+  const bg = [['imp', 0, 0], ['lead', hc, 0], ['lag', 0, hv], ['weak', hc, hv]]
+    .map(([q, x, y])=>`<rect x="${x}" y="${y}" width="${hc - 1}" height="${hv - 1}" rx="11" fill="${LR4_QF[q]}"/>`).join('');
+  const grid = Array.from({length:9}, (_, i)=>{
+    const n = (i + 1) / 10;
+    return `<path d="M${W * n} 0V${H} M0 ${H * n}H${W}" stroke="#6688a1" opacity="${i === 4 ? '.46' : '.18'}"${i === 4 ? '' : ' stroke-dasharray="2 5"'}/>`;
+  }).join('');
+  const ql = `<g class="ql"><text x="${W - 12}" y="22" text-anchor="end" fill="${LR4_QC.lead}">Leading</text><text x="${W - 12}" y="${H - 11}" text-anchor="end" fill="${LR4_QC.weak}">Weakening</text><text x="12" y="${H - 11}" fill="${LR4_QC.lag}">Lagging</text><text x="12" y="22" fill="${LR4_QC.imp}">Improving</text></g>`;
   const pr = {lead:0, imp:1, lag:2, weak:3, flat:4};
   const order = rows.slice().sort((a, b)=>(pr[a.quad] - pr[b.quad]) || (Math.hypot(b.ratio - 100, b.mom - 100) - Math.hypot(a.ratio - 100, a.mom - 100)));
   const placed = [], lab = [];
@@ -35378,21 +35383,31 @@ function lr4ChartHtml(rows, ph){
     const col = LR4_QC[x.quad] || LR4_QC.flat, pts = lr4Pts(x).map(p=>[X(p[0]), Y(p[1])]), end = pts[pts.length - 1], tail = pts.length >= 2;
     let s = `<g data-lr4-sec="${bdE(x.sym)}" data-lr4-quad="${bdE(x.quad)}" data-lr4-end="${x.ratio},${x.mom}" data-lr4-n="${pts.length}"${tw1NameAttr(x.sym)}>`;
     if(tail){
-      s += `<polyline points="${pts.map(p=>p.join(',')).join(' ')}" fill="none" stroke="${col}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#lr4a-${x.quad in LR4_QC ? x.quad : 'flat'}${ph ? 'p' : ''})"/>`;
-      pts.slice(0, -1).forEach((p, i)=>{ s += `<circle cx="${p[0]}" cy="${p[1]}" r="${[1.5, 1.8, 2, 2.5][Math.min(3, i + (4 - (pts.length - 1)))]}" fill="${col}" stroke="white" stroke-width=".5"/>`; });
+      s += `<polyline points="${pts.map(p=>p.join(',')).join(' ')}" fill="none" stroke="${col}" stroke-width="${ph ? 2 : 2.8}" stroke-linecap="round" stroke-linejoin="round"/>`;
+      pts.slice(0, -1).forEach((p, i)=>{
+        s += `<circle cx="${p[0]}" cy="${p[1]}" r="${(ph ? 2 : 2.8) + i * .45}" fill="${col}" stroke="white" stroke-width="1" opacity="${.52 + i * .15}"/>`;
+      });
+      const prev = pts.slice(0, -1).reverse().find(p=>p[0] !== end[0] || p[1] !== end[1]);
+      if(prev){
+        const deg = Math.atan2(end[1] - prev[1], end[0] - prev[0]) * 180 / Math.PI;
+        s += `<g transform="translate(${end.join(' ')}) rotate(${deg})"><circle r="9" fill="${col}" opacity=".14"/><path d="M9 0L-6 -6L-3 0L-6 6Z" fill="${col}" stroke="white" stroke-width="1.2"/></g>`;
+      }else{
+        s += `<circle cx="${end[0]}" cy="${end[1]}" r="3.5" fill="${col}"/>`;
+      }
     }else s += `<circle cx="${end[0]}" cy="${end[1]}" r="3.5" fill="${col}"/>`;
-    s += `<rect class="rh-hit" x="${end[0] - (ph ? 9 : 8)}" y="${end[1] - (ph ? 9 : 8)}" width="${ph ? 18 : 16}" height="${ph ? 18 : 16}" fill="transparent"/></g>`;
-    const w = x.sym.length * (ph ? 6.2 : 7) + 4, h = ph ? 11 : 13, hit = bx=>{ const k = [bx[0], bx[1], bx[2], bx[3]]; return placed.some(q=>k[0] < q[2] && k[2] > q[0] && k[1] < q[3] && k[3] > q[1]); };
+    s += `<rect class="rh-hit" x="${end[0] - 12}" y="${end[1] - 12}" width="24" height="24" fill="transparent"/></g>`;
+    const w = x.sym.length * fontSize * .68 + 4, h = fontSize + 2;
+    const hit = ([x1, y1, x2, y2])=>placed.some(p=>x1 < p[2] && x2 > p[0] && y1 < p[3] && y2 > p[1]);
     /* every dot gets a label: try right/left × a few vertical nudges (leader line when moved), else keep it as a hover title */
     let done = false;
     for(const off of [0, -h, h, -2 * h, 2 * h, -3 * h, 3 * h]){
       for(const side of [1, -1]){
-        const lx = end[0] + side * 8, anc = side > 0 ? 'start' : 'end'; if(side > 0 ? lx + w > W - 2 : lx - w < 2) continue;
+        const lx = end[0] + side * 12, anc = side > 0 ? 'start' : 'end'; if(side > 0 ? lx + w > W - 2 : lx - w < 2) continue;
         const ly = Math.min(H - h / 2 - 1, Math.max(h / 2 + 1, end[1] + off)), bx = anc === 'start' ? lx : lx - w, box = [bx, ly - h / 2, bx + w, ly + h / 2];
         if(hit(box)) continue;
         placed.push(box);
         if(off) lab.push(`<line class="ld" x1="${end[0]}" y1="${end[1]}" x2="${lx - side * 2}" y2="${ly}" stroke="${col}" stroke-opacity=".6" stroke-width=".8"/>`);
-        lab.push(`<text class="pt" x="${lx}" y="${ly}" text-anchor="${anc}" dominant-baseline="central" data-lr4-lbl="${bdE(x.sym)}" style="cursor:pointer;fill:${col}"><title>${bdE(x.sym)}</title>${bdE(x.sym)}</text>`);
+        lab.push(`<text class="pt" x="${lx}" y="${ly}" text-anchor="${anc}" dominant-baseline="central" data-lr4-lbl="${bdE(x.sym)}" role="button" tabindex="0" aria-label="${bdE(x.sym)}" font-size="${fontSize}" fill="${col}" stroke="${LR4_QF[x.quad] || LR4_QF.flat}"><title>${bdE(x.sym)}</title>${bdE(x.sym)}</text>`);
         done = true; break;
       }
       if(done) break;
@@ -35401,7 +35416,7 @@ function lr4ChartHtml(rows, ph){
     return s;
   }).join('');
   const tfw = rrgTf() === 'W' ? 'weeks' : 'days';
-  return `<figure class="lr4-fig" role="img" aria-label="RRG chart: ${rows.length} sector ETFs with 5-${tfw.slice(0, -1)} tails showing where each came from" data-lr4-chart><div class="box"><svg viewBox="-20 0 ${W+20} ${H}" width="${W}" height="${H}" preserveAspectRatio="xMidYMid meet" aria-hidden="true"><defs>${mk}</defs>${bg}<text class="v491-axis-y" transform="translate(-12 ${hv}) rotate(-90)" text-anchor="middle">RS-Momentum ↑</text>${ql}${g}${lab.join('')}</svg></div><figcaption>RS-Ratio · แข็งกว่า SPY →</figcaption></figure>`;
+  return `<figure class="lr4-fig" role="group" aria-label="RRG chart: ${rows.length} sector ETFs with 5-${tfw.slice(0, -1)} tails showing where each came from" data-lr4-chart><div class="box"><svg viewBox="${ph ? 0 : -25} 0 ${W + (ph ? 0 : 25)} ${H}">${bg}${grid}${ph ? '' : `<text class="v491-axis-y" transform="translate(-11 ${hv}) rotate(-90)" text-anchor="middle">RS-Momentum ↑</text>`}${ql}${g}${lab.join('')}</svg></div><figcaption>RS-Ratio · แข็งกว่า SPY →</figcaption></figure>`;
 }
 function lr4SpeedHtml(rows){
   const e = bdE, S = rrgSortRows(rows), by = q=>S.filter(x=>x.quad === q), CAP = 3;
@@ -35433,16 +35448,18 @@ function lr4RrgHtml(){
     : r.lastBar ? 'as of ' + rm1Date(r.lastBar) + ' close · relative to SPY, not price' : 'relative to SPY, not price';
   if(r.src === 'job' && jm && !r.loading) warn = true;
   const ntS = warn ? ' style="color:var(--amber)"' : '';
+  const status = warn ? `<div class="nt" data-rrg-note${ntS}>${e(asof)}</div>` :
+    r.lastBar ? `<div class="nt" data-rrg-note data-v491-park="flow.rrgProvenance">${e(asof)}</div>` : '';
   const seg = `<div class="lr4-seg sm" role="group" aria-label="Timeframe" data-bd-rrgtf><button type="button" class="${tf === 'D' ? 'on' : ''}" aria-pressed="${tf === 'D'}" onclick="rrgSetTf('D')">Day</button><button type="button" class="${tf === 'W' ? 'on' : ''}" aria-pressed="${tf === 'W'}" onclick="rrgSetTf('W')">Week</button></div>`;
   const all = `<button type="button" class="lr4-lnk" data-lr4-allsec onclick="lr4AllSectors()">ทุกกลุ่ม ›</button>`;
-  if(!rows.length) return `<section class="lr4-card lr4-rrg" data-bd-rrg data-lr4-rrg aria-label="Sectors versus SPY"><div class="lr4-rh"><h2>RRG <small>Sector &amp; Industry vs SPY</small></h2><span class="sp"></span>${seg}<button type="button" class="v491-expand" onclick="v491ExpandRrg(this)" aria-label="ขยาย"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 9V3h6m6 0h6v6M3 15v6h6m6 0h6v-6"/></svg><span>ขยาย</span></button></div>${warn ? `<div class="nt" data-rrg-note${ntS}>${e(asof)}</div>` : ''}<div class="lr4-none" data-lr4-rrgempty>No RRG data yet · ${all}</div></section>`;
+  if(!rows.length) return `<section class="lr4-card lr4-rrg" data-bd-rrg data-lr4-rrg aria-label="Sectors versus SPY"><div class="lr4-rh"><h2>RRG <small>Sector &amp; Industry vs SPY</small></h2><span class="sp"></span>${seg}<button type="button" class="v491-expand" onclick="v491ExpandRrg(this)" aria-label="ขยาย"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 9V3h6m6 0h6v6M3 15v6h6m6 0h6v-6"/></svg><span>ขยาย</span></button></div>${status}<div class="lr4-none" data-lr4-rrgempty>No RRG data yet · ${all}</div></section>`;
   let body;
   if(ph){
     const top = (q, k)=>rrgSortRows(rows.filter(x=>x.quad === q)).slice(0, k).map(x=>e(lr4Name(x.sym))).join(' · ');
     const l = top('lead', 3), i = top('imp', 2), g = top('lag', 2);
-    body = lr4ChartHtml(rows, true) + `<div class="lr4-arrows">${l ? `<span class="g">↗ ${l}</span>` : ''}${i ? `<span class="b">⤴ ${i}</span>` : ''}${g ? `<span class="r">↘ ${g}</span>` : ''}</div>`;
+    body = lr4ChartHtml(rows, true) + `<div class="lr4-arrows" data-v491-park="flow.mobileRotation">${l ? `<span class="g">↗ ${l}</span>` : ''}${i ? `<span class="b">⤴ ${i}</span>` : ''}${g ? `<span class="r">↘ ${g}</span>` : ''}</div>`;
   }else body = `<div class="lr4-rbody">${lr4ChartHtml(rows, false)}<details class="v49-rrg-details" data-v491-park="flow.rotationDetails"><summary>Sector rotation details</summary><div class="lr4-speed" data-lr4-speed>${lr4SpeedHtml(rows)}<div class="allr">${all}</div></div></details></div>`;
-  return `<section class="lr4-card lr4-rrg" data-bd-rrg data-lr4-rrg aria-label="Sectors versus SPY"><div class="lr4-rh"><h2>RRG <small>Sector &amp; Industry vs SPY</small></h2><span class="sp"></span>${seg}<button type="button" class="v491-expand" onclick="v491ExpandRrg(this)" aria-label="ขยาย"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 9V3h6m6 0h6v6M3 15v6h6m6 0h6v-6"/></svg><span>ขยาย</span></button></div>${warn ? `<div class="nt" data-rrg-note${ntS}>${e(asof)}</div>` : ''}${body}<div class="v491-rrg-foot"><b>แตะชื่อกลุ่มเพื่อดูทิศทาง</b>${all}</div></section>`;
+  return `<section class="lr4-card lr4-rrg" data-bd-rrg data-lr4-rrg aria-label="Sectors versus SPY"><div class="lr4-rh"><h2>RRG <small>Sector &amp; Industry vs SPY</small></h2><span class="sp"></span>${seg}<button type="button" class="v491-expand" onclick="v491ExpandRrg(this)" aria-label="ขยาย"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 9V3h6m6 0h6v6M3 15v6h6m6 0h6v-6"/></svg><span>ขยาย</span></button></div>${status}${body}<div class="v491-rrg-foot"><div><b>แตะชื่อกลุ่มเพื่อดูทิศทาง</b><small>จุดเก่า → ลูกศรล่าสุด · 5 ${tf === 'W' ? 'สัปดาห์' : 'วัน'}</small></div>${all}</div></section>`;
 }
 /* RRG-HOLD — tap/click a dot or label → small popover: full name + Holdings ↗ · Esc / outside tap closes */
 function rhClose(){ const p = document.getElementById('rhPop'); if(p) p.remove(); }
@@ -35458,11 +35475,17 @@ function rhOpen(sym, anchor){
 }
 document.addEventListener('click', ev=>{
   const t = ev.target; if(!t || !t.closest) return;
-  const hit = t.closest('[data-lr4-sec],[data-lr4-lbl]');
-  if(hit){ const sym = hit.getAttribute('data-lr4-sec') || hit.getAttribute('data-lr4-lbl'); const same = document.querySelector('#rhPop[data-rh-pop="' + sym + '"]'); if(same){ rhClose(); return; } rhOpen(sym, hit); return; }
+  const hit = t.closest('[data-lr4-sec],[data-lr4-lbl],[data-v491-industry-sector]');
+  if(hit){ const sym = hit.dataset.lr4Sec || hit.dataset.lr4Lbl || hit.dataset.v491IndustrySector; const same = document.querySelector('#rhPop[data-rh-pop="' + sym + '"]'); if(same){ rhClose(); return; } rhOpen(sym, hit); return; }
   if(!t.closest('#rhPop')) rhClose();
 });
-document.addEventListener('keydown', ev=>{ if(ev.key === 'Escape') rhClose(); });
+document.addEventListener('keydown', ev=>{
+  if(ev.key === 'Escape') rhClose();
+  if(ev.target.matches?.('[data-lr4-lbl]') && (ev.key === 'Enter' || ev.key === ' ')){
+    ev.preventDefault();
+    ev.target.dispatchEvent(new MouseEvent('click', {bubbles:true}));
+  }
+});
 function lr4AllSectors(){
   try{ bdOpenRow('rrg'); if(ffThemesColEff()) ffToggleThemes(); }catch(e){}
 }
@@ -35512,7 +35535,7 @@ function v491AgendaHtml(){
     return (raw?.event_refs || []).includes(event.id);
   });
   const filters = keys.map(([key,label])=>`<button type="button" aria-pressed="${v491AgendaFilter === key}" onclick="v491AgendaSet('${key}')">${label}</button>`).join('');
-  return `<div class="v491-agenda-filters">${filters}</div>${filtered.map(event=>`<div class="v491-agenda-row" data-lr4-next><div><b>${e(event.title)}</b><small>${Number(event.day.slice(-2))} · ${e(event.hm || '—')} ICT</small></div><small>${e(event.tier)} ›</small></div>`).join('') || '<small class="v491-agenda-empty">No events loaded for this week</small>'}`;
+  return `<div class="v491-agenda-filters">${filters}</div>${filtered.map(event=>`<div class="v491-agenda-row" data-lr4-next><div><b>${e(event.title)}</b><small>${event.day.slice(-2)}${event.hm ? ' · ' + e(event.hm) + ' ICT' : ''}</small></div><small>${e(event.tier)} ›</small></div>`).join('') || '<small class="v491-agenda-empty">No events loaded for this week</small>'}`;
 }
 function lr4CalRender(){
   const g = document.getElementById('lr4CalGrid'); if(!g) return;
@@ -35543,12 +35566,13 @@ function lr4CalSheet(){
 }
 function v491FlowTape(){
   const state = rm1Eff(), mood = lr2Mood(state.r), e = bdE;
+  const moodColor = {'Risk-on':'g', 'Risk-off':'r', Mixed:'a'}[mood.label] || 'n';
   const chip = type=>`<i class="lr4-dot ${type === 'green' ? 'g' : type === 'red' ? 'r' : 'n'}"></i>`;
   return `<section class="v491-flow-tape" data-lr4-glance>
-    <button type="button" data-lr4-card="mood" data-lr4-mood data-rm1-pc="${state.pc}" onclick="tdRegimeGo()"><small>Market Mood</small><b>${chip(mood.st)}${e(mood.label)} ⌄</b></button>
-    <button type="button" onclick="tdRegimeGo()"><small>ขนาดไม้ใหม่</small><b>${state.pc}% <small>ของปกติ</small></b></button>
+    <button type="button" data-lr4-card="mood" data-lr4-mood data-rg-state="${mood.st}" data-rg-label="${e(mood.label)}" data-rm1-pc="${state.pc}" onclick="tdRegimeGo()"><small>Market Mood</small><b><i class="lr4-dot ${moodColor}"></i>${e(mood.label)} ⌄</b></button>
+    <button type="button" class="v491-flow-size" onclick="tdRegimeGo()"><small>ขนาดไม้ใหม่</small><b>${state.pc}% <small>${state.em ? 'Brake' : mood.old ? 'ข้อมูลเก่า' : 'ของปกติ'}</small></b></button>
     <button type="button" onclick="tdRegimeGo()"><small>Core · ตัวคูณ</small><b>${Math.round(RiskEngine.compFactor(state.r, state.eF) * 100)}%</b></button>
-    <button type="button" class="v491-flow-why" data-lr4-card="why" onclick="tdRegimeGo()"><small>${e(state.sma)}</small><b>${chip(state.r.equity)}Equity ${chip(state.r.credit)}Credit ›</b></button>
+    <button type="button" class="v491-flow-why" data-lr4-card="why" onclick="tdRegimeGo()"><small>${e(state.sma)}${state.asOf ? ' · ' + e(rm1Date(state.asOf)) : ''}</small><b><span>${chip(state.r.equity)}Equity</span><span>${chip(state.r.credit)}Credit ›</span></b></button>
     <button type="button" class="v491-flow-macro" onclick="lr4MacroRow();document.getElementById('lr4Cal')?.scrollIntoView({block:'nearest'})"><small>Macro · Q${Calc.pbQuarterOf(new Date()).slice(-1)}</small><b>Playbook ›</b></button>
   </section>`;
 }
@@ -39697,8 +39721,8 @@ html body #tabFlow .lr4-why .gn {color:#8cf1d4}
 html body #tabFlow .v49-brake {color:#ffd195;font-size:12px}
 @media (min-width:901px) {
   html body.lf-lean #tabFlow[style*="display: block"] {
-    display:grid!important;grid-template-columns:minmax(0,1fr) clamp(285px,25vw,360px);
-    align-items:start;gap:13px 14px
+    display:grid!important;grid-template-columns:minmax(0,1fr) clamp(var(--v491-flow-sidebar-min),22.5vw,var(--v491-flow-sidebar-max));
+    align-items:start;gap:var(--v491-space-14px) var(--v491-space-15px)
   }
   html body #tabFlow .bd-flowtop {display:contents}
   html body #tabFlow :is(.lr4-head,.lr4-glance,.lr4-sec,#nt1FlowCtx,.lr4-det) {grid-column:1/-1;margin:0}
@@ -41086,8 +41110,16 @@ html[data-v491-restored~="today.positionDetails"] body #mainWrap #tabToday .v491
 #mainWrap {
   --v491-flow-tape: linear-gradient(115deg,#122745,#143961 48%,#075f6a);
   --v491-flow-shadow: 0 5px 16px #18395c13;
+  --v491-flow-sidebar-min: 290px;
+  --v491-flow-sidebar-max: 330px;
+  --v491-flow-axis: #566679;
+  --v491-flow-size: #93f1dc;
+  --v491-flow-size-type: 24px;
+  --v491-flow-green: #71e9b6;
+  --v491-flow-red: #ff9188;
+  --v491-flow-amber: #ffd17d;
+  --v491-flow-hint: #dcf4f6;
   --v491-flow-height: clamp(438px,calc(100dvh - 392px),770px);
-  --v491-flow-height-phone: clamp(315px,92vw,530px);
   --v491-watch-columns: clamp(275px,24vw,330px) minmax(0,1fr);
   --v491-watch-scenario: #e6f5ef;
   --v491-radius-14px: 14px;
@@ -41109,9 +41141,9 @@ html body #mainWrap #tabFlow .v491-flow-tape {
 #tabFlow .v491-agenda-filters button[aria-pressed="true"] {background:var(--v491-flow-tape);color:var(--v491-color-white)}
 #tabFlow .v491-agenda-row {display:flex;align-items:center;justify-content:space-between;gap:var(--v491-space-9px);border-top:var(--v491-space-1px) solid var(--v491-color-e9eaef);padding-block:var(--v491-space-9px)}
 #tabFlow .v491-agenda-row small {display:block;color:var(--v491-color-696d78)}
-html body #mainWrap #tabFlow .lr4-rrg {background:var(--v491-color-white);border:0}
+html body #mainWrap #tabFlow .lr4-rrg {gap:0;background:var(--v491-color-white);border:0}
 html body #mainWrap #tabFlow .lr4-fig .box,.lr4-rrg:fullscreen .lr4-fig .box {border:0}
-html body #mainWrap #tabFlow .lr4-fig svg {height:var(--v491-flow-height)}
+html body #mainWrap #tabFlow .lr4-fig svg {height:auto}
 html body #mainWrap #tabFlow .lr4-fig .ql text {font-family:var(--v491-font-stack-1);text-transform:none;letter-spacing:0}
 html body #mainWrap #tabFlow .lr4-rrg:fullscreen {overflow:auto}
 html body #mainWrap #tabFlow .lr4-rrg:fullscreen .lr4-fig svg {height:var(--v491-flow-height)}
@@ -41148,7 +41180,6 @@ html:not([data-v491-restored~="weekend.strategyShortcut"]) .v491-week-editor:not
 html:not([data-v491-restored~="weekend.taskTicks"]) .v491-week-list .td3-wk > .nm {display:block}
 @media(max-width:900px) {
   html body #mainWrap #tabFlow .v491-flow-tape {flex-wrap:wrap}
-  html body #mainWrap #tabFlow .lr4-fig svg {height:var(--v491-flow-height-phone)}
 }
 html:not([data-v491-restored~="weekend.rowTools"]) [data-v491-park="weekend.rowTools"] {display:none!important}
 html:not([data-v491-restored~="weekend.taskTicks"]) .v491-week-list .td3-wk > .nm > .td3-ck {display:none!important}
@@ -41264,8 +41295,14 @@ html body #mainWrap #bdBoard [data-pc2-next] .v491-ready {margin-right:auto;colo
 html body #mainWrap #bdBoard [data-pc2-next] [data-pv-held] {margin-right:auto}
 html body #mainWrap #bdBoard .v491-holding-more {position:relative}
 html body #mainWrap #bdBoard .v491-holding-more[open] {flex-basis:100%}
-html body #mainWrap #tabFlow .lr4-fig text.pt {font-family:var(--v491-font-stack-1);font-size:var(--v491-type-13px);font-weight:var(--v491-weight-700)}
+html body #mainWrap #tabFlow .lr4-fig text.pt {
+  font-family:var(--v491-font-stack-1);font-weight:var(--v491-weight-700);
+  stroke-width:var(--v491-space-4px);cursor:pointer
+}
 #tabFlow .v491-axis-y,#tabFlow .lr4-fig figcaption {font:var(--v491-type-11px) var(--v491-font-stack-1);fill:var(--v491-color-696d78);color:var(--v491-color-696d78);text-align:center;display:block}
+#tabFlow .v491-rrg-foot > div {display:flex;align-items:center;flex-wrap:wrap;gap:var(--v491-space-5px) var(--v491-space-10px)}
+#tabFlow .v491-rrg-foot small {color:var(--v491-flow-axis);font-size:var(--v491-type-12px)}
+#tabFlow .v491-rrg-foot .lr4-lnk {background:var(--v491-page-mini);color:var(--v491-color-0666cf);border-radius:var(--v491-radius-20px);padding:var(--v491-space-8px) var(--v491-space-11px);white-space:nowrap}
 #tabFlow .v491-rrg-foot {display:flex;align-items:center;justify-content:space-between;gap:var(--v491-space-9px);padding-top:var(--v491-space-8px);margin-top:var(--v491-space-8px);border-top:1px solid var(--v491-color-e9eaef)}
 #tabFlow .v491-expand,#tabFlow .v491-industry-row button {display:inline-flex;align-items:center;gap:var(--v491-space-4px);white-space:nowrap}
 #tabFlow .v491-industry-row small {display:block;color:var(--v491-color-696d78)}
@@ -41468,10 +41505,59 @@ html body #mainWrap #tabJournal .v491-journal-tabs .nt1-jseg {flex:0 1 auto;orde
   #tabJournal .v491-journal-tabs {flex-wrap:wrap}
   #tabJournal .v491-journal-scope {width:100%;order:-1}
   #tabWatch .v491-idea-head {flex-wrap:wrap}
-  #tabFlow .v491-expand span {display:none}
 }
 @media(max-width:365px) {
   html body.lf-lean #mainWrap > .topbar {padding-inline:var(--v491-space-10px);gap:var(--v491-space-6px)}
+}
+
+#tabFlow .v491-flow-head .lr4-wkg {visibility:visible;padding:0;color:var(--v491-flow-axis);font-size:var(--v491-type-12px)}
+#tabFlow .v491-flow-head .lr4-wksel {opacity:0;cursor:pointer;min-height:0;height:100%;padding:0}
+#tabFlow .v491-flow-head .lr4-ht h1 {line-height:1.15}
+#tabFlow .v491-flow-head .lr4-wk {line-height:1.2}
+#tabFlow .v491-expand {min-height:var(--v491-space-36px)}
+#tabFlow .v491-flow-tape {position:relative;overflow:hidden}
+#tabFlow .v491-flow-tape::after {
+  content:"";position:absolute;right:-48px;top:-191px;width:230px;height:230px;border-radius:50%;
+  border:1px solid #fff2;box-shadow:0 0 0 20px #ffffff08,0 0 0 40px #ffffff08,0 0 0 60px #ffffff08;pointer-events:none
+}
+#tabFlow .v491-flow-head .lr4-wkb:focus-within {outline:2px solid var(--v491-color-0666cf);outline-offset:3px}
+#tabFlow .v491-industry-head {display:flex;align-items:center;justify-content:space-between;gap:var(--v491-space-6px);margin-bottom:var(--v491-space-8px)}
+#tabFlow .v491-industry-row button {background:none;border:0;color:var(--v491-color-0666cf);cursor:pointer}
+#tabFlow .v491-flow-tape .lr4-dot.a {background:var(--v491-flow-amber)}
+#tabFlow .v491-flow-tape .lr4-dot.g {background:var(--v491-flow-green)}
+#tabFlow .v491-flow-tape .lr4-dot.r {background:var(--v491-flow-red)}
+#tabFlow .v491-flow-tape .lr4-dot {width:var(--v491-space-8px);height:var(--v491-space-8px);vertical-align:middle;margin-right:var(--v491-space-4px)}
+#tabFlow .v491-flow-tape .v491-flow-size b {font-size:var(--v491-flow-size-type);line-height:1.2;color:var(--v491-flow-size)}
+#tabFlow .v491-flow-tape .v491-flow-size b > small {color:var(--v491-flow-hint)}
+#tabFlow .v491-flow-tape .v491-flow-why span {white-space:nowrap}
+#tabFlow .v491-agenda-filters {display:flex;flex-wrap:nowrap}
+#tabFlow .v491-agenda-filters button {flex:1;padding-inline:0}
+#tabFlow .lr4-fig .box {margin-top:var(--v491-space-10px)}
+#tabFlow .lr4-fig .ql text {font-size:var(--v491-type-14px)}
+html:not([data-v491-restored~="flow.mobileRotation"]) #tabFlow [data-v491-park="flow.mobileRotation"],
+html:not([data-v491-restored~="flow.rrgProvenance"]) #tabFlow [data-v491-park="flow.rrgProvenance"] {display:none}
+@media (max-width:900px) {
+  html body:has(#tabFlow:not([style*="none"])) {padding-inline:env(safe-area-inset-left,0px) env(safe-area-inset-right,0px)}
+  html body #mainWrap:has(#tabFlow:not([style*="none"])) header #acSw .acSwL.p {display:none}
+  html body #mainWrap #tabFlow .v491-flow-head {align-items:center;padding-block:0}
+  html body #mainWrap #tabFlow .lr4-cal {display:flex;margin:0}
+  #tabFlow .v491-flow-tape .v491-flow-why > small {line-height:1.2}
+  html body #mainWrap #tabFlow .bd-flowtop {gap:var(--v491-space-10px)}
+  html body #mainWrap #tabFlow .v491-flow-tape .v491-flow-why {padding-top:var(--v491-space-4px)}
+  html body #mainWrap #tabFlow .v491-flow-tape .v491-flow-why > b {line-height:1.2}
+  html body #mainWrap #tabFlow .v491-flow-head .lr4-ht {display:block}
+  html body #mainWrap #tabFlow .v491-flow-head .lr4-btn {display:inline-flex}
+  html body #mainWrap #tabFlow .v491-flow-tape button:not(.v491-flow-why) {min-width:0}
+  html body #mainWrap #tabFlow .v491-flow-tape .v491-flow-size b {font-size:var(--v491-type-18px)}
+  #tabFlow .v491-flow-tape .v491-flow-size b > small {display:none}
+  #tabFlow .v491-flow-tape small {font-size:var(--v491-type-11px);font-weight:var(--v491-weight-400)}
+  #tabFlow .v491-flow-tape button {border-radius:0;box-shadow:none}
+  #tabFlow .lr4-fig .ql text {font-size:var(--v491-type-12px)}
+}
+@media (max-width:520px) {
+  #tabFlow .v491-rrg-foot small {display:none}
+  #tabFlow .v491-expand span {display:none}
+  #tabFlow .lr4-rh h2 small {font-size:var(--v491-type-11px)}
 }
 </style>
 </body>
