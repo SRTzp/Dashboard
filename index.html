@@ -21522,12 +21522,12 @@ function lr5cCards(D, phone){
     const left = known ? '฿' + Math.round(Math.max(0,k.weekLimit-k.weekUsed)).toLocaleString('en-US') : '—';
     const cap = k?.weekLimitPct == null ? '—' : k.weekLimitPct + '%';
     return `<div class="v491-risk-account" data-lr5c-week="${e(x.id)}">
-      <div class="v491-port-row"><div><b>${e(lr2AcctWord([x.id]))}</b><small>Week · ${known ? re1Pct(k.weekPct,3) : '—'} / ${cap}</small></div><span>${left} เหลือ</span></div>
+      <div class="v491-port-row"><div class="v491-port-grow"><b>${e(lr2AcctWord([x.id]))}</b><small>Week · ${known ? re1Pct(k.weekPct,3) : '—'} / ${cap}</small></div><span class="v491-port-right">${left} เหลือ</span></div>
       <div class="v491-port-week-bar" aria-hidden="true"><i style="width:${pct}%"></i></div>
     </div>`;
   }).join('');
   const riskAction = multi ? '<span class="v491-holding-account">Read only</span>' : `<button type="button" data-port-acct="${e(one.id)}" onclick="td4RiskOpen('momentum',this.dataset.portAcct)">Risk ›</button>`;
-  const rk = `<div class="lr5c-card" data-lr5c-card="risk"><header class="v491-port-risk"><h2>Momentum risk</h2>${riskAction}</header><div data-lr5c-risk>${riskRows}</div><div class="v491-risk-info">Stock และ Lev ใช้เพดานร่วมกันภายในบัญชีเดียว</div><small class="lr5c-fine">วงเงินที่เหลือ · คำนวณจากความเสี่ยงสัปดาห์นี้</small></div>`;
+  const rk = `<div class="lr5c-card" data-lr5c-card="risk"><div class="v491-port-risk"><h2>Momentum risk</h2>${riskAction}</div><div data-lr5c-risk>${riskRows}</div><div class="v491-risk-info">Stock และ Lev ใช้เพดานร่วมกันภายในบัญชีเดียว</div><small class="lr5c-fine">วงเงินที่เหลือ · คำนวณจากความเสี่ยงสัปดาห์นี้</small></div>`;
   /* Futures leverage — only accounts with open futures */
   const fa = D.sel.filter(x=>x.lev != null && x.nFut > 0);
   let ft = '';
@@ -21579,9 +21579,9 @@ function v491PortHoldings(D){
     <small>ต้นทุน · % ของฐาน · P&amp;L หากถึง Stop</small>
     ${D.rows.map(row=>{
       const qty = D.sel.filter(a=>row.per[a.id]).map(a=>`${D.multi ? e(lrAcctShortPlain(a.a)) + ' ' : ''}${lr5cQty(row.per[a.id].qty)}`).join(' · ');
-      return `<div class="v491-port-row" data-lr5c-row="${e(row.sym)}"><div><b>${e(row.sym)}</b> ${D.sel.filter(a=>row.per[a.id]).map(a=>`<span class="v491-holding-account">${e(lr2AcctWord([a.id]))}</span>`).join(' ')}<small>${qty} · ${amount(row.thb)}${row.fut ? ' notional' : base > 0 ? ' · ' + fmt2(row.thb/base*100) + '%' : ''}</small></div><b class="v491-port-stop">${row.risk > 0 ? '−' + amount(row.risk) : '—'}</b></div>`;
+      return `<div class="v491-port-row" data-lr5c-row="${e(row.sym)}"><div class="v491-port-grow"><b>${e(row.sym)}</b> ${D.sel.filter(a=>row.per[a.id]).map(a=>`<span class="v491-holding-account">${e(lr2AcctWord([a.id]))}</span>`).join(' ')}<small>${qty} · ${amount(row.thb)}${row.fut ? ' notional' : base > 0 ? ' · ' + fmt2(row.thb/base*100) + '%' : ''}</small></div><b class="v491-port-stop v491-port-right">${row.risk > 0 ? '−' + amount(row.risk) : '—'}</b></div>`;
     }).join('')}
-    <div class="v491-port-row" data-lr5c-cashrow><div><span>Cash</span><small>เงินสด</small></div><span>${cash == null ? '—' : amount(cash)}</span></div></section>`;
+    <div class="v491-port-row" data-lr5c-cashrow><div class="v491-port-grow"><span>Cash</span><small>เงินสด</small></div><span class="v491-port-right">${cash == null ? '—' : amount(cash)}</span></div></section>`;
 }
 function lr5cRender(){
   const host = document.getElementById('lr5cHost'); if(!host || !state) return;
@@ -21590,19 +21590,19 @@ function lr5cRender(){
   const note = D.multi ? '<span class="lr5c-note" data-lr5c-note>Read-only · plans, sizing and risk rules stay per account</span>' : '';
   const exposure = D.sel.reduce((n, x)=>n + x.held + x.fut, 0), selected = D.sel[0];
   const fx = D.sel.map(x=>`${D.multi ? escHtml(x.tag) + ' ' : ''}${x.fx.toFixed(2)}`).join(' · ');
-  const figures = `<div class="v49-port-figure"><small>Holdings</small><b>${D.rows.length}</b><small>สถานะเปิด</small></div><div class="v49-port-figure"><small>Exposure</small><b>${(!D.multi && selected.usd ? '$' : '฿') + Math.round(!D.multi && selected.usd ? exposure / selected.fx : exposure).toLocaleString('en-US')}</b><small>ต้นทุน / notional</small></div><div class="v49-port-figure"><small>FX</small><b>${fx}</b><small>THB / USD</small></div>`;
+  const figures = `<div class="v49-port-figure"><span class="v491-port-label">Holdings</span><b>${D.rows.length}</b><small>สถานะเปิด</small></div><div class="v49-port-figure"><span class="v491-port-label">Exposure</span><b>${(!D.multi && selected.usd ? '$' : '฿') + Math.round(!D.multi && selected.usd ? exposure / selected.fx : exposure).toLocaleString('en-US')}</b><small>ต้นทุน / notional</small></div><div class="v49-port-figure"><span class="v491-port-label">FX</span><b>${fx}</b><small>THB / USD</small></div>`;
   const basis = D.sel.map(x=>re1L(x.id)?.basis);
   const week = basis.length && basis.every(b=>b?.ok && b.weekEquity > 0)
     ? basis.reduce((total,b)=>total + b.weekEquity,0) : null;
-  const weekFigure = `<div class="v49-port-figure"><small>Week equity</small><b data-lr5c-total>${week == null ? '—' : '฿' + Math.round(week).toLocaleString('en-US')}</b><small>${escHtml(D.multi ? 'Both' : lrAcctShortPlain(selected.a))}</small></div>`;
+  const weekFigure = `<div class="v49-port-figure"><span class="v491-port-label">Week equity</span><b data-lr5c-total>${week == null ? '—' : '฿' + Math.round(week).toLocaleString('en-US')}</b><small>${escHtml(D.multi ? 'Both' : lrAcctShortPlain(selected.a))}</small></div>`;
   const summary = `<section class="lr5c-cards v49-port-tape" aria-label="Totals">${v491Parking.has('port.totalValue') ? C.tv : weekFigure}${figures}</section>`;
   const scope = escHtml(D.multi ? 'Both' : lr2AcctWord([selected.id]));
   const settings = '<button type="button" class="v49-settings-link v491-page-link" onclick="openSettings()">Settings ›</button>';
   const holdings = v491Parking.has('port.holdingsTable') ? lr5cHoldHtml(D,phone) : v491PortHoldings(D);
   const futures = C.ft ? `<div data-v491-park="port.futures">${C.ft}</div>` : '';
   host.innerHTML = phone
-    ? `<div class="lr5 lr5c lr5-ph" data-lr5c-view="phone"><header class="lr5-hd"><div class="v491-page-title"><h1>Port</h1><small>${scope} · ต้นสัปดาห์</small></div>${settings}</header>${summary}<div class="v491-port-holdings"><header><h2 class="v49-section-title">Holdings</h2>${sw}</header>${holdings}</div><div class="lr5c-two">${C.rk}${futures}</div>${D.multi ? '<div class="lr5c-note" data-v491-park="port.accountNote">Read-only · plans and risk rules stay per account</div>' : ''}</div>`
-    : `<div class="lr5 lr5c" data-lr5c-view="desktop"><div class="lr5-hd"><div class="v491-page-title"><h1>Port</h1><small>${scope} · ต้นสัปดาห์</small></div><span data-v491-park="port.accountNote">${note}</span>${settings}</div>${summary}<div class="v49-port-grid"><div class="v491-port-holdings"><header><h2 class="v49-section-title">Holdings</h2>${sw}</header>${holdings}</div><aside aria-label="Risk and leverage">${C.rk}${futures}</aside></div></div>`;
+    ? `<div class="lr5 lr5c lr5-ph" data-lr5c-view="phone"><header class="lr5-hd"><div class="v491-page-title"><h1>Port</h1><small>${scope} · ต้นสัปดาห์</small></div>${settings}</header>${summary}<div class="v491-port-holdings"><div class="v491-port-title"><h2 class="v49-section-title">Holdings</h2>${sw}</div>${holdings}</div><div class="lr5c-two">${C.rk}${futures}</div>${D.multi ? '<div class="lr5c-note" data-v491-park="port.accountNote">Read-only · plans and risk rules stay per account</div>' : ''}</div>`
+    : `<div class="lr5 lr5c" data-lr5c-view="desktop"><div class="lr5-hd"><div class="v491-page-title"><h1>Port</h1><small>${scope} · ต้นสัปดาห์</small></div><span data-v491-park="port.accountNote">${note}</span>${settings}</div>${summary}<div class="v49-port-grid"><div class="v491-port-holdings"><div class="v491-port-title"><h2 class="v49-section-title">Holdings</h2>${sw}</div>${holdings}</div><aside aria-label="Risk and leverage">${C.rk}${futures}</aside></div></div>`;
 }
 (function(){ let ph = null; window.addEventListener('resize', ()=>{ const now = lr5Phone(); if(ph === null){ ph = now; return; } if(now !== ph){ ph = now; try{ if(activeTab === 'mix') lr5cRender(); }catch(e){} } }); try{ ph = lr5Phone(); }catch(e){} })();
 function renderPortfolioMix(){
@@ -42252,6 +42252,48 @@ html:not([data-v491-restored~="flow.rrgProvenance"]) #tabFlow [data-v491-park="f
   #tabFlow .v491-rrg-foot {padding:6px 3px}
   #tabFlow .v491-rrg-foot small {display:none}
   #tabFlow .v491-expand span {display:none}
+}
+
+/* V4.9.1 Port final parity — mockup strip, card, row, allocation and bar. */
+#tabMix .lr5c {font-size:var(--v491-type-15px);line-height:var(--v491-leading-1d42);font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
+#tabMix .v491-page-title small {color:var(--v491-color-rgb-77-96-121)}
+#tabMix .v49-port-tape .v49-port-figure {display:block;gap:0}
+#tabMix .v491-port-label {display:block;color:var(--v491-page-strip-muted);font-size:var(--v491-type-14px);font-weight:var(--v491-weight-500)}
+#tabMix .v49-port-tape .v49-port-figure b {display:block;margin-top:var(--v491-space-3px);font-family:var(--v491-font-stack-1);font-weight:640;line-height:1.25;letter-spacing:-.9px}
+#tabMix .v49-port-tape .v49-port-figure small {display:block;font-size:var(--v491-type-13px);font-weight:var(--v491-weight-400);line-height:var(--v491-leading-1d45)}
+#tabMix :is(.v491-port-title,.v491-port-risk) {display:flex;align-items:center;justify-content:space-between;gap:var(--v491-space-9px);margin:0}
+#tabMix :is(.v491-port-title,.v491-port-risk) h2 {font-size:var(--v491-type-17px);font-weight:var(--v491-weight-600);letter-spacing:var(--v491-tracking-0d32px);line-height:var(--v491-leading-1d42);margin:0}
+#tabMix .v491-port-row {gap:var(--v491-space-7px);min-height:var(--v491-space-46px);width:100%;padding:var(--v491-space-11px) 0}
+#tabMix .v491-port-grow {flex:1;min-width:0;overflow-wrap:anywhere}
+#tabMix .v491-port-row b {font-weight:var(--v491-weight-600)}
+#tabMix .v491-port-row small {margin-top:var(--v491-space-3px);line-height:var(--v491-leading-1d45);font-weight:var(--v491-weight-400)}
+#tabMix .v491-port-right {max-width:48%;text-align:right;font-variant-numeric:tabular-nums}
+#tabMix .v491-holding-account {display:inline-block;white-space:nowrap;font-weight:var(--v491-weight-550);line-height:var(--v491-leading-1d42)}
+#tabMix .v491-holding-alloc > small,#tabMix .v491-port-list > small {font-size:var(--v491-type-13px);line-height:var(--v491-leading-1d45)}
+#tabMix .v491-holding-legend {color:var(--v491-color-191a1e)}
+#tabMix .v491-holding-legend i {width:var(--v491-space-9px);height:var(--v491-space-9px)}
+#tabMix .v491-holding-legend .v491-holding-COMP {color:var(--v491-color-087b58)}
+#tabMix .v491-holding-legend .v491-holding-MMT {color:var(--v491-color-0666cf)}
+#tabMix .v491-holding-legend .v491-holding-SAT {color:var(--v491-color-7653be)}
+#tabMix .v491-holding-bar {order:3}
+#tabMix .v491-risk-account .v491-port-row {padding:var(--v491-space-11px) 0 var(--v491-space-4px)}
+#tabMix .v491-port-week-bar {margin:var(--v491-space-10px) 0;background:var(--v491-color-rgb-235-237-242)}
+#tabMix .v491-port-week-bar i {border-radius:inherit}
+#tabMix .v491-risk-info {padding:var(--v491-space-16px);border-radius:var(--v491-radius-13px);margin:var(--v491-space-12px) 0;font-size:inherit}
+#tabMix .lr5c-fine {display:block;font:var(--v491-weight-400) var(--v491-type-13px)/var(--v491-leading-1d45) var(--v491-font-stack-1);color:var(--v491-color-696d78)}
+html:not([data-v491-restored~="nav.extraScope"]) #tabMix [data-lr-sw="port"] {gap:var(--v491-space-1px);border-radius:var(--v491-radius-10px)}
+html:not([data-v491-restored~="nav.extraScope"]) #tabMix [data-lr-sw="port"] button {padding-inline:var(--v491-space-14px);border-radius:var(--v491-radius-8px)}
+@media(max-width:900px) {
+  #tabMix .lr5c {font-size:var(--v491-type-14px)}
+  html body #mainWrap #tabMix .lr5c .lr5-hd {height:52px}
+  #tabMix .v491-port-label {font-size:var(--v491-type-13px)}
+  #tabMix .v49-port-tape .v49-port-figure:first-child b {font-size:var(--v491-type-23px)}
+  #tabMix .v49-port-tape .v49-port-figure small {font-size:var(--v491-type-12px);margin:var(--v491-space-3px) 0}
+  #tabMix :is(.v491-port-title,.v491-port-risk) h2 {font-size:var(--v491-type-16px)}
+  #tabMix .v491-port-right {font-size:var(--v491-type-13px)}
+  #tabMix .v491-holding-alloc > small,#tabMix .v491-port-list > small,#tabMix .lr5c-fine {font-size:var(--v491-type-12px)}
+  #tabMix .v491-risk-info {padding:var(--v491-space-12px)}
+  html:not([data-v491-restored~="nav.extraScope"]) #tabMix [data-lr-sw="port"] button {padding-inline:var(--v491-space-8px);font-size:var(--v491-type-12px)}
 }
 </style>
 </body>
