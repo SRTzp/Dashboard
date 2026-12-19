@@ -360,7 +360,7 @@ def crawl(page, name, setup, scope="body", cap=80):
         if not js(page, NTH, [scope, nxt["i"]]): continue
         n += 1
         click(page, "[data-e2crawl=\"1\"]", "%s · %s" % (name, nxt["sig"][:60]), "crawl", wait=1500)
-        E.thai_scan(page, "%s · after %s" % (name, nxt["sig"][:30].strip()))   # CL2 — no visible Thai after any crawled click
+        E.thai_scan(page, "%s · after %s" % (name, nxt["sig"][:30].strip()))   # CL2 — mockup labels after any crawled click
         if n >= cap: break
     return n, skipped, len(done)
 
@@ -394,12 +394,12 @@ def j_crawl(pw, w):
             check(f"[CRAWL {w}] {nm}: {n} buttons clicked ({sk} send/delete/external skipped, {seen} distinct)", n > 0, n)
         step(J, w, "crawl: %d buttons clicked once, none dead" % tot, not [d for d in E.DEAD if d[0] == "crawl"], [d for d in E.DEAD if d[0] == "crawl"][:6])
         step(J, w, "no page errors", not pe, pe[:2])
-        step(J, w, "CL2: no visible Thai text on any crawled screen or sheet (user-typed account names exempt)", not [t for t in E.THAI_SEEN if t[0].split(" · ")[0] in ("Today", "Plan", "Watch", "Watch detail", "Manage drawer")], [t for t in E.THAI_SEEN][:6])
+        step(J, w, "CL2: crawled screens and sheets contain only approved fixed labels (account names are data)", not [t for t in E.THAI_SEEN if t[0].split(" · ")[0] in ("Today", "Plan", "Watch", "Watch detail", "Manage drawer")], [t for t in E.THAI_SEEN][:6])
     finally:
         b.close()
 
 
-# CL2 — every other screen (Flow, Journal, Port, Weekend, Homework, Settings cards, drawers, static sheets forced open): nothing visible in Thai
+# CL2 owner decision, 19 Dec 2026: fixed labels follow Trading-V4.9.html. Preserve the screen and sheet coverage.
 THAI_SCREENS = [
   ("Today · Daily", "()=>{ switchTab('today'); td3SetMode('d'); todayRefresh(true); }"), ("Today · Weekend", "()=>{ switchTab('today'); td3SetMode('w'); todayRefresh(true); }"),
   ("Plan · Planned", "()=>{ switchTab('plan'); bdSetSeg('plan'); bdRender(); }"), ("Plan · Ordered", "()=>{ switchTab('plan'); bdSetSeg('ord'); bdRender(); }"), ("Plan · Holding", "()=>{ switchTab('plan'); bdSetSeg('hold'); bdRender(); }"),
@@ -421,19 +421,46 @@ THAI_WATCH = [
 THAI_OVERLAYS = ["teOverlay", "closePosOverlay", "glValOverlay", "wlAddOverlay", "ltOverlay", "sysOverlay", "reasonMgrOverlay", "scoreMgrOverlay", "cancelOverlay", "ffQeOverlay", "ffSetOverlay", "industryOverlay", "setOverlay"]
 
 
+# Independent expectations transcribed from the approved mockup, excluding interpolated data.
+MOCKUP_LABELS = {
+    "Today · Daily": [('[data-td3-tab="d"]', r'Daily'), ('[data-td3-tab="w"]', r'Weekend')],
+    "Today · Weekend": [('.v491-week-hero .key', r'วางแผนสัปดาห์'), ('.v491-week-list:first-child h2', r'เตรียมแผน'),
+                        ('.v491-week-list:last-child h2', r'ทบทวน')],
+    "Plan · Planned": [('#bdBoard [data-bd-chip="all"]', r'ทั้งหมด'), ('#bdBoard .bd-head button', r'＋ Plan')],
+    "Flow": [('[data-lr4-head] button', r'Flow tools'), ('.v491-flow-agenda h2', r'Weekly Impact')],
+    "Watch · Ideas": [('#tabWatch [data-wl1-ideas]', r'Ideas'), ('#tabWatch .v491-page-title small', r'ใช้ร่วมกันทั้งสองบัญชี')],
+    "Watch (fixture) · Ideas": [('#tabWatch [data-wl1-ideas]', r'Ideas'), ('#tabWatch .v491-page-title small', r'ใช้ร่วมกันทั้งสองบัญชี')],
+    "Journal": [('[data-nt1-jseg="trades"]', r'Trades'), ('[data-v491-not-taken]', r'Not taken [0-9]+')],
+    "Port": [('#tabMix .v49-settings-link', r'Settings ›'), ('#tabMix .v491-port-holdings h2', r'Holdings')],
+}
+
+
+def mockup_labels(page, screen):
+    bad = []
+    for selector, expected in MOCKUP_LABELS.get(screen, []):
+        el = page.locator(selector).first
+        actual = " ".join(el.inner_text().split()) if el.count() and el.is_visible() else ""
+        if not re.fullmatch(expected, actual):
+            bad.append((screen, selector, expected, actual))
+    return bad
+
+
 def j_thai(pw, w):
     J = "THAI"; b, page, ce, pe = crawl_seed(pw, w); page.set_default_timeout(5000)
+    label_errors = []
+    js(page, "()=>localStorage.removeItem('dash.td6bLegacy')")
     try:
         for nm, setup in THAI_SCREENS:
             js(page, RESET); 
             try: js(page, setup)
             except Exception: pass
             page.wait_for_timeout(250); E.thai_scan(page, "THAI · " + nm)
+            label_errors.extend(mockup_labels(page, nm))
         for oid in THAI_OVERLAYS:
             js(page, RESET); js(page, "(id)=>{ const o=document.getElementById(id); if(o) o.classList.add('show'); }", oid); page.wait_for_timeout(120); E.thai_scan(page, "THAI · overlay " + oid)
         js(page, RESET); js(page, "()=>{ const b=document.getElementById('bkBanner'); if(b) b.classList.add('show'); }"); page.wait_for_timeout(120); E.thai_scan(page, "THAI · backup banner")
         bad = [t for t in E.THAI_SEEN if t[0].startswith("THAI") and "Watch (fixture)" not in t[0]]
-        step(J, w, "CL2: no visible Thai text on any tab / segment / Settings card / sheet / forced-open overlay (%d screens)" % (len(THAI_SCREENS) + len(THAI_OVERLAYS) + 1), not bad, bad[:8])
+        step(J, w, "CL2: approved UI copy on every tab / segment / Settings card / sheet / forced-open overlay (%d screens)" % (len(THAI_SCREENS) + len(THAI_OVERLAYS) + 1), not (bad or label_errors), (bad + label_errors)[:8])
         step(J, w, "no page errors", not pe, pe[:2])
     finally:
         b.close()
@@ -446,8 +473,9 @@ def j_thai(pw, w):
             try: js(page, setup)
             except Exception: pass
             page.wait_for_timeout(300); E.thai_scan(page, "THAI · " + nm)
+            label_errors.extend(mockup_labels(page, nm))
         bad = [t for t in E.THAI_SEEN if t[0].startswith("THAI") and "Watch (fixture)" in t[0]]
-        step(J, w, "CL2: no visible Thai text on Watch (Ideas · lists · Screen · detail · Homework × 4 stocks · Add stocks) with the Watch fixture", not bad, bad[:8])
+        step(J, w, "CL2: approved UI copy on Watch (Ideas · lists · Screen · detail · Homework × 4 stocks · Add stocks) with the Watch fixture", not (bad or label_errors), (bad + label_errors)[:8])
     finally:
         b.close()
 

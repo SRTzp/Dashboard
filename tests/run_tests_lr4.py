@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""LR4 — Flow tab: RRG tail end-point = current ratio/mom (same rrgCompute path) · Daily/Weekly toggle · empty states (no Weekly Impact / no RRG / no events) · calendar + macro tabs · no Thai in #tabFlow · no overflow at 360/390/1440.
+"""LR4 — Flow tab: RRG tail end-point = current ratio/mom (same rrgCompute path) · Daily/Weekly toggle · empty states (no Weekly Impact / no RRG / no events) · calendar + macro tabs · approved copy in #tabFlow · no overflow at 360/390/1440.
 Run: python3 tests/run_tests_lr4.py"""
 import re, sys
 from playwright.sync_api import sync_playwright
@@ -111,10 +111,13 @@ def run(pw, w, h):
             js(page, "()=>document.querySelector('[data-lr4-sheetx]').click()"); page.wait_for_timeout(200)
             js(page, "()=>document.querySelector('[data-lr4-macrow]').click()"); page.wait_for_timeout(200)
             check(f"{tag} C: phone 'Macro quarter ›' row reveals the playbook panel", js(page, "()=>document.getElementById('pbPanel').getClientRects().length > 0"))
-        # --- no Thai
+        # --- CL2 owner decision: the Flow mockup supplies the fixed Thai labels.
         js(page, "()=>{ switchTab('flow'); document.querySelectorAll('#tabFlow details').forEach(d=>d.open = true); try{ ffRenderRegime(); ffRenderThemes(); }catch(e){} }"); page.wait_for_timeout(300)
         th = js(page, THAI)
-        check(f"{tag} C: no Thai characters in #tabFlow (Details open)", not th, th[:8])
+        approved = {"ขนาดไม้ใหม่", "Core · ตัวคูณ", "ทุกกลุ่ม ›"}
+        bad = [label for label in th if label not in approved]
+        required = {"ขนาดไม้ใหม่", "Core · ตัวคูณ", "ทุกกลุ่ม ›"}
+        check(f"{tag} C: exact approved Flow copy (Details open)", not bad and required <= set(th), (bad, required - set(th)))
         check(f"{tag} no horizontal overflow", ov() <= 0, ov())
         # --- empty states
         js(page, "()=>{ wiDocs = {}; const f = ffState(); f.rrg = {rowsD:[], rowsW:[]}; rrgLastGood = {D:null, W:null}; newsEvents = ()=>[]; bdFlowTopRender(); }"); page.wait_for_timeout(300)

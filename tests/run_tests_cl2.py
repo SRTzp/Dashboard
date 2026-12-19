@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""CL2 — English everywhere the user looks · no browser pop-ups in the trade flows · accurate limit wording.
-A  no visible Thai on any crawled screen / sheet (the permanent assertion lives in run_tests_e2e1.py: CRAWL + THAI journeys; this suite runs the THAI journey too)
+"""CL2 — approved mockup labels · no browser pop-ups in the trade flows · accurate limit wording.
+A  Owner decision 19 Dec 2026: use the approved mockup’s exact Thai/English labels. The CRAWL and THAI journeys retain all screens and sheet checks and verify fixed mockup labels.
 B  Filled → entry-price sheet (prefilled · Enter saves · Esc cancels · invalid = ⚠) · confirm sheets (Enter = confirm · Esc = cancel) · spy: window.prompt/alert/confirm never called in the trade flows
 C  limit wording (Add-on · plan · over-limit fill) · Add stocks sheet: one dark button, selected strategy = white segment on grey
 Run: python3 tests/run_tests_cl2.py   (CL2_SHOTS=1 writes docs/screenshots/cl2-*.png · docs/briefs/CL2-brief.md)"""

@@ -18,21 +18,42 @@ INSTALL = """()=>{ if(window.__e2){ return; } window.__e2 = {mut:0, warns:[]};
 STATE = "()=>({mut:window.__e2.mut, warns:window.__e2.warns.length, ov:document.querySelectorAll('#bdPop,.core-sheet,#closePosOverlay.show,.ui-sheet-backdrop').length, toast:(document.getElementById('sdToast')||{}).innerText||''})"
 
 
-# CL2 — permanent: no visible Thai on any screen / sheet the e2e1 crawl visits (text the user typed — account names — is data and is exempt)
-THAI = """()=>{ const TH=/[\\u0E00-\\u0E3E\\u0E40-\\u0E7F]/; const user=[]; try{ (acctList||[]).forEach(a=>{ if(a && a.name && a.name!=='บัญชีหลัก'){ const n=String(a.name); user.push(n); user.push(n.trim().charAt(0).toUpperCase()); } }); }catch(e){}
+# CL2 owner decision, 19 Dec 2026: use the exact approved Trading-V4.9.html labels,
+# including its Thai and English mix. Keep scanning every visited screen and sheet.
+THAI = """()=>{ const approved = [
+    [/^ตรวจสอบ ›$/, '[data-td6c-doact="ex2:broker"]'],
+    [/^(?:ดูคำสั่ง|ดูเหตุผล|ตรวจ SL|ขาย ⅓) ›$/, '#tabToday [data-td6b-act], #tabToday [data-td6c-doact]'],
+    [/^ไม่มีงานเร่งด่วน$/, '[data-td6b-do] .m'],
+    [/^วางแผนสัปดาห์$/, '.v491-week-hero .key'],
+    [/^ทำแล้ว [0-9]+ จาก [0-9]+ งาน$/, '.v491-week [data-td3-wkcnt]'],
+    [/^(?:เตรียมแผน|ทบทวน)$/, '.v491-week-list > h2'],
+    [/^(?:อ่านข่าวหุ้น|คัดหุ้นทำ Homework|ทบทวน Ideas|ทบทวน Stop ทุกกลยุทธ์|เช็กเงื่อนไขเปลี่ยน Thesis)(?: ·(?: [0-9]+/[0-9]+ ports)?)?$/, '.v491-week-list .td3-wtx, .v491-stop-review summary'],
+    [/^(?:เปิด ›|✓ เสร็จ)$/, '.v491-week-list [data-td3-wgo]'],
+    [/^ทั้งหมด$/, '#bdBoard [data-bd-chip="all"]'],
+    [/^· แผนและสถานะ$/, '#bdBoard .v49-plan-account'],
+    [/^(?:คำสั่ง|ถืออยู่)$/, '#bdBoard .bd-ch'],
+    [/^ไม่มีรายการ$/, '#bdBoard .bd-none'],
+    [/^(?:ดูคำสั่ง|ตรวจ Fill)$/, '#bdBoard [data-pc2-next] button'],
+    [/^ขนาดไม้ใหม่$/, '#tabFlow [data-lr4-glance] *'],
+    [/^Core · ตัวคูณ$/, '#tabFlow [data-lr4-glance] *'],
+    [/^ทุกกลุ่ม ›$/, '#tabFlow .v491-industry-links button'],
+    [/^ใช้ร่วมกันทั้งสองบัญชี$/, '#tabWatch .v491-page-title small'],
+    [/^· ผลการเทรด$/, '#tabJournal .v491-page-title small'],
+    [/^· ต้นสัปดาห์$/, '#tabMix .v491-page-title small']
+  ];
+  const TH=/[\\u0E00-\\u0E3E\\u0E40-\\u0E7F]/; const user=[]; try{ (acctList||[]).forEach(a=>{ if(a && a.name && a.name!=='บัญชีหลัก'){ const n=String(a.name); user.push(n); user.push(n.trim().charAt(0).toUpperCase()); } }); }catch(e){}
   try{ const f=ffState(); [].concat(f.l1||[], f.l2||[]).forEach(x=>{ if(x && x.f) user.push(String(x.f)); }); if(f.ctx && f.ctx.f) user.push(String(f.ctx.f)); }catch(e){}   /* fund-flow flip dates the user typed */
   const strip=t=>{ user.forEach(u=>{ if(u) t=t.split(u).join(''); }); return t; };
   const vis=e=>{ if(!e||!e.getClientRects().length) return false; const cs=getComputedStyle(e); return cs.visibility!=='hidden'&&cs.display!=='none'&&+cs.opacity>0; };
   const out=[]; const w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT); let n;
-  while(n=w.nextNode()){ const p=n.parentElement; if(!p||/^(SCRIPT|STYLE|NOSCRIPT|TEMPLATE)$/.test(p.tagName)) continue; const t=n.nodeValue.replace(/\\s+/g,' ').trim(); if(t && TH.test(strip(t)) && vis(p)) out.push(t); }
+  while(n=w.nextNode()){ const p=n.parentElement; if(!p||/^(SCRIPT|STYLE|NOSCRIPT|TEMPLATE)$/.test(p.tagName)) continue; const t=n.nodeValue.replace(/\\s+/g,' ').trim(); if(t && TH.test(strip(t)) && vis(p) && !approved.some(([pattern, selector])=>p.matches(selector) && pattern.test(strip(t).trim()))) out.push(t); }
   document.querySelectorAll('[placeholder],[title],[aria-label]').forEach(e=>{ if(!vis(e)) return; ['placeholder','title','aria-label'].forEach(a=>{ const v=e.getAttribute(a); if(v && TH.test(strip(v))) out.push(a+': '+v); }); });
   return out; }"""
 THAI_SEEN = []       # (where, text)
 
 
 def thai_scan(page, where):
-    try: items = js(page, THAI)
-    except Exception: return []
+    items = js(page, THAI)
     for t in items:
         if (where, t) not in THAI_SEEN: THAI_SEEN.append((where, t))
     return items
