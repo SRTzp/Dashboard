@@ -1,7 +1,7 @@
 # V4.9.1 handoff
 
 - Branch `v491` in `/tmp/dashboard-v491`. The local page sequence builds on the all-page WIP `da16b83`.
-- Next page: **Journal**. Keep the remaining checklist items open. Flow page commit: `620edc7`.
+- Next page: **Journal**. Port ran first at the owner’s request. Port page commit: `76d32c9`. Keep the remaining checklist items open.
 - Watch compares the mockup and Dashboard using the same mock-Firebase fixture. Side-by-side and pixel-diff PNGs are in `/tmp/v491-watch-tests-review`. The requested `~/Documents/Dashboard/v491-review` destination is outside the writable workspace.
 - Watch phone detail at 390×844 improved from 68.42% to 50.06% unmatched pixels. It uses the My ideas label, round close control, compact Edit row, and the mockup result-button styling. Results stay disabled before the effective check date and tapping shows the date. The Edit sheet contains the actions menu. Pixel parity remains open.
 - Follow-up Watch suites: 11/12 passed, with Phase 363 skipped after WebKit aborted at launch. Test journeys and assertions were retained. HF10 compares the selected desktop headers pixel-for-pixel against the V4.9.1 Watch page before the phone changes.
@@ -97,7 +97,16 @@ Suite logs: `/tmp/v491-watch-suites.G41SKR` (initial), `/tmp/v491-watch-suites.o
 
 ## PORT
 
-- [ ] Not done — Strip cells with sub-labels (“สถานะเปิด”, “ต้นทุน / notional”) and mockup column widths.
-- [ ] Not done — Holdings “มูลค่าสถานะ · ไม่รวมเงินสด” (market value if prices exist) + single bar + legend as mockup.
-- [ ] Not done — “Main” badge after each symbol and Cash in regular weight.
-- [ ] Not done — Momentum risk card “Main / Week · x / 5% / ฿… เหลือ” + bar + info box “Stock และ Lev ใช้เพดานร่วมกันภายในบัญชีเดียว” + note line.
+- [x] Implemented — Summary strip sub-labels (“สถานะเปิด”, “ต้นทุน / notional”) and mockup desktop column widths. Port follows Today’s container width and side padding.
+- [x] Implemented — Holdings “มูลค่าสถานะ · ไม่รวมเงินสด” with one allocation bar and legend. Allocation uses available position quotes, with cost as the fallback. Holding rows and Exposure use the existing cost and notional calculations.
+- [x] Implemented — Account badges after symbols and Cash in regular weight. Main/Family views retain their account currency.
+- [x] Implemented — Momentum risk shows week usage, cap and remaining room for each selected account. The risk action opens for the selected account. Both is read-only. The card includes the shared-cap info box, progress bar and explanation.
+- Port uses the same mock-Firebase fixture as the comparison screenshots. Side-by-side and pixel-diff PNGs are in `/tmp/v491-port-final`. Pixel parity remains open at **16.75%** unmatched pixels on 1440×900 and **37.93%** on 390×844. Remaining differences include mobile top-bar spacing, the summary and card heights, and typography.
+- Inline JavaScript syntax and Port fixture smoke passed at both sizes. Smoke covered quoted allocation, unchanged cost exposure, scope switching, the selected-account risk sheet, and viewport width.
+
+| Suite | Classification | Result |
+| --- | --- | --- |
+| LR5c | Restore flags, selector and copy updates, app fix | 65/65 checks passed. Restored the extra scope shortcut, at-cost total, detailed holdings, futures, read-only account note and More drawer. Restored account badges with their scope shortcut. Compared risk and futures with Today’s open heading details and checked the exact approved Thai labels. |
+| Phase IN1 | Existing checks | 47/47 checks passed, including Port snapshot split and estimate semantics. |
+
+Suite logs: `/tmp/v491-port-lr5c-final.log` and `/tmp/v491-port-phaseIN1-initial.log`. Visual review and full regression remain pending. Branch remains local.
