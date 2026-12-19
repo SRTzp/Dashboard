@@ -201,3 +201,8 @@ Base `ee637a9`. Port only: reused mockup strip label/value hierarchy, row alignm
 - Verified an isolated archive of `5a89892` after the initial browser launch failure. Single-process Chromium, mocked Firebase. Both 1440×900 and 390×844 passed interaction and overflow checks. LR5c 65/65 and Phase IN1 47/47 passed sequentially without test changes. Logs in `/tmp/port4-verify.8dZ0zx`.
 - [Annotated comparison](https://chatgpt.com/library?file_id=libfile_c430b7741ed481918813d6b8a9121a01&account_id=personal). Desktop 5.21% and phone 34.02% exact RGB mismatch. Phone Holdings starts 7 px higher. Momentum risk title partly shows above navigation at initial load. Full card accessible on scroll with 90 px more bottom space than reference.
 - Overnight diagnostic at `ee637a9` is separate. Review RE1c legacy risk-block checks during triage. Journal implementation is recorded above.
+
+### IPH1 follow-up after Journal
+- Resolved both outstanding checks from Job 5. The phone Flow ICT link now has a 44×44 hit area clear of the S50 filter. Nine hit points passed on each of 390×844 and 375×667. Visible layout unchanged.
+- Watch COST Homework at 1280×800 had two fact chips below the scrollport. Both clicked successfully after scrolling. The audit now requires a real centre hit after revealing a clipped control and restores scroll position. Visible, still-obscured and non-scrollable overlap fixtures still failed as expected. No new exceptions or assertion changes.
+- IPH1 25/25 and LR4 80/80 passed in isolated Chromium runs. Overnight diagnostics remain on ee637a9. Include Port, Journal and this fix in the next combined regression.

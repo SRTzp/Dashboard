@@ -92,7 +92,31 @@ AUDIT_JS = r"""(safeTop)=>{
           stack.some(el=>first.contains(el)) && stack.some(el=>second.contains(el))) out.push({c:3, el:sig(boxes[i].e) + ' × ' + sig(boxes[j].e), w:'boxes overlap ' + Math.round(ix) + 'x' + Math.round(iy) + ' · "' + txt(boxes[i].e) + '" / "' + txt(boxes[j].e) + '"'});
     }
   } }
-  boxes.forEach(b=>{ const r = b.r, x = r.left + r.width / 2, y = r.top + r.height / 2; if(x < 0 || y < 0 || x > W || y > H) return; const t = document.elementFromPoint(x, y); if(t && t !== b.e && !b.e.contains(t) && !t.contains(b.e) && !fixedOf(t) && ctl(t) && ctl(t) !== b.e) out.push({c:3, el:sig(b.e), w:'centre covered by ' + sig(t) + ' · "' + txt(b.e) + '"'}); });
+  // A layout centre outside an inner scrollport can land on its footer.
+  // Require a real centre hit after revealing the control, then restore the fixture.
+  function reachableAfterScroll(e, y){
+    for(let pane = e.parentElement; pane && pane !== document.body; pane = pane.parentElement){
+      if(pane.scrollHeight <= pane.clientHeight || !['auto','scroll'].includes(getComputedStyle(pane).overflowY)) continue;
+      const top = pane.getBoundingClientRect().top + pane.clientTop, bottom = top + pane.clientHeight;
+      if(y >= top && y < bottom) continue;
+      const saved = pane.scrollTop;
+      try {
+        pane.scrollTo({top:saved + y - (top + bottom) / 2, behavior:'instant'});
+        const r = e.getBoundingClientRect(), cy = r.top + r.height / 2;
+        return cy >= top && cy < bottom && e.contains(document.elementFromPoint(r.left + r.width / 2, cy));
+      } finally {
+        pane.scrollTo({top:saved, behavior:'instant'});
+      }
+    }
+    return false;
+  }
+  boxes.forEach(({e, r})=>{
+    const x = r.left + r.width / 2, y = r.top + r.height / 2;
+    if(x < 0 || y < 0 || x > W || y > H) return;
+    const t = document.elementFromPoint(x, y);
+    if(t && t !== e && !e.contains(t) && !t.contains(e) && !fixedOf(t) && ctl(t) && ctl(t) !== e && !reachableAfterScroll(e, y))
+      out.push({c:3, el:sig(e), w:'centre covered by ' + sig(t) + ' · "' + txt(e) + '"'});
+  });
   // 6 · more than one dark primary button in one card / sheet
   const dark = e=>{ const c = getComputedStyle(e).backgroundColor.match(/\d+(\.\d+)?/g); if(!c) return false; const [r, g, b, a] = c.map(Number); return (a === undefined || a > 0.5) && (0.2126 * r + 0.7152 * g + 0.0722 * b) < 70; };
   const groups = new Map();
