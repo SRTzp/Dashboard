@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """LR5a — Watch tab: header · one-line rows · status chips · RS column (↗ → ↘ · new high · missing + reason) · Sort / Filter (counts, order, RS null last, remembered per device) · detail panel · Archived · phone sheet · Ideas · English only · no overflow at 360/390/1440.
 Run: python3 tests/run_tests_lr5a.py"""
+from watch_restore import restore_watch
 import re, sys, json
 from playwright.sync_api import sync_playwright
 import net_stub
@@ -24,6 +25,7 @@ def run(pw, w, h):
     tag = "[%s]" % w
     desk = w >= 1024
     b, page, pe = C.open_watch(pw, w, h, ideas=True)
+    restore_watch(page, 'stockTable', 'aiWorkbench')
     js(page, "(flags)=>flags.forEach(flag=>v491Parking.set(flag, true))", ['watch.legend'])
     try:
         js(page, "()=>{ switchTab('watch'); wlSetView('wl'); renderWatchlist(); }"); page.wait_for_timeout(500)

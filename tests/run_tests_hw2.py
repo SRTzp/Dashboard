@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """HW2 — A: one way into Homework (hwGo) · B: your thesis fitted to holding time (Momentum / Compounder, chips) · C: Edit chips.
 Run: python3 tests/run_tests_hw2.py   (HW2_SHOTS=1 writes docs/screenshots/hw2-*.png)"""
+from watch_restore import restore_watch
 import sys, os, re, json
 from playwright.sync_api import sync_playwright
 import net_stub
@@ -38,6 +39,7 @@ def part_a(pw, w, h):
     tag = "[%s]" % w; narrow = w < 1024
     # ---- Watch row + Watch detail (Momentum AAPL, Compounder COST)
     b, page, pe = H.open_hw(pw, w, h)
+    restore_watch(page, 'stockTable')
     try:
         for sym in ("AAPL", "COST"):
             first = js(page, "(s)=>{ const it = wlItemOf(s); return hw1Prog(it, hw1Vals(it)).miss[0]; }", sym)
@@ -89,6 +91,7 @@ def part_a(pw, w, h):
         cs["hMOMH"] = P.held_card("MOMH", 40, 100, 90, "hm1", [{"px": 100, "qty": 40}, {"px": 110, "qty": 12, "createdAt": "2026-11-18T00:00:00.000Z"}], price=102, lots_date="2026-09-01")
         cs["cmh"] = P.held_card("CMPH", 10, 100, 90, "hc1", [{"px": 100, "qty": 10}], track="ladder", price=101)
     b, page, ce, pe = P.run_with(pw, w, h, cards, trades, tab="today")
+    restore_watch(page, 'stockTable')
     try:
         for t in ("CMPH", "MOMH"): P.hw(page, t, False)
         js(page, "()=>{ switchTab('today'); re1Cache = {}; td6bOpen = {comp:true, mom:true, sat:true}; todayRefresh(true); }"); page.wait_for_timeout(500)   # TD6: phone Today cards fold their sections — open them
@@ -136,6 +139,7 @@ def chip_on(page, k, txt):
 def part_b(pw, w, h):
     tag = "[%s]" % w; narrow = w < 1024
     b, page, pe = H.open_hw(pw, w, h)
+    restore_watch(page, 'stockTable')
     try:
         # ---- header + hold text + size cap per type
         H.go(page, "AAPL", "winner")
@@ -310,6 +314,7 @@ def part_c(pw, w, h):
     import lib_phase44 as P44
     tag = "[%s]" % w; narrow = w < 1024
     b, page, pe = H.open_hw(pw, w, h)
+    restore_watch(page, 'stockTable')
     texts = lambda k: js(page, "(k)=>[...document.querySelectorAll('[data-hw1-page] [data-hw2-chips=\"'+k+'\"] .hw2-chip')].map(c=>c.dataset.txt)", k)
     rowsN = lambda k: js(page, "(k)=>document.querySelectorAll('[data-hw1-page] [data-hw1-f=\"'+k+'\"] .hw2-grp').length", k)
     def to_mine(sym):

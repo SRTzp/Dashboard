@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """TX1 — My Thesis Edit ⇄ Read card · auto-growing textareas · draft autosave · readable text size (--read-fs/--read-lh) · เทส 365
 Chromium · 390 + 1440 · light + dark shots · ข้อมูล SAMPLE ล้วน · รัน: python3 run_tests_phase365.py"""
+from watch_restore import restore_watch
 import json, sys
 from playwright.sync_api import sync_playwright
 import net_stub  # TS1: no real network in tests
@@ -62,6 +63,7 @@ def reload(page):
 def tests(pw, w, h):
     tag = f"[{ENGINE}/{w}]"
     b, page, ce, pe = P111.core(pw, w, h)
+    restore_watch(page, 'stockTable')
     try:
         seed(page)
         # ── 1 mode defaults · fields ──
@@ -180,6 +182,7 @@ def tests(pw, w, h):
 def popups(pw, w, h):
     tag = f"[{ENGINE}/popups/{w}]"
     b, page, ce, pe = P111.core(pw, w, h)
+    restore_watch(page, 'stockTable')
     try:
         seed(page); view(page, "TXB")
         ref = js(page, "()=>{ const c=getComputedStyle(document.querySelector('[data-wl-mt-rwhy] .wlMtTx')); return [c.fontSize, c.lineHeight]; }") if mode(page, "TXB") == "read" else None
@@ -213,6 +216,7 @@ def popups(pw, w, h):
 def blocked(pw, w, h):
     tag = f"[{ENGINE}/lsblocked/{w}]"
     b, page, ce, pe = P111.core(pw, w, h)
+    restore_watch(page, 'stockTable')
     try:
         seed(page)
         stacks = []; page.on("pageerror", lambda e: stacks.append(str(e.stack or e)))   # (backup-reminder bkDue elsewhere also reads localStorage unguarded — pre-existing, not TX1)

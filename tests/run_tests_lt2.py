@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """LT2 — Fact Sheet (`facts`) in living-thesis@1: import + validate (never blocks the import) · store · ltFacts / ltTrend · Full-thesis muted line · Export JSON round-trip · no-facts thesis unchanged.
 Run: python3 tests/run_tests_lt2.py"""
+from watch_restore import restore_watch
 import sys, os, json, copy
 from playwright.sync_api import sync_playwright
 import net_stub
@@ -24,6 +25,7 @@ def parse(page, d):
 def run(pw, w, h):
     tag = "[%s]" % w
     b, page, pe = C.open_watch(pw, w, h, ideas=False)
+    restore_watch(page, 'stockTable')
     try:
         comp, mom = fx("compounder"), fx("momentum")
         # ---- valid imports, both tracks

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """NT1 — Watch › Ideas first (AI generated | My ideas) · trade-idea notes in context · Journal › Reviews.
 Run: python3 tests/run_tests_nt1.py"""
+from watch_restore import restore_watch
 import lib_phase39 as _P39
 if __name__ == "__main__": _P39.TD6B_LEGACY = True   # TD6c: this suite checks the pre-TD6 Daily layout (dev hook dash.td6bLegacy) — see tests/TD6_retired.md
 import sys, os, json
@@ -56,6 +57,7 @@ def fill_sheet(page, subj="market:US", title="T", tech="x", **kw):
 def run_desktop(pw, w, h):
     tag = "[%s]" % w
     b, page, pe = N.open_nt1(pw, w, h)
+    restore_watch(page, 'aiWorkbench', 'stockTable')
     js(page, "(flags)=>flags.forEach(flag=>v491Parking.set(flag, true))", ['watch.ideaSearch', 'watch.ideaRowDetails', 'watch.inlineIdeaChart', 'watch.emptyScenario', 'flow.contextRibbon'])
     js(page, "()=>{ window.__dlg = []; window.confirm = m=>{ window.__dlg.push(String(m)); return true; }; }")
     DL = lambda: js(page, "()=>window.__dlg")
@@ -354,6 +356,7 @@ def run_desktop(pw, w, h):
 def run_phone(pw, w, h):
     tag = "[%s]" % w
     b, page, pe = N.open_nt1(pw, w, h)
+    restore_watch(page, 'aiWorkbench', 'stockTable')
     js(page, "(flags)=>flags.forEach(flag=>v491Parking.set(flag, true))", ['watch.ideaSearch', 'watch.ideaRowDetails', 'watch.inlineIdeaChart', 'watch.emptyScenario', 'flow.contextRibbon'])
     try:
         extra_ai(page)

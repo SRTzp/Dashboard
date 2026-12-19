@@ -6,6 +6,7 @@ C  invalidate pending (title pill · list pill · Today row + priority · Keep �
 D  stock side (Watch right panel both lists · Homework header · dropped ideas hidden)
 E  layout: no document scroll at 1440×900 with 6+6 criteria · 390/360 no overflow · no "…"
 Run: python3 tests/run_tests_ic1.py   (IC1_SHOTS=1 → docs/screenshots/ic1-*.png)"""
+from watch_restore import restore_watch
 import lib_phase39 as _P39
 if __name__ == "__main__": _P39.TD6B_LEGACY = True   # TD6c: this suite checks the pre-TD6 Daily layout (dev hook dash.td6bLegacy) — see tests/TD6_retired.md
 import sys, os, re, json
@@ -53,6 +54,7 @@ def run(pw, w):
     tag = "[%d]" % w
     ph = w < 600
     b, page, pe = N.open_nt1(pw, w, 900 if w > 600 else 844)
+    restore_watch(page, 'stockTable', 'myIdeaSheet')
     js(page, "(flags)=>flags.forEach(flag=>v491Parking.set(flag, true))", ['watch.ideaRowDetails', 'watch.ideaReviewBadge'])
     try:
         put(page, "g1", gold())

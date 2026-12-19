@@ -7,6 +7,7 @@
  Desktop 1440: the header area of the same views is unchanged (pixel diff against b58a5c7254a92f1e9a087887aa69684fc2623427)
  Screenshots: docs/screenshots/hf10-{idea-open-390,idea-draft-390,idea-menu-390,comp-sheet-390}.png
 Run: python3 tests/run_tests_hf10.py"""
+from watch_restore import restore_watch
 import sys, os, subprocess, tempfile
 from playwright.sync_api import sync_playwright
 import lr5_common as L, nt1_common as N, run_tests_nt1 as T, run_tests_wc1 as W
@@ -59,6 +60,7 @@ def my_docs(t0):
 def run_phone(pw, w, h):
     tag = "[%d×%d]" % (w, h)
     b, page, pe = N.open_nt1(pw, w, h, my_docs=False, notes=False)
+    restore_watch(page, 'aiWorkbench', 'stockTable')
     js(page, "(flags)=>flags.forEach(flag=>v491Parking.set(flag, true))", ['watch.inlineIdeaChart'])
     try:
         t0 = B.td(page)
@@ -140,6 +142,7 @@ def run_phone(pw, w, h):
 
 def desktop_shots(pw, outdir):
     b, page, pe = L.open_watch(pw, 1440, 900, ideas=True)
+    restore_watch(page, 'aiWorkbench', 'stockTable')
     try:
         N.seed_nt1(page, False, False)
         t0 = B.td(page); B.seed_my(page, my_docs(t0))

@@ -2,6 +2,7 @@
 """PL2b item 8 — main-tab swipe zones · เทส 363 · Playwright WebKit + iPhone emulation (touch · portrait 390×844 + landscape 844×390 · rotation)
 Chromium (mobile touch) รันซ้ำเป็นชุดที่สอง · เหตุการณ์ touch ถูกส่งแบบสังเคราะห์ (touchstart/touchend ที่จุดเริ่ม/จบ) เพราะ Playwright ไม่มี swipe API
 รัน: python3 run_tests_phase363.py   (BROWSER=chromium ก็ได้)"""
+from watch_restore import restore_watch
 import json, os, sys
 from playwright.sync_api import sync_playwright
 import net_stub  # TS1: no real network in tests
@@ -88,6 +89,7 @@ def zone_tests(pw, engine):
     tg = f"[{engine}]"
     # ───────── portrait 390×844 ─────────
     b, ctx, page, ce, pe, dl = launch(pw, engine, 390, 844)
+    restore_watch(page, 'aiWorkbench', 'stockTable')
     try:
         go(page, "today"); n = rect(page, "#tabsMain")
         check(f"{tg} portrait: bottom nav is fixed at the bottom (orientation portrait)", n and n["b"] >= 800 and js(page, "()=>matchMedia('(orientation: portrait)').matches"), n)
@@ -137,6 +139,7 @@ def zone_tests(pw, engine):
         b.close()
     # ───────── landscape 844×390 ─────────
     b, ctx, page, ce, pe, dl = launch(pw, engine, 844, 390)
+    restore_watch(page, 'aiWorkbench', 'stockTable')
     try:
         go(page, "today")
         check(f"{tg} landscape: orientation is landscape; nav is in the top header (not fixed bottom)", not js(page, "()=>matchMedia('(orientation: portrait)').matches") and js(page, "()=>getComputedStyle(document.querySelector('.tabs')).position") != "fixed")

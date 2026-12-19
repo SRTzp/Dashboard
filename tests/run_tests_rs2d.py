@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """RS2d — Screen presets editable: Edit rules sheet (live count · custom tag · Reset to default · validation) · saved to settings + localStorage · Today b/d/e follow the custom Leaders rule.
 Run: python3 tests/run_tests_rs2d.py   (RS2D_SHOTS=1 writes docs/screenshots/rs2d-*.png)"""
+from watch_restore import restore_watch
 import lib_phase39 as _P39
 if __name__ == "__main__": _P39.TD6B_LEGACY = True   # TD6c: this suite checks the pre-TD6 Daily layout (dev hook dash.td6bLegacy) — see tests/TD6_retired.md
 import os, sys
@@ -28,6 +29,7 @@ def setv(page, f, v):
 def edit(pw, w, h):
     tag = "[%s]" % w
     b, page, pe, ce = C.open_screen(pw, w, h)
+    restore_watch(page, 'screenWorkbench')
     try:
         js(page, "()=>{ localStorage.removeItem('dash.rs2Presets'); }")
         n0 = js(page, N)
@@ -126,6 +128,7 @@ def ytoday(pw, w, h):
         if r["t"] not in prev and r["r"] >= 90: prev[r["t"]] = [r["r"], r["o"], r["m1"], r["m3"]]
     CH = {"asOf": "2026-11-19", "prevAsOf": "2026-11-18", "items": [{"sym": "APP", "k": "d", "from": 80, "to": 93}], "pv": prev}
     b, page, pe, ce = C.open_screen(pw, w, h, data=rows, go=False)
+    restore_watch(page, 'screenWorkbench')
     try:
         def go():
             js(page, "(c)=>{ window.firebase.__mockDb.__seedDoc(['users','testuid','rs2','changes'], c); localStorage.removeItem('dash.rs2ChgSeen'); localStorage.removeItem('dash.rs2Alerts'); rs2Chg.at = 0; rs2Chg.doc = null; rs2.at = 0; rs2.rows = null; rs2.state = 'idle'; }", CH)

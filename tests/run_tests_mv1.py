@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """MV1 — A Move to Core / Move to Momentum (⋯ menu) · B Screen desktop without the Company column + short-name tooltip · C one dark button per area (docs/briefs/MV1-brief.md).
 Run: python3 tests/run_tests_mv1.py   (MV1_SHOTS=1 writes docs/screenshots/mv1-*.png)"""
+from watch_restore import restore_watch
 import sys, os
 from playwright.sync_api import sync_playwright
 from re1d_common import js, check, results
@@ -18,6 +19,7 @@ def shot(page, name, **kw):
 
 def watch(pw, w, h=900):
     b, page, pe = C.open_watch(pw, w, h)
+    restore_watch(page, 'stockTable', 'screenWorkbench')
     js(page, "()=>{ switchTab('watch'); wlSetView('wl'); }"); page.wait_for_timeout(500)
     return b, page, pe
 
@@ -33,6 +35,7 @@ def doc(page, s): return js(page, "(s)=>wlCol().doc(s).get().then(d=>d.data())",
 def part_a(pw, w):
     tag = "[A %d]" % w
     b, page, pe = watch(pw, w)
+    restore_watch(page, 'stockTable', 'screenWorkbench')
     try:
         # seed: GE gets Focus + a note; AVGO is Planned, AAPL Holding; BRK pair for the duplicate rule
         js(page, "()=>{ const col = wlCol(); col.doc('GE').update({focus:true, note:'keep me'}); col.doc('BRK-B').set({ticker:'BRK-B', market:'US', port:'core', note:'', added_at:'2026-10-01T00:00:00Z', exch:'NYSE'}); col.doc('BRK.B').set({ticker:'BRK.B', market:'US', port:'core', note:'', added_at:'2026-10-01T00:00:00Z', exch:'NYSE', ladder_watch:true, ladder_watch_set:true}); }"); page.wait_for_timeout(500)
@@ -104,6 +107,7 @@ def imp_state(page):
 def part_d(pw, w):
     tag = "[D %d]" % w
     b, page, pe = watch(pw, w)
+    restore_watch(page, 'stockTable', 'screenWorkbench')
     try:
         js(page, "()=>window.firebase.__mockDb.__seedDoc(['users','testuid','rs2','latest'], {asOf:'2026-11-18', n:3, rows:[{t:'NVDA', r:99},{t:'AMD', r:90},{t:'TSLA', r:80}]})"); page.wait_for_timeout(100)
         js(page, "()=>{ rs2.rows = [{t:'NVDA'},{t:'AMD'},{t:'TSLA'},{t:'PLTR'}]; rs2.at = Date.now(); rs2.state = 'ok'; wl1ImpOpen(); }"); page.wait_for_timeout(300)
@@ -178,6 +182,7 @@ def long_rows():
 def part_b(pw):
     tag = "[B 1440]"
     b, page, pe, ce = R.open_screen(pw, 1440, 900, data=long_rows())
+    restore_watch(page, 'stockTable', 'screenWorkbench')
     try:
         names = js(page, "()=>[['AppLovin Corporation Class A Common Stock'],['Celestica Inc. Common Shares'],['Robinhood Markets, Inc. Class A Common Stock'],['Taiwan Semiconductor Manufacturing Company Ltd. American Depositary Shares'],['Credo Technology Group Holding Ltd Ordinary Shares'],['GE Aerospace Common Stock'],['NVIDIA'],[''],['Vodafone Group PLC'],['Acme Group Holdings, Inc.'],['Inc.']].map(a=>rs2ShortName(a[0]))")
         check(f"{tag} 1 short names: APP · CLS · HOOD · an ADR · an 'Ordinary Shares' name · 'Common Stock' · plain · empty",
@@ -217,6 +222,7 @@ def part_b(pw):
         b.close()
     tag = "[B 1099]"
     b, page, pe, ce = R.open_screen(pw, 1099, 900, data=long_rows())
+    restore_watch(page, 'stockTable', 'screenWorkbench')
     try:
         d = js(page, "()=>getComputedStyle(document.querySelector('[data-rs2-row] .c-stock .nm')).display")
         check(f"{tag} below 1100 nothing changes: the name column is still there", d != "none", d)
@@ -224,6 +230,7 @@ def part_b(pw):
         b.close()
     tag = "[B 390]"
     b, page, pe, ce = R.open_screen(pw, 390, 844, data=long_rows())
+    restore_watch(page, 'stockTable', 'screenWorkbench')
     try:
         r = js(page, "()=>{ const r = document.querySelector('[data-rs2-row][data-sym=\"HOOD\"]') || document.querySelector('[data-rs2-row]'); const l2 = r.querySelector('.l2 .t'); return {cols:getComputedStyle(r).gridTemplateColumns.split(' ').length, l2:l2.innerText, ws:getComputedStyle(l2).whiteSpace, after:getComputedStyle(r.querySelector('.c-stock'), '::after').content, nm:getComputedStyle(r.querySelector('.c-stock .nm')).display, th:getComputedStyle(document.querySelector('[data-rs2-th-row]')).display}; }")
         check(f"{tag} phone: same 2-column row, line 2 = short name · sector (wraps, no '…'), no tooltip, header hidden", r["cols"] == 2 and "Class A" not in r["l2"] and r["l2"].startswith("Robinhood Markets") and r["ws"] == "normal" and r["after"] in ("none", "normal") and r["nm"] == "none" and r["th"] == "none", r)
@@ -239,6 +246,7 @@ def pri_audit(pw, w):
     COUNT = "()=>{ const vis = e=>{ const r = e.getBoundingClientRect(), cs = getComputedStyle(e); return r.width > 0 && r.height > 0 && cs.visibility !== 'hidden' && cs.display !== 'none' && cs.backgroundColor === 'rgb(20, 22, 26)'; }; return [...document.querySelectorAll('.pri, .ui-btn-pri')].filter(vis).map(e=>(e.innerText || '').replace(/\\s+/g, ' ').trim().slice(0, 28) + '|' + (e.closest('[data-lr5-det]') ? 'detail' : e.closest('.wlList, .wlListBody') ? 'list' : 'page')); }"
     out = {}
     b, page, pe = watch(pw, w)
+    restore_watch(page, 'stockTable', 'screenWorkbench')
     try:
         for s in ("GE", "PLTR", "AAPL", "AVGO"):
             js(page, "(s)=>{ wlOpen(s, ''); }", s); page.wait_for_timeout(350)

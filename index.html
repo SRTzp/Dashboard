@@ -17373,7 +17373,7 @@ function switchTab(t){
     wlResearchExpanded=false;
     requestAnimationFrame(()=>window.scrollTo(0,wlResearchScroll));
   }
-  if(t!=='watch') wlFullOff();   /* LN3fix3b — ย่อเต็มจอทิ้งเมื่อออกจาก Watch */
+  if(t!=='watch'){ document.querySelector('#tabWatch .v491-watch-dialog[open]')?.close(); wlFullOff(); }   /* LN3fix3b — ย่อเต็มจอทิ้งเมื่อออกจาก Watch */
   const order = TAB_ORDER;
   const fromI = order.indexOf(activeTab), toI = order.indexOf(t);
   const dir = (fromI<0 || toI<0) ? 0 : (toI > fromI ? 1 : toI < fromI ? -1 : 0); // 1 = ไปข้างหน้า (ปัดซ้าย)
@@ -17607,11 +17607,11 @@ function kbHandle(e){
   if(sk1Key(e)) return;   /* SK1 — Today: ←/→ = Daily/Weekend */
   /* RS2a3 — Screen: ←/→ switch the preset (stop at the ends) · Space ticks the selected row (desktop) · same guards as the other keys */
   if(activeTab==='watch' && wlView==='screen'){
-    if(e.key==='ArrowLeft' || e.key==='ArrowRight'){
+    if((e.key==='ArrowLeft' || e.key==='ArrowRight') && v491Parking.has('watch.screenWorkbench')){
       if(wl1Blocked()) return;
       e.preventDefault(); rs2StepPreset(e.key==='ArrowRight' ? 1 : -1); return;
     }
-    if(rs2.view === 'ind'){   /* RS2b — Industries: ↑/↓ move the selected row · Enter opens its Stocks */
+    if(rs2.view === 'ind' && v491Parking.has('watch.screenWorkbench')){   /* RS2b — Industries: ↑/↓ move the selected row · Enter opens its Stocks */
       if((e.key==='ArrowDown' || e.key==='ArrowUp') && !rs2Phone()){ if(wl1Blocked()) return; e.preventDefault(); rs2IndStep(e.key==='ArrowDown' ? 1 : -1); return; }
       if(e.key==='Enter' && !rs2Phone() && !wl1Blocked() && !(e.target && e.target.closest && e.target.closest('button, a, input, select, textarea, summary, [role=tab]'))){ if(rs2IndEnter()){ e.preventDefault(); } return; }
       return;
@@ -17620,7 +17620,7 @@ function kbHandle(e){
       if(wl1Blocked()) return;
       e.preventDefault(); rs2StepRow(e.key==='ArrowDown' ? 1 : -1); return;
     }
-    if(e.code==='Space' && !rs2Phone() && rs2.sel && !wl1Blocked() && !(e.target && e.target.closest && e.target.closest('button, a, [role=tab], summary'))){
+    if(e.code==='Space' && v491Parking.has('watch.screenWorkbench') && !rs2Phone() && rs2.sel && !wl1Blocked() && !(e.target && e.target.closest && e.target.closest('button, a, [role=tab], summary'))){
       e.preventDefault(); rs2.tick[rs2.sel] ? delete rs2.tick[rs2.sel] : (rs2.tick[rs2.sel] = true); rs2.last = rs2.sel; renderWatchlist(); return;
     }
   }
@@ -17639,7 +17639,7 @@ function kbHandle(e){
       else if(ideaSel){ e.preventDefault(); ideaOpen(ideaSel); }
       return;
     }
-    if(nt1Seg==='ai' && (e.code==='BracketLeft' || e.code==='BracketRight')){ e.preventDefault(); const k = NT1_AIF.map(x=>x[0]), i = k.indexOf(nt1Ai); nt1AiSet(k[(i + (e.code==='BracketRight' ? 1 : -1) + k.length) % k.length]); return; }
+    if(nt1Seg==='ai' && (v491Parking.has('watch.aiWorkbench') || v491AiHomework) && (e.code==='BracketLeft' || e.code==='BracketRight')){ e.preventDefault(); const k = NT1_AIF.map(x=>x[0]), i = k.indexOf(nt1Ai); nt1AiSet(k[(i + (e.code==='BracketRight' ? 1 : -1) + k.length) % k.length]); return; }
   }
   if(activeTab==='watch' && wlView==='cand' && (e.code==='BracketLeft' || e.code==='BracketRight')){   /* ID2 — Candidates: วน ทั้งหมด → ▲ ได้ → ▼ เสีย */
     e.preventDefault(); const k = ['all','win','lose'], i = k.indexOf(candFilter); candSetFilter(k[(i + (e.code==='BracketRight' ? 1 : -1) + 3) % 3]); return;
@@ -22147,6 +22147,10 @@ function renderWatchlist(){
   const rsLegend = '';   /* VS1 B4 — the RS legend moved behind ⓘ on the RS · high header (vs1PopHtml) */
   const wc2 = wl1Trk === 'ladder' && !full && !hw1On();   /* WC2 — Core: legend behind ⓘ, Archived + keys hint pinned at the card bottom, card + panel fill the viewport */
   if(wc2 && rs2.state === 'idle'){ try{ rs2Load(); }catch(e){} }   /* the Screen data job carries the next-earnings dates (WC2 C) */
+  const stockTools = ['stockTable','inlineToolbar','coreToolbarScroll','coreKeyboardHint','splitter','legend'];
+  if(!stockTools.some(key=>v491Parking.has('watch.' + key)) && !full && !hw1On() && wlView === 'wl'){
+    return v491WatchStocks(host, rows, rows.find(r=>r.sym === wlSel), wl1ArchRows(A), status);
+  }
   const list = wc2 ? `<section class="panel wlList lr5-list wc2-list" aria-label="Core watchlist"><div class="wlListHead">${wl1NoticeHtml()}${status}${vsWatchFilter(rows.length,trkAll.length)}</div>
     <div class="wlListBody" id="wlListBody">${ux3ClOn() ? ux3ClBar(rows) : ''}<div class="lr5-tbl">${wl5TableHead()}<div class="wlRows">${wl5RowsHtml(rows) || `<div class="empty">${empty}</div>`}</div></div>${ux3ClOn() ? ux3ClFoot() : ''}</div>
     <div class="wc2-pop" data-wc2-pop hidden role="dialog" aria-label="What the colours mean">${wc2PopHtml()}</div>
@@ -22187,7 +22191,7 @@ function renderWatchlist(){
   }
 }
 function wlSetView(v){ if(ux3Cl.on && v !== 'wl') ux3Cl = {on:false, sel:{}, trk:''}; wlFullOff(); wlResearchExpanded=false; wlView = (v==='idea' ? 'idea' : v==='screen' ? 'screen' : 'wl');   /* RS2a — Screen · WL1 — no Candidates view */
-  wlMobOpen = false; ideaMenu = ''; renderWatchlist(); }   /* ID1 — เพิ่ม 'idea' */
+  wlMobOpen = false; ideaMenu = ''; v491AiHomework = ''; v491WatchSearch = ''; v491WatchArchive = false; v491WatchAddSymbol = ''; renderWatchlist(); }   /* ID1 — เพิ่ม 'idea' */
 function wlSetPort(p){ wlFullOff(); wlResearchExpanded=false; wlView = 'wl'; wlPort = WL_PORT_CYCLE.includes(p) ? p : 'all'; wlMobOpen = false; renderWatchlist(); }
 function wlOpen(sym, sub){
   sym = String(sym||'').toUpperCase(); if(!sym) return;
@@ -22224,7 +22228,11 @@ function wlStep(dir){
   const nl = document.getElementById('wlListBody');
   if(nl){
     let row = null;
-    nl.querySelectorAll('.wlR').forEach(el=>{ const on = el.dataset.sym===sym; el.classList.toggle('on', on); if(on) row = el; });
+    nl.querySelectorAll('.wlR,[data-v491-watch-stock]').forEach(el=>{
+      const on = el.dataset.sym === sym;
+      el.classList.toggle(el.hasAttribute('data-v491-watch-stock') ? 'choice' : 'on', on);
+      if(on) row = el;
+    });
     if(row){ const t = row.offsetTop, b = t + row.offsetHeight;   /* คำนวณ scrollTop เอง ห้าม scrollIntoView */
       if(t < nl.scrollTop) nl.scrollTop = Math.max(0, t - 8);
       else if(b > nl.scrollTop + nl.clientHeight) nl.scrollTop = b - nl.clientHeight + 8; }
@@ -22264,6 +22272,7 @@ function wlFullSet(on){
 function wlFullOff(){ if(!wlFull) return; wlFull = false; document.body.classList.remove('wl-full', 'wl-full-idea'); }
 function wlFullScroll(dir){ const b = document.querySelector('#watchGroups .wlDBody'); if(b) b.scrollBy({top: dir * 60}); }
 function wlBack(){
+  v491AiHomework = '';
   wlFullOff(); wl5FullSym = ''; hwSym = '';
   wlResearchExpanded = false;
   wlMobOpen = false;
@@ -22653,7 +22662,8 @@ function ideaCycleView(d){ const i = IDEA_VIEW_ORDER.indexOf(wlView); wlSetView(
 /* Tab ดักเฉพาะเมื่อไม่มี sheet/overlay/กล่องคำศัพท์ · ช่องพิมพ์ถูกกรองที่ listener กลางแล้ว */
 function ideaStep(dir){
   if(wlNarrow()) return;
-  const rows = ideaRowsView(); if(!rows.length) return;
+  const rows = v491Parking.has('watch.aiWorkbench') || v491AiHomework ? ideaRowsView() : v491WatchAiRows();
+  if(!rows.length) return;
   const cur = rows.findIndex(r=>r.id===ideaSel), ni = cur<0 ? (dir>0 ? 0 : rows.length-1) : cur + dir;
   if(ni<0 || ni>=rows.length || ni===cur) return;
   ideaSel = rows[ni].id; ideaMenu = ''; ideaCoOpen = '';
@@ -35617,7 +35627,7 @@ let wl1Trk = 'winner', wl1Ensuring = {}, wl1ImpSt = null;
 try{ if(localStorage.getItem('dash.wl1Trk') === 'ladder') wl1Trk = 'ladder'; }catch(e){}
 function wl1TrkOf(it){ return it ? wlTrackOf(it) : 'winner'; }
 function wl1Blocked(){
-  try{ return !!(document.querySelector('.overlay.show, .ui-sheet-backdrop, .core-sheet, #bdDrawer, #bdPop, #ltTermPop, .scorePop.show') || ltPopBtn || ltImp || ideaImp || ideaSheet || wlMenu || ideaMenu || myMenu || wlNoteForm || (wlNarrow() && wlMobOpen) || (typeof rs2 !== 'undefined' && (rs2.menu || rs2.pmenu))); }catch(e){ return true; }
+  try{ return !!(document.querySelector('.overlay.show, .ui-sheet-backdrop, .core-sheet, #bdDrawer, #bdPop, #ltTermPop, .scorePop.show, .v491-watch-dialog[open]') || ltPopBtn || ltImp || ideaImp || ideaSheet || wlMenu || ideaMenu || myMenu || wlNoteForm || (wlNarrow() && wlMobOpen) || (typeof rs2 !== 'undefined' && (rs2.menu || rs2.pmenu))); }catch(e){ return true; }
 }
 function wl1TrkSet(v){
   v = v === 'ladder' ? 'ladder' : 'winner';
@@ -36240,6 +36250,265 @@ function wl5Pickers(all){
     + `<button type="button" class="lr5-pick lr5-cl${ux3Cl.on ? ' on' : ''}" data-wl-clean aria-pressed="${ux3Cl.on}" title="Remove several stocks at once (they move to Archived)" onclick="ux3ClToggle()"><span class="t">Clean up</span></button>`;
 }
 /* header: Watch · strategy tabs (+ Ideas) · summary · search · add — shared by the stock list and the Ideas list */
+/* V4.9 Watch reference templates. Records and actions come from the live Watch models. */
+let v491AiFilter = 'all', v491AiHomework = '', v491WatchSearch = '', v491WatchArchive = false;
+const v491WatchSmall = text => `<small>${escHtml(text || '')}</small>`;
+const v491WatchTag = (text, tone = '') => `<span class="tag ${tone}">${escHtml(text)}</span>`;
+const v491WatchBetween = (left, right, cls = '') => `<div class="between ${cls}">${left}${right}</div>`;
+const v491WatchTitle = (title, action = '') => v491WatchBetween(`<h2>${title}</h2>`, action);
+const v491WatchNote = html => `<div class="inside">${html}</div>`;
+const v491WatchNav = text => `<b class="blue">${escHtml(text)} ›</b>`;
+const v491WatchBtn = (label, action, cls = 'link', attr = '') =>
+  `<button type="button" class="${cls}" onclick="${action}" ${attr}>${label}</button>`;
+const v491WatchKey = key => `data-key="${escHtml(key)}"`;
+function v491WatchRow(title, sub, end = '', action = '', attr = ''){
+  const content = `<span class="grow"><b>${title}</b>${v491WatchSmall(sub)}</span><span class="right">${end}</span>`;
+  return action ? v491WatchBtn(content, action, 'row', attr) : `<div class="row">${content}</div>`;
+}
+function v491WatchSeg(items, selected, action, label){
+  return `<div class="seg" role="group" aria-label="${label}">${items.map(([key, name])=>
+    v491WatchBtn(escHtml(name), action, key === selected ? 'on' : '', `${v491WatchKey(key)} aria-pressed="${key === selected}"`)).join('')}</div>`;
+}
+function v491WatchDialog(title, content, close, attr = '', cls = ''){
+  const x = `<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="m5 5 14 14M19 5 5 19"/></svg>`;
+  return `<dialog class="v491-watch-dialog ${cls}" aria-label="${title}" oncancel="event.preventDefault();${close}">
+    ${v491WatchTitle(title, v491WatchBtn(x, close, 'ico', `aria-label="Close" ${attr}`))}
+    ${content}</dialog>`;
+}
+function v491WatchLeaveDialog(button){
+  const dialog = button.closest('.v491-watch-dialog');
+  if(dialog){ wlMobOpen = false; dialog.close(); }
+}
+function v491WatchShowDialog(host){
+  const dialog = host.querySelector('.v491-watch-dialog');
+  if(dialog && !dialog.open) dialog.showModal();
+}
+function v491WatchHeader(mode){
+  const isIdeas = mode === 'idea';
+  const add = v491WatchBtn(isIdeas ? '＋ Idea' : '＋ Stock', isIdeas ? 'nt1SheetOpen({})' : 'wl1ImpOpen()', 'pill',
+    isIdeas ? 'data-nt1-new' : 'data-wl1-import');
+  const tab = (name, key, selected, handler, hook) =>
+    v491WatchBtn(name, handler, selected ? 'on' : '', `${hook} role="tab" aria-selected="${selected}" data-wl-view="${key}"`);
+  return `<div class="between heading" data-lr5-head><div><h1>Watch</h1><small>ใช้ร่วมกันทั้งสองบัญชี</small></div>${add}</div>
+    <div class="tabs" role="tablist" aria-label="Strategy" data-wl1-segs>
+      ${tab('Ideas', 'idea', isIdeas, "v491AiHomework='';wlSetView('idea')", 'data-wl1-ideas')}
+      ${tab('Momentum Stock', 'wl', mode === 'wl' && wl1Trk === 'winner', "wlSetView('wl');wl1TrkSet('winner')", 'data-wl1-seg="winner"')}
+      ${tab('Core', 'wl', mode === 'wl' && wl1Trk === 'ladder', "wlSetView('wl');wl1TrkSet('ladder')", 'data-wl1-seg="ladder"')}
+      ${tab('Screen', 'screen', mode === 'screen', "wlSetView('screen')", 'data-rs2-tab')}
+    </div>`;
+}
+function v491WatchMount(host, mode, list, detail, dialog = '', attrs = ''){
+  host.innerHTML = `<div class="v491-watch-reference" data-lr5 ${attrs}>${v491WatchHeader(mode)}
+    <div class="grid g2"><section class="card">${list}</section>${detail ? `<aside class="card desktop">${detail}</aside>` : ''}</div>${dialog}</div>`;
+  v491WatchShowDialog(host);
+}
+function v491WatchFind(mode){
+  v491WatchSearch = mode;
+  v491WatchArchive = false;
+  renderWatchlist();
+  document.querySelector('.v491-watch-dialog input')?.focus();
+}
+function v491WatchCloseFind(){
+  v491WatchSearch = '';
+  renderWatchlist();
+}
+function v491WatchFindDialog(mode, query, change, hook, matches){
+  return v491WatchSearch === mode ? v491WatchDialog('ค้นหา',
+    `<input class="v491-watch-find" type="search" ${hook} placeholder="Ticker" aria-label="Ticker"
+      value="${escHtml(query)}" oninput="${change}">${matches}`, 'v491WatchCloseFind()') : '';
+}
+function v491WatchStockOpen(sym){
+  const y = window.scrollY;
+  wlOpen(sym);
+  window.scrollTo(0, y);
+}
+function v491WatchFocus(it, placeholder = false){
+  if(!it || wl1Status(it).k !== 'none') return it || placeholder ? '<span class="star" aria-hidden="true">☆</span>' : '';
+  const on = it.focus === true;
+  return v491WatchBtn(on ? '★' : '☆', 'wlFocusToggle(this.dataset.key)', 'star',
+    `${v491WatchKey(it.ticker)} aria-pressed="${on}" aria-label="Focus ${escHtml(wl1Bare(it.ticker))}"`);
+}
+function v491WatchStockCard(it){
+  const core = wl1TrkOf(it) === 'ladder', sym = wl1Bare(it.ticker), reason = wl5Why(it), tag = v491WatchKey(it.ticker);
+  const rs = wl5RsOf(it), sector = wl5Sec(it), quadrant = sector && WL5_QUAD[sector.quad];
+  const rel = core ? cp1Rel(it) : null, trend = rel && [rel.vs, rel.vs10].map(n=>n == null ? '—' : wl2Pct(n, true)).join(' / ');
+  const earn = hw2EarnOf(it, hw2ScreenRow(it));
+  const warning = core ? wc2Earn(it) : wc3Earn(it);
+  const status = wl5Status(it), mine = wlMyThesis(it), done = wl1HwDone(it);
+  const req = wl1HwReq(it), left = wl1HwMissing(it).length;
+  const hw = done ? '✓' : `${req.length - left}/${req.length}`;
+  const heading = v491WatchTitle(`${escHtml(sym)} ${v491WatchSmall([sector?.name, status.label].filter(Boolean).join(' · '))}`,
+    v491WatchTag('RS ' + (rs.ok ? rs.rating : '—'), 'blue'));
+  return heading + v491WatchRow(core ? '40-wk / 10-wk' : 'Sector vs SPY',
+    core ? trend : [sector?.etf || sector?.name, quadrant?.[2]].filter(Boolean).join(' · '),
+    earn ? `<span${warning && (core || warning.held) ? ' class="amber" role="status"' : ''}>Earnings ${escHtml(lr5Day(earn.nx))}</span>` : '')
+    + v491WatchNote(`<b>Fact Sheet</b><p>${escHtml(reason.why || '—')}</p>${reason.exit ? v491WatchSmall('ติดตาม · ' + reason.exit) : ''}
+      ${v491WatchBtn('Business · Results · AI thesis ›', "hwGo(this.dataset.key);hw1SegSet(this.dataset.key,'business')", 'link', tag)}`)
+    + v491WatchRow('Investment thesis', mine.why || 'เพิ่มเหตุผล หลักฐาน และสิ่งที่ทำให้เปลี่ยนใจ',
+      v491WatchNav(done ? 'Edit' : hw), 'hwGo(this.dataset.key)', tag)
+    + v491WatchRow('Entry setup', reason.trigger || '—', escHtml(rel?.zone ? cp1Z(rel.zone) : ''))
+    + v491WatchBetween(v491WatchBtn('Archive', 'wlArchiveOpen(this.dataset.key)', 'link desk45', tag),
+      v491WatchBtn((status.k === 'none' ? 'สร้างแผน · ' : 'เปิดแผน · ') + escHtml(lr2AcctWord([acctActive])),
+        status.k === 'none' ? 'wlOpenCorePlan(this.dataset.key)' : 'wl5OpenPlan(this.dataset.key)', 'pill', tag), 'tight');
+}
+function v491WatchStocks(host, rows, selected, archived, error){
+  const core = wl1Trk === 'ladder', label = core ? 'Core' : 'Momentum Stock';
+  const find = v491WatchBtn('ค้นหา ›', "v491WatchFind('wl')");
+  const chips = v491WatchSeg([['all','All'],['focus','☆ Focus'],['need','Homework']], wl5Filter, 'wl5FilterSet(this.dataset.key)', 'Watch filters');
+  const list = rows.map(({item:it, sym})=>{
+    const rs = wl5RsOf(it), status = wl5Status(it), reason = wl5Why(it), done = wl1HwDone(it), req = wl1HwReq(it);
+    const warning = core ? wc2Earn(it) : wc3Earn(it);
+    const earn = warning && (core || warning.held) ? warning.txt : '';
+    const title = escHtml(wl1Bare(sym)) + '　' + v491WatchTag('RS ' + (rs.ok ? rs.rating : '—'));
+    const hw = done ? '✓' : `${req.length - wl1HwMissing(it).length}/${req.length}`;
+    return `<div class="stock${selected?.sym === sym ? ' choice' : ''}" data-v491-watch-stock data-sym="${escHtml(sym)}">${v491WatchFocus(it)}
+      ${v491WatchRow(title, [status.label, reason.trigger].filter(Boolean).join(' · '),
+        (earn ? `<span class="amber" role="status">${escHtml(earn)}</span> ` : '') + v491WatchNav(hw),
+        'v491WatchStockOpen(this.dataset.key)', v491WatchKey(sym))}</div>`;
+  }).join('');
+  const archive = v491WatchBtn(`Archive ${archived.length} ›`, 'v491WatchArchive=true;renderWatchlist()');
+  const importBtn = v491WatchBtn('TradingView ›', 'wl1ImpOpen()');
+  const detail = selected ? v491WatchStockCard(selected.item) : '';
+  const archiveDialog = v491WatchArchive ? v491WatchDialog('Archive · ' + label,
+    archived.map(({item})=>v491WatchRow(escHtml(wl1Bare(item.ticker)), item.archived_reason || '',
+      v491WatchNav('Restore'), 'wlRestore(this.dataset.key)', v491WatchKey(item.ticker))).join('') || v491WatchSmall('ไม่มีรายการ'),
+    'v491WatchArchive=false;renderWatchlist()') : '';
+  const matches = v491WatchSearch === 'wl' ? rows.map(({item,sym})=>v491WatchRow(escHtml(wl1Bare(sym)), wl5Sec(item)?.name,
+    v491WatchNav('เปิด'), "v491WatchSearch='';v491WatchStockOpen(this.dataset.key)", v491WatchKey(sym))).join('') : '';
+  const dialog = archiveDialog || v491WatchFindDialog('wl', wl5Q, 'wl5Find(this.value)', 'data-lr5-q', matches)
+    || (wlMobOpen && detail && wlNarrow() ? v491WatchDialog('Watch', detail, 'wlBack()', 'data-lr5-close') : '');
+  v491WatchMount(host, 'wl', v491WatchTitle(label, find) + `<div class="chips">${chips}</div>`
+    + error + `<div id="wlListBody">${list || v491WatchSmall('ไม่มีรายการในตัวกรองนี้')}</div>`
+    + v491WatchBetween(archive, importBtn, 'tight'), detail, dialog);
+}
+function v491WatchAiData(v){
+  if(v.kind === 'trade') return {
+    title:v.title, ticker:v.me.asset_hint || v.ai.asset_hint, why:v.one,
+    trigger:v.me.entry || v.ai.entry, exit:trdArr(v.me.wrong_if).join(' · ') || trdArr(v.ai.wrong_if).join(' · '),
+    check:v.u.snoozeTo || v.exp
+  };
+  const brief = v.inner;
+  return {
+    title:v.name, ticker:v.cands.find(c=>c.state === 'study')?.sym || v.cands.find(c=>c.state !== 'park')?.sym,
+    why:brief.change || brief.one_liner?.join?.(' → ') || v.I.user_notes?.idea, trigger:v.I.recheck?.what || brief.why_now,
+    exit:v.kill.map(k=>k.signal).filter(Boolean).join(' · '), check:ideaList.find(d=>d.id === v.id)?.user.snoozeTo || v.I.recheck?.date
+  };
+}
+function v491WatchAiRows(){
+  const q = v491WatchAiQuery.toLowerCase().trim();
+  return ideaRowsView().filter(v=>{
+    const d = v491WatchAiData(v), it = wlItemOf(d.ticker);
+    const s = nt1AiState(v);
+    return (!q || `${d.title} ${d.ticker || ''}`.toLowerCase().includes(q))
+      && (v491AiFilter !== 'focus' || (it && wl5Match(it,'focus')))
+      && (v491AiFilter !== 'need' || s.key === 'need' || s.key === 'exploring' || s.key === 'draft');
+  });
+}
+let v491WatchAiQuery = '';
+function v491WatchAiFind(input){
+  v491WatchAiQuery = input.value;
+  renderWatchlist();
+  const field = document.querySelector('[data-v491-ai-query]');
+  if(field){ field.focus(); field.setSelectionRange(field.value.length, field.value.length); }
+}
+function v491WatchAiOpen(id){
+  v491AiHomework = '';
+  const y = window.scrollY;
+  ideaOpen(id);
+  window.scrollTo(0, y);
+}
+function v491WatchAiCard(v){
+  const d = v491WatchAiData(v), rs = d.ticker ? nt1Rs(d.ticker) : null, state = nt1AiState(v);
+  const trade = v.kind === 'trade', key = v491WatchKey(v.id);
+  const plan = trade ? v491WatchBtn('สร้างแผน', 'v491WatchLeaveDialog(this);trdPlan(this.dataset.key)', 'pill', key + (trdPlanOk(v) ? '' : ' disabled'))
+    : d.ticker ? v491WatchBtn('สร้างแผน', 'wlOpenCorePlan(this.dataset.key)', 'pill', v491WatchKey(d.ticker)) : '';
+  const warning = trade ? state.key === 'expired' && state.tx : v.kill.find(k=>k.level === 'hit')?.signal;
+  return v491WatchTitle(escHtml(d.title), v491WatchTag('RS ' + (rs ?? '—'), 'blue'))
+    + `<div class="hero watchhero inside"><small>WHY WATCH</small><div class="key">${escHtml(d.why || '—')}</div></div>`
+    + (warning ? `<div class="amber" role="status">${escHtml(warning)}</div>` : '')
+    + v491WatchRow('สิ่งที่รอ', d.trigger || '—') + v491WatchRow('เปลี่ยนมุมมองเมื่อ', d.exit || '—')
+    + v491WatchRow('Homework', 'Fact Sheet · My thesis', v491WatchNav(state.key === 'ready' ? '✓' : `${state.n}/${state.tot}`),
+      'v491AiHomework=this.dataset.key;ideaOpen(this.dataset.key)', key)
+    + v491WatchBetween(v491WatchBtn('เลื่อน 3 วัน ›', "nt1bAct('ai:' + this.dataset.key,'snooze3')", 'link', key), plan, 'tight');
+}
+function v491WatchAi(host, rows){
+  const selected = rows.find(v=>v.id === ideaSel) || rows[0];
+  if(ideaSel !== selected?.id){
+    ideaSel = selected?.id || '';
+    wlMobOpen = false;
+  }
+  const source = v491WatchSeg([['ai','AI generated'],['my','My ideas']], 'ai', "v491AiHomework='';nt1SegSet(this.dataset.key)", 'Ideas');
+  const filters = v491WatchSeg([['all','All'],['focus','☆ Focus'],['need','Homework']], v491AiFilter,
+    'v491AiFilter=this.dataset.key;wlMobOpen=false;renderWatchlist()', 'Ideas filters');
+  const list = rows.map(v=>{
+    const d = v491WatchAiData(v), rs = d.ticker ? nt1Rs(d.ticker) : null;
+    return `<div class="stock${selected?.id === v.id ? ' choice' : ''}" data-idea="${escHtml(v.id)}">${v491WatchFocus(wlItemOf(d.ticker), true)}
+      ${v491WatchRow(escHtml(d.title) + '　' + v491WatchTag('RS ' + (rs ?? '—')), d.why,
+        d.check ? v491WatchNav(wlThDate(d.check)) : '', 'v491WatchAiOpen(this.dataset.key)', v491WatchKey(v.id))}</div>`;
+  }).join('');
+  const detail = selected ? v491WatchAiCard(selected) : '';
+  const matches = v491WatchSearch === 'ai' ? rows.map(v=>{
+    const d = v491WatchAiData(v);
+    return v491WatchRow(escHtml(d.title), d.ticker, v491WatchNav('เปิด'),
+      "v491WatchSearch='';v491WatchAiOpen(this.dataset.key)", v491WatchKey(v.id));
+  }).join('') : '';
+  const dialog = v491WatchFindDialog('ai', v491WatchAiQuery, 'v491WatchAiFind(this)', 'data-v491-ai-query', matches)
+    || (wlMobOpen && detail && wlNarrow() ? v491WatchDialog('Watch', detail, 'wlBack()', 'data-idea-close') : '');
+  v491WatchMount(host, 'idea', v491WatchBetween(source, v491WatchBtn('Import ›', 'ideaImportOpen()', 'link', 'data-nt1-import'))
+    + `<div class="chips">${filters}</div>` + (ideaErr ? v491WatchSmall('Could not load Ideas') : '')
+    + (list || v491WatchSmall(ideaLoaded ? 'ไม่มีรายการในตัวกรองนี้' : 'Loading…'))
+    + v491WatchBetween(v491WatchBtn('ค้นหา ›', "v491WatchFind('ai')"), v491WatchBtn('TradingView ›', 'wl1ImpOpen()'), 'tight'),
+    detail, dialog, 'data-nt1-seg-on="ai"');
+}
+function v491WatchScreenCard(r){
+  const sector = rs2Sec(r), quad = WL5_QUAD[sector.quad], earn = rs2Earn(r);
+  const quote = [r.mc ? rs2Cap(r.mc) : '—', r.v ? rs2Usd(r.v) : '—'].join(' / ');
+  const brief = wlItemOf(r.t), why = brief ? wl5Why(brief) : null;
+  return v491WatchTitle(`${escHtml(r.t)} ${v491WatchSmall([rs2ShortName(r.n), sector.etf || sector.short].filter(Boolean).join(' · '))}`,
+    v491WatchTag(`RS ${r.r ?? '—'}`, 'green'))
+    + v491WatchNote(`<b>${escHtml(why?.why || '')}</b><p>${escHtml(why?.trigger || '')}</p>`)
+    + v491WatchRow('RS · 12M / 3M / 1M', '', [r.r,r.m3,r.m1].map(n=>n ?? '—').join(' / '))
+    + v491WatchRow('Sector vs SPY', sector.etf || sector.short, escHtml(quad?.[2] || '—'))
+    + v491WatchRow('จาก High', '', r.o == null ? '—' : wl2Pct(r.o))
+    + v491WatchRow('Earnings', '', escHtml(earn?.txt || '—'))
+    + v491WatchRow('Market cap / Avg $vol', 'USD', escHtml(quote))
+    + (rs2Has(r.t) ? v491WatchBtn('Watchlist ✓', 'nt1OpenStock(this.dataset.key)', 'pill w100 tight', v491WatchKey(r.t))
+      : v491WatchBtn('＋ Watchlist', 'v491WatchScreenAdd(this.dataset.key)', 'pill w100 tight', v491WatchKey(r.t)));
+}
+let v491WatchAddSymbol = '';
+function v491WatchScreenAdd(sym){
+  v491WatchAddSymbol = sym;
+  renderWatchlist();
+}
+function v491WatchScreen(host, rows, sel){
+  const find = v491WatchBtn('ค้นหา ›', "v491WatchFind('screen')");
+  const sorts = v491WatchSeg([['rs','RS'],['high','Near high'],['vol','Avg $vol']],
+    rs2.sort === 'nearhigh' ? 'rs' : rs2.sort, "rs2Set('sort',this.dataset.key)", 'Screen sort');
+  const cols = ['Ticker','Sector','RS','High','Cap','$vol'].map(t=>`<span>${t}</span>`).join('');
+  const list = rows.map(r=>{
+    const s = rs2Sec(r);
+    return v491WatchBtn(`<b>${escHtml(r.t)}</b><span>${escHtml(s.etf || s.short || '—')}</span><b class="green">${r.r ?? '—'}</b>
+      <span>${r.o == null ? '—' : wl2Pct(r.o)}</span><span>${r.mc ? rs2Cap(r.mc).replace(/^\$/, '') : '—'}</span><span>${r.v ? rs2Usd(r.v).replace(/^\$/, '') : '—'}</span>`,
+      'rs2Pick(this.dataset.key)', 'screenrow' + (r.t === sel?.t ? ' sel' : ''), `${v491WatchKey(r.t)} data-rs2-row data-sym="${escHtml(r.t)}"`);
+  }).join('');
+  const detail = sel ? v491WatchScreenCard(sel) : '';
+  const add = v491WatchAddSymbol;
+  const addDialog = add ? v491WatchDialog(escHtml(add) + ' · เพิ่มใน Watch',
+    [['winner','Momentum Stock'],['ladder','Core']].map(([key,label])=>v491WatchRow(label, '', v491WatchNav('เลือก'),
+      "const sym=v491WatchAddSymbol;v491WatchAddSymbol='';rs2.sheet=false;rs2Add(sym,this.dataset.key)", v491WatchKey(key))).join(''),
+    "v491WatchAddSymbol='';renderWatchlist()") : '';
+  const matches = v491WatchSearch === 'screen' ? rows.map(r=>v491WatchRow(escHtml(r.t), rs2ShortName(r.n),
+    v491WatchNav('เปิด'), "v491WatchSearch='';rs2Pick(this.dataset.key)", v491WatchKey(r.t))).join('') : '';
+  const dialog = addDialog || v491WatchFindDialog('screen', rs2.q, 'rs2Find(this.value)', 'data-rs2-q', matches)
+    || (rs2.sheet && rs2Phone() && detail ? v491WatchDialog('Screen', detail, 'rs2Sheet(false)', 'data-rs2-sheet-close') : '');
+  const empty = rs2Body() || v491WatchSmall('ไม่มีรายการในตัวกรองนี้');
+  const stale = ux3Stale();
+  const source = `<small>USD · ${rows.length} หุ้น${stale ? ` <span class="amber" data-rs2-stale role="status">· stale ${escHtml(lr5Day(stale.asOf))}</span>` : ''}</small>`;
+  v491WatchMount(host, 'screen', v491WatchTitle('US Screen', find) + `<div class="chips">${sorts}
+    ${rs2.ind ? v491WatchBtn('All ×',"rs2Set('ind','')",'mini') : ''}</div><div class="screenrow smallcap">${cols}</div>`
+    + (list || empty) + source, detail, dialog, 'data-rs2 data-rs2-view-on="stocks"');
+}
+
 function wl5Header(mode, nMatch){
   const A = wlRowsAll(), live = A.wl.filter(r=>!(r.item && r.item.archived === true)), nM = live.filter(r=>wl1TrkOf(r.item) === 'winner').length, nC = live.length - nM;
   let nI = 0; try{ nI = (ideaList || []).length + (tradeList || []).length; }catch(e){}
@@ -36491,6 +36760,7 @@ function nt1OpenBuilt(id){   /* AI idea card: My ideas n › */
 }
 function nt1OpenAi(id){ if(!ideaFind(id) && !trdFind(id)) return; wlView = 'idea'; nt1SegSet('ai', true); nt1Ai = 'all'; ideaOpen(id); }
 function nt1SegSet(s, quiet){
+  if(!quiet) v491AiHomework = '';
   nt1Seg = s === 'my' ? 'my' : 'ai'; try{ localStorage.setItem('dash.nt1Seg', nt1Seg); }catch(e){}
   if(!quiet){ wlMobOpen = false; myMenu = ''; ideaMenu = ''; renderWatchlist(); }
 }
@@ -36540,7 +36810,11 @@ function nt1MyRows(){
     return true;
   });
 }
-function nt1MySelect(id){ mySel = id; myMenu = ''; if(wlNarrow()) wlMobOpen = true; renderWatchlist(); }
+function nt1MySelect(id){
+  mySel = id; myMenu = '';
+  if(wlNarrow()){ if(!wlMobOpen) wlScroll = window.scrollY; wlMobOpen = true; }
+  renderWatchlist();
+}
 function nt1MyStep(d){
   if(wlNarrow()) return; const rows = nt1MyRows(); if(!rows.length) return;
   const i = rows.findIndex(r=>r.id === mySel), j = i < 0 ? (d > 0 ? 0 : rows.length - 1) : i + d;
@@ -36556,7 +36830,8 @@ function nt1MyRowLegacyHtml(m){
 function nt1MyRowHtml(m){
   if(v491Parking.has('watch.ideaRowDetails')) return nt1MyRowLegacyHtml(m);
   const e = escHtml, date = m.old ? m.when : nt1bEff(m);
-  return `<button type="button" class="nt1-li nt1-my v491-idea-row${mySel === m.id ? ' on' : ''}" data-nt1-my="${e(m.id)}"${m.old ? ' data-nt1-old="1"' : ''} onclick="nt1MySelect(this.dataset.nt1My)"><span class="nbd"><span class="t1"><span class="nt1-sj">${e(m.subject.key)}</span> <b>${e(m.title)}</b></span><small>ติดตามแนวคิด</small><small>${date ? e(date) + ' · ' : ''}${e(NT1_VIEWS[m.view] || '—')}</small></span></button>`;
+  const synopsis = nt1Scs(m).map(nt1ScLine).join(' · ');
+  return `<button type="button" class="nt1-li nt1-my v491-idea-row${mySel === m.id ? ' on' : ''}" data-nt1-my="${e(m.id)}"${m.old ? ' data-nt1-old="1"' : ''} onclick="nt1MySelect(this.dataset.nt1My)"><span class="nbd"><span class="t1"><span class="nt1-sj">${e(m.subject.key)}</span> <b>${e(m.title)}</b></span><small>${e(synopsis || 'ติดตามแนวคิด')}</small><small>${date ? e(date) + ' · ' : ''}${e(NT1_VIEWS[m.view] || '—')}</small></span></button>`;
 }
 function nt1MyListHtml(rows){
   const e = escHtml;
@@ -36607,26 +36882,26 @@ function nt1MyDetailWithChartHtml(m){
     : `<div class="nt1-r1 one" data-nt1-r1><div class="nt1-side" data-nt1-side>${nx}${ic1Box(m)}${chart}</div></div>${notes}`;
   return `<div class="panel nt1-dp" data-nt1-detail="${e(m.id)}">${head}${ic1StocksLine(m)}${body}${foot}</div>`;
 }
-function nt1MyDetailHtml(m){
+function nt1MyDetailHtml(m, inDialog = false){
   if(v491Parking.has('watch.inlineIdeaChart')) return nt1MyDetailWithChartHtml(m);
   const e = escHtml;
   if(!m) return '<div class="panel nt1-dp"><div class="empty" data-nt1-nodet>Pick an idea from the list</div></div>';
-  const x = wlNarrow() ? '<button class="btn lr5-close ideaX wlBackBtn" type="button" data-nt1-close aria-label="Close" onclick="wlBack()">✕</button>' : '';
+  const x = wlNarrow() && !inDialog ? '<button class="btn lr5-close ideaX wlBackBtn" type="button" data-nt1-close aria-label="Close" onclick="wlBack()">✕</button>' : '';
 
-  const head = `<div class="v491-idea-head" data-sh-hd>${x ? `<div class="v491-idea-sheet-top"><h2>My ideas</h2>${x}</div>` : ''}<div class="v491-idea-label"><span class="nt1-sj" data-nt1-d-subj>${e(m.subject.key)}</span><b class="nt1-dt" data-nt1-d-title>${e(m.title)}</b>${nt1ViewChip(m.view)}${v491Parking.has('watch.ideaReviewBadge') && ic1Pending(m) ? '<span class="nt1-pl pa ic1-tp" data-ic1-title-pill>invalidate ticked · review</span>' : ''}</div><button type="button" class="btn v491-idea-mini" data-nt1-edit onclick="nt1SheetOpen({id:'${e(m.id)}'})">Edit</button></div>`;
-  if(m.old) return `<div class="panel nt1-dp" data-nt1-detail="${e(m.id)}">${head}<div class="nt1-old" data-nt1-oldtext>${e(m.text)}</div><div class="nmu nt1-oldn">Old note${m.when ? ' · date ' + e(nt1DateTx(m.when, true)) : ''} · read-only — Edit turns it into a real idea (the original note stays on the stock).</div></div>`;
+  const head = `<div class="v491-idea-head" data-sh-hd>${x ? `<div class="v491-idea-sheet-top"><h2>My ideas</h2>${x}</div>` : ''}<div class="v491-idea-label"><span class="nt1-sj" data-nt1-d-subj>${e(m.subject.key)}</span><b class="nt1-dt" data-nt1-d-title>${e(m.title)}</b>${nt1ViewChip(m.view)}${v491Parking.has('watch.ideaReviewBadge') && ic1Pending(m) ? '<span class="nt1-pl pa ic1-tp" data-ic1-title-pill>invalidate ticked · review</span>' : ''}</div><button type="button" class="btn v491-idea-mini" data-nt1-edit data-key="${e(m.id)}" onclick="v491WatchLeaveDialog(this);nt1SheetOpen({id:this.dataset.key})">Edit</button></div>`;
+  if(m.old) return `<div class="panel nt1-dp${inDialog ? ' v491-idea-detail' : ''}" data-nt1-detail="${e(m.id)}">${head}<div class="nt1-old" data-nt1-oldtext>${e(m.text)}</div><div class="nmu nt1-oldn">Old note${m.when ? ' · date ' + e(nt1DateTx(m.when, true)) : ''} · read-only — Edit turns it into a real idea (the original note stays on the stock).</div></div>`;
   const c = nt1Chart(m.chart);
   const chart = c ? `<div class="v491-idea-snapshot" data-nt1-chart="link" data-href="${e(c.href)}"><a class="nt1-clink" href="${e(c.href)}" target="_blank" rel="noopener noreferrer">TradingView snapshot ↗</a></div>` : '<div class="v491-idea-snapshot">ยังไม่ได้แนบ Chart</div>';
-  const zoom = c?.kind === 'img' ? `<button type="button" class="btn" data-nt1-zoom data-url="${e(c.url)}" data-href="${e(c.href)}" onclick="nt1Zoom(this)">ขยาย</button>` : '';
-  const notes = `<div class="v491-idea-notes" data-nt1-notes>${[['tech','Technical'],['sent','Sentiment']].filter(([key])=>m.ang[key]).map(([key,label])=>`<div data-nt1-ang="${key}"><small>${label}</small><p>${e(m.ang[key])}</p></div>`).join('')}</div>`;
+  const zoom = c?.kind === 'img' ? `<button type="button" class="btn" data-nt1-zoom data-url="${e(c.url)}" data-href="${e(c.href)}" onclick="v491WatchLeaveDialog(this);nt1Zoom(this)">ขยาย</button>` : '';
+  const notes = `<div class="v491-idea-notes" data-nt1-notes>${NT1_ANG.filter(([key])=>m.ang[key]).map(([key,label])=>`<div data-nt1-ang="${key}"><small>${label}</small><p>${e(m.ang[key])}</p></div>`).join('')}</div>`;
   const bv = m.builtOn ? (ideaFind(m.builtOn) || trdFind(m.builtOn)) : null;
   const built = m.builtOn ? `<div class="nt1-built" data-nt1-built>Built on: ${bv ? `<button type="button" class="nt1-lnk" data-nt1-built-link onclick="nt1OpenAi('${e(m.builtOn)}')">${e(bv.name || bv.title)} ›</button>` : `<span class="nmu">${e(m.builtOn)} (not found)</span>`}</div>` : '';
-  const extra = built + zoom + nt1bTrailHtml(m) + [['fund','Fundamentals'],['macro','Macro']]
-    .filter(([key])=>m.ang[key]).map(([key,label])=>`<div><b>${label}</b> ${e(m.ang[key])}</div>`).join('');
+  const extra = (v491Parking.has('watch.ideaBuiltOnRow') ? built : '')
+    + (v491Parking.has('watch.ideaExtraDetails') ? zoom + nt1bTrailHtml(m) : '');
   return `<div class="panel nt1-dp v491-idea-detail" data-nt1-detail="${e(m.id)}">${head}
     <div class="v491-idea-panels">${chart}<div data-nt1-side>${nt1bDetailBlock(m)}${ic1Box(m)}</div></div>
-    ${m.ang.tech || m.ang.sent ? notes : ''}${ic1StocksLine(m)}${nt1ReviewHtml(m)}
-    ${extra ? `<details class="v491-idea-extra"><summary>${built ? 'Built on…' : 'More details'}</summary>${extra}</details>` : ''}</div>`;
+    ${NT1_ANG.some(([key])=>m.ang[key]) ? notes : ''}${ic1StocksLine(m)}${nt1ReviewHtml(m)}
+    ${extra ? `<details class="v491-idea-extra"><summary>${built && v491Parking.has('watch.ideaBuiltOnRow') ? 'Built on…' : 'More details'}</summary>${extra}</details>` : ''}</div>`;
 }
 let nt1ZmBack = null;
 function nt1Zoom(btn){
@@ -37285,20 +37560,23 @@ function nt1bDetailBlock(m){
   }).join('');
   const wrongTx = st === 'wrong' ? `<div class="nx" data-nt1b-next-t>${e(nt1WrongTx(m))}</div>` : '';
   const none = st === 'none' ? '<div class="nx" data-nt1s-none data-v491-park="watch.emptyScenario">No scenario yet</div>' : '';
-  const tv = st === 'watch' && (scs.length || m.invLevel > 0) ? `<div class="tv2" data-nt1d-tv title="TradingView sends the push; the dashboard marks it when you open it">${m.tvAlert ? `<span class="d ok" data-nt1d-tvon><i></i>TV alerts set ✓</span><span class="sp"></span><button type="button" class="nt2c-undo" data-nt1d-tvundo onclick="nt1TvUndo('${id}')">Undo</button>` : `<span class="d"><i></i>TV</span>${scs.map(s=>`<button type="button" class="cp" data-nt1d-copy="${s.id}" onclick="nt1TvCopy('${id}','${s.id}')">Copy ${s.id}</button>`).join('')}${m.invLevel > 0 ? `<button type="button" class="cp" data-nt1d-copyinv onclick="nt1TvCopy('${id}','inv')">Copy ✕</button>` : ''}<button type="button" class="cp ok" data-nt1d-tvset onclick="nt1TvSet('${id}')">✓ Set</button>`}</div>` : '';
+  const showTvTools = restored || v491Parking.has('watch.ideaTradingViewTools');
+  const tv = showTvTools && st === 'watch' && (scs.length || m.invLevel > 0) ? `<div class="tv2" data-nt1d-tv title="TradingView sends the push; the dashboard marks it when you open it">${m.tvAlert ? `<span class="d ok" data-nt1d-tvon><i></i>TV alerts set ✓</span><span class="sp"></span><button type="button" class="nt2c-undo" data-nt1d-tvundo onclick="nt1TvUndo('${id}')">Undo</button>` : `<span class="d"><i></i>TV</span>${scs.map(s=>`<button type="button" class="cp" data-nt1d-copy="${s.id}" onclick="nt1TvCopy('${id}','${s.id}')">Copy ${s.id}</button>`).join('')}${m.invLevel > 0 ? `<button type="button" class="cp" data-nt1d-copyinv onclick="nt1TvCopy('${id}','inv')">Copy ✕</button>` : ''}<button type="button" class="cp ok" data-nt1d-tvset onclick="nt1TvSet('${id}')">✓ Set</button>`}</div>` : '';
   const dark = st === 'plan' ? `<button type="button" class="btn" data-nt1b-openplan onclick="nt1bMakePlan('${id}')">Open plan ›</button>`
     : st === 'wrong' ? `<button type="button" class="btn pri" data-nt1d-drop onclick="nt1bAct('my:${id}','drop')">Drop idea</button>`
     : st === 'hit' && stock ? `<button type="button" class="btn pri" data-nt1b-mkplan onclick="nt1bMakePlan('${id}')">Make plan ›</button>`
-    : st === 'none' ? `<button type="button" class="btn" data-nt1s-add data-v491-park="watch.addScenario" onclick="nt1SheetOpen({id:'${id}',focus:'sc'})">Add scenario ›</button>` : '';
+    : st === 'none' ? `<button type="button" class="btn" data-nt1s-add data-v491-park="watch.addScenario" onclick="v491WatchLeaveDialog(this);nt1SheetOpen({id:'${id}',focus:'sc'})">Add scenario ›</button>` : '';
   const left = st === 'plan' ? []
     : st === 'wrong' ? [lk('data-nt1d-keep', 'Keep watching · snooze 3 days', `nt1KeepWatching('${id}')`)]
     : st === 'hit' ? [lk('data-nt1b-d-snooze data-nt1d-notyet', 'Not yet · snooze 3 days', `nt1bAct('my:${id}','snooze3')`), lk('data-nt1b-d-done', 'Done', `nt1bAct('my:${id}','done')`)]
     : [lk('data-nt1b-d-snooze', restored ? 'Snooze 3 days' : 'Snooze 3d', `nt1bAct('my:${id}','snooze3')`), lk('data-nt1b-d-done', 'Done', `nt1bAct('my:${id}','done')`)];
   const open = ls.list.filter(x=>!x.s.hitAt), canWrong = ls.state !== 'wrong';
-  const mark = (st === 'watch' || st === 'hit') && !m.review && (open.length || canWrong) ? `<span class="mkw"><button type="button" class="mk" data-nt1d-mark-btn aria-haspopup="menu" aria-expanded="${nt1MarkOpen === m.id}" onclick="event.stopPropagation();nt1MarkToggle('${id}')">Mark ▾</button>${nt1MarkOpen === m.id ? `<div class="mkm" role="menu" data-nt1d-mark-menu>${open.map(x=>`<button type="button" role="menuitem" data-nt1d-mark="${x.id}" onclick="nt1Mark('${id}','${x.id}')">${x.id} reached</button>`).join('')}${canWrong ? `<button type="button" role="menuitem" data-nt1d-mark="wrong" onclick="nt1Mark('${id}','wrong')">Idea wrong</button>` : ''}</div>` : ''}</span>` : '';
+  const mark = (restored || v491Parking.has('watch.ideaManualMark')) && (st === 'watch' || st === 'hit') && !m.review && (open.length || canWrong) ? `<span class="mkw"><button type="button" class="mk" data-nt1d-mark-btn aria-haspopup="menu" aria-expanded="${nt1MarkOpen === m.id}" onclick="event.stopPropagation();nt1MarkToggle('${id}')">Mark ▾</button>${nt1MarkOpen === m.id ? `<div class="mkm" role="menu" data-nt1d-mark-menu>${open.map(x=>`<button type="button" role="menuitem" data-nt1d-mark="${x.id}" onclick="nt1Mark('${id}','${x.id}')">${x.id} reached</button>`).join('')}${canWrong ? `<button type="button" role="menuitem" data-nt1d-mark="wrong" onclick="nt1Mark('${id}','wrong')">Idea wrong</button>` : ''}</div>` : ''}</span>` : '';
+  const copy = !showTvTools && st === 'watch' ? scs.map(sc=>lk(`data-nt1-view-scenario="${e(sc.id)}"`,
+    'ดู ' + e(sc.id), `nt1TvCopy('${id}', this.dataset.nt1ViewScenario)`)).join('') : '';
   const check = st === 'plan' ? '' : `<span class="d" data-nt1d-check>${restored ? 'Check again' : 'Check ·'} <b>${e(restored ? nt1DateTx(eff) : eff || '—')}</b></span>`;
   return `<div class="${restored ? '' : 'v491-idea-scenarios '}nt1b-next${amb ? ' amb' : ''}${st === 'plan' ? ' plan' : ''}${st === 'none' ? ' neu' : ''}" data-nt1b-block data-nt1d-state="${st}"><div class="hd"><span class="g" data-nt1d-hdr>${hdr}</span><span class="sp"></span>${check}</div>
-    ${wrongTx}${none}${scs.length || m.invLevel > 0 ? nt1Ruler(m) : ''}<div class="nt1s-rows">${rows}</div>${tv}<div class="acts">${dark}${left.join('')}<span class="sp"></span>${mark}</div></div>`;
+    ${wrongTx}${none}${scs.length || m.invLevel > 0 ? nt1Ruler(m) : ''}<div class="nt1s-rows">${rows}</div>${tv}<div class="acts">${dark}${copy}${left.join('')}<span class="sp"></span>${mark}</div></div>`;
 }
 /* NT1d actions: Copy alert / Copy invalid / ✓ Set / Mark ▾ / Keep watching / Set next step (Today) */
 function nt1CopyRaw(txt, ok, fail){
@@ -37607,6 +37885,10 @@ function nt1TrdDetail(v){
 function ideaRender(host){
   const my = nt1Seg === 'my';
   try{ rs2Load(false); }catch(e){}
+  const aiTools = ['aiWorkbench','splitter','keyboardHint'];
+  if(!my && !aiTools.some(key=>v491Parking.has('watch.' + key)) && (!v491AiHomework || v491AiHomework !== ideaSel)){
+    return v491WatchAi(host, v491WatchAiRows());
+  }
   const rows = my ? nt1MyRows() : ideaRowsView();
   if(my){
     if(!mySel){ /* desktop: first row selected */ }
@@ -37622,8 +37904,14 @@ function ideaRender(host){
   const keepList = oldList && host.dataset.nt1Seg === nt1Seg ? oldList.scrollTop : 0, detKey = nt1Seg + '|' + sel + '|' + (my ? '' : ideaSubMem(sel)) + '|idea';
   const keepDet = (oldDet && host.dataset.detKey === detKey) ? oldDet.scrollTop : 0;
   ltTermClose();
+  const defaultMySheet = my && !v491Parking.has('watch.inlineIdeaChart') && !v491Parking.has('watch.myIdeaSheet');
+  const myDialog = defaultMySheet && open
+    ? v491WatchDialog('My ideas', nt1MyDetailHtml(v, true), 'wlBack()', 'data-nt1-close', 'v491-my-dialog')
+    : '';
   const list = my ? nt1MyListHtml(rows) : nt1AiListHtml(rows), det = my ? nt1MyDetailHtml(v) : ideaDetailHtml(v);
-  host.innerHTML = `<div class="lr5 lr5-w lr5-ideas nt1 nt1-s-${nt1Seg}${open ? ' open' : ''}" data-lr5 data-nt1-seg-on="${nt1Seg}">${wl5Header('idea')}<div class="wlm ideaM lr5m nt1m${open ? ' open' : ''}">${list}<aside class="wlDet lr5-det ideaAside nt1-det" aria-label="Idea detail">${det}</aside>${my || v491Parking.has('watch.splitter') ? nt1RzHtml() : ''}</div><div class="lr5-dim" data-lr5-dim onclick="wlBack()"></div></div>`;
+  const legacyOpen = open && !myDialog;
+  host.innerHTML = `<div class="lr5 lr5-w lr5-ideas nt1 nt1-s-${nt1Seg}${legacyOpen ? ' open' : ''}" data-lr5 data-nt1-seg-on="${nt1Seg}">${wl5Header('idea')}<div class="wlm ideaM lr5m nt1m${legacyOpen ? ' open' : ''}">${list}${myDialog || `<aside class="wlDet lr5-det ideaAside nt1-det" aria-label="Idea detail">${det}</aside>`}${my || v491Parking.has('watch.splitter') ? nt1RzHtml() : ''}</div><div class="lr5-dim" data-lr5-dim onclick="wlBack()"></div></div>`;
+  v491WatchShowDialog(host);
   host.dataset.detKey = detKey; host.dataset.nt1Seg = nt1Seg;
   wlFit();
   if(my) nt1RzFit();
@@ -38325,12 +38613,14 @@ function rs2Body(){
 }
 function rs2Render(host){
   rs2Load();
-  const IND = rs2.view === 'ind', V = IND ? [] : rs2View(), ok = rs2.state === 'ok' || ((rs2.rows || []).length > 0), x3 = rs2.preset !== 'leaders';
+  const restored = ['screenWorkbench','inlineToolbar','splitter'].some(key=>v491Parking.has('watch.' + key));
+  const IND = restored && rs2.view === 'ind', V = IND ? [] : rs2View(), ok = rs2.state === 'ok' || ((rs2.rows || []).length > 0), x3 = rs2.preset !== 'leaders';
   let nHead = V.length;
   if(IND){ const D = rs2IndRows(); rs2.indK = D.all.length; nHead = D.all.reduce((a, x)=>a + x.m, 0); const vis = rs2IndVisible(); if(!vis.some(x=>x.ind === rs2.isel)) rs2.isel = vis.length ? vis[0].ind : ''; }
   if(!IND && (rs2.rows || []).length && (!rs2.sel || !V.some(r=>r.t === rs2.sel))) rs2.sel = V.length ? V[0].t : '';   /* RS2a3 — a Today alert may set sel before the list has loaded */
   try{ if(ok && wlView === 'screen' && activeTab === 'watch' && rs2Chg.doc) rs2ChgSeen(rs2Chg.doc.asOf); }catch(e){}   /* viewing Screen counts as seeing the alerts */
   const shown = V.slice(0, rs2.shown), body = rs2Body(), sel = V.find(r=>r.t === rs2.sel) || null;
+  if(!restored) return v491WatchScreen(host, V, sel);
   if(IND){
     host.innerHTML = `<div class="lr5 lr5-w lr5-screen rs2-ind${x3 ? ' rs2-x3' : ''}" data-lr5 data-rs2 data-rs2-view-on="ind">${wl5Header('screen', nHead)}${ok ? rs2Controls() : ''}
     <div class="wlm lr5m"><section class="panel wlList lr5-list" aria-label="Screen results · industries"><div class="wlListBody"><div class="lr5-tbl rs2-tbl">${body || rs2IndBody()}</div></div></section></div></div>`;
@@ -39543,7 +39833,7 @@ html body #mainWrap :is(.lr2-h1,.lr4-head h1,.lr5-hd h1,.bd-head h2,.v49-watch-t
 }
 .v49-watch-title {margin:0 0 10px}
 #tabWatch:has(.wlResearchExpanded, [data-lr5-view="reviews"]) .v49-watch-title {display:none}
-#tabWatch:has(.lr5-hd h1) .v49-watch-title {display:none}
+#tabWatch:has([data-lr5-head] h1) .v49-watch-title {display:none}
 html body #mainWrap :is(.td6b-card,.td6b-bar,.lr4-card,.nt1-list,.nt1-det,.lr5-k,.lr5-tbl,.lr5c-card,.lr5c-tbl,.lr5c-list,.lr4-det,.lr5c-more) {
   border:1px solid #e0e6ee;border-radius:17px;box-shadow:var(--v49-shadow)
 }
@@ -41153,7 +41443,7 @@ html[data-v491-restored~="today.positionDetails"] body #mainWrap #tabToday .v491
   --v491-watch-columns: clamp(275px,24vw,330px) minmax(0,1fr);
   --v491-watch-scenario: #e6f5ef;
   --v491-radius-14px: 14px;
-  --v491-watch-paper: #f2edfe;
+  --v491-watch-paper: #f1f0ff;
 }
 html body #mainWrap header.topbar .hbtns > #hdrPlanBtn {display:none}
 html body #mainWrap #tabFlow .v491-flow-tape {
@@ -41536,6 +41826,154 @@ html body #mainWrap #tabWatch .nt1-lb:has(.v491-idea-row) .nt1-sj {line-height:i
   html body #mainWrap #tabWatch .lr5r.wl1-row:not(.cp1c):not(.cl) {grid-template-areas:"id act" "l2 l2"}
   html body #mainWrap #tabWatch .lr5-arch .wl1-arch-r {gap:4px}
   html body #mainWrap #tabWatch .lr5-arch .wl1-arch-r .rs {min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+}
+/* Trading-V4.9.html, Watch: shared reference markup, scoped to this page. */
+#tabWatch .v491-watch-reference {
+  --mut:#696d78;--line:#e9eaef;--blue:#0666cf;--green:#087b58;--wash:#f1f0ff;
+  font:400 14px/1.42 var(--v491-font-stack-1);color:#191a1e
+}
+#tabWatch .v491-watch-reference :is(button,h1,h2,p) {margin:0}
+#tabWatch .v491-watch-reference button {
+  font:inherit;color:inherit;background:none;border:0;border-radius:0;box-shadow:none;
+  height:auto;min-height:0;padding:0;text-align:inherit;cursor:pointer
+}
+#tabWatch .v491-watch-reference button:disabled {opacity:.5;cursor:default}
+#tabWatch .v491-watch-reference :is(b,strong,h2) {font-weight:600}
+#tabWatch .v491-watch-reference h2 {font-size:17px;letter-spacing:-.5px}
+#tabWatch .v491-watch-reference small {display:block;color:var(--mut);font:400 13px/1.45 var(--v491-font-stack-1);font-size:13px!important}
+#tabWatch .v491-watch-reference h2 small {display:inline}
+#tabWatch .v491-watch-reference :is(.between,.seg,.seg button,.pill,.link,.ico,.tabs,.mini) {display:flex;align-items:center;gap:9px}
+#tabWatch .v491-watch-reference .between {justify-content:space-between}
+#tabWatch .v491-watch-reference .right {text-align:right;max-width:48%}
+#tabWatch .v491-watch-reference .grow {flex:1;min-width:0;overflow-wrap:anywhere}
+#tabWatch .v491-watch-reference .seg {
+  border:0;border-radius:10px;padding:3px;background:#14264a0d;gap:1px;width:fit-content
+}
+#tabWatch .v491-watch-reference .seg button {
+  padding:6px 14px;border-radius:8px;color:#575b65;font-size:13px;justify-content:center;font-weight:500;white-space:nowrap
+}
+#tabWatch .v491-watch-reference .seg .on {background:white;color:#17263e;box-shadow:0 1px 4px #10142220;font-weight:600}
+#tabWatch .v491-watch-reference :is(.pill,.mini,.ico,.link) {width:fit-content;justify-content:center;white-space:nowrap;font-size:14px;font-weight:550}
+#tabWatch .v491-watch-reference .pill {background:#0969d5;color:white;padding:10px 16px;border-radius:24px;gap:5px}
+#tabWatch .v491-watch-reference .mini {background:#ecf4ff;color:#0663c5;padding:8px 13px;border-radius:20px;font-size:13px}
+#tabWatch .v491-watch-reference .link,#tabWatch .v491-watch-reference .blue {color:var(--blue)}
+#tabWatch .v491-watch-reference .link {gap:3px}
+#tabWatch .v491-watch-reference .green {color:var(--green)}
+#tabWatch .v491-watch-reference .amber {color:#9d5006}
+#tabWatch .v491-watch-reference .heading {min-height:39px;margin:0 0 10px}
+#tabWatch .v491-watch-reference .heading > div:first-child {display:flex;align-items:center;gap:14px}
+#tabWatch .v491-watch-reference .heading h1 {font:700 29px/1.2 var(--v491-font-stack-1);letter-spacing:-1px}
+#tabWatch .v491-watch-reference .heading small {margin:2px 0 0;color:#4d6079}
+#tabWatch .v491-watch-reference .tabs {
+  position:static;inset:auto;z-index:auto;transform:none;flex-wrap:nowrap;
+  gap:22px;padding:0;border:0;border-bottom:1px solid #e9eaef;background:none;overflow:auto;margin:0 0 14px
+}
+#tabWatch .v491-watch-reference .tabs button {
+  flex:none;padding:8px 0 11px;color:var(--mut);font-weight:500;white-space:nowrap;border-radius:0;border-bottom:2px solid transparent
+}
+#tabWatch .v491-watch-reference .tabs .on {color:#7653be;border-bottom-color:currentColor}
+#tabWatch .v491-watch-reference .grid {display:grid;gap:14px;align-items:start}
+#tabWatch .v491-watch-reference .g2 {grid-template-columns:minmax(300px,32%) minmax(0,1fr)}
+#tabWatch .v491-watch-reference .g2:has(.screenrow) {grid-template-columns:minmax(0,1fr) clamp(310px,29vw,418px)}
+#tabWatch .v491-watch-reference .card {
+  min-width:0;background:white;border:0;border-radius:17px;padding:16px 18px;box-shadow:var(--v491-shadow-3)
+}
+#tabWatch .v491-watch-reference .row {
+  display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;width:100%;
+  min-height:46px
+}
+#tabWatch .v491-watch-reference .row + .row {border-top:1px solid var(--line)}
+#tabWatch .v491-watch-reference .card .row:last-child {padding-bottom:4px}
+#tabWatch .v491-watch-reference .row .right {font-variant-numeric:tabular-nums}
+#tabWatch .v491-watch-reference .tag {
+  display:inline-block;border-radius:7px;background:#f2f3f6;color:#646974;
+  font-size:12px;line-height:1.67;padding:3px 8px;font-weight:550;letter-spacing:0;white-space:nowrap
+}
+#tabWatch .v491-watch-reference .tag.blue {background:#edf3ff;color:#0666cf}
+#tabWatch .v491-watch-reference .tag.green {background:#e9f7f0;color:#087b58}
+#tabWatch .v491-watch-reference .inside {padding:16px;border-radius:13px;background:var(--wash);margin:12px 0}
+#tabWatch .v491-watch-reference .inside p {overflow-wrap:anywhere}
+#tabWatch .v491-watch-reference .chips {display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:12px 0}
+#tabWatch .v491-watch-reference .stock {display:flex;align-items:center;border-bottom:1px solid var(--line)}
+#tabWatch .v491-watch-reference .stock.choice {padding:12px;background:#f1f5ff;border-radius:12px}
+#tabWatch .v491-watch-reference .stock .row {border:0;min-width:0}
+#tabWatch .v491-watch-reference .star {display:grid;place-items:center;flex:none;text-align:center;width:44px;height:44px;color:#a86500;font-size:22px}
+#tabWatch .v491-watch-reference button.star {min-height:44px}
+#tabWatch .v491-watch-reference .tight {margin-top:12px}
+#tabWatch .v491-watch-reference .w100 {width:100%}
+#tabWatch .v491-watch-reference .hero {
+  position:relative;overflow:hidden;padding:19px 22px;color:white;
+  background:linear-gradient(115deg,#262951,#55499d);box-shadow:0 4px 15px #15365e13
+}
+#tabWatch .v491-watch-reference .hero::after {
+  content:"";position:absolute;width:250px;height:250px;border-radius:50%;top:-168px;right:-93px;
+  box-shadow:0 0 0 1px #fff2,0 0 0 20px #ffffff05,0 0 0 21px #fff1,0 0 0 40px #ffffff06,0 0 0 41px #fff1,0 0 0 60px #ffffff05,0 0 0 61px #fff1;pointer-events:none
+}
+#tabWatch .v491-watch-reference .hero small {color:#e5e8f5}
+#tabWatch .v491-watch-reference .hero .key {margin:5px 0;font-size:21px;font-weight:650;color:#f3f8ff;overflow-wrap:anywhere}
+#tabWatch .v491-watch-reference .screenrow {
+  display:grid;grid-template-columns:1.1fr 1.25fr .7fr 1fr 1fr 1fr;align-items:center;
+  gap:7px;width:100%;border-bottom:1px solid #e9edf4;padding:15px 6px
+}
+#tabWatch .v491-watch-reference .screenrow.sel {background:#ecf4ff;border-radius:10px}
+#tabWatch .v491-watch-reference .screenrow span {min-width:0;overflow-wrap:anywhere}
+#tabWatch .v491-watch-reference .smallcap {font-size:12px;color:#526179}
+#tabWatch .v491-watch-dialog {
+  position:fixed;inset:auto 0 0;margin:0 auto;box-sizing:border-box;width:min(100%,600px);max-width:100%;
+  max-height:88dvh;overflow:auto;padding:14px 14px max(14px,env(safe-area-inset-bottom));border:0;
+  border-radius:22px 22px 0 0;background:white;color:#191a1e;box-shadow:0 16px 80px #1113
+}
+#tabWatch .v491-watch-dialog::backdrop {background:#12233d42;backdrop-filter:blur(5px)}
+#tabWatch .v491-watch-dialog .ico {
+  position:relative;display:grid;place-items:center;width:34px;height:34px;padding:0;
+  color:#2b486c;background:#ffffffb3;border:0;border-radius:50%;outline:2px solid #147be4
+}
+#tabWatch .v491-watch-dialog .ico::after {content:"";position:absolute;inset:-5px}
+#tabWatch .v491-watch-dialog .v491-watch-find {width:100%;margin:12px 0 0}
+#tabWatch .v491-my-dialog {max-height:94dvh;padding-bottom:calc(12px + max(14px,env(safe-area-inset-bottom)))}
+#tabWatch .v491-my-dialog > .between {display:flex;align-items:center;justify-content:space-between;gap:9px}
+#tabWatch .v491-my-dialog h2 {margin:0;font:600 16px/1.42 var(--v491-font-stack-1);letter-spacing:-.5px}
+html body #mainWrap #tabWatch .v491-my-dialog .v491-idea-detail {padding:0}
+#tabWatch .v491-my-dialog .v491-idea-head {margin-top:0}
+#tabWatch .v491-my-dialog .v491-idea-label {gap:10px;align-content:center}
+html body #mainWrap #tabWatch .v491-my-dialog .v491-idea-notes small {font-size:12px!important;line-height:1.45}
+#tabWatch .v491-my-dialog .v491-idea-head .nt1-dt {line-height:1.45}
+html body #mainWrap #tabWatch .v491-my-dialog .v491-idea-snapshot {border-radius:13px}
+html body #mainWrap #tabWatch .v491-my-dialog .v491-idea-detail .nt1-rev input {min-height:0}
+html body #mainWrap #tabWatch .v491-my-dialog .v491-idea-detail .nt1-rev .btn {height:auto}
+@media(max-width:1120px) {
+  #tabWatch .v491-watch-reference .screenrow {font-size:12px}
+}
+@media(max-width:1023px) {
+  #tabWatch .v491-watch-reference .g2,#tabWatch .v491-watch-reference .g2:has(.screenrow) {grid-template-columns:minmax(0,1fr);gap:12px}
+  #tabWatch .v491-watch-reference .desktop {display:none}
+}
+@media(max-width:900px) {
+  #tabWatch .v491-watch-reference h2 {font-size:16px}
+  #tabWatch .v491-watch-reference small {font-size:12px!important}
+  #tabWatch .v491-watch-reference .heading {margin:0 2px 15px}
+  #tabWatch .v491-watch-reference .heading > div:first-child {display:block}
+  #tabWatch .v491-watch-reference .heading h1 {font-size:28px}
+  #tabWatch .v491-watch-reference .heading small {margin:4px 0 0}
+  #tabWatch .v491-watch-reference .tabs {gap:15px;margin:0 2px 12px;font-size:13px}
+  #tabWatch .v491-watch-reference .tabs button {min-height:44px}
+  #tabWatch .v491-watch-reference .card {padding:16px}
+  #tabWatch .v491-watch-reference .seg button {min-height:30px;padding-inline:8px;font-size:12px}
+  #tabWatch .v491-watch-reference .pill {padding:10px 13px;font-size:13px}
+  #tabWatch .v491-watch-reference .link {font-size:13px}
+  #tabWatch .v491-watch-reference .row {gap:7px}
+  #tabWatch .v491-watch-reference .row .right {font-size:13px}
+  #tabWatch .v491-watch-reference .inside,#tabWatch .v491-watch-reference .hero {padding:12px}
+  #tabWatch .v491-watch-reference .hero .key {font-size:17px}
+  #tabWatch .v491-watch-reference .screenrow {grid-template-columns:1.2fr 1fr .6fr 1fr}
+  #tabWatch .v491-watch-reference .screenrow span:nth-last-child(-n+2) {display:none}
+  #tabWatch .v491-watch-reference .desk45 {display:none}
+}
+
+@media(max-width:900px) {
+  html body #mainWrap #tabWatch .nt1-s-my {gap:12px}
+  html body #mainWrap #tabWatch .nt1-s-my [data-lr5-head] {row-gap:11.5px}
+  html body #mainWrap #tabWatch .nt1-s-my [data-wl1-segs] {flex-basis:calc(100% - 4px);margin-inline:2px}
 }
 /* Watch strategy tabs use the same underline as Ideas. */
 html:not([data-v491-restored~="watch.inlineToolbar"]) body #mainWrap #tabWatch [data-lr5]:not(.nt1) > [data-lr5-head] {

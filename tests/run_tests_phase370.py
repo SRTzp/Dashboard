@@ -2,6 +2,7 @@
 """LN4 — iPhone 390 readiness: screenshots of Today · Watch · Core form · Sat form · Plan list · Journal · Port · Settings
 + no horizontal scroll · text ≥ 12px · tap targets ≥ 36px (LN4-owned elements; the deliberate '✓ all' is exempt) · เทส 370
 รัน: python3 run_tests_phase370.py → tests/screenshots/ln4-390-*.png"""
+from watch_restore import restore_watch
 import lib_phase39 as _P39
 if __name__ == "__main__": _P39.TD6B_LEGACY = True   # TD6b: this suite checks the pre-TD6 Daily layout (dev hook dash.td6bLegacy) — see tests/TD6_retired.md
 import json, sys
@@ -74,6 +75,7 @@ def run(pw):
         "ccAV": P24.card("ccAV", "main", "AVGO", plan={"entry": 341.2, "stop": 320}, px=330, pxDate="2026-10-01", track="ladder"),
     }
     b, page, ce, pe = T.launch(pw, w, h, iso=T.NOW, picks=("XAUUSD",), weekly=False)
+    restore_watch(page, 'stockTable')
     try:
         import lib_phase13 as P13
         P24.set_ff(page, P24.ff_json(True, True))

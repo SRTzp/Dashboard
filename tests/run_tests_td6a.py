@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """TD6a — data half of TD6: Weekend 'Port strategy' step (replaces 'Pick assets for the week') · weekPlan[wk].ports · Sat-picks migration · idea port/type (+ inference, 'check port') · 10-wk average field · COMP teal.
 Run: python3 tests/run_tests_td6a.py   (TD6_SHOTS=1 writes docs/screenshots/td6-weekend-{1440,390}.png)"""
+from watch_restore import restore_watch
 import sys, os, json
 from playwright.sync_api import sync_playwright
 from re1d_common import js, check, results
@@ -16,6 +17,7 @@ def week(page):
 def weekend(pw, w):
     tag = "[%d]" % w
     b, page, pe = V.today(pw, w, 900 if w > 600 else 844)
+    restore_watch(page, 'aiWorkbench')
     try:
         week(page)
         ids = js(page, "()=>td3WeekModel({today:thaiToday()}).items.map(i=>i.id)")   # WK2b: the row is gone from the Overview (the step stays in the model and in the Next step button)
@@ -66,6 +68,7 @@ def weekend(pw, w):
 
 def ideas(pw):
     b, page, pe = V.today(pw)
+    restore_watch(page, 'aiWorkbench')
     tag = "[ideas]"
     try:
         js(page, "()=>{ serverConfirmed = true; stateFromServer = true; }")
@@ -104,6 +107,7 @@ def ideas(pw):
 
 def misc(pw):
     b, page, pe = V.today(pw)
+    restore_watch(page, 'aiWorkbench')
     tag = "[misc]"
     try:
         r = js(page, "()=>({teal:getComputedStyle(document.documentElement).getPropertyValue('--port-comp').trim(), rel:(function(){ const o = cp1Rel({ticker:'ZZZZ', market:'US'}); return [o.ma10, o.vs10]; })()})")

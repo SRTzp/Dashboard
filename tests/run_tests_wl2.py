@@ -2,6 +2,7 @@
 """WL2 — Watch: RS · from high column (3-slot grid · colours · new-high chip · phone line 2) · detail RS block (+ Holdings ↗) · From living thesis + "Use this thesis ✓"
 · sector auto-fill from prices industry/sector · sort "Near high + RS" · Exch? chip · old price docs (no new fields) → rating only, no errors · 360/390/1440.
 Run: python3 tests/run_tests_wl2.py"""
+from watch_restore import restore_watch
 import sys
 from playwright.sync_api import sync_playwright
 import net_stub
@@ -20,6 +21,7 @@ def run(pw, w, h):
     tag = "[%s]" % w
     desk = w >= 1024
     b, page, pe = W.open_watch(pw, w, h, ideas=False)
+    restore_watch(page, 'stockTable')
     try:
         if desk:
             js(page, "()=>v491Parking.set('watch.inlineToolbar')")

@@ -6,6 +6,7 @@ B2  Compounder list: exact headers, no RS / NOW / NEXT EARNINGS · Momentum head
 B3  right panel: POSITION · PRICE CONTEXT (Fall both branches, hidden without sector high) · MY THESIS · NEXT CHECK · one dark button · Not held
 D   iPhone 390: 2-line rows · tap row → sheet with the same blocks
 Run: python3 tests/run_tests_wc1.py   (WC1_SHOTS=1 → docs/screenshots/wc1-*.png)"""
+from watch_restore import restore_watch
 import sys, os, re
 from playwright.sync_api import sync_playwright
 import lr5_common as L
@@ -75,6 +76,7 @@ def run(pw, w):
     tag = "[%d]" % w
     ph = w < 600
     b, page, pe = L.open_watch(pw, w, 900 if w > 600 else 844)
+    restore_watch(page, 'stockTable')
     try:
         seed(page)
         # ───────── A · Today MARKET row

@@ -11,6 +11,7 @@ Fixture: hw1_common.open_hw (the Watch / Homework fixture).  Viewports: 375x667,
   H1  Desktop Homework footer: "Copy for AI challenge ›" and "Edit chips" are vertically centred on the Save buttons
       (|centre diff| <= 2 px) and none of the four overlap                                         (1280, 1440)
 Run: python3 tests/run_tests_qa3f1.py   (exit 1 if any check fails)."""
+from watch_restore import restore_watch
 import sys, os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from playwright.sync_api import sync_playwright
@@ -65,6 +66,7 @@ def main():
     with sync_playwright() as pw:
         for (w, h) in [(375, 667), (390, 844), (1280, 800), (1440, 900)]:
             b, page, pe = HW.open_hw(pw, w, h); page.set_default_timeout(6000)
+            restore_watch(page, 'stockTable', 'aiWorkbench')
             try:
                 if w <= 600: w1(page, w); w2(page, w)
                 else: w3(page, w); h1(page, w)

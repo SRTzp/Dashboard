@@ -135,9 +135,28 @@ Baseline `609c4a1`. Captured all five Watch views and the My ideas phone detail 
 
 My ideas now uses reference row spacing and natural desktop list height. The phone list and sheet use reference typography, panels, and button shapes. Verified that Right, Partly and Wrong remain disabled before the effective check date and tapping reveals the date. Strategy tabs use the mockup underline. The Core footer hint, sideways Core toolbar and inline stock and Screen toolbar are restorable via the flags in the parked list.
 
-**Owner approval pending.** Exact parity remains open. AI generated has live evidence and research controls. Momentum Stock and Core retain their live status, sizing context and Homework columns. Screen retains presets, industry mode and bulk actions. The mockup uses reduced controls and different card proportions. Confirm where those controls should move before replacing the live layouts. The phone idea sheet still differs in vertical placement and backdrop, and the Built on disclosure adds a row.
+**Job 2 review, superseded by Job 2B below.** AI generated had live evidence and research controls in the default layout. Momentum Stock and Core retain their live status, sizing context and Homework columns. Screen retains presets, industry mode and bulk actions. The mockup uses reduced controls and different card proportions. Confirm where those controls should move before replacing the live layouts. The phone idea sheet still differs in vertical placement and backdrop, and the Built on disclosure adds a row.
 
 Watch verification covered the 24 suites in engine map 04. **23 passed.** Phase 363 passed 26/26 in Chromium and is blocked in WebKit by a browser-launch abort (exit 134, before app load). NT1, WC2 and WL2 passed their reruns after restoring the 44 px Ideas action and verifying the parked layouts with the original assertions. Inline JavaScript syntax passed. Logs are in `/tmp/v491-watch-suites.Clv6mx` and `/tmp/v491-watch-job`. Full regression remains pending.
+
+### Watch visual parity completion · Job 2B
+
+Baseline `445615b`. The default AI generated, Momentum Stock, Core, and Screen views now use the master mockup templates with live records and existing action handlers. My ideas uses the mockup list spacing and native phone dialog. The Built on detail row is parked. Screen uses RS, Near high and Avg $vol sorting with its existing calculations, presets and filters. The parked register lists the restore flags for the original workbenches and individual idea controls.
+
+The matched mock-Firebase review includes all five tabs at 1440×900 and 390×844, plus the My ideas phone detail. [V4.9.1-Watch-Visual-Parity-Completion.pdf](https://chatgpt.com/library?file_id=libfile_b5be4622ca7c8191917f5d22c1c0e85b&account_id=personal)
+
+| View | 1440×900 before → after | 390×844 before → after |
+| --- | ---: | ---: |
+| My ideas | 11.72% → 7.11% | 13.63% → 12.76% |
+| My ideas detail sheet | Included in My ideas | 51.70% → 19.24% |
+| AI generated | 39.02% → 4.42% | 35.59% → 2.94% |
+| Momentum Stock | 26.37% → 2.38% | 48.74% → 2.31% |
+| Core | 45.89% → 2.01% | 24.51% → 1.38% |
+| Screen | 25.13% → 1.86% | 33.39% → 1.69% |
+
+Exact RGB equality remains open. The remaining visible differences include live idea and stock state, row wrapping and small details of the phone sheet and its blurred background. Shared headers and account chrome were retained. Verified the future-date review gate and hint, phone Edit, stock search, and Screen sorting in the default views. Default interactions also passed at 320×740.
+
+All 24 Watch suites were attempted. **23 passed.** Phase 363 passed 26/26 in Chromium. WebKit aborted during launch with exit 134 before loading the app. Every original assertion was preserved. Watch-suite logs are in `/tmp/v491-watch-suites.GiGovl`, with successful reruns in `/tmp/v491-watch-completion/reruns`.
 
 ## JOURNAL
 
