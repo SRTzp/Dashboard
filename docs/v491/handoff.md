@@ -76,6 +76,21 @@
 
 Suite logs: `/tmp/v491-watch-suites.G41SKR` (initial), `/tmp/v491-watch-suites.oAtLiy` (LR4), `/tmp/v491-watch-suites.x5vSga` (RM1), `/tmp/v491-watch-suites.6evdLJ` (UX3), `/tmp/v491-watch-suites.ZFIZMZ` (UX3 Clean up with the restored splitter). The Chromium runs used the local single-process launcher. Full regression and push remain pending.
 
+### Flow follow-ups
+
+- [x] Desktop — Thai week range in the subtitle, mockup strip value sizes and colours, and the date after “SMA 20/50”.
+- [x] Desktop — RRG caption “จุดเก่า → ลูกศรล่าสุด · 5 วัน” and the “ทุกกลุ่ม ›” pill.
+- [x] Desktop — Industry links on the title row and blue text actions.
+- [x] Phone — Three strip cells above the SMA/Equity/Credit line, Flow tools at the top right, and the subtitle below the title.
+- [x] Phone — Plot fills the card with mockup label sizes, parked sector summary, and the full “vs SPY” subtitle.
+- [x] All pages — Remove the M/F badges from the phone header.
+
+The week picker and SMA labels use the selected week and the actual oldest signal-input date. The weekly chart still captions its five points as “5 สัปดาห์”. The phone sector summary is available through `flow.mobileRotation`. The shared account header keeps the account names visible on all tabs.
+
+Fixture smoke passed at 1440×900, 390×844, 360×780, and 320×740. Verified both the phone title and tools placement and the account header across Today, Plan, Flow, Watch, Journal, and Port.
+
+Flow follow-up regression passed **6/6 suites** (520 checks) using mock Firebase. LR4 uses the exact Thai week-picker and SMA date labels. Logs are in `/tmp/v491-flow-verified-suites.U5B8ly`. Full regression remains pending.
+
 ## WATCH
 
 - [x] Implemented — One row per idea = chip + title + “ติดตามแนวคิด” + date · bias. Remove thumbnail, “No scenario yet”, “Draft”, and “check …” lines.

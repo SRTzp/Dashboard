@@ -45,7 +45,7 @@ def run(pw, w, h):
         mg = js(page, "()=>{ const f = ffState(); f.rrg.build = 8; f.rrg.day = 'x'; f.rrg.rowsD = [{sym:'IRBO'}, {sym:'ROBO'}, {sym:'SMH'}].concat(f.rrg.rowsD.slice(0,0)); f.rrg.rowsW = [{sym:'IRBO'}]; ffMigrateRrg && 0; return null; }") if False else None
         # --- glance / header
         hd = js(page, "()=>({wk:(document.querySelector('[data-lr4-week]')||{}).innerText, same:(document.querySelector('[data-lr4-same]')||{}).innerText, imp:!!document.querySelector('[data-lr4-import]')})")
-        check(f"{tag} A: header = 'Flow' + week range; desktop says 'Same in Main and Family'; Import JSON exists", hd["imp"] and ("17–21 Nov" in hd["wk"]) and (w <= 600 or hd["same"] == "Same in Main and Family"), hd)
+        check(f"{tag} A: header = 'Flow' + week range; desktop says 'Same in Main and Family'; Import JSON exists", hd["imp"] and ("17–21 พ.ย." in hd["wk"]) and (w <= 600 or hd["same"] == "Same in Main and Family"), hd)
         g = js(page, "()=>({mood:(document.querySelector('[data-v491-park=\"flow.legacyGlance\"] [data-lr4-mood]')||{}).innerText||'', why:(document.querySelector('[data-v491-park=\"flow.legacyGlance\"] [data-lr4-card=\"why\"]')||{}).innerText||'', news:[...document.querySelectorAll('[data-v491-park=\"flow.legacyGlance\"] [data-lr4-next]')].length, nl:(document.querySelector('[data-lr4-nextline]')||{}).innerText||''})")
         check(f"{tag} A: mood = Risk-off + 60%; why shows Equity / Credit red + days (desktop); next news lists the coming events", "Risk-off" in g["mood"] and "60%" in g["mood"] and (w <= 600 or ("32d" in g["why"] and "24d" in g["why"])) and (g["news"] >= 2 if w > 600 else "CPI" in g["nl"]), g)
         tl = js(page, "()=>[...document.querySelectorAll('[data-lr4-tile]')].map(t=>({k:t.dataset.lr4Tile, t:t.innerText.replace(/\\s+/g,' ').slice(0,60), h:Math.round(t.getBoundingClientRect().height)}))")
@@ -92,8 +92,8 @@ def run(pw, w, h):
         hr = js(page, "()=>{ const h=document.querySelector('[data-lr4-head]'), k=[...h.children].filter(e=>e.getClientRects().length).map(e=>e.getBoundingClientRect()); const sel=document.querySelectorAll('#tabFlow [data-bd-wk]'); const o=sel[0]?sel[0].selectedOptions[0].textContent:''; return {n:sel.length, inHead:!!(sel[0]&&h.contains(sel[0])), tops:k.map(r=>Math.round(r.top+r.height/2)), hh:Math.round(h.getBoundingClientRect().height), opt:o, subtitle:h.querySelector('.lr4-wkg').innerText, add:document.querySelectorAll('#tabFlow [data-bd-addasset]').length, tip:document.querySelectorAll('[data-tw1-tip]').length, miss:[...document.querySelectorAll('[data-bd-mc]')].filter(e=>!(e.querySelector('[data-bd-reason]')||{innerText:''}).innerText.trim()).length}; }")
         check(f"{tag} 6: Flow header is ONE row (all items share a centre line, height < 64)", max(hr["tops"]) - min(hr["tops"]) <= 12 and hr["hh"] < 64, hr)
         check(f"{tag} 6: exactly one week picker in #tabFlow, inside the header with the mockup subtitle",
-              hr["n"] == 1 and hr["inHead"] and hr["opt"] == "17–21 Nov"
-              and hr["subtitle"] == "17–21 Nov · เหตุการณ์สัปดาห์นี้", hr)
+              hr["n"] == 1 and hr["inHead"] and hr["opt"] == "17–21 พ.ย."
+              and hr["subtitle"] == "17–21 พ.ย. · เหตุการณ์สัปดาห์นี้", hr)
         check(f"{tag} 2/4: no name tooltip on load · every asset tile has a reason line (No catalyst when empty)", hr["tip"] == 0 and hr["miss"] == 0, hr)
         # --- calendar + macro
         mq = js(page, "()=>({chip:[...document.querySelectorAll('[data-lr4-qmiss]')].map(c=>c.innerText.trim()), det:document.getElementById('lr4Det').open})")
@@ -122,7 +122,8 @@ def run(pw, w, h):
         js(page, "()=>{ switchTab('flow'); document.querySelectorAll('#tabFlow details').forEach(d=>d.open = true); try{ ffRenderRegime(); ffRenderThemes(); }catch(e){} }"); page.wait_for_timeout(300)
         th = js(page, THAI)
         required = {
-            "17–21 Nov · เหตุการณ์สัปดาห์นี้", "ขนาดไม้ใหม่", "Core · ตัวคูณ",
+            "17–21 พ.ย. · เหตุการณ์สัปดาห์นี้", "10–14 พ.ย.", "17–21 พ.ย.", "24–28 พ.ย.",
+            "SMA 20/50 · 19 พ.ย.", "ขนาดไม้ใหม่", "Core · ตัวคูณ",
             "ของปกติ", "ขยาย", "@aria-label ขยาย", "ทุกกลุ่ม ›", "RS-Ratio · แข็งกว่า SPY →",
             "แตะชื่อกลุ่มเพื่อดูทิศทาง", "จุดเก่า → ลูกศรล่าสุด · 5 วัน",
         }
