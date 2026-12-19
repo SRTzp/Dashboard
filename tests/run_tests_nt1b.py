@@ -6,6 +6,7 @@ import lib_phase39 as _P39
 if __name__ == "__main__": _P39.TD6B_LEGACY = True   # TD6b: this suite checks the pre-TD6 Daily layout (dev hook dash.td6bLegacy) — see tests/TD6_retired.md
 import sys, os, json, datetime
 from playwright.sync_api import sync_playwright
+from watch_restore import restore_watch
 import net_stub
 from re1d_common import js, check, results
 import re1d_common as K
@@ -210,6 +211,7 @@ def part_today(pw, w, h):
         tl = js(page, "()=>[...document.querySelectorAll('[data-lr2-ti]')].map(r=>r.innerText.replace(/\\s+/g,' ').trim())")
         check(f"{tag} T the same idea never shows twice: no `IDEA · Check:` line in To do", not any(x.startswith("IDEA") or "Check:" in x for x in tl), tl)
         # Watch pill
+        js(page, "()=>v491Parking.set('today.navBadges', true)")
         wc = js(page, "()=>{ const b = document.getElementById('tabBadgeWatch'); return [b.style.display !== 'none', b.innerText]; }")
         due_n = js(page, "()=>nt1bDueAll().length")
         check(f"{tag} T Watch nav shows an amber count pill = ideas due", wc == [True, str(due_n)] and due_n >= 2, [wc, due_n])
@@ -258,6 +260,7 @@ def part_near_edges(pw):
 def part_watch(pw, w, h):
     tag = "[%s]" % w
     b, page, pe = N.open_nt1(pw, w, h, my_docs=False, notes=False)
+    restore_watch(page, "ideaRowDetails", "inlineIdeaChart")
     try:
         t0 = td(page); quiet_fixture_ai(page)
         seed_my(page, {
@@ -327,6 +330,7 @@ def part_watch(pw, w, h):
 def part_plan(pw):
     tag = "[1440]"
     b, page, pe = N.open_nt1(pw, 1440, 900, my_docs=False, notes=False)
+    restore_watch(page, "inlineIdeaChart")
     try:
         t0 = td(page)
         seed_my(page, {"avgo": mkmy(1, ("stock", "AMD"), "Breakout over 102", add(t0, -1), add(t0, 6), next="Buy the break", level=102)})
@@ -498,6 +502,7 @@ def part_layout_working(pw, w, h):
 def part_phone_watch(pw, w, h):
     tag = "[%s]" % w
     b, page, pe = N.open_nt1(pw, w, h, my_docs=False, notes=False)
+    restore_watch(page, "ideaRowDetails", "inlineIdeaChart")
     try:
         t0 = td(page)
         seed_my(page, {"a": mkmy(1, ("stock", "AVGO"), "Breakout over 190", add(t0, -1), t0, next="Close above 190", level=102), "s": mkmy(2, ("market", "TH"), "Stale one", add(t0, -50), add(t0, 5), updated_at=add(t0, -45) + "T05:00:00.000Z")})

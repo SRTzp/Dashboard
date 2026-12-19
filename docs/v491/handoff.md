@@ -1,7 +1,7 @@
 # V4.9.1 handoff
 
 - Branch `v491` in `/tmp/dashboard-v491`. The local page sequence builds on the all-page WIP `da16b83`.
-- Next page: **Journal**. Port ran first at the owner’s request. Port page commit: `76d32c9`. Keep the remaining checklist items open.
+- Next page: **Plan** after Journal review. Check the Stage 1 / Stage 2 workflow and optional Ready choice with the owner before changing order behavior.
 - Watch compares the mockup and Dashboard using the same mock-Firebase fixture. Side-by-side and pixel-diff PNGs are in `/tmp/v491-watch-tests-review`. The requested `~/Documents/Dashboard/v491-review` destination is outside the writable workspace.
 - Watch phone detail at 390×844 improved from 68.42% to 50.06% unmatched pixels. It uses the My ideas label, round close control, compact Edit row, and the mockup result-button styling. Results stay disabled before the effective check date and tapping shows the date. The Edit sheet contains the actions menu. Pixel parity remains open.
 - Follow-up Watch suites: 11/12 passed, with Phase 363 skipped after WebKit aborted at launch. Test journeys and assertions were retained. HF10 compares the selected desktop headers pixel-for-pixel against the V4.9.1 Watch page before the phone changes.
@@ -160,12 +160,20 @@ All 24 Watch suites were attempted. **23 passed.** Phase 363 passed 26/26 in Chr
 
 ## JOURNAL
 
-- [ ] Not done — Only “Review ›” on the title row.
-- [ ] Not done — Main/Both toggle and “ช่วงเวลา · เดือนนี้ ›” on tabs row (Week/Month/Quarter/All in the link’s menu).
-- [ ] Not done — Chart subtitle “ผลสะสม · เรียงตามไม้ที่ปิด”, end-point dots, and mockup width.
-- [ ] Not done — P&L card in USD (฿ in expander) and mockup Avg R / Win rate sizes.
-- [ ] Not done — Execution rows with sub-line (“จากการทบทวน”).
-- [ ] Not done — Trade row label “AAPL · Main”.
+- [x] Implemented — Only “Review ›” on the title row.
+- [x] Implemented — Main/Both toggle and “ช่วงเวลา · เดือนนี้ ›” on tabs row (Week/Month/Quarter/All in the link’s menu).
+- [x] Implemented — Chart subtitle “ผลสะสม · เรียงตามไม้ที่ปิด”, end-point dots, and mockup width.
+- [x] Implemented — P&L card in USD (฿ in expander) and mockup Avg R / Win rate sizes.
+- [x] Implemented — Execution rows with sub-line (“จากการทบทวน”).
+- [x] Implemented — Trade row label “AAPL · Main”.
+
+### Job 5 · Journal review
+Based on `edfabde`. [Desktop and phone comparisons](https://chatgpt.com/library?file_id=libfile_84bee2f9f8c08191ba5eb54d3d230ec7&account_id=personal) use the same five mock trades with a sample initial stop for PTT.BK so the demo curve can render. Verified separately that missing R stays unavailable in the app. Desktop chart including caption 875 × 191 px, phone Closed trades 362 × 497 px in both builds. The Dashboard keeps the baht disclosure and extra bottom room for the back-to-top control.
+- The lesson counter displays nonblank written lessons. Existing plan status, review records, account scope, realized P&L and R calculations remain intact. Main and Both use the existing switch. The phone Filter now exposes the same strategy choices as desktop. No new parking flags.
+- Owner decision open. V4.9 Reviews lists trades without notes. Live Reviews still opens reviewed Watch ideas and uses their count. Individual trade reviews remain available from Closed trades. No change to either review workflow.
+- Smoke checks passed at 1440, 390 and 320 including all four periods, Main/Both, baht, strategy filters, trade sheet, Setup and all three tabs. Logs in `/tmp/j5-491`. Overnight diagnostic on `ee637a9` excludes Port and Journal. A final combined regression remains pending.
+
+- Journal engine-map 05 suites only. AU2 93/93 and NT2c 44/44 on the initial layout before final CSS refinements. NT1b restored parked rows, trail and navigation badges without changing assertions. 259/261 plus all 120 checks in the affected section rerun across 390, 360 and 1440 passed. IPH1 Journal 18/18. Overall IPH1 23/25 after fixing closed disclosure clipping. Two checks remain for cross-page triage (Watch COST Homework fact-chip overlap and Flow agenda tap target). No exceptions added.
 
 ## PORT
 
@@ -185,11 +193,11 @@ Suite logs: `/tmp/v491-port-lr5c-final.log` and `/tmp/v491-port-phaseIN1-initial
 
 ### Job 3 · Flow final visual parity
 Shared gutters retained. Checked 1440×900 and 390×844. Weekly Impact heading clears phone navigation by 21 px. XLY is readable and keyboard accessible. [Flow review](https://chatgpt.com/library?file_id=libfile_e389e0637f5c81919d911a3bcf5ba6d8&account_id=personal) rendered and checked. Live ICT dates, industry ranking, and mobile shortcuts differ from the demo.
-Six focused suites passed across runs (520 checks). HF6 legacy tail failed once then passed 20/20 on retry. Recovered interrupted runs in /tmp/flow3-recovery.J2nZIw. UX3 ran in parts A–G with restored Screen and Watch controls, assertions unchanged. Fixed 1280 px summary clipping in the restored inline toolbar and reran the four narrow-layout checks (narrow.log). Full regression remains pending. Next visual review is Port.
+Six focused suites passed across runs (520 checks). HF6 legacy tail failed once then passed 20/20 on retry. Recovered interrupted runs in /tmp/flow3-recovery.J2nZIw. UX3 ran in parts A–G with restored Screen and Watch controls, assertions unchanged. Fixed 1280 px summary clipping in the restored inline toolbar and reran the four narrow-layout checks (narrow.log). Full regression remains pending. Port verification is recorded below.
 
 ### Job 4 · Port final visual parity (verified, visual approval pending)
 Base `ee637a9`. Port only: reused mockup strip label/value hierarchy, row alignment and typography, holding/card headings, allocation legend and risk note/progress-bar spacing. Shared gutters retained. All live data expressions and handlers unchanged; no new parked controls (existing Port restore flags retained). Mockup typography uses exact 640 / 1.25 / −0.9px values where shared tokens lack an equivalent.
 - Inline JavaScript syntax: 8/8 scripts passed; `git diff --check` passed.
 - Verified an isolated archive of `5a89892` after the initial browser launch failure. Single-process Chromium, mocked Firebase. Both 1440×900 and 390×844 passed interaction and overflow checks. LR5c 65/65 and Phase IN1 47/47 passed sequentially without test changes. Logs in `/tmp/port4-verify.8dZ0zx`.
 - [Annotated comparison](https://chatgpt.com/library?file_id=libfile_c430b7741ed481918813d6b8a9121a01&account_id=personal). Desktop 5.21% and phone 34.02% exact RGB mismatch. Phone Holdings starts 7 px higher. Momentum risk title partly shows above navigation at initial load. Full card accessible on scroll with 90 px more bottom space than reference.
-- Overnight diagnostic at `ee637a9` is separate. Review RE1c legacy risk-block checks during triage. Next page is Journal.
+- Overnight diagnostic at `ee637a9` is separate. Review RE1c legacy risk-block checks during triage. Journal implementation is recorded above.

@@ -20351,7 +20351,7 @@ function lrSwPick(tab, v){
 function lrSwitchHtml(tab, cls){
   if(acctList.length < 2) return '';
   const cur = lrSwCur(tab), e = escHtml, b = (v, inner)=>`<button type="button" class="${cur === v ? 'on' : ''}" data-lr-sw-v="${e(v)}"${['port','journal'].includes(tab) && v !== acctActive && v !== 'both' && v !== cur ? ' data-v491-park="nav.extraScope"' : ''} aria-pressed="${cur === v}" onclick="lrSwPick('${e(tab)}','${e(v)}')">${inner}</button>`;
-  const showBadges = tab !== 'port' || v491Parking.has('nav.extraScope');
+  const showBadges = !['port','journal'].includes(tab) || v491Parking.has('nav.extraScope');
   return `<div class="lr-sw ${cls || ''}" role="group" aria-label="Account" data-lr-sw="${e(tab)}">${acctList.slice(0, 4).map(a=>b(a.id, `${showBadges ? lrAcctPill(a) : ''}<span>${lrAcctShort(a)}</span>`)).join('')}${b('both', '<span>Both</span>')}</div>`;
 }
 
@@ -20444,7 +20444,7 @@ function lr5Tag(x){ return `<span class="lr5-tag t-${x.bucket.toLowerCase()}">${
 function lr5AccPill(x){ return acctList.length > 1 ? lrAcctPill(x.a) : ''; }
 function lr5Chip(why){ return why ? `<span class="lr5-rs" data-lr5-why="${escHtml(why)}">${escHtml(LR5_WHY_TX[why] || 'Other')}</span>` : ''; }
 function lr5Cls(v){ return v > 0 ? 'up' : v < 0 ? 'dn' : ''; }
-function lr5Rhtml(x){ const tip = x.r === null ? ' title="No original stop was stored for this trade, so R cannot be measured"' : ''; return `<b class="lr5-r ${x.r === null ? '' : x.r < 0 ? 'dn' : 'up'}"${tip}>${lr5Rtxt(x.r)}</b>`; }
+function lr5Rhtml(x, precise=false){ const tip = x.r === null ? ' title="No original stop was stored for this trade, so R cannot be measured"' : ''; return `<b class="lr5-r ${x.r === null ? '' : x.r < 0 ? 'dn' : 'up'}"${tip}>${precise && x.r != null ? x.r.toFixed(2)+'R' : lr5Rtxt(x.r)}</b>`; }
 function lr5KpiHtml(s, phone){
   const e = escHtml, sm = txt=>`<span class="lr5-ksub num">${txt}</span>`;
   const res = s.n ? lr5Money(s.thb, '฿') : '—';
@@ -20462,12 +20462,12 @@ function v49JournalCurve(rows, stats){
   if(!values.length) return '';
   const totals = [0];
   values.forEach(r=>totals.push(totals[totals.length - 1] + r));
-  const min = Math.min(...totals), max = Math.max(...totals), range = max - min || 1;
-  const y = v=>124 - (v - min) / range * 110;
-  const points = totals.map((v, i)=>[12 + i / values.length * 536, y(v)]);
+  const min = Math.min(...totals, -.25), max = Math.max(...totals, .25), range = max - min;
+  const y = v=>128 - (v - min) / range * 108;
+  const points = totals.map((v, i)=>[20 + i / values.length * 492, y(v)]);
   return `<figure class="v49-journal-curve" aria-label="Cumulative R, ${values.length} trades with measured R">
-    <figcaption><span>ผลสะสม · เรียงตามไม้ที่ปิด</span><b>${lr5Rtxt(stats.rSum)}</b></figcaption>
-    <svg viewBox="0 0 560 140" role="img" aria-label="Cumulative realized R in close order"><line x1="12" x2="548" y1="${y(0)}" y2="${y(0)}" stroke="#d6e0e9" stroke-dasharray="3 4"/><polyline points="${points.map(pt=>pt.join(',')).join(' ')}" fill="none" stroke="#148467" stroke-width="2"/>${points.map(([x, v])=>`<circle cx="${x}" cy="${v}" r="3" fill="#148467"/>`).join('')}</svg></figure>`;
+    <figcaption><span>ผลสะสม · เรียงตามไม้ที่ปิด</span><b>${stats.rSum.toFixed(2) + "R"}</b></figcaption>
+    <svg viewBox="0 0 532 150" role="img" aria-label="Cumulative realized R in close order"><line x1="20" x2="512" y1="${y(0)}" y2="${y(0)}" stroke="#bac6cf" stroke-dasharray="4 4"/><polyline points="${points.map(pt=>pt.join(',')).join(' ')}" fill="none" stroke="#088469" stroke-width="3"/>${points.map(([x, v])=>`<circle cx="${x}" cy="${v}" r="5" fill="#088469"/>`).join('')}</svg></figure>`;
 }
 function lr5PlanHtml(x){ return `<span class="lr5-pl ${x.plan.k}" data-lr5-plan="${x.plan.k}">${x.plan.tx}</span>`; }
 function lr5RowHtml(x){
@@ -20715,17 +20715,17 @@ function lr5EmptyHtml(){
 LR_SW_CB.journal = function(){ LR5.sel = null; try{ renderJournal(); }catch(e){ console.warn('journal:', e); } };
 function v491JournalTrade(x){
   const key = escHtml(x.key);
-  return `<button type="button" class="v491-journal-trade" data-lr5-row="${key}" onclick="lr5Pick('${key}')"><span><b>${symDisp(x.sym)} · ${escHtml(lr2AcctWord([x.acct]))}</b><small>${escHtml(x.lesson || x.why || 'รอทบทวน')}</small></span><span>${lr5Rhtml(x)} ›</span></button>`;
+  return `<button type="button" class="v491-journal-trade" data-lr5-row="${key}" onclick="lr5Pick('${key}')"><span><b>${symDisp(x.sym)} · ${escHtml(lr2AcctWord([x.acct]))}</b><small>${escHtml(x.lesson || 'รอทบทวน')}</small></span><span>${lr5Rhtml(x,true)} ›</span></button>`;
 }
 function v491JournalSummary(stats, rows){
   if(v491Parking.has('journal.kpis')) return '';
   const usd = rows.length && rows.every(x=>Number.isFinite(x.usd)) ? rows.reduce((sum,x)=>sum+x.usd,0) : null;
-  const reviewed = stats.n - stats.toReview;
+  const reviewed = rows.filter(x=>x.lesson.trim()).length;
   return `<div class="v491-journal-side">
-    <section class="v491-journal-result"><small>NET P&amp;L · USD</small><b>${usd == null ? '—' : (usd < 0 ? '−' : '') + '$' + Math.round(Math.abs(usd)).toLocaleString('en-US')}</b><div><span>Avg R <strong>${stats.nR ? lr5Rtxt(stats.rSum / stats.nR) : '—'}</strong></span><span>Win rate <strong>${stats.win == null ? '—' : stats.win + '%'}</strong></span></div><details><summary aria-label="P&amp;L in baht">⌄</summary>${stats.n ? lr5Money(stats.thb, '฿') : '—'}</details></section>
+    <section class="v491-journal-result"><small>NET P&amp;L · USD</small><b>${usd == null ? '—' : (usd < 0 ? '−' : '') + '$' + Math.abs(usd).toLocaleString('en-US',{maximumFractionDigits:2})}</b><div><span>Avg R <strong>${stats.nR ? (stats.rSum / stats.nR).toFixed(2)+'R' : '—'}</strong></span><span>Win rate <strong>${stats.win == null ? '—' : stats.win + '%'}</strong></span></div><details><summary aria-label="P&amp;L in baht">⌄</summary><span>${stats.n ? lr5Money(stats.thb, '฿') : '—'}</span></details></section>
     <section class="v491-journal-execution"><header><h2>Execution</h2><button type="button" class="v491-page-link" onclick="v491Parking.set('journal.legacyDetails',true);document.getElementById('lr5Det').open=true;document.getElementById('lr5Det').scrollIntoView({block:'nearest'})">Setup ›</button></header>
       <div><span>ทำตามแผน<small>จากการทบทวน</small></span><span>${stats.followed} / ${stats.n}</span></div><div>บันทึกบทเรียนแล้ว <span>${reviewed} / ${stats.n}</span></div>
-      <div class="v491-ex-progress" aria-label="Recorded reviews"><i style="width:${stats.n ? reviewed/stats.n*100 : 0}%"></i></div></section></div>`;
+      <div class="v491-ex-progress" aria-label="Recorded lessons"><i style="width:${stats.n ? reviewed/stats.n*100 : 0}%"></i></div></section></div>`;
 }
 function lr5Render(){
   const host = document.getElementById('lr5Host'); if(!host || !state) return;
@@ -20738,7 +20738,7 @@ function lr5Render(){
   if(!rows.some(x=>x.key === LR5.sel)){ const f = rows[0]; if(f){ LR5.sel = f.key; LR5.draft = {why:LR5_WHY.some(w=>w[0] === f.why) ? f.why : '', lesson:f.lesson}; } else { LR5.sel = null; LR5.draft = null; } }
   const sw = lrSwitchHtml('journal');
   const periodCopy = {week:'สัปดาห์นี้',month:'เดือนนี้',quarter:'ไตรมาสนี้',all:'ทั้งหมด'};
-  const per = `<details class="v491-journal-period"><summary>ช่วงเวลา · ${LR5.ym ? e(lr5PerLabel()) : periodCopy[LR5.per]} ›</summary><div class="lr-seg lr5-per" role="group" aria-label="Period" data-lr5-per>${LR5_PER.map(([k,l])=>`<button type="button" class="${LR5.per === k ? 'on' : ''}" data-lr5-per-v="${k}" aria-pressed="${LR5.per === k}" onclick="lr5Set('per','${k}')">${l}</button>`).join('')}</div></details>`;
+  const per = `<details class="v491-journal-period"><summary data-lr5-plabel>ช่วงเวลา · ${LR5.ym ? e(lr5PerLabel()) : periodCopy[LR5.per]} ›</summary><div class="lr-seg lr5-per" role="group" aria-label="Period" data-lr5-per>${LR5_PER.map(([k,l])=>`<button type="button" class="${LR5.per === k ? 'on' : ''}" data-lr5-per-v="${k}" aria-pressed="${LR5.per === k}" onclick="lr5Set('per','${k}')">${l}</button>`).join('')}</div></details>`;
   const controls = `<div class="v491-journal-tabs">${nt1JSegHtml()}<div class="v491-journal-scope">${sw}${per}</div></div>`;
   const chips = `<div class="lr5-ports" role="group" aria-label="Port" data-lr5-ports>${LR5_PORT.map(([k, l])=>`<button type="button" class="${LR5.port === k ? 'on' : ''}" data-lr5-port-v="${k}" aria-pressed="${LR5.port === k}" onclick="lr5Set('port','${k}')">${l}</button>`).join('')}</div>`;
   const ntLink = `<div class="lr5-ntl" data-lr5-ntl>Not taken (${nt.length}) · why didn't I enter? ›</div>`;
@@ -20746,7 +20746,7 @@ function lr5Render(){
   const cur = LR5.sel && lr5Find(LR5.sel);
   let h;
   if(phone){
-    h = `<div class="lr5 lr5-ph" data-lr5-view="phone"><header class="lr5-hd"><div class="v491-page-title"><h1>Journal</h1><small>${e(lr2AcctWord([acctActive]))} · ผลการเทรด</small></div><button type="button" class="v491-page-link" onclick="nt1JSet('rev')">Review ›</button></header>${controls}<span data-v491-park="journal.extraFilters">${jd1LinkHtml()}</span>
+    h = `<div class="lr5 lr5-ph" data-lr5-view="phone"><header class="lr5-hd"><div class="v491-page-title"><h1>Journal</h1><small>${e(lr2AcctWord([acctActive]))} · ผลการเทรด</small></div><button type="button" class="v491-page-link" onclick="nt1JSet('rev')">Review ›</button></header>${controls}<span data-v491-park="journal.extraFilters">${chips}${jd1LinkHtml()}</span>
       <section class="lr5-list" aria-label="Closed trades" data-lr5-list><div class="v491-journal-tradehead"><h2 class="v49-section-title">Closed trades</h2><button type="button" class="v491-page-link" onclick="v491Parking.set('journal.extraFilters', !v491Parking.has('journal.extraFilters'))">Filter ›</button></div>${v49JournalCurve(rows, s)}${rows.length ? (v491Parking.has('journal.tradeTable') ? rows.map(lr5PhoneRowHtml) : rows.map(v491JournalTrade)).join('') : empty}</section>${v491JournalSummary(s, rows)}<div data-v491-park="journal.kpis"><div class="lr5-kpis">${lr5KpiHtml(s, true)}</div>${au2HistoryHtml()}${xs1Html()}</div>
       <a href="#" class="lr5-ntl" data-v491-park="journal.inlineNotTaken" data-lr5-ntl onclick="event.preventDefault();lr5NtSheet()">Not taken (${nt.length}) · why didn't I enter? ›</a></div>`;
   } else {
@@ -42295,6 +42295,86 @@ html:not([data-v491-restored~="nav.extraScope"]) #tabMix [data-lr-sw="port"] but
   #tabMix .v491-risk-info {padding:var(--v491-space-12px)}
   html:not([data-v491-restored~="nav.extraScope"]) #tabMix [data-lr-sw="port"] button {padding-inline:var(--v491-space-8px);font-size:var(--v491-type-12px)}
 }
+/* V4.9.1 Journal */
+html body #mainWrap #tabJournal .lr5[data-lr5-view] {gap:0}
+html body #mainWrap #tabJournal .lr5-hd {justify-content:space-between;margin:0 0 14px}
+html body #mainWrap #tabJournal .v491-page-link {background:none;border:0;box-shadow:none;padding:0;color:#0666cf;font-size:14px;min-height:0;height:auto}
+html body #mainWrap #tabJournal .nt1-jseg {padding:0;gap:16px;flex-wrap:wrap;overflow:visible;min-width:0}
+html body #mainWrap #tabJournal .nt1-jseg button {flex:none;padding:0;font:500 14px/1.42 var(--lr-sans);height:41px;min-height:41px;overflow:visible;border-bottom:2px solid transparent}
+html body #mainWrap #tabJournal .nt1-jseg button.on {border-color:currentColor}
+#tabJournal .v491-journal-period summary {font:600 14px/1.42 var(--lr-sans);padding:7px 0}
+#tabJournal .v491-journal-period summary::-webkit-details-marker,#tabJournal .v491-journal-result summary::-webkit-details-marker {display:none}
+html body #mainWrap #tabJournal .v491-journal-period .lr5-per {display:grid;grid-template-columns:1fr 1fr;padding:6px;z-index:10}
+html body #mainWrap #tabJournal .v491-journal-period button {min-height:44px}
+html body #mainWrap #tabJournal .v491-journal-scope .lr-sw {width:auto;flex:none;display:flex;padding:3px;gap:0;border:0}
+html body #mainWrap #tabJournal .v491-journal-scope .lr-sw button {flex:none;height:30px;min-height:30px;padding:0 12px;font-size:13px}
+html body #mainWrap #tabJournal .lr5-cols {grid-template-columns:minmax(0,1fr) clamp(310px,29vw,418px);gap:14px;align-items:start}
+html body #mainWrap #tabJournal [data-lr5-list] {padding:16px 18px;border-radius:17px;background:white;border:0;box-shadow:var(--v491-shadow-3);display:block}
+html body #mainWrap #tabJournal :is(.v491-journal-tradehead,.v491-journal-execution header) {min-height:24px}
+html body #mainWrap #tabJournal :is(.v491-journal-tradehead,.v491-journal-execution) h2 {font-size:17px;font-weight:600;line-height:1.42;letter-spacing:-.5px}
+html body #mainWrap #tabJournal .v49-journal-curve {margin:12px 0 0}
+#tabJournal .v49-journal-curve figcaption {align-items:center;color:#696d78;line-height:1.42}
+#tabJournal .v49-journal-curve figcaption b {font-size:14px;font-weight:600;color:#191a1e}
+#tabJournal .v49-journal-curve svg {height:auto}
+html body #mainWrap #tabJournal .v491-journal-trade {padding:11px 0 12px;border-radius:0;box-shadow:none;font:400 14px/1.42 var(--lr-sans);height:auto;min-height:0;white-space:normal}
+html body #mainWrap #tabJournal .v491-journal-trade:last-of-type {padding-bottom:1px}
+#tabJournal .v491-journal-trade > span:first-child {min-width:0;overflow-wrap:anywhere}
+#tabJournal .v491-journal-trade > span:last-child {white-space:nowrap}
+html body #mainWrap #tabJournal .v491-journal-trade b {font:600 14px/1.42 var(--lr-sans);font-variant-numeric:tabular-nums}
+html body #mainWrap #tabJournal .v491-journal-trade small {font:400 12px/1.42 var(--lr-sans);margin-top:3px}
+#tabJournal .v491-journal-result {padding:16px 18px}
+#tabJournal .v491-journal-result > b {font:640 23px/1.42 var(--lr-sans);letter-spacing:-.9px;margin:5px 0}
+#tabJournal .v491-journal-result > div {gap:24px;margin-top:12px;padding-top:12px;box-sizing:content-box;min-height:33px}
+#tabJournal .v491-journal-result > div span {align-items:center;flex:1;justify-content:space-between;font:600 14px/1.42 var(--lr-sans)}
+#tabJournal .v491-journal-result strong {font-weight:400}
+#tabJournal .v491-journal-result summary {list-style:none;cursor:pointer;text-align:right;padding:4px 8px;font-size:16px}
+#tabJournal .v491-journal-result details {z-index:1}
+#tabJournal .v491-journal-result details span {background:#143b42;padding:5px 8px;border-radius:8px}
+#tabJournal .v491-journal-execution {padding:16px 18px;margin-top:14px}
+#tabJournal .v491-journal-execution > div:not(.v491-ex-progress) {padding:12px 0;font:600 14px/1.42 var(--lr-sans)}
+#tabJournal .v491-journal-execution > div:nth-child(3) {border-top:1px solid #e9eaef}
+#tabJournal .v491-journal-execution > div span:last-child,#tabJournal .v491-journal-execution small {font-weight:400}
+#tabJournal .v491-journal-execution small {margin-top:3px;font-size:12px}
+#tabJournal .v491-journal-execution .v491-ex-progress {margin-top:8px}
+@media(max-width:900px){
+  html body #mainWrap #tabJournal .lr5-cols {grid-template-columns:1fr}
+  html body #mainWrap #tabJournal .v491-journal-tabs {gap:12px;margin-bottom:12px}
+  html body #mainWrap #tabJournal .lr5-hd {margin-bottom:12px}
+  html body #mainWrap #tabJournal .nt1-jseg {gap:15px;margin-inline:2px}
+  html body #mainWrap #tabJournal .nt1-jseg button {height:44px;font-size:13px}
+  html body #mainWrap #tabJournal .v491-journal-scope .lr-sw button {padding:0 9px;font-size:12px}
+  html body #mainWrap #tabJournal [data-lr5-list],#tabJournal .v491-journal-result,#tabJournal .v491-journal-execution {padding:15px 16px}
+  html body #mainWrap #tabJournal .v491-journal-trade:last-of-type {padding-bottom:4px}
+  #tabJournal .v491-journal-result > div {gap:12px;flex-wrap:wrap}
+  #tabJournal .v491-journal-result > div span {min-width:112px}
+  #tabJournal .v491-journal-scope {flex-wrap:wrap}
+}
+html body #mainWrap #tabJournal .v491-journal-trade > span:first-child {display:block;line-height:1.42}
+#tabJournal .v491-journal-scope {gap:14px}
+#tabJournal .v491-journal-result > small {font:400 12px/1.42 var(--lr-sans)}
+#tabJournal .v491-journal-execution {box-shadow:var(--v491-shadow-3)}
+#tabJournal .v491-journal-result details[open] {background:#143b42;border-radius:10px}
+@media(max-width:560px){
+  #tabJournal .v491-journal-scope {gap:5px}
+  #tabJournal .v491-journal-period summary {font-size:13px}
+}
+
+#tabJournal .v491-journal-execution header {margin-bottom:0}
+#tabJournal .v491-journal-execution .v491-ex-progress {margin-block:14px 6px}
+#tabJournal .v491-journal-trade .lr5-r {letter-spacing:normal}
+@media(min-width:901px){
+  #tabJournal .v49-journal-curve svg {box-sizing:border-box;height:clamp(140px,19vh,194px);padding:6px 0}
+}
+@media(max-width:900px){
+  #tabJournal .v491-journal-result > b {font-size:20px}
+  #tabJournal .v491-journal-result > div {gap:24px}
+  #tabJournal .v491-journal-execution {margin-top:12px}
+}
+/* Closed disclosure content must not take space or receive pointer events. */
+html body #mainWrap #tabJournal .v491-journal-period:not([open]) .lr5-per,
+#tabJournal .v491-journal-result details:not([open]) > span {display:none}
+html body #mainWrap #tabJournal .v491-journal-period[open] .lr5-per {width:210px;max-width:calc(100vw - 32px);grid-template-columns:repeat(2,minmax(0,1fr))}
+#tabJournal .v491-journal-result details[open] > span {white-space:nowrap}
 </style>
 </body>
 </html>
