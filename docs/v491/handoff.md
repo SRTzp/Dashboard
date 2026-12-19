@@ -25,7 +25,26 @@
 
 ## ALL PAGES
 
-- [ ] Not done — Except Today, use the exact same content container max-width and side padding as Today/mockup. Include the mockup’s week progress bar in the Momentum strip.
+- [x] Implemented — All pages use Today’s max-width and side padding. See the Flow gutter decision below.
+- [ ] Open — Verify the Momentum strip’s week progress bar in the page-level checks.
+
+### Shared UI parity · Job 1
+
+Baseline `add7247`. Port, Watch and Flow were captured in Chromium with the same mock-Firebase fixture at 1440×900 and 390×844. The mockup capture for each case was byte-identical across runs. The review PDF pairs the mockup, before and after views with exact RGB pixel maps. Shared changes cover the navigation, header controls, page gutters, base typography, and page-header buttons. No engine or data changes.
+
+| View | 1440×900 before → after | 390×844 before → after |
+| --- | ---: | ---: |
+| Watch | 21.35% → 17.77% | 35.44% → 21.80% |
+| Flow | 26.86% → 22.67% | 49.78% → 48.40% |
+| Port | 17.37% → 9.34% | 39.89% → 28.76% |
+
+Owner decision pending. Flow's mockup has a wider desktop container and narrower phone gutters than Today. This job keeps Today's shared container per the all-pages handoff. It also keeps the working More menu behind the mockup-shaped icon. Page-specific chart, list and card layout differences remain visible in the report.
+
+- Passed LR4, LR5a, LR5c, Phase IN1, HF10 and SW2 (437 checks). Inline script syntax passed. No test assertions changed.
+- Shared smoke checked six tabs, both account switches, More menu, shared gutters and no horizontal overflow at 1440, 390, 360 and 320 pixels. Today fits 900 px with Market and To do in the same fixture.
+- LR1, CL2, TD6c and IPH1 remain blocked on failures reproduced at `add7247`. LR1 expects the old header New plan button. CL2 hits stale or hidden controls and a malformed regex. TD6c references an absent legacy title element. IPH1 fails on the missing Journal phone period label.
+- Logs and the local copy of the review PDF are in `/tmp/v491-shared-job`. Full regression remains pending.
+
 
 ## TODAY DAILY
 
