@@ -182,3 +182,7 @@ All 24 Watch suites were attempted. **23 passed.** Phase 363 passed 26/26 in Chr
 | Phase IN1 | Existing checks | 47/47 checks passed, including Port snapshot split and estimate semantics. |
 
 Suite logs: `/tmp/v491-port-lr5c-final.log` and `/tmp/v491-port-phaseIN1-initial.log`. Visual review and full regression remain pending. Branch remains local.
+
+### Job 3 · Flow final visual parity
+Shared gutters retained. Checked 1440×900 and 390×844. Weekly Impact heading clears phone navigation by 21 px. XLY is readable and keyboard accessible. [Flow review](https://chatgpt.com/library?file_id=libfile_e389e0637f5c81919d911a3bcf5ba6d8&account_id=personal) rendered and checked. Live ICT dates, industry ranking, and mobile shortcuts differ from the demo.
+Six focused suites passed across runs (520 checks). HF6 legacy tail failed once then passed 20/20 on retry. Recovered interrupted runs in /tmp/flow3-recovery.J2nZIw. UX3 ran in parts A–G with restored Screen and Watch controls, assertions unchanged. Fixed 1280 px summary clipping in the restored inline toolbar and reran the four narrow-layout checks (narrow.log). Full regression remains pending. Next visual review is Port.

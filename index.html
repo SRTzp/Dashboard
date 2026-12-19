@@ -35383,8 +35383,9 @@ function lr4Pts(x){   /* HF6 — tails are stored flat (tailF); a legacy nested 
   return out.length >= 2 ? out : [[+x.ratio, +x.mom]];
 }
 function lr4ChartHtml(rows, ph){
-  const W = ph ? 350 : 950, H = ph ? 333 : 473, pad = ph ? 8 : 14;
+  const W = ph ? 350 : 950, H = ph ? 336 : 484, pad = ph ? 8 : 14;
   const fontSize = ph ? 13 : 20;
+  const quadrantFont = ph ? 12 : 15;
   let dx = 2.5, dy = 2.5;
   rows.forEach(x=>lr4Pts(x).forEach(p=>{ dx = Math.max(dx, Math.abs(p[0] - 100)); dy = Math.max(dy, Math.abs(p[1] - 100)); }));
   dx *= 1.12; dy *= 1.12;
@@ -35396,10 +35397,21 @@ function lr4ChartHtml(rows, ph){
     const n = (i + 1) / 10;
     return `<path d="M${W * n} 0V${H} M0 ${H * n}H${W}" stroke="#6688a1" opacity="${i === 4 ? '.46' : '.18'}"${i === 4 ? '' : ' stroke-dasharray="2 5"'}/>`;
   }).join('');
-  const ql = `<g class="ql"><text x="${W - 12}" y="22" text-anchor="end" fill="${LR4_QC.lead}">Leading</text><text x="${W - 12}" y="${H - 11}" text-anchor="end" fill="${LR4_QC.weak}">Weakening</text><text x="12" y="${H - 11}" fill="${LR4_QC.lag}">Lagging</text><text x="12" y="22" fill="${LR4_QC.imp}">Improving</text></g>`;
+  const topLabelY = quadrantFont + 8;
+  const ql = `<g class="ql"><text x="${W - 12}" y="${topLabelY}" text-anchor="end" fill="${LR4_QC.lead}">Leading</text><text x="${W - 12}" y="${H - 11}" text-anchor="end" fill="${LR4_QC.weak}">Weakening</text><text x="12" y="${H - 11}" fill="${LR4_QC.lag}">Lagging</text><text x="12" y="${topLabelY}" fill="${LR4_QC.imp}">Improving</text></g>`;
   const pr = {lead:0, imp:1, lag:2, weak:3, flat:4};
   const order = rows.slice().sort((a, b)=>(pr[a.quad] - pr[b.quad]) || (Math.hypot(b.ratio - 100, b.mom - 100) - Math.hypot(a.ratio - 100, a.mom - 100)));
-  const placed = [], lab = [];
+  const cornerWidth = quadrantFont * 6.5;
+  const placed = [[0, 0, cornerWidth, topLabelY + 5], [W - cornerWidth, 0, W, topLabelY + 5],
+    [0, H - quadrantFont - 12, cornerWidth, H], [W - cornerWidth, H - quadrantFont - 12, W, H]];
+  const lab = [];
+  // Keep nearby labels off arrowheads, including those drawn later in the loop.
+  const markerBoxes = order.map(x=>{
+    const [ratio, mom] = lr4Pts(x).at(-1);
+    const left = X(ratio), top = Y(mom);
+    return [left - 8, top - 8, left + 8, top + 8];
+  });
+  const hits = (box, other)=>box[0] < other[2] && box[2] > other[0] && box[1] < other[3] && box[3] > other[1];
   const g = order.map(x=>{
     const col = LR4_QC[x.quad] || LR4_QC.flat, pts = lr4Pts(x).map(p=>[X(p[0]), Y(p[1])]), end = pts[pts.length - 1], tail = pts.length >= 2;
     let s = `<g data-lr4-sec="${bdE(x.sym)}" data-lr4-quad="${bdE(x.quad)}" data-lr4-end="${x.ratio},${x.mom}" data-lr4-n="${pts.length}"${tw1NameAttr(x.sym)}>`;
@@ -35417,15 +35429,14 @@ function lr4ChartHtml(rows, ph){
       }
     }else s += `<circle cx="${end[0]}" cy="${end[1]}" r="3.5" fill="${col}"/>`;
     s += `<rect class="rh-hit" x="${end[0] - 12}" y="${end[1] - 12}" width="24" height="24" fill="transparent"/></g>`;
-    const w = x.sym.length * fontSize * .68 + 4, h = fontSize + 2;
-    const hit = ([x1, y1, x2, y2])=>placed.some(p=>x1 < p[2] && x2 > p[0] && y1 < p[3] && y2 > p[1]);
-    /* every dot gets a label: try right/left × a few vertical nudges (leader line when moved), else keep it as a hover title */
+    const w = x.sym.length * fontSize * .68 + 4, h = fontSize + 4;
+    /* Try both sides at each offset, then keep the hover title if the cluster has no room. */
     let done = false;
-    for(const off of [0, -h, h, -2 * h, 2 * h, -3 * h, 3 * h]){
+    for(const off of [0, -h, h, -2 * h, 2 * h, -3 * h, 3 * h, -4 * h, 4 * h]){
       for(const side of [1, -1]){
         const lx = end[0] + side * 12, anc = side > 0 ? 'start' : 'end'; if(side > 0 ? lx + w > W - 2 : lx - w < 2) continue;
         const ly = Math.min(H - h / 2 - 1, Math.max(h / 2 + 1, end[1] + off)), bx = anc === 'start' ? lx : lx - w, box = [bx, ly - h / 2, bx + w, ly + h / 2];
-        if(hit(box)) continue;
+        if(placed.some(p=>hits(box, p)) || markerBoxes.some(p=>hits(box, p))) continue;
         placed.push(box);
         if(off) lab.push(`<line class="ld" x1="${end[0]}" y1="${end[1]}" x2="${lx - side * 2}" y2="${ly}" stroke="${col}" stroke-opacity=".6" stroke-width=".8"/>`);
         lab.push(`<text class="pt" x="${lx}" y="${ly}" text-anchor="${anc}" dominant-baseline="central" data-lr4-lbl="${bdE(x.sym)}" role="button" tabindex="0" aria-label="${bdE(x.sym)}" font-size="${fontSize}" fill="${col}" stroke="${LR4_QF[x.quad] || LR4_QF.flat}"><title>${bdE(x.sym)}</title>${bdE(x.sym)}</text>`);
@@ -35549,14 +35560,20 @@ function v491AgendaSet(asset){ v491AgendaFilter = asset; lr4CalRender(); }
 function v491AgendaHtml(){
   const e = bdE;
   const keys = [['','All'],['XAUUSD','Gold'],['BTCUSD','BTC'],['GO','Brent'],['S50','S50']];
+  const assets = wiCurDoc()?.assets;
   const events = lr4Events();
   const filtered = events.filter(event=>{
     if(!v491AgendaFilter) return true;
-    const raw = wiCurDoc()?.assets?.[v491AgendaFilter];
+    const raw = assets?.[v491AgendaFilter];
     return (raw?.event_refs || []).includes(event.id);
   });
   const filters = keys.map(([key,label])=>`<button type="button" aria-pressed="${v491AgendaFilter === key}" onclick="v491AgendaSet('${key}')">${label}</button>`).join('');
-  return `<div class="v491-agenda-filters">${filters}</div>${filtered.map(event=>`<div class="v491-agenda-row" data-lr4-next><div><b>${e(event.title)}</b><small>${event.day.slice(-2)}${event.hm ? ' · ' + e(event.hm) + ' ICT' : ''}</small></div><small>${e(event.tier)} ›</small></div>`).join('') || '<small class="v491-agenda-empty">No events loaded for this week</small>'}`;
+  const rows = filtered.map(event=>{
+    const affected = keys.slice(1).filter(([key])=>wiAssetActive(key) && assets?.[key]?.event_refs?.includes(event.id))
+      .map(([,label])=>label).join(' · ');
+    return `<div class="v491-agenda-row" data-lr4-next><div><b>${e(event.title)}</b><small>${event.day.slice(-2)}${event.hm ? ' · ' + e(event.hm) + ' ICT' : ''}</small></div><div class="v491-agenda-impact">${affected ? `<b>${e(affected)}</b>` : ''}<small>${e(event.tier)} ›</small></div></div>`;
+  });
+  return `<div class="v491-agenda-filters">${filters}</div>${rows.join('') || '<small class="v491-agenda-empty">No events loaded for this week</small>'}`;
 }
 function lr4CalRender(){
   const g = document.getElementById('lr4CalGrid'); if(!g) return;
@@ -40293,11 +40310,11 @@ html body #mainWrap #tabFlow .v491-flow-head .lr4-btn {
 html body #mainWrap #tabFlow :is(.lr4-glance,.lr4-mood) {background:var(--v491-background-5)}
 html body #mainWrap #tabFlow .lr4-glance > .lr4-card {background:none}
 html body #mainWrap #tabFlow [data-bd-pair] {
-  display:grid;gap:var(--v491-space-12px);grid-template-columns:minmax(0,1fr);
+  display:grid;gap:var(--v491-space-14px);grid-template-columns:minmax(0,1fr);
 }
 html body #mainWrap #tabFlow :is(.v491-industry,.lr4-cal) {
   border:0;border-radius:var(--v491-radius-17px);background:var(--v491-color-white);
-  box-shadow:var(--v491-shadow-3);padding:var(--v491-space-16px);
+  box-shadow:var(--v491-shadow-3);padding:16px 18px;
 }
 #tabFlow :is(.v491-flow-agenda,.v491-industry-row) {display:flex;justify-content:space-between;align-items:center}
 #tabFlow :is(.v491-flow-agenda h2,.v491-industry h2) {
@@ -40308,7 +40325,6 @@ html body #mainWrap #tabFlow :is(.v491-industry,.lr4-cal) {
   background:none;border:0;color:var(--v491-color-0666cf);cursor:pointer;
 }
 #tabFlow .v491-industry-links {display:flex;gap:var(--v491-space-9px)}
-#tabFlow .v491-industry-row {border-top:var(--v491-space-1px) solid var(--v491-color-e9eaef);padding-block:var(--v491-space-10px)}
 #tabFlow .lr4-det:not([open]):has(> summary[data-v491-park]) {padding:0;border:0;margin:0}
 #tabFlow .lr4-rrg:has([data-lr4-rrgempty]) {min-height:var(--v491-page-empty-chart)}
 
@@ -40320,7 +40336,7 @@ html body #mainWrap #tabWatch [data-lr5-head] .v491-page-title {grid-column:1/-1
   html body #mainWrap #tabWatch [data-lr5-head]:not(.wc2-hd):has([data-wl-clean]) {
     column-gap:var(--v491-space-8px)
   }
-  html:not([data-v491-restored~="watch.inlineToolbar"]) body #mainWrap #tabWatch [data-lr5-head]:not(.wc2-hd):has([data-wl-clean]) .v491-page-title {display:block}
+  html body #mainWrap #tabWatch [data-lr5-head]:not(.wc2-hd):has([data-wl-clean]) .v491-page-title {display:block}
   html:not([data-v491-restored~="watch.splitter"]) body #mainWrap #tabWatch .wlm.wl1:not(.wc2m) > .wlDet.lr5-det {
     flex-basis:300px
   }
@@ -41450,16 +41466,17 @@ html body #mainWrap #tabFlow .v491-flow-tape {
   grid-column:1/-1;grid-row:2;display:flex;align-items:center;
   padding:var(--v491-space-10px) var(--v491-space-17px);
   border-radius:var(--v491-radius-15px);background:var(--v491-flow-tape);box-shadow:var(--v491-flow-shadow);
-  color:var(--v491-color-white);gap:var(--v491-space-14px);
+  color:var(--v491-color-white);gap:24px;
 }
 html body #mainWrap #tabFlow .v491-flow-tape > button {
   background:none;border:0;border-radius:0;box-shadow:none;color:inherit;
-  text-align:left;padding:0;flex:1;min-width:0;cursor:pointer;font-family:inherit;
+  text-align:left;padding:0;flex:1;min-width:0;cursor:pointer;font:inherit;
 }
 html body #mainWrap #tabFlow .v491-flow-tape > button + button {
-  padding-left:var(--v491-space-14px);border-left:var(--v491-space-1px) solid #ffffff29;
+  padding-left:22px;border-left:var(--v491-space-1px) solid #ffffff29;
 }
 #tabFlow .v491-flow-tape small {display:block;font-size:var(--v491-type-12px);color:var(--v491-flow-muted)}
+#tabFlow .v491-flow-tape > button > small {font-size:12px!important}
 #tabFlow .v491-flow-tape b {
   font-size:var(--v491-type-20px);display:block;margin-top:var(--v491-space-2px);letter-spacing:-.35px;
 }
@@ -41470,11 +41487,15 @@ html body #mainWrap #tabFlow .v491-flow-tape .v491-flow-why {flex:1.34}
 }
 html body #mainWrap #tabFlow .v491-flow-tape .v491-flow-macro {flex:.78}
 #tabFlow .v491-flow-tape .v491-flow-macro b {font-size:var(--v491-type-15px)}
-#tabFlow .v491-agenda-filters {display:flex;flex-wrap:wrap;gap:var(--v491-space-5px);margin-block:var(--v491-space-10px)}
-#tabFlow .v491-agenda-filters button {border:0;border-radius:var(--v491-radius-8px);background:var(--v491-page-mini);color:var(--v491-page-kind);padding:var(--v491-space-5px) var(--v491-space-8px);cursor:pointer}
-#tabFlow .v491-agenda-filters button[aria-pressed="true"] {background:var(--v491-flow-tape);color:var(--v491-color-white)}
-#tabFlow .v491-agenda-row {display:flex;align-items:center;justify-content:space-between;gap:var(--v491-space-9px);border-top:var(--v491-space-1px) solid var(--v491-color-e9eaef);padding-block:var(--v491-space-9px)}
-#tabFlow .v491-agenda-row small {display:block;color:var(--v491-color-696d78)}
+#tabFlow .v491-agenda-filters {display:flex;gap:4px;margin:12px 0 0}
+#tabFlow .v491-agenda-filters button {flex:1;border:0;border-radius:9px;background:#f1f4f8;color:#475b70;padding:7px 0;cursor:pointer;font:550 12px/1.42 var(--v491-font-stack-1)}
+html body #mainWrap #tabFlow .v491-agenda-filters button {font-size:12px!important}
+#tabFlow .v491-agenda-filters button[aria-pressed="true"] {background:#15546b;color:var(--v491-color-white)}
+#tabFlow :is(.v491-agenda-row,.v491-industry-row) {display:flex;align-items:center;justify-content:space-between;gap:7px;border-top:1px solid #e9eaef;padding:11px 0}
+#tabFlow :is(.v491-agenda-row,.v491-industry-row) b {font-weight:600}
+#tabFlow :is(.v491-agenda-row,.v491-industry-row) small {display:block;color:#566679;font-size:12px!important;line-height:1.45}
+#tabFlow :is(.v491-agenda-row,.v491-industry-row):last-child {padding-bottom:4px}
+#tabFlow .v491-agenda-impact {max-width:44%;text-align:right;font-size:13px}
 html body #mainWrap #tabFlow .lr4-rrg {gap:0;background:var(--v491-color-white);border:0}
 html body #mainWrap #tabFlow .lr4-fig .box,.lr4-rrg:fullscreen .lr4-fig .box {border:0}
 html body #mainWrap #tabFlow .lr4-fig svg {height:auto}
@@ -41639,7 +41660,8 @@ html body #mainWrap #tabFlow .lr4-fig text.pt {
   font-family:var(--v491-font-stack-1);font-weight:var(--v491-weight-700);
   stroke-width:var(--v491-space-4px);cursor:pointer
 }
-#tabFlow .v491-axis-y,#tabFlow .lr4-fig figcaption {font:var(--v491-type-11px) var(--v491-font-stack-1);fill:var(--v491-color-696d78);color:var(--v491-color-696d78);text-align:center;display:block}
+#tabFlow .v491-axis-y,#tabFlow .lr4-fig figcaption {font:13px/1.42 var(--v491-font-stack-1);fill:var(--v491-flow-axis);color:var(--v491-flow-axis);text-align:center;display:block}
+#tabFlow .lr4-fig figcaption {padding:5px 0 2px}
 #tabFlow .v491-rrg-foot > div {display:flex;align-items:center;flex-wrap:wrap;gap:var(--v491-space-5px) var(--v491-space-10px)}
 #tabFlow .v491-rrg-foot small {color:var(--v491-flow-axis);font-size:var(--v491-type-12px)}
 html body #mainWrap #tabFlow .v491-rrg-foot .lr4-lnk {
@@ -41648,10 +41670,9 @@ html body #mainWrap #tabFlow .v491-rrg-foot .lr4-lnk {
 }
 #tabFlow .v491-rrg-foot {
   display:flex;align-items:center;justify-content:space-between;gap:var(--v491-space-9px);
-  min-height:52px;margin-top:var(--v491-space-6px);border-top:1px solid #e8edf3;
+  min-height:52px;margin-top:2px;border-top:1px solid #e8edf3;
 }
 #tabFlow .v491-expand,#tabFlow .v491-industry-row button {display:inline-flex;align-items:center;gap:var(--v491-space-4px);white-space:nowrap}
-#tabFlow .v491-industry-row small {display:block;color:var(--v491-color-696d78)}
 #tabFlow .v491-flow-tape b > small {
   display:inline;font-size:var(--v491-type-13px);font-weight:var(--v491-weight-500);letter-spacing:0;
 }
@@ -42174,44 +42195,61 @@ html body #mainWrap #tabFlow .v491-industry .v491-industry-links > button {font-
 #tabFlow .v491-flow-tape .lr4-dot.g {background:var(--v491-flow-green)}
 #tabFlow .v491-flow-tape .lr4-dot.r {background:var(--v491-flow-red)}
 #tabFlow .v491-flow-tape .lr4-dot.n {background:var(--v491-flow-neutral)}
-#tabFlow .v491-flow-tape .lr4-dot {width:var(--v491-space-8px);height:var(--v491-space-8px);vertical-align:middle;margin-right:var(--v491-space-4px)}
+#tabFlow .v491-flow-tape .lr4-dot {width:var(--v491-space-8px);height:var(--v491-space-8px);vertical-align:middle;margin-right:6px}
 #tabFlow .v491-flow-tape .v491-flow-size b {font-size:var(--v491-flow-size-type);line-height:1.2;color:var(--v491-flow-size)}
 #tabFlow .v491-flow-tape .v491-flow-size b > small {color:var(--v491-flow-hint)}
 #tabFlow .v491-flow-tape .v491-flow-why span {white-space:nowrap}
-#tabFlow .v491-agenda-filters {display:flex;flex-wrap:nowrap}
-#tabFlow .v491-agenda-filters button {flex:1;padding-inline:0}
-#tabFlow .lr4-fig .box {margin-top:var(--v491-space-10px)}
-#tabFlow .lr4-fig .ql text {font-size:var(--v491-type-14px)}
+#tabFlow .lr4-cal {gap:0;scroll-margin-bottom:80px}
+#tabFlow .lr4-cal :is(.lr4-calh,.lr4-calbody):not([hidden]) {margin-bottom:12px}
+html body #mainWrap #tabFlow .v491-flow-agenda button {font:600 13px/1.42 var(--v491-font-stack-1);padding:0;min-height:24px;position:relative}
+#tabFlow .lr4-fig .box {margin-top:11px}
+#tabFlow .lr4-fig .ql text {font-size:15px}
 html:not([data-v491-restored~="flow.mobileRotation"]) #tabFlow [data-v491-park="flow.mobileRotation"],
 html:not([data-v491-restored~="flow.rrgProvenance"]) #tabFlow [data-v491-park="flow.rrgProvenance"] {display:none}
+@media (max-width:1100px) {
+  html body #mainWrap #tabFlow .v491-flow-tape {gap:14px}
+  html body #mainWrap #tabFlow .v491-flow-tape > button + button {padding-left:14px}
+}
 @media (max-width:900px) {
   html body:has(#tabFlow:not([style*="none"])) {padding-inline:env(safe-area-inset-left,0px) env(safe-area-inset-right,0px)}
+  html body #mainWrap > #tabFlow {padding-top:4px}
+  html body.lf-lean #mainWrap #tabFlow[style*="display: block"] {gap:11px}
   html body #mainWrap #tabFlow .v491-flow-head {align-items:center;padding-block:0}
+  html body #mainWrap #tabFlow .v491-flow-head h1 {font-size:28px}
   html body #mainWrap #tabFlow .lr4-cal {display:flex;margin:0}
-  html body #mainWrap #tabFlow .bd-flowtop {gap:var(--v491-space-10px)}
+  html body #mainWrap #tabFlow [data-bd-pair] {gap:11px}
+  html body #mainWrap #tabFlow :is(.lr4-cal,.v491-industry) {padding-inline:17px}
+  #tabFlow .v491-flow-agenda button::after {content:"";position:absolute;inset:-6px}
+  html body #mainWrap #tabFlow .bd-flowtop {gap:10px;margin-bottom:0}
   html body #mainWrap #tabFlow .v491-flow-head .lr4-ht {display:block}
   html body #mainWrap #tabFlow .v491-flow-head .lr4-btn {display:inline-flex;flex:none;padding:8px 12px;font-size:12px!important;min-height:33px}
   #tabFlow .v491-flow-head .lr4-wkg {font-size:12px}
   html body #mainWrap #tabFlow .v491-flow-tape {
     display:grid;grid-template-columns:minmax(0,1.2fr) repeat(2,minmax(0,1fr));gap:var(--v491-space-10px);
     align-items:stretch;
-    padding-inline:var(--v491-space-14px);
+    padding:12px 14px;border-radius:16px;
   }
   html body #mainWrap #tabFlow .v491-flow-tape > button + button {padding-left:var(--v491-space-10px)}
   html body #mainWrap #tabFlow .v491-flow-tape .v491-flow-why {
     display:flex;align-items:center;justify-content:space-between;grid-column:1/-1;
-    padding:var(--v491-space-7px) 0 0;border-left:0;border-top:var(--v491-space-1px) solid #ffffff29;
+    padding:7px 0 0;border-left:0;border-top:1px solid #ffffff29;min-height:0;
   }
   html body #mainWrap #tabFlow .v491-flow-tape b {font-size:var(--v491-type-18px)}
   html body #mainWrap #tabFlow .v491-flow-tape .v491-flow-why b {
     margin:0;gap:var(--v491-space-8px);font-size:var(--v491-type-12px)
   }
   #tabFlow .v491-flow-tape .v491-flow-size b > small {display:none}
-  #tabFlow .v491-flow-tape small {font-size:var(--v491-type-11px);font-weight:var(--v491-weight-400)}
+  #tabFlow .v491-flow-tape > button > small {font-size:11px!important;font-weight:400}
+  #tabFlow .v491-flow-tape .lr4-dot {margin-right:4px}
   html body #mainWrap #tabFlow .lr4-fig .box {margin-top:var(--v491-space-7px)}
   #tabFlow .lr4-fig .ql text {font-size:var(--v491-type-12px)}
+  #tabFlow .lr4-fig figcaption {font-size:11px}
 }
 @media (max-width:520px) {
+  html body #mainWrap #tabFlow .lr4-rh {padding-inline:2px}
+  html body #mainWrap #tabFlow .lr4-rh h2 small {font-size:12px!important}
+  html body #mainWrap #tabFlow .lr4-rh .lr4-seg button {font-size:12px!important}
+  #tabFlow .v491-rrg-foot {padding:6px 3px}
   #tabFlow .v491-rrg-foot small {display:none}
   #tabFlow .v491-expand span {display:none}
 }
