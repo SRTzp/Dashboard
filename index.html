@@ -102,6 +102,7 @@ try{ if(screen.orientation) screen.orientation.addEventListener('change', uiFsAp
   --blue:#2F5FBE;
   --blue-dim:rgba(47,95,190,.10);
   --green:#2F9A63;
+  --popup-direction-up:var(--green);
   --green-dim:rgba(47,154,99,.12);
   --purple:#7E58C9;
   --purple-dim:rgba(126,88,201,.13);
@@ -16030,7 +16031,7 @@ function vs2Direction(x){
 function v491Side(direction){
   if(direction !== 'Long' && direction !== 'Short') return '';
   const short = direction === 'Short';
-  return `<span class="td6c-dir side${short ? ' down' : ''}" data-hf5-dir data-vs-side="${direction}">${short ? '↓ SHORT' : '↑ LONG'}</span>`;
+  return `<span class="td6c-dir side${short ? ' down' : ''}" data-hf5-dir data-vs-side="${direction}">${short ? '↓ SHORT' : '<span><span class="ex2b-up" data-ex2b-ar="up">↑</span> LONG</span>'}</span>`;
 }
 function vs2Metric(label, value){
   return `<span><small>${label}</small> <b>${td6bE(value)}</b></span>`;
@@ -41354,6 +41355,7 @@ html body #mainWrap #tabToday .v491-today .v491-board .td6c-row .metrics b {colo
 html body #mainWrap #tabToday .v491-today .v491-board .td6c-row .metrics > span:nth-child(2) b {color:var(--v491-color-c23437)}
 html body #mainWrap #tabToday .v491-today .v491-board .td6c-row .vs2-qty {background:var(--v491-color-f2f3f6);color:var(--v491-color-646974);font-size:var(--v491-type-12px);font-weight:var(--v491-weight-500);padding:var(--v491-space-3px) var(--v491-space-8px);border-radius:var(--v491-radius-7px)}
 html body #mainWrap #tabToday .v491-today .side[data-vs-side] {display:inline-flex;font-size:var(--v491-type-12px);font-weight:var(--v491-weight-750);letter-spacing:var(--v491-tracking-d3px-291);padding:var(--v491-space-3px) var(--v491-space-8px);border-radius:var(--v491-radius-6px)}
+html body #mainWrap #tabToday .v491-today .side[data-vs-side="Long"] .ex2b-up {color:var(--popup-direction-up)}
 html body #mainWrap #tabToday .v491-today .side[data-vs-side="Long"] {color:var(--v491-color-006846);background:var(--v491-color-dbf6ea)}
 html body #mainWrap #tabToday .v491-today .side[data-vs-side="Short"] {color:var(--v491-color-a11a38);background:var(--v491-color-ffe5eb)}
 html body #mainWrap #tabToday .v491-today .v491-board .td6b-it + .td6b-it,
