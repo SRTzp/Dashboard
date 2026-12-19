@@ -184,6 +184,7 @@ def part_ai(pw):
     tag = "[ai list]"
     b, page, pe = N.open_nt1(pw, 1440, 900, my_docs=False, notes=False)
     try:
+        js(page, "(flags)=>flags.forEach(flag=>v491Parking.set(flag, true))", ['watch.splitter'])
         t0 = B.td(page)
         seed_ai_rich(page, "ai-a", "US 30 Outperform: Democrats win both House and Senate so gridlock caps fiscal expansion", B.add(t0, -5), 7, 6,
                      "4 พ.ย. Dow ปิด 53,356.12 (+3.03%) ดีสุดตั้งแต่ 9 เม.ย. 2025 · S&P 500 +1.58% · Nasdaq +1.44% · ทอง spot กลับเหนือ $4,000 และ yield ลงแรงหลังผลโหวตออก ทำให้ตลาดอ่านว่า gridlock จำกัด fiscal expansion ราคาหุ้น large-cap ที่ไม่ใช่ AI จึงได้เปรียบ")

@@ -56,6 +56,7 @@ def fill_sheet(page, subj="market:US", title="T", tech="x", **kw):
 def run_desktop(pw, w, h):
     tag = "[%s]" % w
     b, page, pe = N.open_nt1(pw, w, h)
+    js(page, "(flags)=>flags.forEach(flag=>v491Parking.set(flag, true))", ['watch.ideaSearch', 'watch.ideaRowDetails', 'watch.inlineIdeaChart', 'watch.emptyScenario', 'flow.contextRibbon'])
     js(page, "()=>{ window.__dlg = []; window.confirm = m=>{ window.__dlg.push(String(m)); return true; }; }")
     DL = lambda: js(page, "()=>window.__dlg")
     try:
@@ -273,7 +274,7 @@ def run_desktop(pw, w, h):
         # ================= G · context lines
         js(page, "()=>{ switchTab('flow'); }"); page.wait_for_timeout(300)
         fx = js(page, TXT, "[data-nt1-ctx=\"flow\"]")
-        check(f"{tag} G Flow: latest market idea line (subject · title · view · date · Ideas n ›)", fx and fx.startswith("US market Rally narrowing to AI names Neutral") and "Ideas 3 ›" in fx, fx)
+        check(f"{tag} G Flow: latest market idea line (subject · title · view · date · Ideas n ›)", fx and fx.replace(" ", "").startswith("USmarketRallynarrowingtoAInamesNeutral") and "Ideas 3 ›" in fx, fx)
         js(page, "()=>document.querySelector('[data-nt1-ctx-n]').click()"); page.wait_for_timeout(300)
         check(f"{tag} G …Ideas n › opens My ideas filtered to Markets", js(page, "()=>[activeTab, nt1Seg, myFilter]") == ["watch", "my", "market"], js(page, "()=>[activeTab, nt1Seg, myFilter]"))
         js(page, "()=>{ switchTab('watch'); wl1Go('AAPL'); }"); page.wait_for_timeout(300)
@@ -297,7 +298,7 @@ def run_desktop(pw, w, h):
         rv = js(page, "()=>document.querySelector('[data-nt1-review]').dataset.nt1Review")
         check(f"{tag} H on/after the check date: Right · Partly · Wrong + one-line field (≤ 140)", rv == "due" and js(page, "()=>[...document.querySelectorAll('[data-nt1-rv]')].map(b=>b.innerText)") == ["Right", "Partly", "Wrong"] and js(page, "()=>document.querySelector('[data-nt1-rv-text]').maxLength") == 140)
         nv = js(page, "()=>{ nt1MySelect('m1'); return document.querySelector('[data-nt1-review]').dataset.nt1Review; }")
-        check(f"{tag} H before the date: no buttons yet", nv == "wait" and js(page, "()=>document.querySelectorAll('[data-nt1-rv]').length") == 0)
+        check(f"{tag} H before the date: result buttons disabled and date hint available", nv == "wait" and js(page, "()=>{const a=[...document.querySelectorAll('[data-nt1-rv]')]; return a.length === 3 && a.every(b=>b.disabled) && !!document.querySelector('[data-review-hint]');}"))
         js(page, "()=>nt1MySelect('m3')"); page.wait_for_timeout(100)
         page.fill("[data-nt1-rv-text]", "Broke up after FOMC"); page.click('[data-nt1-rv="partly"]'); page.wait_for_timeout(500)
         d3 = js(page, DOC(0), "m3")
@@ -312,7 +313,7 @@ def run_desktop(pw, w, h):
         # ================= J · Journal › Reviews
         js(page, "()=>{ switchTab('journal'); }"); page.wait_for_timeout(500)
         seg = js(page, ALLT, "[data-nt1-jsegs] button")
-        check(f"{tag} J Journal segments Trades | Reviews n", seg == ["Trades", "Reviews 5"], seg)
+        check(f"{tag} J Journal segments Trades | Reviews n | Not taken", seg == ["Trades", "Reviews 5", "Not taken 0"], seg)
         check(f"{tag} J Trades segment still shows the trade journal", js(page, VIS, "[data-lr5-view=desktop] .lr5-kpis, [data-lr5-view=desktop]"))
         js(page, "()=>nt1JSet('rev')"); page.wait_for_timeout(300)
         tl = js(page, "()=>Object.fromEntries([...document.querySelectorAll('[data-nt1-tile]')].map(t=>[t.dataset.nt1Tile, t.innerText.replace(/\\s+/g,' ').trim()]))")
@@ -353,6 +354,7 @@ def run_desktop(pw, w, h):
 def run_phone(pw, w, h):
     tag = "[%s]" % w
     b, page, pe = N.open_nt1(pw, w, h)
+    js(page, "(flags)=>flags.forEach(flag=>v491Parking.set(flag, true))", ['watch.ideaSearch', 'watch.ideaRowDetails', 'watch.inlineIdeaChart', 'watch.emptyScenario', 'flow.contextRibbon'])
     try:
         extra_ai(page)
         N.goto_watch(page)

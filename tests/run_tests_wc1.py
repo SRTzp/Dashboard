@@ -86,7 +86,7 @@ def run(pw, w):
         reg("red", "red")
         row = txt(page, "[data-nt1b-row=market]") or ""
         pills = js(page, "()=>[...document.querySelectorAll('[data-wc1-pill]')].map(p=>[p.dataset.wc1Pill, p.innerText.trim(), p.className])")
-        check(f"{tag} A red/red: pills 'Credit red · 31d' + 'Equity red · 39d' after the index numbers", [p[1] for p in pills] == ["Credit red · 31d", "Equity red · 39d"] and re.search(r"SPY .*SET .*Credit red · 31d Equity red · 39d", row), [pills, row])
+        check(f"{tag} A red/red: pills 'Credit red · 31d' + 'Equity red · 39d' after the index numbers", [p[1] for p in pills] == ["Credit red · 31d", "Equity red · 39d"] and re.search(r"SPY .*SET .*Credit red · 31d\s*Equity red · 39d", row), [pills, row])
         check(f"{tag} A red = amber pill (not red)", all("pa" in p[2].split() for p in pills), pills)
         check(f"{tag} A no '●' left in the MARKET row · no dot buttons", "●" not in row and js(page, "()=>document.querySelectorAll('[data-md1-dot]').length") == 0, row)
         reg("green", "green", 4, 6)

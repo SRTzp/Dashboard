@@ -21825,10 +21825,11 @@ function ln3WlDetHead(r, th, nm, tabs, tierNote){
 function wlFit(){
   const host = document.querySelector('#watchGroups .wlm'); if(!host) return;
   const top = host.getBoundingClientRect().top + (window.scrollY || 0);
-  const pb = parseFloat(getComputedStyle(document.body).paddingBottom) || 0;
+  const pb = (parseFloat(getComputedStyle(document.body).paddingBottom) || 0)
+    + (parseFloat(getComputedStyle(document.getElementById('tabWatch')).paddingBottom) || 0);
   const rs = document.documentElement.style;
   rs.setProperty('--wl-top', Math.max(0, Math.round(top)) + 'px');
-  rs.setProperty('--wl-bot', Math.round(pb + 12) + 'px');
+  rs.setProperty('--wl-bot', Math.round(pb) + 'px');
   try{ const tb = document.querySelector('.topbar'); rs.setProperty('--id-top', (tb && getComputedStyle(tb).position !== 'fixed' ? Math.max(0, Math.round(tb.getBoundingClientRect().bottom + (window.scrollY || 0))) : 0) + 'px'); }catch(e){}   /* ID1 — bottom edge of the app top bar at scroll 0 */
 }
 window.addEventListener('resize', ()=>{ if(typeof activeTab!=='undefined' && activeTab==='watch'){ if(wlFull && wlNarrow()){ wlFullOff(); try{ renderWatchlist(); }catch(e){} } wlFit(); } });
@@ -36537,28 +36538,60 @@ function nt1MyListHtml(rows){
 function nt1ReviewHtml(m){
   const e = escHtml, today = thaiToday(); if(m.old) return '';
   const eff = nt1bEff(m), due = today >= eff, rv = m.review;
-  const btn = r=>`<button type="button" class="btn${rv && rv.result === r ? ' pri' : ''}" data-nt1-rv="${r}"${!due && !rv ? ` disabled title="Review on ${e(nt1DateTx(eff))}"` : ''} onclick="nt1ReviewSave('${e(m.id)}','${r}')">${NT1_RES[r]}</button>`;
+  const hint = 'Review on ' + nt1DateTx(eff);
+  const btn = r=>due || rv
+    ? `<button type="button" class="btn${rv && rv.result === r ? ' pri' : ''}" data-nt1-rv="${r}" onclick="nt1ReviewSave('${e(m.id)}','${r}')">${NT1_RES[r]}</button>`
+    : `<span class="v491-review-wait" tabindex="0" role="group" aria-label="${e(hint)}" title="${e(hint)}" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}" onclick="this.closest('.nt1-rev').querySelector('[data-review-hint]').hidden=false"><button type="button" class="btn" data-nt1-rv="${r}" disabled>${NT1_RES[r]}</button></span>`;
 
   return `<div class="nt1-rev" data-nt1-review="${rv ? 'done' : due ? 'due' : 'wait'}">
-    <input type="text" class="nt1-rvt" data-nt1-rv-text maxlength="140" placeholder="What happened?" aria-label="What happened" value="${e(rv ? rv.text : '')}" onkeydown="if(event.key==='Enter'){event.preventDefault();}">${btn('right')}${btn('partly')}${btn('wrong')}</div>`;
+    <input type="text" class="nt1-rvt" data-nt1-rv-text maxlength="140" placeholder="What happened?" aria-label="What happened" value="${e(rv ? rv.text : '')}" onkeydown="if(event.key==='Enter'){event.preventDefault();}">${btn('right')}${btn('partly')}${btn('wrong')}${!due && !rv ? `<small class="v491-review-hint" data-review-hint role="status" hidden>${e(hint)}</small>` : ''}</div>`;
 }
-function nt1MyDetailHtml(m){
+function nt1IdeaMenuItems(m, inEdit = false){
+  const id = escHtml(m.id), close = inEdit ? 'nt1SheetClose();' : '';
+  return `<button type="button" role="menuitem" data-nt1-copy onclick="${close}nt1Copy('${id}')">Copy text</button><button type="button" role="menuitem" data-nt1-builton onclick="${close}nt1BuiltOpen('${id}')">Built on…</button><button type="button" role="menuitem" class="danger" data-nt1-del onclick="${close}nt1Del('${id}')">Delete</button>`;
+}
+function nt1MyDetailWithChartHtml(m){
   const e = escHtml;
   if(!m) return '<div class="panel nt1-dp"><div class="empty" data-nt1-nodet>Pick an idea from the list</div></div>';
   const x = wlNarrow() ? '<button class="btn lr5-close ideaX wlBackBtn" type="button" data-nt1-close aria-label="Close" onclick="wlBack()">✕</button>' : '';
-  const menuHtml = m.old ? '' : `<span class="ltMenuWrap" data-nt1-menuwrap><button class="btn" type="button" data-nt1-menu aria-haspopup="true" aria-expanded="${myMenu === m.id}" aria-label="More actions" onclick="event.stopPropagation();nt1MenuToggle('${e(m.id)}')">⋯</button>${myMenu === m.id ? `<div class="ltMenu" role="menu"><button type="button" role="menuitem" data-nt1-copy onclick="nt1Copy('${e(m.id)}')">Copy text</button><button type="button" role="menuitem" data-nt1-builton onclick="nt1BuiltOpen('${e(m.id)}')">Built on…</button><button type="button" role="menuitem" class="danger" data-nt1-del onclick="nt1Del('${e(m.id)}')">Delete</button></div>` : ''}</span>`;
-  const head = `<div class="v491-idea-head" data-sh-hd><span class="nt1-sj" data-nt1-d-subj>${e(m.subject.key)}</span><b class="nt1-dt" data-nt1-d-title>${e(m.title)}</b>${nt1ViewChip(m.view)}<button type="button" class="btn v491-idea-mini" data-nt1-edit onclick="nt1SheetOpen({id:'${e(m.id)}'})">Edit</button>${x}</div>`;
+  const menuHtml = m.old ? '' : `<span class="ltMenuWrap" data-nt1-menuwrap><button class="btn" type="button" data-nt1-menu aria-haspopup="true" aria-expanded="${myMenu === m.id}" aria-label="More actions" onclick="event.stopPropagation();nt1MenuToggle('${e(m.id)}')">⋯</button>${myMenu === m.id ? `<div class="ltMenu" role="menu">${nt1IdeaMenuItems(m)}</div>` : ''}</span>`;
+  const head = `<div class="nt1-dh sh-hd" data-sh-hd><span class="sh-l1"><b class="nt1-dt" data-nt1-d-title>${e(m.title)}</b></span><span class="sh-l2"><span class="sh-m"><span class="nt1-sj" data-nt1-d-subj>${e(nt1SubjTx(m.subject))}</span>${nt1ViewChip(m.view)}${ic1Pending(m) ? '<span class="nt1-pl pa ic1-tp" data-ic1-title-pill>invalidate ticked · review</span>' : ''}<span class="nmu nt1-dd">${e(nt1DateTx(nt1DayOf(m), true))}</span></span><span class="sh-a"><span class="nsp"></span><button type="button" class="btn" data-nt1-edit onclick="nt1SheetOpen({id:'${e(m.id)}'})">Edit</button>${menuHtml}</span></span>${x}</div>`;   /* HF10 — one sheet-header rule: line 1 = title + ✕ · line 2 = meta left + actions right (wrappers are display:contents on desktop) */
+  if(m.old) return `<div class="panel nt1-dp" data-nt1-detail="${e(m.id)}">${head}<div class="nt1-old" data-nt1-oldtext>${e(m.text)}</div><div class="nmu nt1-oldn">Old note${m.when ? ' · date ' + e(nt1DateTx(m.when, true)) : ''} · read-only — Edit turns it into a real idea (the original note stays on the stock).</div></div>`;
+  const c = nt1Chart(m.chart), img = !!(c && c.kind === 'img');
+  const chart = !c ? '' : img
+    ? `<div class="nt1-chartw" data-nt1-chartw><a class="nt1-chart" data-nt1-chart="img" data-url="${e(c.url)}" data-href="${e(c.href)}" href="${e(c.href)}" target="_blank" rel="noopener noreferrer"><img src="${e(c.url)}" alt="TradingView snapshot" onload="nt1ChartLoad(this)" onerror="nt1ChartErr(this)"><span class="src">TradingView snapshot ↗</span></a><button type="button" class="zoom" data-nt1-zoom data-url="${e(c.url)}" data-href="${e(c.href)}" onclick="nt1Zoom(this)">⤢ Enlarge</button></div>`
+    : `<div class="nt1-chartl" data-nt1-chart="link" data-href="${e(c.href)}"><a class="nt1-clink" href="${e(c.href)}" target="_blank" rel="noopener noreferrer">Chart ↗</a></div>`;
+  const rows = NT1_ANG.filter(a=>m.ang[a[0]]).map(a=>`<div class="n" data-nt1-ang="${a[0]}"><span class="rk">${a[3]}</span><span class="x">${e(m.ang[a[0]])}</span></div>`);
+  const notes = rows.length ? `<div class="notes nt1-reasons" data-nt1-notes>${rows.join('')}</div>` : '';
+  const bv = m.builtOn ? (ideaFind(m.builtOn) || trdFind(m.builtOn)) : null;
+  const built = m.builtOn ? `<div class="nt1-built" data-nt1-built>Built on: ${bv ? `<button type="button" class="nt1-lnk" data-nt1-built-link onclick="nt1OpenAi('${e(m.builtOn)}')">${e(bv.name || bv.title)} ›</button>` : `<span class="nmu">${e(m.builtOn)} (not found)</span>`}</div>` : '';
+  const foot = `<div class="nt1-foot" data-nt1-foot>${built}${nt1bTrailHtml(m)}<span class="nsp"></span>${nt1ReviewHtml(m)}</div>`;
+  const nx = nt1bDetailBlock(m);
+  const body = img
+    ? `<div class="nt1-r1" data-nt1-r1>${chart}<div class="nt1-side" data-nt1-side>${nx}${ic1Box(m)}</div></div>${notes}`
+    : `<div class="nt1-r1 one" data-nt1-r1><div class="nt1-side" data-nt1-side>${nx}${ic1Box(m)}${chart}</div></div>${notes}`;
+  return `<div class="panel nt1-dp" data-nt1-detail="${e(m.id)}">${head}${ic1StocksLine(m)}${body}${foot}</div>`;
+}
+function nt1MyDetailHtml(m){
+  if(v491Parking.has('watch.inlineIdeaChart')) return nt1MyDetailWithChartHtml(m);
+  const e = escHtml;
+  if(!m) return '<div class="panel nt1-dp"><div class="empty" data-nt1-nodet>Pick an idea from the list</div></div>';
+  const x = wlNarrow() ? '<button class="btn lr5-close ideaX wlBackBtn" type="button" data-nt1-close aria-label="Close" onclick="wlBack()">✕</button>' : '';
+
+  const head = `<div class="v491-idea-head" data-sh-hd>${x ? `<div class="v491-idea-sheet-top"><b>My ideas</b>${x}</div>` : ''}<div class="v491-idea-label"><span class="nt1-sj" data-nt1-d-subj>${e(m.subject.key)}</span><b class="nt1-dt" data-nt1-d-title>${e(m.title)}</b>${nt1ViewChip(m.view)}${v491Parking.has('watch.ideaReviewBadge') && ic1Pending(m) ? '<span class="nt1-pl pa ic1-tp" data-ic1-title-pill>invalidate ticked · review</span>' : ''}</div><button type="button" class="btn v491-idea-mini" data-nt1-edit onclick="nt1SheetOpen({id:'${e(m.id)}'})">Edit</button></div>`;
   if(m.old) return `<div class="panel nt1-dp" data-nt1-detail="${e(m.id)}">${head}<div class="nt1-old" data-nt1-oldtext>${e(m.text)}</div><div class="nmu nt1-oldn">Old note${m.when ? ' · date ' + e(nt1DateTx(m.when, true)) : ''} · read-only — Edit turns it into a real idea (the original note stays on the stock).</div></div>`;
   const c = nt1Chart(m.chart);
-  const chart = c ? `<div class="v491-idea-snapshot" data-nt1-chart="link"><a href="${e(c.href)}" target="_blank" rel="noopener noreferrer">TradingView snapshot ↗</a></div>` : '<div class="v491-idea-snapshot">ยังไม่ได้แนบ Chart</div>';
+  const chart = c ? `<div class="v491-idea-snapshot" data-nt1-chart="link" data-href="${e(c.href)}"><a class="nt1-clink" href="${e(c.href)}" target="_blank" rel="noopener noreferrer">TradingView snapshot ↗</a></div>` : '<div class="v491-idea-snapshot">ยังไม่ได้แนบ Chart</div>';
   const zoom = c?.kind === 'img' ? `<button type="button" class="btn" data-nt1-zoom data-url="${e(c.url)}" data-href="${e(c.href)}" onclick="nt1Zoom(this)">ขยาย</button>` : '';
   const notes = `<div class="v491-idea-notes" data-nt1-notes>${[['tech','Technical'],['sent','Sentiment']].filter(([key])=>m.ang[key]).map(([key,label])=>`<div data-nt1-ang="${key}"><small>${label}</small><p>${e(m.ang[key])}</p></div>`).join('')}</div>`;
   const bv = m.builtOn ? (ideaFind(m.builtOn) || trdFind(m.builtOn)) : null;
   const built = m.builtOn ? `<div class="nt1-built" data-nt1-built>Built on: ${bv ? `<button type="button" class="nt1-lnk" data-nt1-built-link onclick="nt1OpenAi('${e(m.builtOn)}')">${e(bv.name || bv.title)} ›</button>` : `<span class="nmu">${e(m.builtOn)} (not found)</span>`}</div>` : '';
+  const extra = built + zoom + nt1bTrailHtml(m) + [['fund','Fundamentals'],['macro','Macro']]
+    .filter(([key])=>m.ang[key]).map(([key,label])=>`<div><b>${label}</b> ${e(m.ang[key])}</div>`).join('');
   return `<div class="panel nt1-dp v491-idea-detail" data-nt1-detail="${e(m.id)}">${head}
     <div class="v491-idea-panels">${chart}<div data-nt1-side>${nt1bDetailBlock(m)}${ic1Box(m)}</div></div>
     ${m.ang.tech || m.ang.sent ? notes : ''}${ic1StocksLine(m)}${nt1ReviewHtml(m)}
-    <details class="v491-idea-extra"${myMenu === m.id ? ' open' : ''}><summary aria-label="More idea details">⋯</summary>${built}${zoom}${menuHtml}${nt1bTrailHtml(m)}${[['fund','Fundamentals'],['macro','Macro']].filter(([key])=>m.ang[key]).map(([key,label])=>`<div><b>${label}</b> ${e(m.ang[key])}</div>`).join('')}</details></div>`;
+    ${extra ? `<details class="v491-idea-extra"><summary>${built ? 'Built on…' : 'More details'}</summary>${extra}</details>` : ''}</div>`;
 }
 let nt1ZmBack = null;
 function nt1Zoom(btn){
@@ -36672,7 +36705,7 @@ function nt1Copy(id){
   try{ if(navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(done, fb); else fb(); }catch(e){ fb(); }
 }
 function nt1ReviewSave(id, result){
-  const m = myList.find(x=>x.id === id); if(!m || !NT1_RES[result]) return;
+  const m = myList.find(x=>x.id === id); if(!m || !NT1_RES[result] || (!m.review && thaiToday() < nt1bEff(m))) return;
   const t = document.querySelector('[data-nt1-rv-text]');
   m.review = {result, text:nt1S(t ? t.value : (m.review ? m.review.text : ''), 140), at:new Date().toISOString()}; m.updated_at = new Date().toISOString();
   const col = myCol();
@@ -36701,7 +36734,8 @@ function nt1SheetOpen(o){
   nt1Form = {crit:icC, syms:(base.syms || []).slice(), symOpen:false, symQ:'', id:real ? real.id : '', conv:cur && cur.old ? {side:cur.side, id:cur.nid, sym:cur.sym} : null, view:base.view || null, side:base.side || null, rows, inv:base.invLevel > 0 ? String(base.invLevel) : '', last:base.lastPx ? String(base.lastPx.v) : '', lastAt:base.lastPx ? base.lastPx.at : '', built:base.builtOn || null, created:cur && cur.old ? (cur.created_at || '') : '', init:''};
   const vw = ['bull', 'neutral', 'bear'].map(k=>`<button type="button" class="nt1-vb${base.view === k ? ' on' : ''}" data-nt1-fv="${k}" aria-pressed="${base.view === k}" onclick="nt1FormView('${k}')">${NT1_VIEWS[k]}</button>`).join('');
   const ta = NT1_ANG.map(([k, n, ph])=>`<div class="nt1s-rs"><label for="nt1f-${k}">${n}</label><textarea id="nt1f-${k}" data-nt1-fa="${k}" rows="1" maxlength="600" placeholder="${e(ph)}" oninput="nt1Grow(this)">${e(base.ang[k] || '')}</textarea></div>`).join('');
-  md.innerHTML = `<div class="nt1-sh" data-nt1-sheet><div class="nt1-shh"><h3>${real ? 'Edit idea' : cur ? 'Edit idea (from an old note)' : 'New idea'}</h3><span class="nmu">${e(nt1DateTx(thaiToday(), true))}</span><button type="button" class="nt1-x" data-nt1-sheet-x aria-label="Close" onclick="nt1SheetCancel()">✕</button></div>
+  const actions = real ? `<details class="nt1-edit-actions"><summary aria-label="More actions">⋯</summary><div role="menu">${nt1IdeaMenuItems(cur, true)}</div></details>` : '';
+  md.innerHTML = `<div class="nt1-sh" data-nt1-sheet><div class="nt1-shh"><h3>${real ? 'Edit idea' : cur ? 'Edit idea (from an old note)' : 'New idea'}</h3>${actions}<span class="nmu">${e(nt1DateTx(thaiToday(), true))}</span><button type="button" class="nt1-x" data-nt1-sheet-x aria-label="Close" onclick="nt1SheetCancel()">✕</button></div>
     <div class="nt1-f2"><div class="f"><label for="nt1fSubj">About</label><select id="nt1fSubj" data-nt1-subj onchange="nt1SubjChg()">${nt1SubjOptions(base.subject)}</select><input type="text" id="nt1fTag" data-nt1-tag maxlength="20" placeholder="Free tag (max 20)" value="${e(base.subject.type === 'tag' ? base.subject.key : '')}" style="display:${base.subject.type === 'tag' ? 'block' : 'none'}" oninput="nt1SheetSync()"></div>
       <div class="f"><label>My view <span class="nmu">optional</span></label><div class="nt1-vws" role="group" aria-label="My view">${vw}</div></div></div>
     <div class="f"><label for="nt1fTitle">Title</label><input type="text" id="nt1fTitle" data-nt1-title maxlength="80" autocomplete="off" value="${e(base.title)}" oninput="nt1SheetSync()"></div>
@@ -37204,10 +37238,11 @@ function nt1bRowExtra(m){
 let nt1MarkOpen = '';
 function nt1bDetailBlock(m){
   if(m.old) return '';
+  const restored = v491Parking.has('watch.inlineIdeaChart');
   const e = escHtml, eff = nt1bEff(m), ls = nt1bLevelState(m), stock = m.subject.type === 'stock', id = e(m.id), side = nt1Side(m), scs = nt1Scs(m), plan = nt1bInPlan(m);
   const st = plan ? 'plan' : ls.state === 'wrong' ? 'wrong' : ls.state === 'hit' ? 'hit' : !scs.length ? 'none' : 'watch', amb = st === 'wrong' || st === 'hit';
   const stp = iso=>nt1bStamp(iso) ? ' · ' + e(nt1bStamp(iso)) : '';
-  const hdr = st === 'plan' ? 'IN PLAN' : st === 'wrong' ? 'IDEA WRONG' + stp(m.invHitAt) : st === 'hit' ? e(nt1HitTx(ls.sc.s, side).toUpperCase()) + stp(ls.sc.s.hitAt) : st === 'none' ? 'Scenarios' : 'Scenarios';
+  const hdr = st === 'plan' ? 'IN PLAN' : st === 'wrong' ? 'IDEA WRONG' + stp(m.invHitAt) : st === 'hit' ? e(nt1HitTx(ls.sc.s, side).toUpperCase()) + stp(ls.sc.s.hitAt) : restored ? (st === 'none' ? 'SCENARIOS' : 'SCENARIOS · WATCHING') : 'Scenarios';
   const lk = (a, t, x)=>`<button type="button" class="nt1-lnk" ${a} onclick="${x}">${t}</button>`;
   const rows = ls.list.map(x=>{
     const pill = st === 'wrong' ? '' : x.hit && st === 'plan' ? nt1Pl('n', 'reached', 'data-nt1s-pill') : x.hit ? nt1Pl('a', nt1HitArrow(x.s, side) + ' ' + (x.s.kind === 'pullback' ? 'in zone' : side === 'sell' ? 'broke down' : 'broke out'), 'data-nt1s-pill') : x.dist != null ? nt1Pl('b', x.dist < 0.05 ? 'at level' : nt1DistTx(x.dist) + ' away', 'data-nt1s-pill') : '';
@@ -37223,12 +37258,12 @@ function nt1bDetailBlock(m){
   const left = st === 'plan' ? []
     : st === 'wrong' ? [lk('data-nt1d-keep', 'Keep watching · snooze 3 days', `nt1KeepWatching('${id}')`)]
     : st === 'hit' ? [lk('data-nt1b-d-snooze data-nt1d-notyet', 'Not yet · snooze 3 days', `nt1bAct('my:${id}','snooze3')`), lk('data-nt1b-d-done', 'Done', `nt1bAct('my:${id}','done')`)]
-    : [lk('data-nt1b-d-snooze', 'Snooze 3d', `nt1bAct('my:${id}','snooze3')`), lk('data-nt1b-d-done', 'Done', `nt1bAct('my:${id}','done')`)];
+    : [lk('data-nt1b-d-snooze', restored ? 'Snooze 3 days' : 'Snooze 3d', `nt1bAct('my:${id}','snooze3')`), lk('data-nt1b-d-done', 'Done', `nt1bAct('my:${id}','done')`)];
   const open = ls.list.filter(x=>!x.s.hitAt), canWrong = ls.state !== 'wrong';
   const mark = (st === 'watch' || st === 'hit') && !m.review && (open.length || canWrong) ? `<span class="mkw"><button type="button" class="mk" data-nt1d-mark-btn aria-haspopup="menu" aria-expanded="${nt1MarkOpen === m.id}" onclick="event.stopPropagation();nt1MarkToggle('${id}')">Mark ▾</button>${nt1MarkOpen === m.id ? `<div class="mkm" role="menu" data-nt1d-mark-menu>${open.map(x=>`<button type="button" role="menuitem" data-nt1d-mark="${x.id}" onclick="nt1Mark('${id}','${x.id}')">${x.id} reached</button>`).join('')}${canWrong ? `<button type="button" role="menuitem" data-nt1d-mark="wrong" onclick="nt1Mark('${id}','wrong')">Idea wrong</button>` : ''}</div>` : ''}</span>` : '';
-  const check = st === 'plan' ? '' : `<span class="d" data-nt1d-check>Check · <b>${e(eff || '—')}</b></span>`;
-  return `<div class="v491-idea-scenarios nt1b-next${amb ? ' amb' : ''}${st === 'plan' ? ' plan' : ''}${st === 'none' ? ' neu' : ''}" data-nt1b-block data-nt1d-state="${st}"><div class="hd"><span class="g" data-nt1d-hdr>${hdr}</span><span class="sp"></span>${check}</div>
-    ${wrongTx}${scs.length || m.invLevel > 0 ? nt1Ruler(m) : ''}<div class="nt1s-rows">${rows}</div>${tv}<div class="acts">${dark}${left.join('')}<span class="sp"></span>${mark}</div></div>`;
+  const check = st === 'plan' ? '' : `<span class="d" data-nt1d-check>${restored ? 'Check again' : 'Check ·'} <b>${e(restored ? nt1DateTx(eff) : eff || '—')}</b></span>`;
+  return `<div class="${restored ? '' : 'v491-idea-scenarios '}nt1b-next${amb ? ' amb' : ''}${st === 'plan' ? ' plan' : ''}${st === 'none' ? ' neu' : ''}" data-nt1b-block data-nt1d-state="${st}"><div class="hd"><span class="g" data-nt1d-hdr>${hdr}</span><span class="sp"></span>${check}</div>
+    ${wrongTx}${none}${scs.length || m.invLevel > 0 ? nt1Ruler(m) : ''}<div class="nt1s-rows">${rows}</div>${tv}<div class="acts">${dark}${left.join('')}<span class="sp"></span>${mark}</div></div>`;
 }
 /* NT1d actions: Copy alert / Copy invalid / ✓ Set / Mark ▾ / Keep watching / Set next step (Today) */
 function nt1CopyRaw(txt, ok, fail){
@@ -37553,9 +37588,12 @@ function ideaRender(host){
   const keepDet = (oldDet && host.dataset.detKey === detKey) ? oldDet.scrollTop : 0;
   ltTermClose();
   const list = my ? nt1MyListHtml(rows) : nt1AiListHtml(rows), det = my ? nt1MyDetailHtml(v) : ideaDetailHtml(v);
-  host.innerHTML = `<div class="lr5 lr5-w lr5-ideas nt1 nt1-s-${nt1Seg}${open ? ' open' : ''}" data-lr5 data-nt1-seg-on="${nt1Seg}">${wl5Header('idea')}<div class="wlm ideaM lr5m nt1m${open ? ' open' : ''}">${list}<aside class="wlDet lr5-det ideaAside nt1-det" aria-label="Idea detail">${det}</aside>${my ? nt1RzHtml() : ''}</div><div class="lr5-dim" data-lr5-dim onclick="wlBack()"></div></div>`;
+  host.innerHTML = `<div class="lr5 lr5-w lr5-ideas nt1 nt1-s-${nt1Seg}${open ? ' open' : ''}" data-lr5 data-nt1-seg-on="${nt1Seg}">${wl5Header('idea')}<div class="wlm ideaM lr5m nt1m${open ? ' open' : ''}">${list}<aside class="wlDet lr5-det ideaAside nt1-det" aria-label="Idea detail">${det}</aside>${my || v491Parking.has('watch.splitter') ? nt1RzHtml() : ''}</div><div class="lr5-dim" data-lr5-dim onclick="wlBack()"></div></div>`;
   host.dataset.detKey = detKey; host.dataset.nt1Seg = nt1Seg;
-  wlFit(); if(my){ nt1RzFit(); try{ nt1RulerFit(); }catch(e){} } else nt2cAiFit();
+  wlFit();
+  if(my) nt1RzFit();
+  else if(v491Parking.has('watch.splitter')) splitSync(NT1_SPLIT);
+  if(my){ try{ nt1RulerFit(); }catch(e){} } else nt2cAiFit();
   if(!wlNarrow()){
     const nl = host.querySelector('.wlListBody'), nd = host.querySelector('.wlDet');
     if(nl){ nl.scrollTop = keepList; const row = nl.querySelector('.nt1-li.on'); if(row){ const t = row.offsetTop, b = t + row.offsetHeight; if(t < nl.scrollTop) nl.scrollTop = Math.max(0, t - 8); else if(b > nl.scrollTop + nl.clientHeight) nl.scrollTop = b - nl.clientHeight + 8; } }
@@ -41078,12 +41116,16 @@ html body #mainWrap #tabFlow .lr4-fig .ql text {font-family:var(--v491-font-stac
 html body #mainWrap #tabFlow .lr4-rrg:fullscreen {overflow:auto}
 html body #mainWrap #tabFlow .lr4-rrg:fullscreen .lr4-fig svg {height:var(--v491-flow-height)}
 #tabFlow .v491-expand {color:var(--v491-page-mini-ink);background:var(--v491-page-mini);border:none;border-radius:var(--v491-radius-8px);padding:var(--v491-space-8px);cursor:pointer}
-html body #mainWrap #tabWatch .nt1m .nt1-det {align-self:start;overflow:visible}
+@media(min-width:1024px) {
+  html body #mainWrap #tabWatch .nt1m .nt1-det {align-self:stretch;overflow:auto;background:transparent;box-shadow:none;border:0}
+  html body #mainWrap #tabWatch .nt1m .nt1-det > .panel {background:white;border-radius:17px;box-shadow:var(--v491-shadow-3)}
+  html body #mainWrap #tabWatch .nt1m > .nt1-list {max-height:100%}
+}
 html body #mainWrap #tabWatch .nt1-chartl {min-height:0;aspect-ratio:auto;background:var(--v491-watch-paper);padding:var(--v491-space-16px);border:0}
 html body #mainWrap #tabWatch .nt1-side {background:var(--v491-watch-scenario);border-radius:var(--v491-radius-14px);padding:var(--v491-space-12px)}
 html body #mainWrap #tabWatch .nt1-chartl a {position:static;color:var(--v491-color-0666cf)}
 @media(min-width:901px) {
-  html:not([data-v491-restored~="watch.splitter"]) body #mainWrap #tabWatch .nt1m {grid-template-columns:var(--v491-watch-columns);height:auto;min-height:0;gap:var(--v491-space-14px);align-items:start}
+  html:not([data-v491-restored~="watch.splitter"]) body #mainWrap #tabWatch .nt1m {grid-template-columns:var(--v491-watch-columns);gap:var(--v491-space-14px);align-items:stretch}
 }
 #tabJournal :is(.v491-journal-trade,.v491-journal-tradehead) {display:flex;align-items:center;justify-content:space-between;gap:var(--v491-space-9px)}
 #tabJournal .v491-journal-trade {width:100%;text-align:left;border:0;background:none;padding:var(--v491-space-12px) 0;cursor:pointer;color:inherit}
@@ -41233,9 +41275,11 @@ html body #mainWrap #tabWatch .v491-idea-row.on {border-left-color:#1d2941;backg
 #tabWatch .v491-idea-row small,#tabWatch .v491-idea-notes small {display:block;font-size:var(--v491-type-12px);color:var(--v491-color-696d78)}
 html body #mainWrap #tabWatch .nt1-lt .nt1-chips {flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
 #tabWatch .nt1-chip {flex:none}
+html body #mainWrap #tabWatch .nt1-s-ai .nt1-lt .nt1-chips {flex-wrap:wrap;overflow:visible}
 #tabWatch .v491-idea-detail {padding:var(--v491-space-16px);min-height:0}
 #tabWatch .v491-idea-head {display:flex;align-items:center;gap:var(--v491-space-8px)}
 #tabWatch .v491-idea-head [data-nt1-edit] {margin-left:auto}
+#tabWatch .v491-idea-label {display:contents}
 #tabWatch .v491-idea-panels,#tabWatch .v491-idea-notes {display:grid;grid-template-columns:minmax(0,1.28fr) minmax(0,1fr);gap:var(--v491-space-12px);margin-block:var(--v491-space-12px)}
 #tabWatch .v491-idea-snapshot,#tabWatch .v491-idea-scenarios,#tabWatch .v491-idea-notes {border-radius:var(--v491-radius-14px);padding:var(--v491-space-12px);height:max-content}
 #tabWatch .v491-idea-snapshot {background:var(--v491-watch-paper)}
@@ -41338,7 +41382,34 @@ html body #mainWrap #tabWatch .v491-idea-detail {
 }
 #tabWatch .v491-idea-extra summary {cursor:pointer;list-style:none}
 #tabWatch .v491-idea-extra summary::-webkit-details-marker {display:none}
-#tabWatch .v491-idea-extra:not([open]) {position:absolute;inset:auto var(--v491-space-16px) 0 auto}
+#tabWatch .v491-idea-extra {margin-top:var(--v491-space-5px);font-size:var(--v491-type-12px)}
+#tabWatch .v491-review-wait .btn {pointer-events:none;opacity:1!important}
+#tabWatch .v491-review-hint {flex:0 0 100%;color:var(--v491-color-696d78)}
+#tabWatch .nt1-rev:has(.v491-review-hint:not([hidden])) {flex-wrap:wrap}
+.nt1-edit-actions {position:relative}
+.nt1-edit-actions summary {cursor:pointer;list-style:none}
+.nt1-edit-actions [role="menu"] {position:absolute;right:0;z-index:2;background:white;box-shadow:var(--v491-shadow-3);min-width:max-content;padding:var(--v491-space-6px)}
+.nt1-edit-actions [role="menuitem"] {display:block;padding:var(--v491-space-8px);width:100%;text-align:left}
+@media(max-width:1023px) {
+  html body #mainWrap #tabWatch .nt1 [data-lr5-head] :is(.nt1-new,.v491-page-pill) {min-height:44px}
+  html body #mainWrap #tabWatch .nt1-s-my.open .lr5-dim {background:#12233d42;backdrop-filter:blur(9px)}
+  html body #mainWrap #tabWatch .v491-idea-detail {padding:var(--v491-space-12px) var(--v491-space-14px) var(--v491-space-16px)}
+  #tabWatch .v491-idea-head {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:var(--v491-space-8px) var(--v491-space-9px)}
+  #tabWatch .v491-idea-label {display:flex;align-items:center;flex-wrap:wrap;gap:var(--v491-space-9px)}
+  #tabWatch .v491-idea-sheet-top {display:flex;align-items:center;justify-content:space-between;grid-column:1/-1}
+  html body #mainWrap #tabWatch .v491-idea-sheet-top .ideaX {
+    position:static;margin:0;width:36px;min-width:36px;height:36px;min-height:36px;
+    border:2px solid var(--v491-color-0666cf);border-radius:50%;background:white;color:var(--v491-color-0666cf)
+  }
+  #tabWatch .v491-idea-head .nt1-dt {max-width:calc(100% - 46px);overflow-wrap:anywhere}
+  html body #mainWrap #tabWatch :is(.v491-idea-mini,.v491-idea-detail .nt1-rev .btn) {
+    padding:var(--v491-space-7px) var(--v491-space-9px)
+  }
+  html body:has(#tabWatch:not([style*="none"])) #mainWrap header #acSw .lr-acc {display:none}
+  #tabWatch .v491-idea-panels {gap:var(--v491-space-20px)}
+  #tabWatch .v491-idea-snapshot {padding:var(--v491-space-12px)}
+}
+
 @media(max-width:1120px) {
   #tabWatch .v491-idea-panels {grid-template-columns:minmax(0,1fr)}
 }
@@ -41352,6 +41423,24 @@ html body #mainWrap #tabWatch .v491-idea-detail {
   html body #mainWrap #tabWatch .v491-idea-detail .nt1-rev {flex-wrap:wrap}
   html body #mainWrap #tabWatch .v491-idea-detail .nt1-rev input {flex-basis:100%}
   html body #mainWrap #tabWatch .v491-idea-row {padding:var(--v491-space-10px)}
+}
+@media(min-width:1024px) {
+  html[data-v491-restored~="watch.splitter"] body #mainWrap #tabWatch .nt1m {
+    width:min(100%, 1280px);margin-inline:auto;grid-template-columns:var(--nt-list,380px) minmax(0,1fr);gap:20px
+  }
+  html body #mainWrap #tabWatch .nt1m .nt1-det > .panel {min-width:0}
+  html body #mainWrap #tabWatch .hw1-btns {column-gap:6px}
+  html body #mainWrap #tabWatch .hw1-btns :is(.hw1-copy,.hw2-edit) {white-space:nowrap}
+  html body #mainWrap #tabWatch .hw1-btns > .btn {padding-inline:10px;white-space:nowrap}
+}
+html[data-v491-restored~="watch.inlineIdeaChart"] body #mainWrap #tabWatch .nt1-chartl {padding:0;background:none}
+html[data-v491-restored~="watch.inlineIdeaChart"] body #mainWrap #tabWatch .nt1-side {background:none;padding:0}
+html body #mainWrap #tabWatch .nt1m .ideaVc {min-width:0}
+html body #mainWrap #tabWatch .nt1-lb:has(.v491-idea-row) .nt1-sj {line-height:inherit}
+@media(max-width:430px) {
+  html body #mainWrap #tabWatch .lr5r.wl1-row:not(.cp1c):not(.cl) {grid-template-areas:"id act" "l2 l2"}
+  html body #mainWrap #tabWatch .lr5-arch .wl1-arch-r {gap:4px}
+  html body #mainWrap #tabWatch .lr5-arch .wl1-arch-r .rs {min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 }
 #tabJournal .v491-journal-tabs,#tabJournal .v491-journal-scope {display:flex;align-items:center;justify-content:space-between;gap:var(--v491-space-9px)}
 #tabJournal .v491-journal-tabs {border-bottom:1px solid var(--v491-color-e9eaef);margin-bottom:var(--v491-space-14px)}
@@ -41375,10 +41464,14 @@ html body #mainWrap #tabJournal .v491-journal-tabs .nt1-jseg {flex:0 1 auto;orde
   html body #mainWrap > :is(#tabPlan,#tabFlow,#tabWatch,#tabJournal,#tabMix) {max-width:var(--v491-space-600px);padding:var(--v491-space-3px) var(--v491-space-14px) var(--v491-space-92px)}
   html body #mainWrap .v491-risk [data-mp-week] .bar {width:100%;margin-left:0}
   html body #mainWrap #tabToday .v491-week-hero .key {font-size:var(--v491-type-16px)}
+  #tabFlow [data-rrg-ctl] {flex-wrap:wrap;min-width:0}
   #tabJournal .v491-journal-tabs {flex-wrap:wrap}
   #tabJournal .v491-journal-scope {width:100%;order:-1}
   #tabWatch .v491-idea-head {flex-wrap:wrap}
   #tabFlow .v491-expand span {display:none}
+}
+@media(max-width:365px) {
+  html body.lf-lean #mainWrap > .topbar {padding-inline:var(--v491-space-10px);gap:var(--v491-space-6px)}
 }
 </style>
 </body>

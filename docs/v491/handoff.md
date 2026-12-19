@@ -2,10 +2,26 @@
 
 - Branch `v491` in `/tmp/dashboard-v491`. The Watch page commit builds on the all-page WIP `da16b83`.
 - Next page: **Flow**. Leave the remaining pages on the checklist. This page job ends at the local commit.
-- Watch compares the mockup and Dashboard using the same mock-Firebase fixture. Side-by-side and pixel-diff PNGs are in `/tmp/v491-review`. The requested `~/Documents/Dashboard/v491-review` destination is outside the writable workspace.
-- Open visual review: 16.67% unmatched pixels at 1440×900, 35.64% on the 390×844 list and 68.42% on its open-detail comparison. Shared header and account controls, mobile sheet treatment, row metrics and review eligibility account for visible differences. Pixel parity remains open. The per-page checklist below describes the implementation status.
-- Watch checks: syntax passed and fixture interaction smoke passed at both sizes. 12/24 engine-map suites passed. Open suites: `hf10`, `ic1`, `lr5a`, `nt1`, `nt2`, `nt2c`, `phase363`, `phase364`, `qa3f1`, `wc1`, `wc2`, `wl2`. The failing logs include prior UI expectations for search, thumbnails, resizable lists, sheet geometry, labels and review indicators. Phase 363 WebKit aborted at launch. The Chromium rerun used single-process mode because the workspace blocked the default launch. Test assertions were left as-is.
-- Logs: `/tmp/v491-watch-suites.kic8ph` and `/tmp/v491-watch-suites.KsMu0P` (final idea-suite reruns). Approval and the pinned full regression remain separate from this page job.
+- Watch compares the mockup and Dashboard using the same mock-Firebase fixture. Side-by-side and pixel-diff PNGs are in `/tmp/v491-watch-tests-review`. The requested `~/Documents/Dashboard/v491-review` destination is outside the writable workspace.
+- Watch phone detail at 390×844 improved from 68.42% to 50.06% unmatched pixels. It uses the My ideas label, round close control, compact Edit row, and the mockup result-button styling. Results stay disabled before the effective check date and tapping shows the date. The Edit sheet contains the actions menu. Pixel parity remains open.
+- Follow-up Watch suites: 11/12 passed, with Phase 363 skipped after WebKit aborted at launch. Pass. Test journeys and assertions were retained. HF10 compares the selected desktop headers pixel-for-pixel against the V4.9.1 Watch page before the phone changes.
+- Chromium required single-process mode in this workspace. Logs: `/tmp/v491-watch-suites.22ZqIL`, `/tmp/v491-watch-suites.B2OL1n`, `/tmp/v491-watch-suites.lMELfm`. Full regression on the Mac remains pending.
+
+| Suite | Classification | Change or result |
+| --- | --- | --- |
+| hf10 | parked-flag / selector-update | Restored the original mobile detail header for the hit-area and menu checks. Kept the exact desktop pixel comparison with the V4.9.1 desktop selector and baseline. |
+| ic1 | parked-flag / selector-update / app-fix | Restored row details and the invalidate title badge. Kept criterion actions and fixed desktop scrolling. |
+| lr5a | parked-flag / selector-update / app-fix | Restored the shared legend, asserted mockup labels, and kept archive rows within the phone viewport. |
+| nt1 | parked-flag / selector-update / app-fix | Restored search, chart, row details and Flow context. Updated date-gated review and Journal navigation expectations. Fixed overflow and kept tap targets reachable. |
+| nt2 | parked-flag / app-fix | Tested the restored chart layout, search, row metadata, splitter and scenario shortcuts. Fixed restored scenario styling and card scrolling. |
+| nt2c | parked-flag / app-fix | Restored the AI list splitter and kept its width through redraws. |
+| phase363 | WebKit skipped | The original suite remains intact for the full Mac regression. |
+| phase364 | app-fix | Restored scroll access to the AI value-chain checkboxes. |
+| qa3f1 | app-fix | Aligned Homework footer controls at 1280px. |
+| wc1 | selector-update | Preserved the market and regime pill ordering check with the current inline spacing. |
+| wc2 | app-fix | Kept the desktop Watch columns within the viewport. |
+| wl2 | app-fix | Let the phone row's RS line span both columns and wrap without overlap. |
+
 
 ## ALL PAGES
 

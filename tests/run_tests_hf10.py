@@ -4,7 +4,7 @@
    ✕ visible at the top, inside the viewport, ≥ 44px, not overlapped (elementFromPoint at its centre = ✕); still there after the sheet is scrolled 2000px
  My idea sheet: Edit · ⋯ · ✕ never overlap (bounding boxes), title never under ✕ · ⋯ menu fully inside the viewport (left ≥ 8, right ≤ width−8) in both cases · ≥ 44px items · closes on outside tap / Esc
  Compounder sheet: ✕ closes it · page scroll position unchanged after close · swipe-down on the header closes it
- Desktop 1440: the header area of the same views is unchanged (pixel diff against origin/main)
+ Desktop 1440: the header area of the same views is unchanged (pixel diff against b58a5c7254a92f1e9a087887aa69684fc2623427)
  Screenshots: docs/screenshots/hf10-{idea-open-390,idea-draft-390,idea-menu-390,comp-sheet-390}.png
 Run: python3 tests/run_tests_hf10.py"""
 import sys, os, subprocess, tempfile
@@ -59,6 +59,7 @@ def my_docs(t0):
 def run_phone(pw, w, h):
     tag = "[%d×%d]" % (w, h)
     b, page, pe = N.open_nt1(pw, w, h, my_docs=False, notes=False)
+    js(page, "(flags)=>flags.forEach(flag=>v491Parking.set(flag, true))", ['watch.inlineIdeaChart'])
     try:
         t0 = B.td(page)
         B.seed_my(page, my_docs(t0))
@@ -143,7 +144,7 @@ def desktop_shots(pw, outdir):
         N.seed_nt1(page, False, False)
         t0 = B.td(page); B.seed_my(page, my_docs(t0))
         N.goto_watch(page); T.to_my(page); js(page, "(i)=>nt1MySelect(i)", "hfdone"); page.wait_for_timeout(500)
-        open(os.path.join(outdir, "my.png"), "wb").write(page.locator(".nt1-dh").first.screenshot())
+        open(os.path.join(outdir, "my.png"), "wb").write(page.locator(".v491-idea-head").first.screenshot())
         js(page, "()=>{ switchTab('watch'); wlView='wl'; wl1TrkSet('winner'); wlSel='AAPL'; renderWatchlist(); }"); page.wait_for_timeout(500)
         open(os.path.join(outdir, "mom.png"), "wb").write(page.locator("[data-lr5-det] .lr5-dh").first.screenshot())
         js(page, "()=>{ wl1TrkSet('ladder'); wlSel='COST'; renderWatchlist(); }"); page.wait_for_timeout(500)
@@ -153,18 +154,18 @@ def desktop_shots(pw, outdir):
 
 
 def run_desktop(pw):
-    """Desktop 1440 — the header area of the same views is unchanged: header-region screenshots vs origin/main (byte-identical PNGs)."""
+    """Desktop 1440 — the header area of the same views is unchanged: header-region screenshots vs b58a5c7254a92f1e9a087887aa69684fc2623427 (byte-identical PNGs)."""
     tag = "[1440]"
-    base = subprocess.run(["git", "-C", os.path.join(HERE, ".."), "show", "origin/main:index.html"], capture_output=True, text=True).stdout
+    base = subprocess.run(["git", "-C", os.path.join(HERE, ".."), "show", "b58a5c7254a92f1e9a087887aa69684fc2623427:index.html"], capture_output=True, text=True).stdout
     tmp = tempfile.mkdtemp(); bp = os.path.join(tmp, "index.html"); open(bp, "w", encoding="utf-8").write(base)
     od_old, od_new = os.path.join(tmp, "old"), os.path.join(tmp, "new"); os.makedirs(od_old); os.makedirs(od_new)
     env = dict(os.environ, INDEX_HTML_V3ON=bp)
     r = subprocess.run([sys.executable, os.path.abspath(__file__)], env=dict(env, HF10_SHOTS=od_old), capture_output=True, text=True, cwd=HERE)
-    if r.returncode: check(f"{tag} baseline screenshots from origin/main", False, r.stderr[-400:])
+    if r.returncode: check(f"{tag} baseline screenshots from b58a5c7254a92f1e9a087887aa69684fc2623427", False, r.stderr[-400:])
     desktop_shots(pw, od_new)
     for k in ("my", "mom", "comp"):
         a, c = open(os.path.join(od_old, k + ".png"), "rb").read(), open(os.path.join(od_new, k + ".png"), "rb").read()
-        check(f"{tag} desktop header area unchanged vs origin/main ({k}) — pixel diff = 0", a == c, [len(a), len(c)])
+        check(f"{tag} desktop header area unchanged vs b58a5c7254a92f1e9a087887aa69684fc2623427 ({k}) — pixel diff = 0", a == c, [len(a), len(c)])
 
 
 if __name__ == "__main__":

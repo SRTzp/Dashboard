@@ -55,3 +55,5 @@ Restore with `v491Parking.set("flag", true)` in the browser console. Set it to `
 | 49 | Watch | My ideas search | Searched titles and notes | Ideas filter row | watch.ideaSearch | Restore to search saved ideas. |  |
 | 50 | Watch | Empty scenario label | Showed No scenario yet | My ideas scenario panel | watch.emptyScenario | Ideas with no scenarios still show their review actions. |  |
 | 51 | Watch | Add scenario shortcut | Opened the existing scenario editor directly | My ideas scenario panel | watch.addScenario | Open Edit to add a scenario. |  |
+| 52 | Watch | Inline idea chart layout | Showed the snapshot preview with its zoom controls and the original detail header | My ideas detail | watch.inlineIdeaChart | The snapshot link and Edit menu remain in the default detail. |  |
+| 53 | Watch | Invalidate title badge | Showed the pending invalidate review badge beside the idea bias | My ideas detail header | watch.ideaReviewBadge | The checklist and its review actions remain visible. |  |
