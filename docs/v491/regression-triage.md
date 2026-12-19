@@ -36,3 +36,10 @@ Each suite appears once under its first investigation. The groups describe sympt
 ## Next run
 
 Verify fixes in focused suites. Retest across all 150 on one frozen commit after Plan and Today are approved. Preserve the overnight logs as the historical baseline. No push or merge from this report.
+
+
+## Job 6 focused Plan repair
+
+- SD1, HF5, LR3, RX1, PC2, EF1B and PhaseSX2 are green on the final UI: 7/7 suites, 902 checks. See handoff for counts.
+- Repairs exercise the visible reason action before checking the warning, restore parked risk/size/context and Journal rows, use mapped labels and actual Plan New/Place actions. PC2 checks the blocked confirmation and that the order remains planned, not just that a card appears disabled.
+- All seven suites use mock Firebase and the Chromium single-process workaround. Previous overnight score is unchanged; other repair-queue entries have not been cleared.

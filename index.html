@@ -32433,7 +32433,7 @@ function pc2CardHtml(it){
     if(mom){ t1 = pc2T1(c, plan || ord ? pv.plannedQty : pv.heldQty); }
     if(plan || ord) lvl.push(metric('Size', '#' + (pv.plannedQty != null ? q(pv.plannedQty) : '—'), 'data-pv-qty'));
     if((plan || ord) && mom && !pc2Hw(it.ref).done) lvl.push(`<span class="mut" data-pc2-cap data-v491-park="plan.cardSizeReason">${Math.round(RiskEngine.POLICY.hwFactor.mom * 100)}% until homework done</span>`);   /* HF5 — the card says why the size is cut, same as the Place sheet */
-    else if(hold) lvl.push(metric('Entry', N(pv.avgEntry), 'data-pv-entry'), metric('Last', N(pv.price), 'data-v491-last'));
+    else if(hold) { if(mom && pv.legs.some(l=>l.out && l.done)) lvl.push(`<span data-v491-park="plan.cardContext">#${q(displayHeld)} left @ ${N(pv.avgEntry)}</span>`); lvl.push(metric('Entry', N(pv.avgEntry), 'data-pv-entry'), metric('Last', N(pv.price), 'data-v491-last')); }
     if(plan || ord){ const ex = rows[0] ? rows[0].px : +it.entry, px = ord && it.firstPlaced != null && rows[it.firstPlaced] ? rows[it.firstPlaced].px : ex; lvl.push(metric(ord ? (it.px > 0 && px < it.px ? 'Limit' : 'Buy stop') : 'Entry', N(px), 'data-pv-entry')); }
     lvl.push(metric('SL', pv.stop ? N(pv.stop) : '—', 'data-pv-stop', hold && pv.stop && pv.avgEntry && pv.stop > pv.avgEntry ? '<small class="up">Above entry</small>' : ''));
     if(mom && t1){ const done = hold && pv.legs.some(l=>l.out && l.done); lvl.push(done ? `<span data-pc2-t1><b class="up">T1 done${pv.banked != null ? ' ' + pc2Sgn(pv.banked, m) : ''}</b> · trailing</span>` : `<span data-pc2-t1>T1 ${N(t1.px)}${t1.sell > 0 ? ` <span class="mut">(sell #${fmt0(t1.sell)})</span>` : ''}</span>`); }
@@ -32473,14 +32473,14 @@ function pc2CardHtml(it){
   const near = it.pct != null && nearEntry(it.pct);
   const CI = '①②③④', lvLab = it.nl > 1 ? (CI[Math.min(it.k || 0, 3)] || '') : '';
   const placeLab = lvLab ? 'Place ' + lvLab : 'ดูคำสั่ง';
-  const ready = '<span class="v491-ready" data-pc2-ready data-re2-ready="1" data-ef-ready>● พร้อมส่ง</span>';
+  const ready = '<span class="v491-ready state47" data-pc2-ready data-re2-ready="1" data-ef-ready>พร้อมส่ง</span>';
   const edit = pc2Btn('แก้ ›', `bdEditLv('${qid}')`, {k:'edit'});
   const wlHw = c ? `hwGo('${td3E(c.ticker).replace(/'/g, "\\'")}')` : '';
   if(plan){
-    const placeBlocked = (holder, why)=>`<button type="button" class="go" data-v491-place-reason
-        onclick="event.stopPropagation();this.nextElementSibling.hidden=!this.nextElementSibling.hidden">ดูเหตุผล ›</button><span class="w" role="alert" data-pv-warn data-pc2-warn ${holder} hidden>${e(why)}</span>`;
+    const placeBlocked = (holder, why)=>`<button type="button" class="go" data-v491-place-reason aria-expanded="false"
+        onclick="event.stopPropagation();const w=this.nextElementSibling;w.hidden=!w.hidden;this.setAttribute('aria-expanded',String(!w.hidden))">ดูเหตุผล ›</button><span class="w" role="alert" title="${e(p.title || gate?.why || blk?.why || why)}" data-pv-warn data-pc2-warn ${holder} hidden>⚠ ${e(why)}</span>`;
     if(sat && blk){
-      nx = placeBlocked('data-bd-blockedtag', pc2Why(blk.why, it)) + (blk.btn ? pc2Btn(blk.btn, `bdFix('${qid}','${e(blk.k)}')`, {k:'fix', fixk:blk.k}) : '');
+      nx = placeBlocked('data-bd-blockedtag', (p.k === 'fix' && mp3Needs(it.ref) ? 'Not a setup · ' + pc2Why(blk.why, it) : pc2Why(blk.why, it))) + (blk.btn ? pc2Btn(blk.btn, `bdFix('${qid}','${e(blk.k)}')`, {k:'fix', fixk:blk.k}) : '');
       nxCls = ' blk';
     }
     else if(blk){
@@ -32519,10 +32519,10 @@ function pc2CardHtml(it){
   let efMac = '', efNews = '';
   if(sat && plan && !it.inc){ try{ const F = satV3F2c(it.ref); if(F.align === 'against') efMac = `<span class="bd-st a" data-ef-macro>Against Macro</span>`; }catch(x){} try{ const nw = newsWarnLine(); if(nw) efNews = `<div class="ef-news" data-ef-news>${bdE(nw)}</div>`; }catch(x){} }
   const html = `<div class="bd-card pv-card pc2-card${blk ? ' pc2-blk' : ''}" role="button" tabindex="0" data-bd-card="${id}" data-bd-status="${it.status}" data-bd-kind="${it.kind}"${blk ? ' data-pv-blk="1"' : ''} onclick="pvCardTap('${qid}')" onkeydown="if(event.target===this&&(event.key==='Enter'||event.key===' ')){event.preventDefault();pvCardTap('${qid}')}">
-    <div class="pc2-l1 pv-r1"><b class="bd-tk">${e(it.sym)}</b><span data-v491-park="plan.cardContext">${bdTagHtml(it)}</span>${hot}${fam}<span class="pv-dir ${dirTxt === 'Short' ? 's' : 'l'}" data-pv-dir="${dirTxt}">${dirTxt}</span>${bdAlsoHtml(it)}${tg}${wn}${efMac}<span class="bd-sp"></span><span class="v491-plan-kind">${sat ? 'Lev' : comp ? 'Core' : 'Stock'} ›</span><span data-v491-park="plan.cardContext">${rt}${x}</span></div>
-    <div class="pc2-l2 num pv-r2" data-pv-money data-pc2-l2>${lvl.join(' <i class="pc2-d">·</i> ')}</div>
-    <div class="pc2-l3 num" data-pc2-l3>${plan ? `<div class="v491-ticket-foot"><span>${e(lr2AcctWord([lr2AcctOf(it)]))}</span><span>Risk ${risk == null ? '—' : e(pvMoney(pv, risk, true))}</span></div>` : ''}<span data-v491-park="plan.cardContext">${money}</span></div>${chips}${efNews}
-    <div class="pc2-nx${nxCls}" data-pc2-next>${nx}</div></div>`;
+    <div class="pc2-l1 pv-r1 hdr47"><b class="bd-tk">${e(it.sym)}</b><span data-v491-park="plan.cardContext">${bdTagHtml(it)}</span>${hot}${fam}<span class="pv-dir ${dirTxt === 'Short' ? 's' : 'l'}" data-pv-dir="${dirTxt}">${dirTxt}</span>${bdAlsoHtml(it)}${tg}${wn}${efMac}<span class="bd-sp"></span><span class="v491-plan-kind">${sat ? 'Lev' : comp ? 'Core' : 'Stock'} ›</span><span data-v491-park="plan.cardContext">${rt}${x}</span></div>
+    <div class="pc2-l2 num pv-r2 fig47" data-pv-money data-pc2-l2>${lvl.join(' <i class="pc2-d">·</i> ')}</div>
+    <div class="pc2-l3 num" data-pc2-l3>${(plan || ord) ? `<div class="v491-ticket-foot sub47"><span>${e(lr2AcctWord([lr2AcctOf(it)]))}</span><span>Risk ${risk == null ? '—' : e(pvMoney(pv, risk, true))}</span></div>` : ''}<span data-v491-park="plan.cardContext">${money}</span></div>${chips}${efNews}
+    <div class="pc2-nx foot47${nxCls}" data-pc2-next>${nx}</div></div>`;
   return {html, pv, blk};
 }
 function rowsAvg(c){ const r = pc2Rows(c).filter(x=>x.qty > 0 && x.px > 0), q = r.reduce((a, x)=>a + x.qty, 0); return q > 0 ? r.reduce((a, x)=>a + x.qty * x.px, 0) / q : null; }
@@ -32665,7 +32665,7 @@ function bdBoardHtml(){
   const seg = `<div class="bd-seg" role="tablist" data-bd-seg>${BD_SEGS.map(s=>`<button type="button" role="tab" class="${picked === s ? 'on' : ''}" aria-selected="${picked === s}" data-bd-segbtn="${s}" onclick="bdSetSeg('${s}')">${stageCopy[s]} <b>${by[s].length}</b></button>`).join('')}</div>`;
   const hp = {}; hid.forEach(x=>{ (hp[x.tag] = hp[x.tag] || []).push(x); });
   const hidden = Object.keys(hp).map(k=>`<details class="bd-hid" data-bd-hidden="${k}"><summary>Hidden port: ${k} (${hp[k].length})</summary>${hp[k].map(bdCardHtml).join('')}</details>`).join('');
-  return `<div class="bd-head"><div><h1>Plan</h1><small class="v49-plan-account">${e(lr2AcctWord([bdActAcct()]))} · แผนและสถานะ</small></div><button type="button" class="v491-page-pill" onclick="goPlanTop()">＋ Plan</button></div>
+  return `<div class="bd-head"><div><h1>Plan</h1><small class="v49-plan-account">${e(lr2AcctWord([bdActAcct()]))} · แผนและสถานะ</small></div><button type="button" class="v491-page-pill" onclick="pb2OpenType()">＋ Plan</button></div>
     <div class="bd-chips" data-bd-chips>${chips}</div><div class="bd-frow" data-bd-frow data-v491-stage="${picked}">${seg}</div>
     <div class="bd-cols v49-plan-lanes" data-bd-cols data-pc2-cols>
       ${bdColHtml('setup', by.setup, picked)}
@@ -34945,15 +34945,15 @@ function sx2RowHtml(it){
   const tg = mp3Tags(ref).map(mp3Short).join(' + '), zt = sx1ZoneTxt(ref), n = ex2PlanDays(it);
   const acT = (()=>{ try{ if(acctList.length < 2) return ''; const a = acctList.find(y=>y.id === sx2Acct(it)); return a ? `<span data-sx2-acct-tag>${lrAcctTag(a)}</span>` : ''; }catch(er){ return ''; } })();
   return `<div class="sx2-r" data-sx2-row="${e(it.id)}" data-sx2-kind="${stock ? 'stock' : 'lev'}" data-sx2-acct="${e(sx2Acct(it))}">
-    <div class="sx2-m"><b class="sx2-sym" data-sx2-sym>${e(it.sym)}</b><span class="v49-side" data-v49-side="${up ? 'Long' : 'Short'}"><span class="${up ? 'ex2b-up' : 'ex2b-dn'}" data-sx2-dir aria-hidden="true">${up ? '↑' : '↓'}</span> ${up ? 'Long' : 'Short'}</span><span class="sc ${stock ? 'mom' : 'sat'}" data-sx2-type>${stock ? 'STOCK' : 'LEV'}</span>${ref.sx1_counter ? '<span class="sx1-ct" data-sx1-counter>counter-trend</span>' : ''}${acT}<span class="sx2-age" data-sx2-age>${n} d</span></div>
-    <div class="sx2-l2" data-sx2-l2><span data-sx2-tags>${e(tg || '—')}</span>${zt ? ` · <span data-sx2-zone>zone ${e(zt)}</span>` : ''}</div>
-    <div class="sx2-a"><button type="button" class="sx2-b p" data-sx2-hit onclick="ex2AlertHit('${id}')">Alert hit ›</button><button type="button" class="sx2-b" data-sx2-edit onclick="sx2Edit('${id}')">Edit</button>${sx2MoreBtn(it.id, 'plan')}</div>
+    <div class="sx2-m"><b class="sx2-sym" data-sx2-sym>${e(it.sym)}</b><span class="v49-side" data-v49-side="${up ? 'Long' : 'Short'}"><span class="${up ? 'ex2b-up' : 'ex2b-dn'}" data-sx2-dir aria-hidden="true">${up ? '↑' : '↓'}</span> ${up ? 'Long' : 'Short'}</span><span class="v491-plan-kind">${stock ? 'Stock' : 'Lev'} ›</span><span data-v491-park="plan.setupContext" class="sc ${stock ? 'mom' : 'sat'}" data-sx2-type>${stock ? 'STOCK' : 'LEV'}</span>${ref.sx1_counter ? '<span class="sx1-ct" data-sx1-counter>counter-trend</span>' : ''}<span data-v491-park="plan.setupContext">${acT}<span class="sx2-age" data-sx2-age>${n} d</span></span></div>
+    <div class="sx2-l2" data-sx2-l2><span data-v491-park="plan.setupContext" data-sx2-tags>${e(tg || '—')}</span><span data-sx2-zone>Zone <b>${e(zt || 'ยังไม่ระบุ')}</b></span><span class="state47">รอเข้า Zone</span></div>
+    <div class="sx2-a"><button type="button" class="sx2-b p" data-sx2-hit onclick="ex2AlertHit('${id}')">In Zone</button><button type="button" class="sx2-b" data-sx2-edit onclick="sx2Edit('${id}')">Edit</button>${sx2MoreBtn(it.id, 'plan')}</div>
   </div>`;
 }
 function sx2BlockHtml(L){
   if(!L || !L.length) return '';
   const acct = sx2Acct(L[0]);
-  return `<div class="sx2-w" data-sx2-wait="${bdE(acct)}" data-sx2-n="${L.length}"><div class="sx2-h">Waiting for alert · ${L.length}</div>${L.map(sx2RowHtml).join('')}</div>`;
+  return `<div class="sx2-w" data-sx2-wait="${bdE(acct)}" data-sx2-n="${L.length}"><div class="sx2-h" data-v491-park="plan.setupContext">Waiting for alert · ${L.length}</div>${L.map(sx2RowHtml).join('')}</div>`;
 }
 function sx2Edit(id){
   try{
@@ -42375,6 +42375,73 @@ html body #mainWrap #tabJournal .v491-journal-period:not([open]) .lr5-per,
 #tabJournal .v491-journal-result details:not([open]) > span {display:none}
 html body #mainWrap #tabJournal .v491-journal-period[open] .lr5-per {width:210px;max-width:calc(100vw - 32px);grid-template-columns:repeat(2,minmax(0,1fr))}
 #tabJournal .v491-journal-result details[open] > span {white-space:nowrap}
+
+/* V4.9.1 Plan — mockup .desk47 / .fig47 / .foot47 / .riskline */
+html body #mainWrap #bdBoard .bd-head{margin-bottom:9px}
+html body #mainWrap #bdBoard .bd-cols{margin-top:3px}
+html body #mainWrap #bdBoard .bd-none{padding:22px 12px;border-radius:16px;font-size:14px}
+html body #mainWrap #bdBoard :is(.bd-card,.sx2-r){border:1px solid #dfe5ec;border-radius:13px;box-shadow:0 1px 3px #162c4807;background:#fff}
+html body #mainWrap #bdBoard .pc2-card{gap:0}
+html body #mainWrap #bdBoard .pc2-card .pc2-l1{min-height:22px;gap:8px}
+html body #mainWrap #bdBoard .pc2-card .pc2-l2{padding:7px 0;gap:9px}
+html body #mainWrap #bdBoard .pc2-card[data-bd-status="plan"] .pc2-l2 [data-pv-stop],
+html body #mainWrap #bdBoard .pc2-card[data-bd-status="ord"] .pc2-l2 [data-pv-stop]{text-align:center}
+html body #mainWrap #bdBoard .pc2-card .pc2-l2 [data-pc2-t1]{grid-column:1/-1}
+html body #mainWrap #bdBoard .pc2-l2 [data-pv-entry]{order:-2}
+html body #mainWrap #bdBoard .pc2-card .pc2-nx{gap:6px;justify-content:flex-end;padding:0}
+html body #mainWrap #bdBoard [data-pc2-next] .v491-ready{color:#436999;font-size:12px;font-weight:550;white-space:nowrap}
+html body #mainWrap #bdBoard [data-pc2-next] .v491-ready:before{content:"";display:inline-block;background:currentColor;width:6px;height:6px;border-radius:50%;margin-right:6px}
+html body #mainWrap #bdBoard .pc2-card .v491-ticket-foot{margin:0 0 6px}
+html body #mainWrap #bdBoard .pc2-card .pc2-nx button.go{min-height:30px;font:600 13px/1.2 var(--v49-font);padding:5px 12px;border-radius:9px}
+html body #mainWrap #bdBoard .pc2-card .pc2-nx button[data-bd-pill="edit"]{background:none!important;color:#0663c5!important;padding-inline:0}
+html body #mainWrap #bdBoard .pc2-card[data-bd-status="hold"] .pc2-nx{border-top:1px solid #edf0f4;padding-top:5px}
+html body #mainWrap #bdBoard [data-pv-held]{font-size:14px;font-weight:600;color:#394961}
+html body #mainWrap #bdBoard .v491-holding-more summary{list-style:none;cursor:pointer;font-size:12px;color:#58677c}
+html body #mainWrap #bdBoard .v491-holding-more summary::-webkit-details-marker{display:none}
+html body #mainWrap #bdBoard .pc2-nx [data-pc2-warn]:not([hidden]){flex-basis:100%}
+html body #mainWrap #bdBoard .sx2-l2{display:flex;align-items:center;justify-content:space-between;gap:6px}
+html body #mainWrap #bdBoard .sx2-l2 [data-sx2-zone]{font-size:12px;font-weight:500;color:#617087}
+html body #mainWrap #bdBoard .sx2-l2 [data-sx2-zone] b{font-size:15.5px;color:#1f2c40}
+html body #mainWrap #bdBoard .sx2-l2 .state47{font-size:12px;color:#436999}
+html:not([data-v491-restored~="plan.setupContext"]) #bdBoard [data-v491-park="plan.setupContext"]{display:none!important}
+html:not([data-v491-restored~="plan.setupContext"]) body #mainWrap #bdBoard .sx2-h{display:none}
+html body #mainWrap #bdBoard .v49-risk-tape{margin:4px 0 0;padding:0;background:none;box-shadow:none}
+html body #mainWrap #bdBoard .v491-risk{margin:0;padding:13px 20px;border-radius:16px;gap:clamp(11px,1.45vw,24px);background:var(--v491-background-5);line-height:1.4}
+html body #mainWrap #bdBoard .v491-risk .v491-risk-link{margin-left:auto;min-width:0;min-height:0;padding:0;white-space:nowrap}
+html[data-v491-restored~="plan.cardContext"] body #mainWrap #bdBoard .pc2-card :is(.bd-tag,.bd-also,.sc){display:inline-flex}
+@media(max-width:900px){
+ html body #mainWrap #bdBoard .bd-frow .bd-seg{background:#1826440e;gap:2px;padding:3px;margin:3px 0 11px;border-radius:10px}
+ html body #mainWrap #bdBoard .bd-frow .bd-seg button{min-height:31px;font-size:12px;padding:7px 2px;font-weight:500}
+ html body #mainWrap #bdBoard .bd-frow .bd-seg button.on{font-weight:650}
+ html body #mainWrap #bdBoard .pc2-card .pc2-l1{min-height:28px}
+ html body #mainWrap #bdBoard .pc2-card .pc2-l2{padding:5px 0 7px}
+ html body #mainWrap #bdBoard .pc2-card .pc2-nx button.go{min-height:40px;font-size:14px}
+ html body #mainWrap #bdBoard .pc2-card .pc2-nx button[data-bd-pill="edit"]{font-size:13px}
+ html body #mainWrap #bdBoard .v49-risk-tape{margin:3px 0 0}
+ html body #mainWrap #bdBoard .v491-risk{padding:11px 13px;gap:6px;grid-template-columns:1.35fr 1fr 1fr .8fr}
+ html body #mainWrap #bdBoard .v491-risk > strong{grid-column:1/4;font-size:14px}
+ html body #mainWrap #bdBoard .v491-risk .v491-risk-link{grid-area:1/4;font-size:13px}
+ html body #mainWrap #bdBoard .v491-risk .v491-risk-breakdown{display:none}
+ html body #mainWrap #bdBoard .v491-risk [data-mp-week] .bar{height:3px;width:100%;margin:0}
+}
+
+html body #mainWrap #bdBoard .v491-risk .v491-risk-link{font-weight:650;justify-self:end}
+html[data-v491-restored~="plan.riskDetails"] body #mainWrap #bdBoard .bd-cl{display:none}
+@media(max-width:600px){html[data-v491-restored~="plan.riskDetails"] body #mainWrap #bdBoard .bd-sc{display:none}html[data-v491-restored~="plan.riskDetails"] body #mainWrap #bdBoard .bd-cl{display:inline}}
+
+html body #mainWrap #bdBoard .v49-risk-tape > .v491-risk{width:100%;flex:1 1 100%;box-sizing:border-box}
+html body #mainWrap #bdBoard .pc2-card .pc2-nx button.go{flex:0 0 auto;box-shadow:none}
+html body #mainWrap #bdBoard .pc2-card .pc2-nx [data-bd-pill="edit"]{margin-left:0}
+html body #mainWrap #bdBoard .pc2-card .pc2-nx .v491-ready{flex:1 1 auto}
+html body #mainWrap #bdBoard .pc2-card{padding-block:12px}
+@media(max-width:900px){
+ html body #mainWrap #bdBoard .bd-head{margin-bottom:0}
+ html body #mainWrap #bdBoard .bd-cols{margin-top:0}
+ html body #mainWrap #bdBoard .bd-frow .bd-seg{margin:0 0 11px}
+ html body #mainWrap #bdBoard .bd-frow .bd-seg button{min-height:31px;height:31px;padding:5px 2px}
+ html body #mainWrap #bdBoard .pc2-card{padding-block:10px}
+ html body #mainWrap #bdBoard .v49-risk-tape{margin-top:0}
+}
 </style>
 </body>
 </html>

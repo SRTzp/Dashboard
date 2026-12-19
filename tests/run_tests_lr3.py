@@ -41,14 +41,15 @@ def board(page): return js(page, "()=>({sum: (document.querySelector('[data-bd-s
 
 
 def partA(page, tag, w):
+    js(page, "()=>{v491Parking.set('plan.riskDetails',true);v491Parking.set('plan.cardContext',true);v491Parking.set('today.headingContext',true)}")
     goto_plan(page, "main")
     b = board(page)
     check(f"{tag} A: header = N planned · N ordered · N holding · week risk X% / cap (VS2c wording; phone: 'Week risk X% / cap · closest to entry first')", re.search(r"^\d+ planned · \d+ ordered · \d+ holding · week risk [\d.]+% / [\d.]+%$", b["sum"]) is not None or (w <= 600 and re.search(r"^Week risk [\d.]+% / [\d.]+% · closest to entry first$", b["sum"]) is not None), b["sum"])
-    check(f"{tag} A: V4.9 strategy tabs map to original port keys", b["chips"]==["all","COMP","MMT","SAT"] and js(page,"()=>[...document.querySelectorAll('[data-bd-chip]')].map(x=>x.textContent.trim())")==['All','Core','Stock','Lev'], b["chips"])
+    check(f"{tag} A: V4.9 strategy tabs map to original port keys", b["chips"]==["all","COMP","MMT","SAT"] and js(page,"()=>[...document.querySelectorAll('[data-bd-chip]')].map(x=>x.textContent.trim())")==['ทั้งหมด','Core','Stock','Lev'], b["chips"])
     # open risk = Today's per-account value
-    mine = js(page, "()=>re1Pct(lr2OpenRisk('main'),3)"); today = js(page, "()=>{ switchTab('today'); todayRefresh(true); const e=document.querySelector('[data-lr2-orisk]'); return e ? e.innerText.replace(/\\s+/g,' ') : ''; }")
+    mine = js(page, "()=>re1Pct(lr2OpenRisk('main'),3)"); today = js(page, "()=>{ switchTab('today'); todayRefresh(true); const e=document.querySelector('#tabToday [data-mp-week] b'); return e ? e.innerText.replace(/\\s+/g,' ') : ''; }")
     page.wait_for_timeout(300); goto_plan(page, "main")
-    check(f"{tag} A: open risk on the board ({mine}) equals Today's Act header value", mine in b["sum"] and mine in today, [mine, b["sum"], today])
+    check(f"{tag} A: open risk on the board ({mine}) equals Today's Act header value", mine in b["sum"] and re.search(r"^[−-]?([\d.]+)\s*/\s*([\d.]+)%$", today) is not None and float(re.search(r"^[−-]?([\d.]+)",today).group(1)) == float(mine.rstrip("%")), [mine, b["sum"], today])
     js(page, "()=>{ lr2OpenRisk = a=>0.5; bdRender(); }"); page.wait_for_timeout(150)
     check(f"{tag} A: header reads lr2OpenRisk (single source)", any(("isk 0.5%% / %s%%" % c) in txt(page, "[data-bd-sum]") or ("isk 0.50%% / %s%%" % c) in txt(page, "[data-bd-sum]") for c in [js(page, "()=>mpWeekCap('main')")]), txt(page, "[data-bd-sum]"))
     # active account only
@@ -75,7 +76,7 @@ def partA(page, tag, w):
     # phone segmented tabs
     if w <= 600:
         sg = js(page, "()=>{ const s = document.querySelector('[data-bd-seg]'), c = document.querySelector('[data-bd-chips]'); return {t:[...s.querySelectorAll('button')].map(b=>b.innerText.replace(/\\s+/g,' ')), above: c.getBoundingClientRect().bottom <= s.getBoundingClientRect().top + 1, vis:[...document.querySelectorAll('.bd-col')].filter(c=>c.getClientRects().length).length}; }")
-        check(f"{tag} A: four statuses below strategy tabs, one active lane", sg['t']==['Setup 1','Planned 3','Ordered 1','Holding 0'] and sg['above'] and sg['vis']==1,sg)
+        check(f"{tag} A: four statuses below strategy tabs, one active lane", sg['t']==['Setup 1','พร้อมส่ง 3','ส่งแล้ว 1','ถืออยู่ 0'] and sg['above'] and sg['vis']==1,sg)
     else:
         check(f"{tag} A: desktop shows all three columns and NO segment control", js(page, "()=>[...document.querySelectorAll('.v49-plan-lanes > *')].filter(c=>c.getClientRects().length).length") == 3 and js(page, "()=>getComputedStyle(document.querySelector('[data-bd-seg]')).display") == "none")
     js(page, "()=>{ bdSeg = 'plan'; bdRender(); }")
@@ -116,7 +117,7 @@ def partA2(page, tag, w):
     # blocked reason = one short line, full text under More
     js(page, "()=>{ const S=sh(); S.mp1.perWeek=4; S.mp1.perDay=4; rk1Sync(S); re1Cache={}; }")   # BL1: MP2 gates by the shared weekly entries (4 ideas held = 4/4)
     goto_plan(page, "main")
-    bl = js(page, "()=>{ const c=document.querySelector('[data-bd-card=\"mN\"]'); const w=c.querySelector('[data-pc2-warn]'); if(!w) return null; const r=w.getBoundingClientRect(); return {t:w.innerText, title:w.title, h:Math.round(r.height), lh:parseFloat(getComputedStyle(w).lineHeight)||16}; }")
+    bl = js(page, "()=>{ const c=document.querySelector('[data-bd-card=\"mN\"]'); c.querySelector('[data-v491-place-reason]').click(); const w=c.querySelector('[data-pc2-warn]'); if(!w) return null; const r=w.getBoundingClientRect(); return {t:w.innerText, title:w.title, h:Math.round(r.height), lh:parseFloat(getComputedStyle(w).lineHeight)||16}; }")
     check(f"{tag} F3: Blocked reason is one short line ('Blocked · Entries this week 4/4')", bl and bl["t"].startswith("⚠ ") and "Entries this week 4/4" in bl["t"] and len(bl["t"]) <= 60 and bl["h"] <= bl["lh"] * 1.6, bl)
     full = bl["title"] if bl else ""   # PC2: the full engine text is the tooltip (and the drawer's amber box)
     check(f"{tag} F3: full engine text is in the tooltip / drawer", len(full) > len(bl["t"]) if bl else False, full)

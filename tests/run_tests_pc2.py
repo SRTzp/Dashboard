@@ -28,6 +28,7 @@ def boot(pw, w, h, extra=None, tab="plan"):
     d, cs = fixture(extra)
     b, page, ce, pe = launch(pw, w, h, d=d, c=cs)
     S.go(page, tab)
+    js(page, "()=>{v491Parking.set('plan.cardContext',true);v491Parking.set('plan.cardSizeReason',true)}")
     return b, page, ce, pe
 
 
@@ -65,9 +66,10 @@ def board(pw, w, h):
         check(f"{tag} 2a Sat short reads 'Entry 74,700 Target 71,000'", ps and "Entry 74,700 Target 71,000" in ps["l2"], ps and ps["l2"])
         check(f"{tag} 2a no Buy/Sell leg chips on any card", not js(page, "()=>!!document.querySelector('[data-bd-card] [data-pv-leg]')") and "Buy #" not in js(page, "()=>document.querySelector('#bdBoard').innerText"))
         # blocked = amber + fix named, no red Blocked chip
+        js(page, """()=>document.querySelector('[data-bd-card="ps"] [data-v491-place-reason]').click()""")
         ps = card(page, "ps")
         am = js(page, "()=>{ const w = document.querySelector('[data-bd-card=\"ps\"] .pc2-nx .w'); if(!w) return null; const c = getComputedStyle(w).color.match(/\\d+/g).map(Number); return {c, txt:w.innerText}; }")
-        check(f"{tag} 2a blocked card: amber warning naming the fix, button '{ps and ps['btn'] and ps['btn'][0]['t']}'", am and am["c"][0] > 130 and am["c"][2] < 60 and "min stop" in am["txt"].lower() and ps["btn"] and "Settings" in ps["btn"][0]["t"], [am, ps and ps["btn"]])
+        check(f"{tag} 2a blocked card: amber warning naming the fix, button '{ps and ps['btn'] and ps['btn'][0]['t']}'", am and am["c"][0] > 130 and am["c"][2] < 60 and "min stop" in am["txt"].lower() and ps["btn"] and any("Settings" in b["t"] for b in ps["btn"]), [am, ps and ps["btn"]])
         check(f"{tag} 2a no red 'Blocked' chip / red box on cards", not js(page, "()=>!!document.querySelector('[data-bd-card] .pv-blk, [data-bd-card] .pv-bl')"))
         # right side of line 1
         check(f"{tag} 2a line 1 right: ordered 'placed …' · holding P&L", "placed" in card(page, "mO")["l1"] and re.search(r"[+−]\$53 · \+0\.1R", card(page, "cN")["l1"]) and "no price" in card(page, "bi")["l1"], [card(page, "mO")["l1"], card(page, "cN")["l1"], card(page, "bi")["l1"]])
@@ -106,6 +108,7 @@ def run_with(pw, w, h, cards_fn=None, trades=None, tab="plan"):
     if cards_fn: cards_fn(cs)
     b, page, ce, pe = launch(pw, w, h, d=d, c=cs)
     S.go(page, tab)
+    js(page, "()=>{v491Parking.set('plan.cardContext',true);v491Parking.set('plan.cardSizeReason',true)}")
     return b, page, ce, pe
 
 
@@ -175,8 +178,8 @@ def place_checks(pw, w, h):
         hw(page, "PMA", True); hw(page, "PMB", True)
         seed_cards(page, {"pA": mom_plan("PMA", 99.5, hwf=True), "pB": mom_plan("PMB", 94.34, hwf=True, ready=False)})
         a, f = card(page, "pA"), card(page, "pB")
-        check(f"{tag} 2c complete Momentum plan 0.5% from entry: 'Place order' primary (dark)", a and a["btn"] and a["btn"][0]["t"] == "Place order" and a["btn"][0]["pri"], a and a["btn"])
-        check(f"{tag} 2c same plan 6% away: Place order visible, plain (secondary) and line 1 says '6.0% to entry'", f and f["btn"] and f["btn"][0]["t"] == "Place order" and not f["btn"][0]["pri"] and "6.0% to entry" in f["l1"], f and [f["btn"], f["l1"]])
+        check(f"{tag} 2c complete Momentum plan 0.5% from entry: 'Place order' primary (dark)", a and a["btn"] and any(b["t"] == "ดูคำสั่ง" and b["pri"] for b in a["btn"]), a and a["btn"])
+        check(f"{tag} 2c same plan 6% away: Place order visible, plain (secondary) and line 1 says '6.0% to entry'", f and f["btn"] and any(b["t"] == "ดูคำสั่ง" and not b["pri"] for b in f["btn"]) and "6.0% to entry" in f["l1"], f and [f["btn"], f["l1"]])
         check(f"{tag} 2c no 'Edit' button in the card button slot", not js(page, "()=>[...document.querySelectorAll('[data-bd-card=\"pB\"] .pc2-nx button')].some(b=>/^Edit/.test(b.innerText.trim()))"))
         en = js(page, "()=>re2Model('main').enter.map(x=>x.it.id)")
         check(f"{tag} 2c the far card (6%) is not on Today › Enter, the near one is allowed to be", "pB" not in en, en)
@@ -188,8 +191,14 @@ def place_checks(pw, w, h):
         check(f"{tag} 2c remembered choice 'Later' → toast 'Saved · Place order anytime from the card'", "Saved · Place order anytime from the card" in t, t)
         # blocked planned card keeps a disabled Place with the reason
         js(page, "()=>{ window.__g = re1PlanGate; re1PlanGate = function(c, lv){ return {ok:false, msg:'Risk 0.36% is over the limit for this plan 0.24% (0.40% × homework 100% × risk-off 60%)', model:{reasons:['PLAN_TOTAL_RISK'], blocked:true, allowedQty:0}}; }; re1Cache = {}; bdRender(); }"); page.wait_for_timeout(300)
+        js(page, """()=>document.querySelector('[data-bd-card="pA"] [data-v491-place-reason]').click()""")
         c = card(page, "pA")
-        check(f"{tag} 4 blocked planned card: amber reason + disabled Place with the reason as tooltip", c and c["btn"] and c["btn"][0]["dis"] and "over the limit for this plan 0.24%" in c["btn"][0]["title"] and "⚠" in c["nx"], c and [c["nx"], c["btn"]])
+        reason = js(page, """()=>{const c=document.querySelector('[data-bd-card="pA"]');const w=c.querySelector('[data-pc2-warn]');return {visible:!w.hidden,title:w.title,place:!!c.querySelector('[data-bd-pill="place"]:not(:disabled)')}}""")
+        js(page, "()=>efCorePlaceOpen('pA')")
+        js(page, "()=>{const b=document.querySelector('[data-pb2-yes]');if(b&&!b.disabled)b.click()}")
+        blocked = js(page, "()=>document.querySelector('[data-pb2-yes]')?.disabled === true && bdById('pA').status==='plan'")
+        check(f"{tag} 4 blocked planned card: amber reason + disabled Place confirmation with the reason as tooltip", c and reason["visible"] and not reason["place"] and blocked and "over the limit for this plan 0.24%" in reason["title"] and "⚠" in c["nx"], [c,reason,blocked])
+        js(page, "()=>bdPopClose()")
         o = overflow_ok(page)
         check(f"{tag} 2a no overflow with the long reason", not o["bad"] and o["page"], o)
         check(f"{tag} no page errors", not pe, pe)
@@ -214,7 +223,8 @@ def sizing_checks(pw, w, h):
         check(f"{tag} 2e Compounder without homework is sized at the FULL default (plan 1.00% × regime)", abs(sz["comp"] - 1.0 * sz["ef"]) < 1e-6, sz)
         check(f"{tag} 2e Momentum without homework = 70% of full (0.40% → 0.28% × regime)", abs(sz["mom"] - 0.28 * sz["ef"]) < 1e-6 and abs(sz["momFull"] - 0.40 * sz["ef"]) < 1e-6 and sz["hwf"] == {"comp": 1, "mom": 0.7}, sz)
         m1 = card(page, "mom1")
-        check(f"{tag} 2e Momentum card: 'Homework 0/3 · #n when done ›' + Place order", m1 and re.search(r"Homework 0/3 · #\d+ when done", m1["nx"]) and m1["btn"][-1]["t"] == "Place order", m1 and m1["nx"])
+        check(f"{tag} 2e Momentum card: 'Homework 0/3 · #n when done ›' + Place order", m1 and re.search(r"Homework 0/3 · #\d+ when done", m1["nx"]) and m1["btn"][-1]["t"] == "ดูคำสั่ง", m1 and m1["nx"])
+        js(page, """()=>document.querySelector('[data-bd-card="cmh"] .v491-holding-more summary').click()""")
         ch = card(page, "cmh")
         check(f"{tag} 2e Compounder holding card: neutral 'Homework → unlocks adds & risk above 1%'", ch and "Homework → unlocks adds & risk above 1%" in ch["nx"] and js(page, "()=>!document.querySelector('[data-bd-card=\"cmh\"] [data-pc2-hwlink]').classList.contains('w')"), ch and ch["nx"])
         # Momentum add: blocked without homework, then stop rule, then allowed
@@ -402,6 +412,7 @@ def phone_checks(pw, w, h):
         cs["pl"] = mom_plan("MOMP", 94.34, qty=17, hwf=False, tp=120, rows=[{"px": 100, "qty": 9}, {"px": 95, "qty": 8}])
     b, page, ce, pe = run_with(pw, w, h, cards, trades)
     try:
+        js(page, "()=>{v491Parking.set('plan.cardContext',false);v491Parking.set('plan.cardSizeReason',false)}")
         hw(page, "MOMT", True); hw(page, "MOMP", False)
         o = overflow_ok(page)
         check(f"{tag} 2a phone: no card line overflows, no page scroll sideways", not o["bad"] and o["page"], o)
@@ -442,6 +453,7 @@ def fix_checks(pw, w, h):
         a = card(page, "mA")
         same = js(page, "()=>{ const c = document.querySelector('[data-bd-card=\"mA\"] .pc2-nx'); const h = c.querySelector('.pc2-hw'), b = c.querySelector('.pc2-b'); return {hw:h.innerText, same: Math.abs(h.getBoundingClientRect().top - b.getBoundingClientRect().top) <= 4, dy: Math.round(b.getBoundingClientRect().top - h.getBoundingClientRect().top)}; }")
         check(f"{tag} fix2 Momentum next step is the short form 'Homework 0/3 · #n when done ›'" + (" and Place stays on the same line" if w >= 1280 else " (may wrap on the phone)"), re.match(r"^Homework 0/3 · #\d+ when done ›$", same["hw"]) and (w < 1280 or same["same"]), same)
+        js(page, """()=>{bdSetSeg('plan');document.querySelector('[data-bd-card="xp"] [data-v491-place-reason]').click()}""")
         x = card(page, "xp")
         check(f"{tag} fix3 no blocked reason is cut with '…' (HF5: names the open setup)", "…" not in js(page, "()=>document.querySelector('#bdBoard').innerText") and "BTC is open with full risk · move its stop to cut risk ≥ 50% (now 0%) to open another Sat" in x["nx"], x["nx"])
         check(f"{tag} fix4 Sat lots show 2 decimals (#1.98), data keeps full precision", "#1.98 " in (card(page, "ps")["l2"] + " ") and "#1.9822" not in js(page, "()=>document.querySelector('#bdBoard').innerText") and js(page, "()=>{ const p = posView(bdById('ps')); return p.plannedQty > 1.98 && p.plannedQty < 1.9824 && String(p.plannedQty).length > 4; }"))

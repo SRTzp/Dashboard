@@ -78,21 +78,21 @@ def run(pw, w, h):
             page.click("[data-pb2-save]"); page.wait_for_timeout(500)
         check("[%s] 2 Save of a counter-trend plan: no 'Save as counter trend?' confirm" % tag, not has(page, "[data-ln4-cs-ok]") and not has(page, ".ln4-cs"))
         check("[%s] 2 plan saved (sheet closed)" % tag, not has(page, "[data-pb2-save]"))
-        t = js(page, "()=>{const c=document.querySelector('[data-bd-card=xp1]'); return c? c.innerText.replace(/\\s+/g,' ') : ''}")
+        t = js(page, "()=>{const c=document.querySelector('[data-bd-card=xp1]'); c?.querySelector('[data-v491-place-reason]')?.click(); return c? c.innerText.replace(/\\s+/g,' ') : ''}")
         check("[%s] 2 MP3: the old counter-trend plan is no longer a trade — the card says 'Not a setup', no 'Counter trend' tag" % tag, "Not a setup" in t and "Counter trend" not in t, t)
         check("[%s] 2 ln4CounterAsk / pb2CounterAsk no longer reached by Save" % tag, js(page, "()=>{ let hit=0; const a=window.ln4CounterAsk; window.ln4CounterAsk=()=>{hit++}; try{ satV3SaveReadyAccounts('xp1'); }catch(e){} window.ln4CounterAsk=a; return hit===0; }"))
     finally:
         b.close()
 
-    # 4 Ready = plain green text
+    # 4 Ready = plain text in mockup blue; Today retains green
     b, page, ce, pe = launch(pw, w, h, doc_pv(), cards_pv())
     try:
         seed_n(page, 1)
         js(page, "()=>{ switchTab('plan'); bdRender(); }"); page.wait_for_timeout(300)
         st = js(page, "()=>{const e=document.querySelector('[data-bd-card=xp1] [data-ef-ready]'); if(!e) return null; const s=getComputedStyle(e); return {t:e.textContent.trim(), bg:s.backgroundColor, bw:s.borderTopWidth, br:s.borderTopLeftRadius, col:s.color}}")
-        check("[%s] 4 card 'Ready' is text, not a pill (no background / border / radius)" % tag, st and st["t"] == "Ready" and st["bg"] in ("rgba(0, 0, 0, 0)", "transparent") and st["bw"] == "0px" and st["br"] == "0px", st)
+        check("[%s] 4 card 'Ready' is text, not a pill (no background / border / radius)" % tag, st and st["t"] == "พร้อมส่ง" and st["bg"] in ("rgba(0, 0, 0, 0)", "transparent") and st["bw"] == "0px" and st["br"] == "0px", st)
         g = js(page, "()=>{const p=document.createElement('i'); p.style.color='var(--green)'; document.body.appendChild(p); const c=getComputedStyle(p).color; p.remove(); return c}")
-        check("[%s] 4 'Ready' is green" % tag, st and st["col"] == g, [st, g])
+        check("[%s] 4 Ready uses the mockup status blue" % tag, st and st["col"] == "rgb(67, 105, 153)", [st, g])
         if w == 1440: shot(page, "card-ready-1440")
         if w == 390: shot(page, "card-ready-390")
         js(page, "()=>{ switchTab('today'); todayRefresh(true); }"); page.wait_for_timeout(300)
@@ -219,6 +219,7 @@ def run3(pw, w, h):
         js(page, "()=>{ tv1SetupLeft = (sym, held)=>{ const at = tv1SetupAt(sym); if(!at) return 0; return 1; }; window.ps1MinStopMsg=()=>''; window.ftHwDone=()=>true; window.wl1HwDone=()=>true; re1Cache={}; switchTab('plan'); bdRender(); }"); page.wait_for_timeout(500)
         if w <= 900:
             page.locator('[data-bd-segbtn=plan]').click()
+        js(page, "()=>v491Parking.set('plan.cardContext',true)")
         card_t = js(page, "()=>document.querySelector('[data-bd-card=cP]').innerText.replace(/\\s+/g,' ')")
         check("[%s] M card: Risk −$16 · reward at T1 +$42 (PC2: T1 sells half) · 5.3R (legs × FX 33.76; stored ps1.riskMoney ignored)" % tag, "Risk −$16" in card_t and "reward at T1 +$42" in card_t and "5.3R" in card_t, card_t)
         check("[%s] M card has no '฿' on a $ value (Main = USD)" % tag, "฿" not in card_t, card_t)

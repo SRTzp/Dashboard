@@ -51,7 +51,7 @@ def part_a(pw):
             js(page, "()=>bdPopClose()")
             # the plan card shows the same text + a Move stop › fix
             js(page, "()=>{ bdSetSeg('plan'); switchTab('plan'); bdRender(); }"); page.wait_for_timeout(300)
-            card = js(page, "()=>{ const c=document.querySelector('[data-bd-card=\"b1\"]'); if(!c) return null; const w=c.querySelector('[data-pc2-warn]'); const f=c.querySelector('[data-pv-fixbtn]'); return {warn:w&&w.innerText.trim(), fix:f&&f.innerText.trim()}; }")
+            card = js(page, "()=>{ const c=document.querySelector('[data-bd-card=\"b1\"]'); if(!c) return null; c.querySelector('[data-v491-place-reason]').click(); const w=c.querySelector('[data-pc2-warn]'); const f=c.querySelector('[data-pv-fixbtn]'); return {warn:w&&w.innerText.trim(), fix:f&&f.innerText.trim()}; }")
             check(f"{t} plan card: ⚠ text names XAU + fix button Move stop ›", card and card["warn"] and card["warn"].startswith("⚠ XAU is open with full risk") and "now 0%" in card["warn"] and card["fix"] == "Move stop ›", card)
             # moved stops
             for cut, allowed in ((0.47, False), (0.50, True), (0.59, True)):
@@ -155,6 +155,7 @@ def part_c(pw):
     b, page, ce, pe = H.start(pw, 1440, 900)
     try:
         open_xau(page, "Short")
+        js(page, "()=>v491Parking.set('plan.cardContext',true)")
         js(page, "()=>{ bdSetSeg('hold'); switchTab('plan'); bdRender(); }"); page.wait_for_timeout(300)
         n = js(page, "()=>{ const c=document.querySelector('[data-bd-card=\"x1\"]'); const b=c&&c.querySelector('[data-bd-pill=\"lastpx\"]'); return b ? b.innerText.trim() : null; }")
         check("[C] plan card shows 'Last price' while no price", n == "Last price", n)

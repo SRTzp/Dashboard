@@ -2,7 +2,7 @@
 
 - Branch `v491` in `/tmp/dashboard-v491`. The local page sequence builds on the all-page WIP `da16b83`.
 - [Overnight triage](regression-triage.md) covers all 53 failed suites at `ee637a9` and selected reruns at `187213c`. Verify Plan safety actions and Journal trade details. Current Today has four tap-target patterns outside the legacy IPH1 run.
-- Next page: **Plan** after Journal review. Check the Stage 1 / Stage 2 workflow and optional Ready choice with the owner before changing order behavior.
+- Job 6 Plan visual review completed; see PLAN below. Remaining triage and Today visual work are pending; no full regression until approved.
 - Watch compares the mockup and Dashboard using the same mock-Firebase fixture. Side-by-side and pixel-diff PNGs are in `/tmp/v491-watch-tests-review`. The requested `~/Documents/Dashboard/v491-review` destination is outside the writable workspace.
 - Watch phone detail at 390×844 improved from 68.42% to 50.06% unmatched pixels. It uses the My ideas label, round close control, compact Edit row, and the mockup result-button styling. Results stay disabled before the effective check date and tapping shows the date. The Edit sheet contains the actions menu. Pixel parity remains open.
 - Follow-up Watch suites: 11/12 passed, with Phase 363 skipped after WebKit aborted at launch. Test journeys and assertions were retained. HF10 compares the selected desktop headers pixel-for-pixel against the V4.9.1 Watch page before the phone changes.
@@ -63,10 +63,13 @@ Owner decision pending. Flow's mockup has a wider desktop container and narrower
 
 ## PLAN
 
-- [ ] Not done — Remove the extra “CORE” badge.
-- [ ] Not done — CCC card “Main / Risk $216” row and footer “● พร้อมส่ง · แก้ › · ดูคำสั่ง” (not “✓ Ready / Place order”).
-- [ ] Not done — Holding cards footer “#15 · Manage ›” style and move “Homework → unlocks adds…” into the expander.
-- [ ] Not done — Strip sits right under the columns at full container width.
+- [x] Compact card header, mockup status/footer labels, Main / Risk row, holding Manage disclosure, three desktop lanes and four sticky phone status tabs. Momentum strip uses full width and retains progress bar.
+- New plan visible button opens the existing type selection rather than merely navigating to Plan. Blocked reason opens on demand with amber text and full engine tooltip; fix actions remain accessible.
+- Stage 1 uses real alert/zone data and retains edit/cancel. Extra setup context is reversible via `plan.setupContext`. No risk engine, persistence, calculation or account-selection changes.
+- Matched mock-Firebase fixture: 1440×900 exact RGB mismatch 11.47% → 8.53%; 390×844 38.49% → 23.81%. Remaining differences include original holding sort/real action text, expander and minor vertical spacing. PDF: V4.9.1-Plan-Visual-Parity.pdf (Library). Captures: /tmp/v491-plan-final.
+- Workflow mismatch: Stage 1 currently also requires trend + structure action; Stage 2 does not enforce a distinct reversal/pivot confirmation. Stock and Lev have different existing final action paths. See plan-mapping.md. No order behavior changed. Owner decision needed before workflow changes.
+- Focused suite results: SD1 69/69; HF5 73/73; LR3 246/246; RX1 110/110; PC2 206/206; PhaseSX2 66/66; EF1B 132/132. All 7 focused suites passed (902 checks). Logs: /tmp/v491-plan-job6-final. No full regression, push or merge.
+- Other overnight Plan/cross-page failures (PHASE373, TS1B, VS1, SX1, EX2, MT1, E2E1, CL2, etc.) remain pending verification; not treated as passed.
 
 ## FLOW
 
