@@ -1,15 +1,11 @@
 # V4.9.1 handoff
 
-- Branch `v491` in `/tmp/dashboard-v491`. Current commit `632bc78`. The visual work is uncommitted.
-- Pages with implementation and captured comparisons: Today Daily and Weekend, Plan, Flow, Watch, Journal, Port. Approved and committed pages: none.
-- Latest 1440×900 and 390×844 review images and report are in `/tmp/v491-v49-visual-review`.
-- The exact visual gate is open. The review identifies residual card, row and responsive layout differences, especially Flow and Watch on mobile.
-- Forty-eight features are recorded in `parked.md` and `parked.csv`. Restore flags are local to the browser.
-- CL2 now allows the approved Thai/English copy and checks exact labels on the existing journeys. Suites are pending.
-- Open questions: none. No new owner decisions are needed to continue closing visual gaps.
-- Next: finish the visible layout gaps from the review, recapture, and obtain one approval. Run only page suites, fix failures without dropping checks, and commit each page after green.
-- After owner approval, store both viewport screenshots for each page as fixture-based baselines. Add a visual regression suite with a small explicit tolerance. Baseline updates require owner approval.
-- At the final gate, provide one pinned `caffeinate` command for the full 150-suite regression. Wait for 150/150 and exit 0 before pushing the feature branch. No push to main or merge.
+- Branch `v491` in `/tmp/dashboard-v491`. The Watch page commit builds on the all-page WIP `da16b83`.
+- Next page: **Flow**. Leave the remaining pages on the checklist. This page job ends at the local commit.
+- Watch compares the mockup and Dashboard using the same mock-Firebase fixture. Side-by-side and pixel-diff PNGs are in `/tmp/v491-review`. The requested `~/Documents/Dashboard/v491-review` destination is outside the writable workspace.
+- Open visual review: 16.67% unmatched pixels at 1440×900, 35.64% on the 390×844 list and 68.42% on its open-detail comparison. Shared header and account controls, mobile sheet treatment, row metrics and review eligibility account for visible differences. Pixel parity remains open. The per-page checklist below describes the implementation status.
+- Watch checks: syntax passed and fixture interaction smoke passed at both sizes. 12/24 engine-map suites passed. Open suites: `hf10`, `ic1`, `lr5a`, `nt1`, `nt2`, `nt2c`, `phase363`, `phase364`, `qa3f1`, `wc1`, `wc2`, `wl2`. The failing logs include prior UI expectations for search, thumbnails, resizable lists, sheet geometry, labels and review indicators. Phase 363 WebKit aborted at launch. The Chromium rerun used single-process mode because the workspace blocked the default launch. Test assertions were left as-is.
+- Logs: `/tmp/v491-watch-suites.kic8ph` and `/tmp/v491-watch-suites.KsMu0P` (final idea-suite reruns). Approval and the pinned full regression remain separate from this page job.
 
 ## ALL PAGES
 
@@ -49,13 +45,13 @@
 
 ## WATCH
 
-- [ ] Not done — One row per idea = chip + title + “ติดตามแนวคิด” + date · bias. Remove thumbnail, “No scenario yet”, “Draft”, and “check …” lines.
-- [ ] Not done — Filter chips on one row, no extra search button, and no counts on tabs (“Momentum Stock”, “Core”, “AI generated”).
-- [ ] Not done — Detail chip + title + bias badge + Edit.
-- [ ] Not done — Lavender “TradingView snapshot ↗” box and green Scenarios box (“Check · date”, Snooze 3d, Done) side by side.
-- [ ] Not done — Technical / Sentiment box.
-- [ ] Not done — “What happened?” input + Right / Partly / Wrong buttons.
-- [ ] Not done — Move “Built on…” into the expander. No tall empty chart box.
+- [x] Implemented — One row per idea = chip + title + “ติดตามแนวคิด” + date · bias. Remove thumbnail, “No scenario yet”, “Draft”, and “check …” lines.
+- [x] Implemented — Filter chips on one row, no extra search button, and no counts on tabs (“Momentum Stock”, “Core”, “AI generated”).
+- [x] Implemented — Detail chip + title + bias badge + Edit.
+- [x] Implemented — Lavender “TradingView snapshot ↗” box and green Scenarios box (“Check · date”, Snooze 3d, Done) side by side.
+- [x] Implemented — Technical / Sentiment box.
+- [x] Implemented — “What happened?” input + Right / Partly / Wrong buttons.
+- [x] Implemented — Move “Built on…” into the expander. No tall empty chart box.
 
 ## JOURNAL
 
