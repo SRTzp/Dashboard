@@ -21,6 +21,8 @@ def run(pw, w, h):
     desk = w >= 1024
     b, page, pe = W.open_watch(pw, w, h, ideas=False)
     try:
+        if desk:
+            js(page, "()=>v491Parking.set('watch.inlineToolbar')")
         js(page, "()=>{ switchTab('watch'); wlSetView('wl'); renderWatchlist(); }"); page.wait_for_timeout(500)
         o = js(page, ROWS)
         check(f"{tag} A: all Momentum rows listed", sorted(o) == sorted(["AAPL", "AMD", "AVGO", "GE", "PLTR", "MU", "GLBE", "RELY", "TEAM", "NVDA"]), o)

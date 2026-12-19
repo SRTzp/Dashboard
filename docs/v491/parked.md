@@ -59,3 +59,6 @@ Restore with `v491Parking.set("flag", true)` in the browser console. Set it to `
 | 53 | Watch | Invalidate title badge | Showed the pending invalidate review badge beside the idea bias | My ideas detail header | watch.ideaReviewBadge | The checklist and its review actions remain visible. |  |
 | 54 | Flow | Mobile rotation summary | Listed the leading, improving, and lagging groups beneath the chart | Flow RRG footer | flow.mobileRotation | The chart and all-groups action remain visible. |  |
 | 55 | Flow | RRG data provenance caption | Displayed the most recent close and price-job source | Flow RRG header | flow.rrgProvenance | Unavailability and loading warnings stay visible. |  |
+| 56 | Watch | Core keyboard hint | Showed the arrow and Enter shortcuts | Core list footer | watch.coreKeyboardHint | Keyboard navigation and Enter to open Homework remain active. |  |
+| 57 | Watch | Scrollable Core toolbar | Put strategy tabs and stock actions in one sideways scroller | Core phone header | watch.coreToolbarScroll | Strategy tabs and stock actions are visible on separate lines. |  |
+| 58 | Watch | Inline Watch toolbar | Put the strategy tabs beside the title and action controls | Momentum Stock, Core and Screen header | watch.inlineToolbar | The strategy tabs sit under the title row by default. |  |

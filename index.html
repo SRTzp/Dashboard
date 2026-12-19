@@ -22150,7 +22150,7 @@ function renderWatchlist(){
   const list = wc2 ? `<section class="panel wlList lr5-list wc2-list" aria-label="Core watchlist"><div class="wlListHead">${wl1NoticeHtml()}${status}${vsWatchFilter(rows.length,trkAll.length)}</div>
     <div class="wlListBody" id="wlListBody">${ux3ClOn() ? ux3ClBar(rows) : ''}<div class="lr5-tbl">${wl5TableHead()}<div class="wlRows">${wl5RowsHtml(rows) || `<div class="empty">${empty}</div>`}</div></div>${ux3ClOn() ? ux3ClFoot() : ''}</div>
     <div class="wc2-pop" data-wc2-pop hidden role="dialog" aria-label="What the colours mean">${wc2PopHtml()}</div>
-    <div class="wc2-foot" data-wc2-foot>${wl5ArchHtml(A)}<span class="wc2-keys" data-wc2-keys>↑↓ move · Enter = homework</span></div></section>`
+    <div class="wc2-foot" data-wc2-foot>${wl5ArchHtml(A)}<span class="wc2-keys" data-wc2-keys data-v491-park="watch.coreKeyboardHint">↑↓ move · Enter = homework</span></div></section>`
     : `<section class="panel wlList lr5-list" aria-label="${wl1Trk==='ladder' ? 'Core' : 'Momentum · Stock'} watchlist"><div class="wlListHead">${wl1NoticeHtml()}${status}${vsWatchFilter(rows.length,trkAll.length)}</div>
     <div class="wlListBody" id="wlListBody">${ux3ClOn() ? ux3ClBar(rows) : ''}<div class="lr5-tbl">${wl5TableHead()}<div class="wlRows">${wl5RowsHtml(rows) || `<div class="empty">${empty}</div>`}</div></div>${ux3ClOn() ? ux3ClFoot() : ''}${rsLegend}${wl5ArchHtml(A)}${legend}</div>
     <div class="wc2-pop" data-wc2-pop hidden role="dialog" aria-label="What the RS colours mean">${vs1PopHtml()}</div></section>`;
@@ -36511,7 +36511,7 @@ const nt1TkS = (sym)=>{ const rs = nt1Rs(sym), e = escHtml; return `<span class=
 /* ── header pieces for Watch › Ideas (called by wl5Header) ── */
 function nt1HdIdea(){
   const e = escHtml, my = nt1Seg === 'my', nMy = myList.length + nt1OldNotes().length;
-  const sg = (k, text)=>`<button type="button" role="tab" class="${nt1Seg === k ? 'on' : ''}" aria-selected="${nt1Seg === k}" data-nt1-seg="${k}" onclick="nt1SegSet('${k}')">${text}${k === 'my' ? ` <span>${nMy}</span>` : ''}</button>`;
+  const sg = (k, text)=>`<button type="button" role="tab" class="${nt1Seg === k ? 'on' : ''}" aria-selected="${nt1Seg === k}" data-nt1-seg="${k}" onclick="nt1SegSet('${k}')">${text}${k === 'my' && my ? ` <span>${nMy}</span>` : ''}</button>`;
   const seg = `<div class="lr5-seg nt1-seg2" role="tablist" aria-label="Ideas" data-nt1-segs>${sg('ai', 'AI generated')}${sg('my', 'My ideas')}</div><span class="nt1-k" data-nt1-kbd data-v491-park="watch.keyboardHint">← →</span>`;
   const chip = (cls, k, t, on, fn)=>`<button type="button" class="nt1-chip${on ? ' on' : ''}" ${cls}="${k}" aria-pressed="${on}" onclick="${fn}('${k}')">${t}</button>`;
   const chips = my ? NT1_FILT.map(([k, t])=>chip('data-nt1-f', k, t, myFilter === k, 'nt1FSet')).join('') : NT1_AIF.map(([k, t])=>chip('data-nt1-aif', k, t, nt1Ai === k, 'nt1AiSet')).join('');
@@ -36556,7 +36556,7 @@ function nt1MyRowLegacyHtml(m){
 function nt1MyRowHtml(m){
   if(v491Parking.has('watch.ideaRowDetails')) return nt1MyRowLegacyHtml(m);
   const e = escHtml, date = m.old ? m.when : nt1bEff(m);
-  return `<button type="button" class="nt1-li nt1-my v491-idea-row${mySel === m.id ? ' on' : ''}" data-nt1-my="${e(m.id)}"${m.old ? ' data-nt1-old="1"' : ''} onclick="nt1MySelect(this.dataset.nt1My)"><span class="nbd"><span class="t1"><span class="nt1-sj">${e(m.subject.key)}</span><b>${e(m.title)}</b></span><small>ติดตามแนวคิด</small><small>${date ? e(date) + ' · ' : ''}${e(NT1_VIEWS[m.view] || '—')}</small></span></button>`;
+  return `<button type="button" class="nt1-li nt1-my v491-idea-row${mySel === m.id ? ' on' : ''}" data-nt1-my="${e(m.id)}"${m.old ? ' data-nt1-old="1"' : ''} onclick="nt1MySelect(this.dataset.nt1My)"><span class="nbd"><span class="t1"><span class="nt1-sj">${e(m.subject.key)}</span> <b>${e(m.title)}</b></span><small>ติดตามแนวคิด</small><small>${date ? e(date) + ' · ' : ''}${e(NT1_VIEWS[m.view] || '—')}</small></span></button>`;
 }
 function nt1MyListHtml(rows){
   const e = escHtml;
@@ -36613,7 +36613,7 @@ function nt1MyDetailHtml(m){
   if(!m) return '<div class="panel nt1-dp"><div class="empty" data-nt1-nodet>Pick an idea from the list</div></div>';
   const x = wlNarrow() ? '<button class="btn lr5-close ideaX wlBackBtn" type="button" data-nt1-close aria-label="Close" onclick="wlBack()">✕</button>' : '';
 
-  const head = `<div class="v491-idea-head" data-sh-hd>${x ? `<div class="v491-idea-sheet-top"><b>My ideas</b>${x}</div>` : ''}<div class="v491-idea-label"><span class="nt1-sj" data-nt1-d-subj>${e(m.subject.key)}</span><b class="nt1-dt" data-nt1-d-title>${e(m.title)}</b>${nt1ViewChip(m.view)}${v491Parking.has('watch.ideaReviewBadge') && ic1Pending(m) ? '<span class="nt1-pl pa ic1-tp" data-ic1-title-pill>invalidate ticked · review</span>' : ''}</div><button type="button" class="btn v491-idea-mini" data-nt1-edit onclick="nt1SheetOpen({id:'${e(m.id)}'})">Edit</button></div>`;
+  const head = `<div class="v491-idea-head" data-sh-hd>${x ? `<div class="v491-idea-sheet-top"><h2>My ideas</h2>${x}</div>` : ''}<div class="v491-idea-label"><span class="nt1-sj" data-nt1-d-subj>${e(m.subject.key)}</span><b class="nt1-dt" data-nt1-d-title>${e(m.title)}</b>${nt1ViewChip(m.view)}${v491Parking.has('watch.ideaReviewBadge') && ic1Pending(m) ? '<span class="nt1-pl pa ic1-tp" data-ic1-title-pill>invalidate ticked · review</span>' : ''}</div><button type="button" class="btn v491-idea-mini" data-nt1-edit onclick="nt1SheetOpen({id:'${e(m.id)}'})">Edit</button></div>`;
   if(m.old) return `<div class="panel nt1-dp" data-nt1-detail="${e(m.id)}">${head}<div class="nt1-old" data-nt1-oldtext>${e(m.text)}</div><div class="nmu nt1-oldn">Old note${m.when ? ' · date ' + e(nt1DateTx(m.when, true)) : ''} · read-only — Edit turns it into a real idea (the original note stays on the stock).</div></div>`;
   const c = nt1Chart(m.chart);
   const chart = c ? `<div class="v491-idea-snapshot" data-nt1-chart="link" data-href="${e(c.href)}"><a class="nt1-clink" href="${e(c.href)}" target="_blank" rel="noopener noreferrer">TradingView snapshot ↗</a></div>` : '<div class="v491-idea-snapshot">ยังไม่ได้แนบ Chart</div>';
@@ -40030,7 +40030,7 @@ html body #mainWrap #tabWatch [data-lr5-head] .v491-page-title {grid-column:1/-1
   html body #mainWrap #tabWatch [data-lr5-head]:not(.wc2-hd):has([data-wl-clean]) {
     column-gap:var(--v491-space-8px)
   }
-  html body #mainWrap #tabWatch [data-lr5-head]:not(.wc2-hd):has([data-wl-clean]) .v491-page-title {display:block}
+  html:not([data-v491-restored~="watch.inlineToolbar"]) body #mainWrap #tabWatch [data-lr5-head]:not(.wc2-hd):has([data-wl-clean]) .v491-page-title {display:block}
   html:not([data-v491-restored~="watch.splitter"]) body #mainWrap #tabWatch .wlm.wl1:not(.wc2m) > .wlDet.lr5-det {
     flex-basis:300px
   }
@@ -40109,7 +40109,8 @@ html:not([data-v491-restored~="today.navBadges"]) #tabsMain :is(.tdBadge,.nt1b-w
 html:not([data-v491-restored~="plan.cardContext"]) [data-v491-park="plan.cardContext"] {display:none!important}
 html:not([data-v491-restored~="plan.cardSizeReason"]) [data-v491-park="plan.cardSizeReason"] {display:none!important}
 html:not([data-v491-restored~="flow.rotationDetails"]) [data-v491-park="flow.rotationDetails"] {display:none!important}
-html:not([data-v491-restored~="watch.keyboardHint"]) [data-v491-park="watch.keyboardHint"] {display:none!important}
+html:not([data-v491-restored~="watch.keyboardHint"]) [data-v491-park="watch.keyboardHint"],
+html:not([data-v491-restored~="watch.coreKeyboardHint"]) [data-v491-park="watch.coreKeyboardHint"] {display:none!important}
 html:not([data-v491-restored~="journal.extraFilters"]) [data-v491-park="journal.extraFilters"] {display:none!important}
 html:not([data-v491-restored~="journal.inlineNotTaken"]) [data-v491-park="journal.inlineNotTaken"] {display:none!important}
 html:not([data-v491-restored~="journal.inlineReview"]) [data-v491-park="journal.inlineReview"] {display:none!important}
@@ -41536,6 +41537,108 @@ html body #mainWrap #tabWatch .nt1-lb:has(.v491-idea-row) .nt1-sj {line-height:i
   html body #mainWrap #tabWatch .lr5-arch .wl1-arch-r {gap:4px}
   html body #mainWrap #tabWatch .lr5-arch .wl1-arch-r .rs {min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 }
+/* Watch strategy tabs use the same underline as Ideas. */
+html:not([data-v491-restored~="watch.inlineToolbar"]) body #mainWrap #tabWatch [data-lr5]:not(.nt1) > [data-lr5-head] {
+  flex-wrap:wrap;column-gap:10px
+}
+html:not([data-v491-restored~="watch.inlineToolbar"]) body #mainWrap #tabWatch .lr5:not(.nt1) > [data-lr5-head] > .wc2-chips {
+  display:contents
+}
+html:not([data-v491-restored~="watch.inlineToolbar"]) body #mainWrap #tabWatch .lr5:not(.nt1) > [data-lr5-head] [data-wl1-segs] {
+  order:1;flex:1 0 100%;display:flex;gap:22px;padding:0;
+  background:none;box-shadow:none;border:0;border-radius:0;border-bottom:1px solid #e9eaef
+}
+html:not([data-v491-restored~="watch.inlineToolbar"]) body #mainWrap #tabWatch .lr5:not(.nt1) > [data-lr5-head] [data-wl1-segs] button {
+  flex:none;width:auto;min-width:44px;height:auto;min-height:0;padding:8px 0 11px;
+  border:0;border-bottom:2px solid transparent;border-radius:0;background:none;box-shadow:none;
+  color:#696d78;font:500 14px/1.42 var(--v491-font-stack-1)
+}
+html:not([data-v491-restored~="watch.inlineToolbar"]) body #mainWrap #tabWatch .lr5:not(.nt1) > [data-lr5-head] [data-wl1-segs] button.on {
+  color:#7653be;border-bottom-color:currentColor
+}
+html:not([data-v491-restored~="watch.inlineToolbar"]) body #mainWrap #tabWatch .lr5:not(.nt1) > [data-lr5-head] [data-wl1-segs] button .f {display:inline}
+html:not([data-v491-restored~="watch.inlineToolbar"]) body #mainWrap #tabWatch .lr5:not(.nt1) > [data-lr5-head] [data-wl1-segs] button .sh {display:none}
+html:not([data-v491-restored~="watch.inlineToolbar"]) body #mainWrap #tabWatch .lr5:not(.nt1) > [data-lr5-head] [data-wl1-import] {
+  order:0;margin-left:auto;padding:10px 16px;height:auto;border:0;border-radius:24px;
+  background:#0969d5;color:white;font:550 14px/1.42 var(--v491-font-stack-1)
+}
+@media(max-width:900px) {
+  html:not([data-v491-restored~="watch.inlineToolbar"]) body #mainWrap #tabWatch .lr5:not(.nt1) > [data-lr5-head] :is(.lr5-sum,.lr5-pick,.lr5-find,.lr5-sp,.wc2-pk) {
+    order:2
+  }
+  html:not([data-v491-restored~="watch.inlineToolbar"]) body #mainWrap #tabWatch .lr5:not(.nt1) > [data-lr5-head] [data-wl1-segs] {
+    gap:15px;margin-inline:2px
+  }
+  html:not([data-v491-restored~="watch.inlineToolbar"]) body #mainWrap #tabWatch .lr5:not(.nt1) > [data-lr5-head] [data-wl1-segs] button {
+    font-size:13px;min-height:44px
+  }
+  html:not([data-v491-restored~="watch.inlineToolbar"]) body #mainWrap #tabWatch .lr5:not(.nt1) > [data-lr5-head] [data-wl1-import] {
+    padding:10px 13px;font-size:13px;min-height:44px;margin-right:2px
+  }
+  html[data-v491-restored~="watch.coreToolbarScroll"] body #mainWrap #tabWatch .lr5:not(.nt1) > [data-lr5-head].wc2-hd > .wc2-chips {
+    display:flex
+  }
+  html[data-v491-restored~="watch.coreToolbarScroll"] body #mainWrap #tabWatch .lr5:not(.nt1) > [data-lr5-head].wc2-hd .wc2-chips :is([data-wl1-segs],.lr5-pick,[data-wl1-import]) {
+    order:0;flex:none;margin-inline:0
+  }
+}
+/* V4.9 Watch: reference .ideasGrid, .rail, .panels, .reviewline and sheet. */
+html body #mainWrap #tabWatch .v491-idea-row {
+  flex:none;border-radius:4px;color:#191a1e
+}
+html body #mainWrap #tabWatch .v491-idea-row b {white-space:normal;overflow-wrap:anywhere}
+html body #mainWrap #tabWatch .v491-idea-row small {font-size:13px!important;line-height:1.45}
+html body #mainWrap #tabWatch .nt1 .v49-ideas-source .nt1-seg2 {gap:2px;border-radius:10px}
+html body #mainWrap #tabWatch .nt1 .v49-ideas-source .nt1-seg2 button {font-weight:500}
+html body #mainWrap #tabWatch .v491-idea-head .nt1-dt {overflow-wrap:anywhere}
+#tabWatch .v491-idea-snapshot .nt1-clink {font:inherit;color:#00e}
+html body #mainWrap #tabWatch .v491-idea-scenarios .hd {margin-bottom:2px}
+html body #mainWrap #tabWatch .v491-idea-scenarios .acts .nt1-lnk {font-weight:550}
+#tabWatch .v491-idea-notes small {line-height:1.45}
+html body #mainWrap #tabWatch .v491-idea-detail .nt1-rev .btn {font-weight:550}
+html body #mainWrap #tabWatch .nt1-s-ai .nt1-list .nt1-ai.on {
+  background:#eef3fd;box-shadow:none;border-radius:10px
+}
+@media(min-width:1024px) {
+  html:not([data-v491-restored~="watch.splitter"]):not([data-v491-restored~="watch.inlineIdeaChart"]):not([data-v491-restored~="watch.ideaRowDetails"]) body #mainWrap #tabWatch .nt1-s-my .nt1m {
+    height:auto;min-height:0;align-items:start
+  }
+  html:not([data-v491-restored~="watch.splitter"]):not([data-v491-restored~="watch.inlineIdeaChart"]):not([data-v491-restored~="watch.ideaRowDetails"]) body #mainWrap #tabWatch .nt1-s-my .nt1-det {
+    overflow:visible;align-self:start
+  }
+}
+@media(max-width:1023px) {
+  html body #mainWrap #tabWatch .nt1-s-my.open .nt1-det:has(.v491-idea-detail) {
+    max-height:94dvh;border-radius:22px 22px 0 0;
+    box-shadow:0 -18px 60px #17233d24
+  }
+  html body #mainWrap #tabWatch .nt1-s-my.open:has(.v491-idea-detail) .lr5-dim {backdrop-filter:blur(5px)}
+  html body #mainWrap #tabWatch .v491-idea-detail {padding:14px 14px max(14px,env(safe-area-inset-bottom))}
+  #tabWatch .v491-idea-head {gap:0 9px}
+  #tabWatch .v491-idea-label {min-width:0}
+  html body #mainWrap #tabWatch .v491-idea-head [data-nt1-edit] {font-weight:550}
+  #tabWatch .v491-idea-sheet-top h2 {margin:0;font:650 17px/1.42 var(--v491-font-stack-1)}
+  html body #mainWrap #tabWatch .v491-idea-sheet-top .ideaX {
+    width:38px;min-width:38px;height:38px;min-height:38px;font-size:16px
+  }
+  html body #mainWrap #tabWatch .v491-idea-head .nt1-dt {max-width:100%;font-size:16px}
+  #tabWatch .v491-idea-panels {gap:8px;grid-template-columns:minmax(0,1fr)}
+  #tabWatch .v491-idea-snapshot {padding:12px;margin:12px 0}
+  html body #mainWrap #tabWatch .v491-idea-detail .v491-idea-head [data-nt1-edit],
+  html body #mainWrap #tabWatch .v491-idea-detail .nt1-rev .btn {
+    min-height:33px;padding:8px 12px;font-size:12px;font-weight:550
+  }
+}
+@media(max-width:900px) {
+  html body #mainWrap #tabWatch .nt1-s-my .nt1-list {padding:16px}
+  html body #mainWrap #tabWatch .nt1 .v49-ideas-source .nt1-seg2 button {min-height:30px!important;padding:6px 8px;font-size:12px}
+  html body #mainWrap #tabWatch .nt1-s-my .nt1-list .nt1-lt {min-height:33px}
+  html body #mainWrap #tabWatch .v491-idea-row small {font-size:12px!important}
+  html body #mainWrap #tabWatch .nt1 .v491-idea-open {
+    height:auto;min-height:0;padding:10px 13px;border:0;border-radius:24px;
+    background:#0969d5;color:white;font:550 13px/1.42 var(--v491-font-stack-1)
+  }
+}
 #tabJournal .v491-journal-tabs,#tabJournal .v491-journal-scope {display:flex;align-items:center;justify-content:space-between;gap:var(--v491-space-9px)}
 #tabJournal .v491-journal-tabs {border-bottom:1px solid var(--v491-color-e9eaef);margin-bottom:var(--v491-space-14px)}
 html body #mainWrap #tabJournal .v491-journal-tabs .nt1-jseg {flex:0 1 auto;order:0;border:0}
@@ -41589,7 +41692,8 @@ html body #mainWrap #tabMix .lr5c-card[data-lr5c-card="risk"] {display:block}
   html body #mainWrap :is(#tabToday .v491-today.page,#tabPlan,#tabFlow,#tabWatch,#tabJournal,#tabMix) {max-width:600px;padding-inline:14px}
   html body #mainWrap > :is(#tabPlan,#tabFlow,#tabWatch,#tabJournal,#tabMix) {padding-block:6px 92px}
   html body #mainWrap #tabWatch .nt1 [data-lr5-head] :is(.nt1-new,.v491-page-pill) {
-    position:relative;font-size:13px;padding:10px 13px;min-height:0;margin-right:2px;
+    position:relative;font-size:13px;padding:10px 13px;min-height:44px;margin-right:2px;
+    border-block:3px solid transparent;background-clip:padding-box;
   }
   html body #mainWrap #tabWatch [data-lr5-head] .v491-page-title {margin-left:2px}
   html body #mainWrap #tabWatch .nt1 [data-lr5-head] :is(.nt1-new,.v491-page-pill)::after,

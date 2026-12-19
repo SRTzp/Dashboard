@@ -120,6 +120,25 @@ Flow follow-up regression passed **6/6 suites** (520 checks) using mock Firebase
 - [x] Implemented — “What happened?” input + Right / Partly / Wrong buttons.
 - [x] Implemented — Move “Built on…” into the expander. No tall empty chart box.
 
+### Watch visual parity · Job 2
+
+Baseline `609c4a1`. Captured all five Watch views and the My ideas phone detail in Chromium against the master mockup using matched mock-Firebase records. The PDF includes both Dashboard builds, the reference, and exact RGB difference maps. [V4.9.1-Watch-Visual-Parity.pdf](https://chatgpt.com/library?file_id=libfile_3c89f382d0288191b356626ed89fc4e7&account_id=personal)
+
+| View | 1440×900 before → after | 390×844 before → after |
+| --- | ---: | ---: |
+| My ideas | 17.77% → 11.72% | 21.80% → 13.63% |
+| My ideas detail sheet | Included in My ideas | 61.13% → 51.70% |
+| AI generated | 39.49% → 39.48% | 31.99% → 31.68% |
+| Momentum Stock | 29.04% → 25.09% | 53.90% → 48.22% |
+| Core | 53.92% → 47.09% | 25.91% → 24.51% |
+| Screen | 26.18% → 24.07% | 38.85% → 33.39% |
+
+My ideas now uses reference row spacing and natural desktop list height. The phone list and sheet use reference typography, panels, and button shapes. Verified that Right, Partly and Wrong remain disabled before the effective check date and tapping reveals the date. Strategy tabs use the mockup underline. The Core footer hint, sideways Core toolbar and inline stock and Screen toolbar are restorable via the flags in the parked list.
+
+**Owner approval pending.** Exact parity remains open. AI generated has live evidence and research controls. Momentum Stock and Core retain their live status, sizing context and Homework columns. Screen retains presets, industry mode and bulk actions. The mockup uses reduced controls and different card proportions. Confirm where those controls should move before replacing the live layouts. The phone idea sheet still differs in vertical placement and backdrop, and the Built on disclosure adds a row.
+
+Watch verification covered the 24 suites in engine map 04. **23 passed.** Phase 363 passed 26/26 in Chromium and is blocked in WebKit by a browser-launch abort (exit 134, before app load). NT1, WC2 and WL2 passed their reruns after restoring the 44 px Ideas action and verifying the parked layouts with the original assertions. Inline JavaScript syntax passed. Logs are in `/tmp/v491-watch-suites.Clv6mx` and `/tmp/v491-watch-job`. Full regression remains pending.
+
 ## JOURNAL
 
 - [ ] Not done — Only “Review ›” on the title row.

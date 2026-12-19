@@ -56,6 +56,8 @@ def run(pw, w):
     b, page, pe = L.open_watch(pw, w, 900 if w > 600 else 844)
     try:
         W.seed(page)
+        js(page, "(flags)=>flags.forEach(flag=>v491Parking.set(flag))",
+           ["watch.coreKeyboardHint", "watch.coreToolbarScroll"])
         js(page, "()=>{ rs2.rows = []; rs2.state = 'ok'; rs2.at = Date.now(); }")
         sel(page, "AAPL")
         if not ph:
