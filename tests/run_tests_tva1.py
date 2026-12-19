@@ -25,7 +25,7 @@ def alert(page, id, sym, side, price, ago_min, **kw):
 def row(page):
     return js(page, "()=>{ const r = document.querySelector('[data-td6b-it][data-re2-row=\"XAU\"]'); if(!r) return null; const st = r.querySelector('[data-ex2-st]'); return {st:st ? st.innerText.trim() : '', btn:r.querySelector('[data-td6b-act]').innerText.trim(), l2:r.querySelector('[data-td6c-l2]').innerText.replace(/\\s+/g, ' ')}; }")
 def plan(page): return js(page, "()=>{ const i = sat7dIdea('s1'); return {at:i.alertAt || null, log:i.alertLog || [], st:bdById('s1').status}; }")
-def mkt(page): return js(page, "()=>{ const l = document.querySelector('[data-td6b-mkl]'); return {txt:l ? l.innerText.replace(/\\s+/g, ' ') : '', btn:[...document.querySelectorAll('[data-tva1-alert]')].filter(b=>b.getClientRects().length).map(b=>b.innerText.trim()), more:[...document.querySelectorAll('[data-tva1-more]')].filter(b=>b.getClientRects().length).map(b=>b.innerText.trim())}; }")
+def mkt(page): return js(page, "()=>{ const l = [...document.querySelectorAll('[data-td6b-mkl],[data-td6d-mp]')].find(e=>e.getClientRects().length); return {txt:l ? l.innerText.replace(/\\s+/g, ' ') : '', btn:[...document.querySelectorAll('[data-tva1-alert]')].filter(b=>b.getClientRects().length).map(b=>b.innerText.trim()), more:[...document.querySelectorAll('[data-tva1-more]')].filter(b=>b.getClientRects().length).map(b=>b.innerText.trim())}; }")
 def used(page, id): return js(page, "(id)=>{ const d = firebase.__mockDb.__getDoc(['users','testuid','tvAlerts',id]); return d ? d.usedBy || null : 'missing'; }", id)
 def clear(page):
     js(page, "()=>{ const db = firebase.__mockDb.__dump(); Object.keys(db).filter(k=>k.indexOf('tvAlerts') >= 0).forEach(k=>firebase.__mockDb.collection('users').doc('testuid').collection('tvAlerts').doc(k.split('/').pop()).delete()); const i = sat7dIdea('s1'); sat7dWrite('satIdeas', 's1', {alertAt:null, alertLog:[]}); i.alertAt = null; i.alertLog = []; TVA1.list = []; TVA1.busy = {}; re1Cache = {}; todayRefresh(true); }"); page.wait_for_timeout(500)
@@ -60,7 +60,7 @@ def run(pw, w):
         m = mkt(page)
         check(f"{t} two loose alerts → one item + '+1', newest first (BTC)", len(m["btn"]) == 1 and m["btn"][0].startswith("BTC alert ") and m["more"] == ["+1"], m)
         # tap → New plan prefilled
-        js(page, "()=>document.querySelector('[data-tva1-alert]').click()"); page.wait_for_timeout(400)
+        js(page, "()=>[...document.querySelectorAll('[data-tva1-alert]')].find(e=>e.getClientRects().length).click()"); page.wait_for_timeout(400)
         f = js(page, "()=>({open:!!document.getElementById('bdPop'), a:pb2 && pb2.a, dir:pb2 && pb2.dir, entry:pb2 && pb2.entry})")
         check(f"{t} tap › opens New plan prefilled with sym / side / price", f["open"] and f["a"] == "BTCUSD" and f["dir"] == "Sell" and f["entry"] == "90500", f)
         js(page, "()=>{ try{ pb2 = null; bdPopClose(); }catch(e){} document.querySelectorAll('.ui-sheet-backdrop').forEach(n=>n.remove()); }")

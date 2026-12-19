@@ -17,6 +17,7 @@ def shot(page, name):
 
 def boot(pw, w, h=None):
     b, page, pe = V.today(pw, w, h or (900 if w > 600 else 844))
+    js(page, "()=>{v491Parking.set('today.compactLayout',true);v491Parking.set('weekend.portLayout',true);v491Parking.set('today.navBadges',true);todayRefresh(true);}")
     js(page, "()=>{ serverConfirmed = true; stateFromServer = true; td3SetMode('d'); td6bMkt = false; todayRefresh(true); }")
     return b, page, pe
 
@@ -119,8 +120,8 @@ def heads(pw, w):
             setplan(page, comp=comp, mom=mom, notes=("", "", ""))
             r = l1(page, port); txt[(port, stance)] = r
             check(f"{t} {port} · {stance}: stance fits within two lines without clipping", r and 0 < r["lines"] <= 2.1 and r["fits"], r)
-        want = {("comp", "pullback"): ("Pullback 75% — buy quality near 40-wk", "Buy first · near 40-wk"), ("comp", "riskon"): ("Uptrend 100% — add at 10-wk, or hold & run", "Add-on / Run · 10-wk"),
-                ("mom", "riskoff"): ("Risk-off 60% — only strongest RS", "Selective · strongest RS"), ("mom", "riskon"): ("Risk-on 100% — leaders of top sectors", "Bullish · sector leaders")}
+        want = {("comp", "pullback"): ("Pullback 75% · buy quality near 40-wk", "Buy first · near 40-wk"), ("comp", "riskon"): ("Uptrend 100% · add at 10-wk, or hold & run", "Add-on / Run · 10-wk"),
+                ("mom", "riskoff"): ("Risk-off 60% · only strongest RS", "Selective · strongest RS"), ("mom", "riskon"): ("Risk-on 100% · leaders of top sectors", "Bullish · sector leaders")}
         check(f"{t} fixed default sentences (full + short forms) per stance", all((txt[k]["full"], txt[k]["short"]) == v for k, v in want.items()), {str(k): (txt[k]["full"], txt[k]["short"]) for k in txt})
         used = {str(k): ("short" if txt[k]["txt"] == txt[k]["short"] else "full") for k in txt}
         if w >= 1280: check(f"{t} desktop uses the full form where it fits (Comp pullback)", used[str(("comp", "pullback"))] == "full", used)

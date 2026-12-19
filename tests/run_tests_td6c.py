@@ -26,6 +26,7 @@ ELL_JS = """()=>{ const bad = []; document.querySelectorAll('.td6b-card *, .td6b
 
 def structure(pw):
     b, page, pe = T.open_today(pw, 1440)
+    js(page, "()=>{v491Parking.set('today.compactLayout',true);v491Parking.set('weekend.portLayout',true);v491Parking.set('today.navBadges',true);todayRefresh(true);}")
     t = "[1440]"
     try:
         T.setplan(page, comp="pullback", mom="riskoff", notes=("Add only after homework is done", "", ""))
@@ -68,7 +69,7 @@ def structure(pw):
         check(f"{t} 5: the only outlined control in the cards is Lev’s Swing control",
               len(ob) == 1 and ob[0].startswith("v49-swing|Swing ") and js(page,
                   "()=>!!document.querySelector('[data-td6b-card=sat] button.v49-swing')"), ob)
-        check(f"{t} 5: no COMP tag and no 'Long' in the Compounder card rows", js(page, "()=>{ const c = document.querySelector('[data-td6b-card=comp]'); return !c.querySelector('.tag') && !/\\bLong\\b/.test([...c.querySelectorAll('.td6c-row')].map(r=>r.innerText).join(' ')); }"))
+        check(f"{t} 5: no COMP tag and real Long direction on Compounder position rows", js(page, "()=>{ const c = document.querySelector('[data-td6b-card=comp]'); return !c.querySelector('.tag') && [...c.querySelectorAll('[data-vs-side]')].every(e=>e.dataset.vsSide==='Long' && ['LONG','↑ LONG'].includes(e.innerText.toUpperCase())); }"))
         # 6 — stance = filled pill
         pl = js(page, "()=>[...document.querySelectorAll('.td6b-hd .td6b-l1 .pill')].map(p=>({t:p.innerText, bg:getComputedStyle(p).backgroundColor, br:parseFloat(getComputedStyle(p).borderTopLeftRadius)}))")
         check(f"{t} 6: stance is a FILLED pill on all three cards (Buy first blue · Selective amber · Swing grey)", len(pl) == 3 and all(p["bg"] not in ("rgba(0, 0, 0, 0)", "transparent") and p["br"] >= 10 for p in pl) and [p["t"] for p in pl] == ["Buy first", "Selective", "Swing"], pl)
@@ -101,6 +102,7 @@ def structure(pw):
 
 def todo_line(pw):
     b, page, pe = T.open_today(pw, 1440)
+    js(page, "()=>{v491Parking.set('today.compactLayout',true);v491Parking.set('weekend.portLayout',true);v491Parking.set('today.navBadges',true);todayRefresh(true);}")
     t = "[1440 to do]"
     try:
         r = js(page, "()=>{ const s = document.querySelector('[data-td6c-todo]'); const l = s.querySelector('.td6c-tl'); return {txt:l.innerText.replace(/\\s+/g, ' '), h:Math.round(l.getBoundingClientRect().height), tags:[...l.querySelectorAll('button')].map(b=>b.innerText.trim())}; }")
@@ -123,6 +125,7 @@ def todo_line(pw):
 
 def rows(pw):
     b, page, pe = T.open_today(pw, 1440, full=True)
+    js(page, "()=>{v491Parking.set('today.compactLayout',true);v491Parking.set('weekend.portLayout',true);v491Parking.set('today.navBadges',true);todayRefresh(true);}")
     t = "[1440 rows]"
     try:
         T.setplan(page)
@@ -132,8 +135,8 @@ def rows(pw):
         check(f"{t} Holding: price within 0.5R of the stop → amber 'Near stop ›' + 'SL 55 · 0.2R from stop · −$…'", by[("mom", "NSTP")]["a"] == "Near stop ›" and by[("mom", "NSTP")]["tone"] == "amber" and re.search(r"SL\s*55\b.*0\.2R from stop · −\$", by[("mom", "NSTP")]["l2"]), by.get(("mom", "NSTP")))
         check(f"{t} Holding: 3R reached (Momentum) → amber 'Sell ⅓ ›' + '3R 75 hit'", by[("mom", "PLTR")]["a"] == "Sell ⅓ ›" and by[("mom", "PLTR")]["tone"] == "amber" and by[("mom", "PLTR")]["l2"].endswith("3R 75 hit"), by.get(("mom", "PLTR")))
         check(f"{t} Holding: Compounder add-on locked by homework → amber 'Homework ›' + '#15 · SL 250 · −$… · adds locked'", by[("comp", "GOOGL")]["a"] == "Homework ›" and by[("comp", "GOOGL")]["tone"] == "amber" and by[("comp", "GOOGL")]["qty"] == "#15" and re.search(r"SL\s*250\b.*−\$", by[("comp", "GOOGL")]["l2"]) and by[("comp", "GOOGL")]["l2"].endswith("adds locked"), by.get(("comp", "GOOGL")))
-        check(f"{t} Ordered: 'Filled? ›' (amber from 1 day) + 'limit 120 · waiting 1 d'", by[("mom", "NVDA")]["a"] == "Filled? ›" and by[("mom", "NVDA")]["tone"] == "amber" and by[("mom", "NVDA")]["l2"] == "#50 @ 120 · SL 110 · 3R 150 · −$500 · waiting 1 d", by.get(("mom", "NVDA")))
-        check(f"{t} Planned: saved, not placed → amber 'Place ›' + 'Entry 70 SL 64 Size #36 · −$216' (no 'not placed' word)", by[("comp", "CCC")]["a"] == "Place ›" and by[("comp", "CCC")]["tone"] == "amber" and re.match(r"Entry\s*70\s*SL\s*64\s*Size\s*#36\s*5R 100 · −\$", by[("comp", "CCC")]["l2"]), by.get(("comp", "CCC")))
+        check(f"{t} Ordered: 'Filled? ›' (amber from 1 day) + 'limit 120 · waiting 1 d'", by[("mom", "NVDA")]["a"] == "Filled? ›" and by[("mom", "NVDA")]["tone"] == "amber" and by[("mom", "NVDA")]["l2"] == "Entry 120 Stop 110 Size #50 3R 150 · −$500 · waiting 1 d", by.get(("mom", "NVDA")))
+        check(f"{t} Planned: saved, not placed → amber 'Place ›' + 'Entry 70 SL 64 Size #36 · −$216' (no 'not placed' word)", by[("comp", "CCC")]["a"] == "Place ›" and by[("comp", "CCC")]["tone"] == "amber" and re.match(r"Entry\s*70\s*Stop\s*64\s*Size\s*#36\s*5R 100 · −\$", by[("comp", "CCC")]["l2"]), by.get(("comp", "CCC")))
         check(f"{t} Planned (not near entry, nothing due): grey 'Open ›' · Ideas (no plan): grey 'Plan ›' (Compounder) / 'Homework ›' (Momentum)", by[("mom", "ANET")]["tone"] == "grey" and by[("comp", "SCC.BK")]["a"] == "Plan ›" and by[("comp", "SCC.BK")]["tone"] == "grey" and by[("mom", "ASML")]["a"] == "Homework ›", [by.get(("mom", "ANET")), by.get(("comp", "SCC.BK")), by.get(("mom", "ASML"))])
         check(f"{t} Ideas: SCC.BK = 'Near 40-wk' pill · '−3%' · 'no zone · homework 0/3' (no boxed COMPOUNDER FIRST block)", by[("comp", "SCC.BK")]["l2"] == "−3% · no zone · homework 0/3" and js(page, "()=>{ const r = [...document.querySelectorAll('.td6c-row')].find(x=>x.querySelector('.sym').innerText === 'SCC.BK'); return /Near 40-wk/.test(r.innerText) && /−3%/.test(r.querySelector('[data-td6c-key]').innerText); }"))
         # click per row type — each opens something real
@@ -170,6 +173,7 @@ def rows(pw):
 
 def focus(pw):
     b, page, pe = T.open_today(pw, 1440, watch=False)
+    js(page, "()=>{v491Parking.set('today.compactLayout',true);v491Parking.set('weekend.portLayout',true);v491Parking.set('today.navBadges',true);todayRefresh(true);}")
     t = "[1440 focus]"
     try:
         T.seed_watch(page, mom=[("AAA", 80, "XLK"), ("BBB", 97, "XLP"), ("CCC", 91, "XLV"), ("DDD", 91, "XLC")], comp=[("KO", "US", -0.10), ("PEP", "US", 0.01), ("SCC", "TH", -0.03)])
@@ -186,6 +190,7 @@ def focus(pw):
 
 def narrow(pw, w):
     b, page, pe = T.open_today(pw, w, 900 if w > 600 else 844, full=True)
+    js(page, "()=>{v491Parking.set('today.compactLayout',true);v491Parking.set('weekend.portLayout',true);v491Parking.set('today.navBadges',true);todayRefresh(true);}")
     t = "[%d]" % w
     try:
         js(page, """()=>{ const base = td6bItems(); const mk = (key, sec, label, tone, l2, dn)=>({port:'sat', sec, it:{id:key, kind:'sat', ref:{bias:'Short'}, sym:'XAUUSD', status:sec, entry:2400, sl:2412, pct:1, R:null, acct:tdHome()}, o:null, dist:1, sym:'XAUUSD', key:'b:' + key, _a:{label, tone, fn:'void 0', l2, detail:'d', dn}});
@@ -219,6 +224,7 @@ def narrow(pw, w):
 
 def phone_fixture(pw):
     b, page, pe = T.open_today(pw, 390, 844)
+    js(page, "()=>{v491Parking.set('today.compactLayout',true);v491Parking.set('weekend.portLayout',true);v491Parking.set('today.navBadges',true);todayRefresh(true);}")
     try:
         T.setplan(page, comp="pullback", mom="riskoff")
         js(page, "()=>{ td6bOpen = {}; todayRefresh(true); const s = document.createElement('style'); s.textContent = '@media (max-width:600px){#tabsMain{display:none!important}}'; document.head.appendChild(s); }")
@@ -228,8 +234,26 @@ def phone_fixture(pw):
         b.close()
 
 
+def default_parity(pw):
+    # Check the default mockup presentation before any parked layout is restored.
+    for w, h in ((1440,900), (390,844), (375,667)):
+        b, page, pe = T.open_today(pw,w,h)
+        try:
+            T.setplan(page)
+            layout = js(page, """()=>{const box=s=>{const el=document.querySelector(s),r=el.getBoundingClientRect();return {w:r.width,h:r.height,t:r.top,b:r.bottom}};return {page:document.documentElement.scrollHeight,width:document.documentElement.scrollWidth,market:box('[data-td6b-market]'),todo:box('[data-td6c-todo]'),board:box('[data-td6b-cards]'),bar:box('[data-mp-week] .bar'),cards:[...document.querySelectorAll('[data-td6b-card]')].map(e=>e.dataset.td6bCard)}}""")
+            check(f"[{w} default] all three cards, Market, To do and Momentum meter visible in correct order", layout["cards"]==["comp","mom","sat"] and layout["bar"]["w"]>0 and layout["bar"]["h"]>0 and layout["market"]["h"]>0 and layout["todo"]["h"]>0 and layout["board"]["b"]<=layout["market"]["t"] and layout["market"]["b"]<=layout["todo"]["t"],layout)
+            check(f"[{w} default] no horizontal overflow; desktop fits all content", layout["width"]<=w and (w!=1440 or layout["page"]<=h and layout["todo"]["b"]<=h),layout)
+            js(page,"()=>td3SetMode('w')")
+            wk=js(page,"""()=>({keys:[...document.querySelectorAll('.v491-week-list [data-td3-wk]')].map(e=>e.dataset.td3Wk),width:document.documentElement.scrollWidth,week:document.querySelector('.v491-week-actions select').value,current:tdMonday(thaiToday()),count:document.querySelector('[data-td3-wkcnt]').innerText,n:td3WeekModel({today:thaiToday()}).n})""")
+            check(f"[{w} default] Weekend eight task mappings, current week and real progress", wk["keys"]==["wk_impact","wk_ports","wk_news","wk_cands","wk_ideas","wk_stops","wk_chg","wk_exec"] and wk["week"]==wk["current"] and f'{wk["n"]} จาก 8' in wk["count"] and wk["width"]<=w,wk)
+            check(f"[{w} default] no page errors",not pe,pe[:3])
+        finally:
+            b.close()
+
+
 def main():
     with sync_playwright() as pw:
+        default_parity(pw)
         structure(pw)
         todo_line(pw)
         rows(pw)

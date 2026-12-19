@@ -363,3 +363,7 @@ The all-pages pass reuses the Today mockup tokens and adds scoped values from th
 | Watch | Desktop layout from `.ideasGrid`, scenario colours and radius from `.scenarioBox`, fixed labels from the Ideas and strategy navigation |
 | Journal | Review green and gradient from `.reviewhero`, main grid and types from `.g2` and the Journal heading |
 | Port | Summary gradient and ring accents from `.strip`, holding/risk columns from Port `.g2` |
+
+## Job 7 application
+
+Daily uses existing 28px bottom gutter and 8px row padding at desktop; Market and To do are present. The mobile week meter uses existing 3px height / 2px spacing. Weekend rows use existing 48px minimum height; Stop review uses the existing 46px summary target. The 44px invisible minimum hit area is an accessibility requirement, not a new visual token. No new color or type token introduced.

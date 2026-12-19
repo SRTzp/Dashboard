@@ -59,10 +59,40 @@ def probe(pw):
     return rows
 
 
+def today_probe(pw):
+    # Default V4.9.1 views: scroll each target clear of fixed navigation first.
+    selectors = {
+        "Today · Daily": [".v491-today .market46[data-td3-rg]", ".v491-today .td6c-act.a[data-td6b-act]"],
+        "Today · Weekend": [".v491-today [data-td3-wk=wk_stops] :is(summary,button[data-td3-wgo])", ".v491-today .td3-wk:not([data-td3-wk=wk_stops]) .td3-lk[data-td3-wgo]"],
+    }
+    rows = []
+    for w, h in ((390,844),(375,667)):
+        b, page, ce, pe = AU._seed(pw,w,h)
+        try:
+            for nm, setup, kind in AU.views():
+                if nm not in selectors: continue
+                js(page,R.RESET); js(page,setup); page.wait_for_timeout(400)
+                for sel in selectors[nm]:
+                    targets = page.locator(sel)
+                    n = targets.count()
+                    for k in range(n):
+                        target=targets.nth(k)
+                        if not target.is_visible(): continue
+                        target.evaluate("e=>{e.scrollIntoView({block:'center'});e.dataset.v491Probe='1'}")
+                        page.wait_for_timeout(100)
+                        for row in js(page,PROBE,[["[data-v491-probe]"],IPH]):
+                            row.update(sel=sel,w=w,view=nm); rows.append(row)
+                        target.evaluate("e=>delete e.dataset.v491Probe")
+        finally:
+            b.close()
+    return rows
+
+
 if __name__ == "__main__":
     prop = json.load(open(AU.PROPOSED_FILE))
     with sync_playwright() as pw:
         rows = probe(pw)
+        today = today_probe(pw)
         AU.VIEWPORTS = [(390, 844), (375, 667)]
         found = AU.audit(pw)
     sels = {o["sel"] for o in rows}
@@ -74,6 +104,8 @@ if __name__ == "__main__":
     check("[B] IPH1 check 4 finds none of the fixed controls", not [k for k in c4 if FIXED_ROWS.search(k)], [k for k in c4 if FIXED_ROWS.search(k)][:5])
     check("[B] the fixed rows are gone from tests/iph1_proposed.json", not [k for k in prop if k.startswith("4|") and FIXED_ROWS.search(k)], [k for k in prop if k.startswith("4|") and FIXED_ROWS.search(k)][:5])
     check("[C] every other check-4 finding is still listed as proposed", all(k in prop for k in c4), [k for k in c4 if k not in prop][:5])
+    check("[Job 7] all four Today target patterns seen on both phone sizes", len({(o["sel"],o["w"]) for o in today}) == 8, today)
+    check("[Job 7] Today target boxes >=44px with no neighbouring clash or clipping after scrolling", bool(today) and all(o["box"] and not o["clash"] and not o["bad"] for o in today), [o for o in today if not o["box"] or o["clash"] or o["bad"]])
     bad = [r for r in results if not r[1]]
     print("SUMMARY phaseVS2a: %d checks, %d failing" % (len(results), len(bad)))
     sys.exit(1 if bad else 0)

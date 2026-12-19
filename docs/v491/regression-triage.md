@@ -43,3 +43,11 @@ Verify fixes in focused suites. Retest across all 150 on one frozen commit after
 - SD1, HF5, LR3, RX1, PC2, EF1B and PhaseSX2 are green on the final UI: 7/7 suites, 902 checks. See handoff for counts.
 - Repairs exercise the visible reason action before checking the warning, restore parked risk/size/context and Journal rows, use mapped labels and actual Plan New/Place actions. PC2 checks the blocked confirmation and that the order remains planned, not just that a card appears disabled.
 - All seven suites use mock Firebase and the Chromium single-process workaround. Previous overnight score is unchanged; other repair-queue entries have not been cleared.
+
+## Job 7 focused Today repair
+
+- Default Daily/Weekend matched fixture: 1440×900, 390×844, 375×667. Daily desktop document height 900 px, Market bottom 798, To do bottom 838; no horizontal overflow on phones. All six captures had no page errors.
+- Market and To do are no longer parked. Original compact Daily presentation and Weekend port panels restore through local flags; no engine or storage fork. Older tests exercise restored controls. Selector updates retain exact ticket values, state colours, account-specific block reasons and action destinations. EX2 fixture synchronizes its mock Firestore card update as well as the live list.
+- TD6B 79/79; TD6C 97/97 (12 new default-layout checks); TD6D 78/78; EX2 111/111; EX2B 84/84; TVA1 69/69; MP1 93/93; MP3 80/80; MP1B 56/56; WK2 54/54; WK2B 44/44.
+- Default tap-target probe: four patterns (Market, row CTA, Stop review, Weekend action) at each phone size, 30 controls, all ≥44px with no neighbour clash or uncovered edge after scroll into view. Final CSS hit-area change produced zero different pixels in four captures and six antialias pixels around the market indicator in each phone Daily capture. VS2a final rerun 9/9, including both new default-view checks. All 12 targeted suites passed (854 checks).
+- Report: V4.9.1-Today-Visual-Parity.pdf in Library. Remaining real workflow differences are separately recorded in today-workflow-mismatches.md; no workflow change attempted. Focused logs /tmp/v491-job7/{logs,rerun,third,final-suites}. Historical overnight totals stay unchanged. No full regression, push or merge.

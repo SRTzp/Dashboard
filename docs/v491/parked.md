@@ -1,6 +1,6 @@
 # Parked features
 
-Restore with `v491Parking.set("flag", true)` in the browser console. Set it to `false` to park it again. Change tabs or refresh to redraw alternate layouts after toggling their flags. Flags are local to the browser.
+Restore with `v491Parking.set("flag", true)` in the browser console. Set it to `false` to park it again. Change tabs or refresh to redraw alternate layouts after toggling their flags. Flags are local to the browser. Job 7 reinstated Market and To do permanently (former rows 6–7).
 
 | # | Page | Feature | What it did | Where it was | Flag to restore | Risk if hidden | Bring back |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -9,8 +9,6 @@ Restore with `v491Parking.set("flag", true)` in the browser console. Set it to `
 | 3 | Today Daily | Heading context | Showed date, open risk and goal | Today details | today.headingContext | Use the original account and risk views. |  |
 | 4 | Today Daily | Position details | Showed timestamp, account, target and proximity | Position details disclosure | today.positionDetails | Position management still opens from the row. |  |
 | 5 | Today Daily | Strategy context | Showed notes, risk room and strategy metadata | Strategy heading disclosure | today.strategyContext | Edit still opens the existing strategy sheet. |  |
-| 6 | Today Daily | Market | Showed index, macro and TradingView context | Under strategy cards | today.market | Market context moves out of the daily glance. |  |
-| 7 | Today Daily | To do | Showed personal and grouped tasks | Under Market | today.todo | Personal tasks are off the default view. |  |
 | 8 | Today Daily | Heading notices | Showed review, regime and limit shortcuts | Below Today heading | today.notices | Blocked Place must still explain its reason. |  |
 | 9 | Today Weekend | Weekly progress bar | Showed visual weekly completion progress | Weekend hero | weekend.progress | The completion count is still displayed. |  |
 | 10 | Today Weekend | To do shortcut | Opened the existing to-do sheet | Weekend hero | weekend.todo | Direct task checklist remains available. |  |
@@ -71,3 +69,5 @@ Restore with `v491Parking.set("flag", true)` in the browser console. Set it to `
 | 65 | Watch | TradingView alert setup controls | Showed copy invalidation, alert setup and Undo actions | My ideas Scenarios panel | watch.ideaTradingViewTools | Individual scenario links remain available. |  |
 | 66 | Watch | Manual scenario marks | Allowed marking a scenario reached or marking the idea wrong by hand | My ideas Scenarios panel | watch.ideaManualMark | Automatic status signals and the review date gate remain active. |  |
 | 67 | Plan | Setup card context | Shows waiting group title, strategy badge, account, age and setup tags | Setup lane | plan.setupContext | Restore for full alert context; Zone, direction and alert/edit/more actions stay available. |  |
+| 68 | Today Daily | Original compact layout | Restores the original folded cards, short rows, risk strip, headline and Do now presentation | Today Daily | today.compactLayout | Default mockup cards and daily actions remain available; Focus is in the default view. |  |
+| 69 | Today Weekend | Original port panels | Restores the per-port weekend panels and risk header for review | Below checklist | weekend.portLayout | Strategy pill and checklist keep the existing destinations available. |  |

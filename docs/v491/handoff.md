@@ -1,8 +1,8 @@
 # V4.9.1 handoff
 
 - Branch `v491` in `/tmp/dashboard-v491`. The local page sequence builds on the all-page WIP `da16b83`.
-- [Overnight triage](regression-triage.md) covers all 53 failed suites at `ee637a9` and selected reruns at `187213c`. Verify Plan safety actions and Journal trade details. Current Today has four tap-target patterns outside the legacy IPH1 run.
-- Job 6 Plan visual review completed; see PLAN below. Remaining triage and Today visual work are pending; no full regression until approved.
+- [Overnight triage](regression-triage.md) covers all 53 failed suites at `ee637a9` and selected reruns at `187213c`. Verify Plan safety actions and Journal trade details. Current Today tap-target patterns verified in Job 7 (see TODAY below).
+- Job 7 Today Daily + Weekend final parity complete; see TODAY below. Remaining overnight triage and owner visual approval are pending; no full regression until approved.
 - Watch compares the mockup and Dashboard using the same mock-Firebase fixture. Side-by-side and pixel-diff PNGs are in `/tmp/v491-watch-tests-review`. The requested `~/Documents/Dashboard/v491-review` destination is outside the writable workspace.
 - Watch phone detail at 390×844 improved from 68.42% to 50.06% unmatched pixels. It uses the My ideas label, round close control, compact Edit row, and the mockup result-button styling. Results stay disabled before the effective check date and tapping shows the date. The Edit sheet contains the actions menu. Pixel parity remains open.
 - Follow-up Watch suites: 11/12 passed, with Phase 363 skipped after WebKit aborted at launch. Test journeys and assertions were retained. HF10 compares the selected desktop headers pixel-for-pixel against the V4.9.1 Watch page before the phone changes.
@@ -49,17 +49,17 @@ Owner decision pending. Flow's mockup has a wider desktop container and narrower
 
 ## TODAY DAILY
 
-- [ ] Not done — Add “Today ⌄” chevron and use “·” in subtitles exactly as mockup.
-- [ ] Not done — Add “Core · Main … Stop −$216” under the CCC box.
-- [ ] Not done — Add “homework 0/3” sub-line to Momentum Stock rows.
-- [ ] Not done — Lev empty state “ยังไม่มีแผน · เพิ่ม ›”.
-- [ ] Not done — Add strip progress bar.
+- [x] Mockup chevron, subtitle separators, live action details, Core context/stop loss, Momentum homework count, Lev empty state and week progress meter. Focus is conditional on real eligible data.
+- [x] Market and To do reinstated; default matched fixture at 1440×900 has document height 900, Market bottom 798 and To do bottom 838. No content hidden to fit. 390×844 and 375×667 have no horizontal overflow.
+- [x] Restorable compact view for prior folded-card and desktop detail checks; see parked.md. All action, account and sizing sources unchanged.
+- Review PDF: [V4.9.1-Today-Visual-Parity.pdf](https://chatgpt.com/library?file_id=libfile_57cd0f273068819181e2d1236e359e15&account_id=personal) (Library); captures /tmp/v491-job7/verified. Red circles distinguish actual data/action differences and remaining layout differences. See today-workflow-mismatches.md for workflow issues, not changed.
+
+- Focused regression: 12/12 suites, 854/854 checks, VS2a 9/9. See regression-triage.md (Job 7). No full regression, push or merge.
 
 ## WEEKEND
 
-- [ ] Not done — Add the week picker in the hero (list real weeks, default current) with Strategy pill under it as in mockup.
-- [ ] Not done — “Port strategy” in normal text (not grey) with green ✓ เสร็จ.
-- [ ] Not done — Remove the sub-line under “ทบทวน Stop ทุกกลยุทธ์”.
+- [x] Mockup hero, real ICT week picker, Strategy pill, progress count, green completion, checklist section order and existing Stop review destination. Historical week mapping and persistence retained. The 375px hero date wraps slightly more than the mockup.
+- [x] Restorable original strategy panels for prior task and risk checks. Default layout verified on desktop and both phone sizes.
 
 ## PLAN
 
@@ -69,7 +69,7 @@ Owner decision pending. Flow's mockup has a wider desktop container and narrower
 - Matched mock-Firebase fixture: 1440×900 exact RGB mismatch 11.47% → 8.53%; 390×844 38.49% → 23.81%. Remaining differences include original holding sort/real action text, expander and minor vertical spacing. PDF: V4.9.1-Plan-Visual-Parity.pdf (Library). Captures: /tmp/v491-plan-final.
 - Workflow mismatch: Stage 1 currently also requires trend + structure action; Stage 2 does not enforce a distinct reversal/pivot confirmation. Stock and Lev have different existing final action paths. See plan-mapping.md. No order behavior changed. Owner decision needed before workflow changes.
 - Focused suite results: SD1 69/69; HF5 73/73; LR3 246/246; RX1 110/110; PC2 206/206; PhaseSX2 66/66; EF1B 132/132. All 7 focused suites passed (902 checks). Logs: /tmp/v491-plan-job6-final. No full regression, push or merge.
-- Other overnight Plan/cross-page failures (PHASE373, TS1B, VS1, SX1, EX2, MT1, E2E1, CL2, etc.) remain pending verification; not treated as passed.
+- Other overnight Plan/cross-page failures (PHASE373, TS1B, VS1, SX1, MT1, E2E1, CL2, etc.) remain pending verification; not treated as passed.
 
 ## FLOW
 

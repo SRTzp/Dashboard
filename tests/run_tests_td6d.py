@@ -26,6 +26,7 @@ def add_sat_rows(page):
 def sections(pw):
     """desktop 1440 — label rows, hairlines, order"""
     b, page, pe = T.open_today(pw, 1440, full=True)
+    js(page, "()=>{v491Parking.set('today.compactLayout',true);v491Parking.set('weekend.portLayout',true);v491Parking.set('today.navBadges',true);todayRefresh(true);}")
     t = "[1440]"
     try:
         T.setplan(page, comp="pullback", mom="riskoff")
@@ -50,6 +51,7 @@ def sections(pw):
 
 def phone(pw, w):
     b, page, pe = T.open_today(pw, w, 844, full=True)
+    js(page, "()=>{v491Parking.set('today.compactLayout',true);v491Parking.set('weekend.portLayout',true);v491Parking.set('today.navBadges',true);todayRefresh(true);}")
     t = "[%d]" % w
     try:
         add_sat_rows(page)
@@ -114,7 +116,7 @@ def phone(pw, w):
           ['NVDA', 'CCC'].forEach(sym=>{ const r = row(sym); if(!r) return; const a = r.querySelector('[data-td6d-ta]'), b = r.querySelector('[data-td6d-tb]'); out[sym] = {a:a.innerText.trim().split(/\\s+/).join(' '), b:b.innerText.trim(), below:b.getBoundingClientRect().top >= a.getBoundingClientRect().bottom - 1, sepHidden:getComputedStyle(r.querySelector('.td6d-sep')).display === 'none', clip:r.querySelector('[data-td6c-l2]').scrollWidth > r.querySelector('[data-td6c-l2]').clientWidth + 1}; });
           const d = document.createElement('div'); d.style.cssText = 'position:absolute;left:16px;top:0;width:' + (innerWidth - 56) + 'px;font-size:12.5px'; d.innerHTML = td6dTicket({kind:'sat', tag:'SAT', sl:59720, tp:58610, entry:59350}, {dir:'short', plannedRisk:3900, unit:'lot', dcur:'฿', dfx:1, cur:'฿', fx:1}, 0.31, 59350, v=>'฿3.9k'); document.body.appendChild(d);
           const a = d.querySelector('[data-td6d-ta]'), b = d.querySelector('[data-td6d-tb]'); out.SAT = {a:a.innerText.trim().split(/\\s+/).join(' '), b:b.innerText.trim(), below:b.getBoundingClientRect().top >= a.getBoundingClientRect().bottom - 1, clip:d.scrollWidth > d.clientWidth + 1}; d.remove(); return out; }""")
-        check(f"{t} ticket breaks before targets: line A '… @ entry · SL n' / line B 'target · risk' (Sat TP · Mom 3R · Comp 5R · Ordered adds 'waiting')", tk["SAT"]["a"] == "#0.31 @ 59,350 · SL 59,720" and tk["SAT"]["b"] == "TP 58,610 (2R) · −฿3.9k" and tk["NVDA"]["a"] == "#50 @ 120 · SL 110" and tk["NVDA"]["b"] == "3R 150 · −$500 · waiting 1 d" and tk["CCC"]["a"] == "Entry 70 SL 64 Size #36" and tk["CCC"]["b"] == "5R 100 · −$216", tk)
+        check(f"{t} ticket breaks before targets: line A '… @ entry · SL n' / line B 'target · risk' (Sat TP · Mom 3R · Comp 5R · Ordered adds 'waiting')", tk["SAT"]["a"] == "#0.31 @ 59,350 · SL 59,720" and tk["SAT"]["b"] == "TP 58,610 (2R) · −฿3.9k" and tk["NVDA"]["a"] == "Entry 120 Stop 110 Size #50" and tk["NVDA"]["b"] == "3R 150 · −$500 · waiting 1 d" and tk["CCC"]["a"] == "Entry 70 Stop 64 Size #36" and tk["CCC"]["b"] == "5R 100 · −$216", tk)
         check(f"{t} ticket: line B is below line A, '·' hidden at the break, nothing cut", all(x["below"] and not x["clip"] for x in tk.values()) and tk["NVDA"]["sepHidden"] and tk["CCC"]["sepHidden"], tk)
         js(page, "()=>{ td6bOpen = {}; todayRefresh(true); }"); page.wait_for_timeout(200)
         # ---- Market folded
@@ -177,12 +179,13 @@ def phone(pw, w):
 
 def tickets(pw):
     b, page, pe = T.open_today(pw, 1440, full=True)
+    js(page, "()=>{v491Parking.set('today.compactLayout',true);v491Parking.set('weekend.portLayout',true);v491Parking.set('today.navBadges',true);todayRefresh(true);}")
     t = "[1440 ticket]"
     try:
         T.setplan(page, comp="pullback", mom="riskoff")
         rows = js(page, "()=>Object.fromEntries([...document.querySelectorAll('.td6c-row')].filter(r=>['plan','ord'].includes(r.closest('[data-td6b-sec]').dataset.td6bSec)).map(r=>[r.querySelector('.sym').innerText, {l2:r.querySelector('[data-td6c-l2]').innerText.replace(/\\s+/g, ' '), html:r.querySelector('[data-td6c-l2]').innerHTML}]))")
-        check(f"{t} Momentum Ordered ticket: '#50 @ 120 · SL 110 · 3R 150 · −$500 · waiting 1 d' (no word 'entry')", rows["NVDA"]["l2"] == "#50 @ 120 · SL 110 · 3R 150 · −$500 · waiting 1 d", rows.get("NVDA"))
-        check(f"{t} Compounder Planned ticket: 'Entry 70 SL 64 Size #36 5R 100 · −$216'", rows["CCC"]["l2"] == "Entry 70 SL 64 Size #36 5R 100 · −$216", rows.get("CCC"))
+        check(f"{t} Momentum Ordered ticket: 'Entry 120 Stop 110 Size #50 3R 150 · −$500 · waiting 1 d'", rows["NVDA"]["l2"] == "Entry 120 Stop 110 Size #50 3R 150 · −$500 · waiting 1 d", rows.get("NVDA"))
+        check(f"{t} Compounder Planned ticket: 'Entry 70 Stop 64 Size #36 5R 100 · −$216'", rows["CCC"]["l2"] == "Entry 70 Stop 64 Size #36 5R 100 · −$216", rows.get("CCC"))
         sat = js(page, """()=>{ const pv = {dir:'short', plannedRisk:3900, dcur:'฿', dfx:1, cur:'฿', fx:1, unit:'lot'}; const it = {kind:'sat', tag:'SAT', sl:59720, tp:58610, entry:59350};
           const h = td6dTicket(it, pv, 0.31, 59350, v=>'฿3.9k'); const d = document.createElement('div'); d.innerHTML = h; document.body.appendChild(d); d.style.cssText = 'position:fixed;left:0;top:0;width:900px'; document.body.appendChild(d);
           const k = [...d.querySelectorAll('.td6d-k')].map(e=>[e.innerText, getComputedStyle(e).color, parseFloat(getComputedStyle(e).fontSize)]), ink = getComputedStyle(d).color, red = d.querySelector('.td6b-r');

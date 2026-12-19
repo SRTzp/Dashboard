@@ -16,7 +16,7 @@ def shot(page, name):
 
 
 def sheet(page): return js(page, "()=>{ const s = document.querySelector('[data-ex2-sheet]'); return s ? {k:s.dataset.ex2Sheet, t:s.innerText.replace(/\\s+/g, ' ').trim()} : null; }")
-def _row(page, sym): return js(page, "(s)=>{ const r = [...document.querySelectorAll('[data-td6b-it]')].find(x=>x.dataset.re2Row === s); const st = r && r.querySelector('[data-ex2-st]'); return r ? {st:st ? st.innerText.trim() : '', stc:st ? getComputedStyle(st).color : '', l1:r.querySelector('.l1').innerText.replace(/\\s+/g, ' '), l2:r.querySelector('[data-td6c-l2]').innerText.replace(/\\s+/g, ' '), btn:r.querySelector('[data-td6b-act]').innerText.trim(), re2:r.querySelector('[data-td6b-act]').dataset.re2Btn || ''} : null; }", sym)
+def _row(page, sym): return js(page, "(s)=>{ const r = [...document.querySelectorAll('[data-td6b-it]')].find(x=>x.dataset.re2Row === s); const d = r && r.querySelector('details[data-v491-park=\"today.positionDetails\"]'); if(d)d.open=true; const st = r && r.querySelector('[data-ex2-st]'); return r ? {st:st ? st.innerText.trim() : '', stc:st ? getComputedStyle(st).color : '', l1:r.querySelector('.l1').innerText.replace(/\\s+/g, ' '), l2:r.querySelector('[data-td6c-l2]').innerText.replace(/\\s+/g, ' '), btn:r.querySelector('[data-td6b-act]').innerText.trim(), re2:r.querySelector('[data-td6b-act]').dataset.re2Btn || ''} : null; }", sym)
 def row(page, sym, want=None):
     """Settled read (EX3 determinism): re-read until two reads in a row agree (and `want(r)` holds, if given) — max ~6 s — so a slow/loaded machine can't catch the row mid-render. Fixed harness clock + fixture px (CCC 70.5 / pxDate set by the test) leave no other input."""
     last = None
@@ -27,30 +27,31 @@ def row(page, sym, want=None):
     return last
 def close(page): js(page, "()=>ex2Close()"); page.wait_for_timeout(100)
 def set_card(page, sym, patch):
-    js(page, "([s, p])=>{ coreCardsList.forEach(c=>{ if(c.ticker === s) Object.assign(c, p); }); (coreCardsRaw || []).forEach(c=>{ if(c.ticker === s) Object.assign(c, p); }); re1Cache = {}; todayRefresh(true); }", [sym, patch]); page.wait_for_timeout(350)
+    js(page, "([s, p])=>{ const c = coreCardsList.find(c=>c.ticker===s); if(c && c.id){const doc=window.firebase.__mockDb.collection('users').doc('testuid').collection('coreCards').doc(c.id);doc.set(p,{merge:true});} coreCardsList.forEach(c=>{ if(c.ticker === s) Object.assign(c, p); }); (coreCardsRaw || []).forEach(c=>{ if(c.ticker === s) Object.assign(c, p); }); re1Cache = {}; todayRefresh(true); }", [sym, patch]); page.wait_for_timeout(350)
 
 
 def run(pw, w):
     t = "[%d]" % w
     b, page, ce, pe = H.start(pw, w, 900 if w > 600 else 844)
     try:
+        js(page, "()=>{v491Parking.set('today.positionDetails',true);todayRefresh(true)}")
         js(page, "()=>{ const s = document.createElement('style'); s.textContent = '#tabsMain{display:none!important}'; document.head.appendChild(s); }")
         H.mk(page, "s1", "XAUUSD", "Short", created_at="2026-10-02T01:00:00Z"); page.wait_for_timeout(300)
         # ---------- stocks: waiting → decide
         r = row(page, "KO")
-        check(f"{t} stock plan before a trigger: grey 'n.n% to entry' on line 1 next to the ticker · ticket stays on line 2 · action stays Place ›", r and r["st"].endswith("% to entry") and r["l1"].startswith("KO") and r["l2"].startswith(("#", "Entry")) and "SL" in r["l2"] and r["btn"].startswith("Place"), r)
+        check(f"{t} stock plan before a trigger: grey 'n.n% to entry' on line 1 next to the ticker · ticket stays on line 2 · action stays Place ›", r and r["st"].endswith("% to entry") and r["l1"].startswith("KO") and r["l2"].startswith(("#", "Entry")) and ("SL" in r["l2"] or "Stop" in r["l2"]) and (r["btn"].startswith("Place") or r["btn"] == "ดูคำสั่ง ›" and r["re2"] == "place"), r)
         grey = r["stc"]
         set_card(page, "CCC", {"pxDate": "2026-10-01"})
         js(page, "()=>{ ln4Write(o=>{ o.ex2 = o.ex2 || {}; o.ex2.hit = {}; }); EX2.hitSent = {}; todayRefresh(true); }"); page.wait_for_timeout(500)
         r = row(page, "CCC", lambda x: x["btn"].startswith("decide"))
-        check(f"{t} stock: close reached entry on a past day → 'entry hit 1 d · not placed' + decide ›", r and r["btn"].startswith("decide") and r["st"] == "entry hit 1 d" and r["stc"] != grey and "SL" in r["l2"], r)
-        check(f"{t} stock: a close dated TODAY is not decided yet (from the next day)", row(page, "BBB.BK")["btn"].startswith("Place"), row(page, "BBB.BK"))
+        check(f"{t} stock: close reached entry on a past day → 'entry hit 1 d · not placed' + decide ›", r and r["btn"].startswith("decide") and r["st"] == "entry hit 1 d" and r["stc"] != grey and ("SL" in r["l2"] or "Stop" in r["l2"]), r)
+        check(f"{t} stock: a close dated TODAY is not decided yet (from the next day)", (row(page, "BBB.BK")["btn"].startswith("Place") or row(page, "BBB.BK")["btn"] == "ดูคำสั่ง ›" and row(page, "BBB.BK")["re2"] == "place"), row(page, "BBB.BK"))
         di = js(page, "()=>[...document.querySelectorAll('[data-td6b-di]')].map(e=>e.innerText.replace(/\\s+/g, ' '))")
         check(f"{t} Do now carries the decide item", any("CCC" in x for x in di), di)
         set_card(page, "CCC", {"pxDate": "2026-10-02"})
         set_card(page, "KO", {"created_at": "2026-09-28T01:00:00Z"})
         r = row(page, "KO")
-        check(f"{t} stock: plan 3+ trading days old and not placed → decide", r["btn"].startswith("decide") and r["st"] == "Day 5" and "SL" in r["l2"], r)
+        check(f"{t} stock: plan 3+ trading days old and not placed → decide", r["btn"].startswith("decide") and r["st"] == "Day 5" and ("SL" in r["l2"] or "Stop" in r["l2"]), r)
         # decide sheet
         js(page, "()=>ex2DecideOpen('%s')" % js(page, "()=>td6bItems().find(x=>x.sym==='KO').it.id")); page.wait_for_timeout(250)
         s = sheet(page)
@@ -63,7 +64,7 @@ def run(pw, w):
         js(page, "()=>ex2LaterToggle()")
         check(f"{t} Review later ▾ offers tomorrow / 3 days / next week", js(page, "()=>[...document.querySelectorAll('[data-ex2-l]')].map(b=>b.innerText.trim())") == ["Tomorrow", "In 3 days", "Next week"])
         js(page, "()=>document.querySelector('[data-ex2-l=\"1\"]').click()"); page.wait_for_timeout(300)
-        check(f"{t} Review later hides the plan from decide (row back to Place ›)", sheet(page) is None and row(page, "KO")["btn"].startswith("Place"), row(page, "KO"))
+        check(f"{t} Review later hides the plan from decide (row back to Place ›)", sheet(page) is None and row(page, "KO")["btn"] == "ดูคำสั่ง ›" and row(page, "KO")["re2"] == "place", row(page, "KO"))
         js(page, "()=>ln4Write(o=>{ o.ex2.later = {}; })"); page.wait_for_timeout(400)
         set_card(page, "KO", {"created_at": "2026-09-28T01:00:00Z"})
         check(f"{t} …and it asks again once the date passes", row(page, "KO")["btn"].startswith("decide"), row(page, "KO"))
