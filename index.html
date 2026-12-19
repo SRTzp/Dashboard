@@ -35458,7 +35458,7 @@ function lr4RrgHtml(){
     const top = (q, k)=>rrgSortRows(rows.filter(x=>x.quad === q)).slice(0, k).map(x=>e(lr4Name(x.sym))).join(' · ');
     const l = top('lead', 3), i = top('imp', 2), g = top('lag', 2);
     body = lr4ChartHtml(rows, true) + `<div class="lr4-arrows" data-v491-park="flow.mobileRotation">${l ? `<span class="g">↗ ${l}</span>` : ''}${i ? `<span class="b">⤴ ${i}</span>` : ''}${g ? `<span class="r">↘ ${g}</span>` : ''}</div>`;
-  }else body = `<div class="lr4-rbody">${lr4ChartHtml(rows, false)}<details class="v49-rrg-details" data-v491-park="flow.rotationDetails"><summary>Sector rotation details</summary><div class="lr4-speed" data-lr4-speed>${lr4SpeedHtml(rows)}<div class="allr">${all}</div></div></details></div>`;
+  }else body = `<div class="lr4-rbody">${lr4ChartHtml(rows, false)}<details class="v49-rrg-details" data-v491-park="flow.rotationDetails"${v491Parking.has('flow.rotationDetails') ? ' open' : ''}><summary>Sector rotation details</summary><div class="lr4-speed" data-lr4-speed>${lr4SpeedHtml(rows)}<div class="allr">${all}</div></div></details></div>`;
   return `<section class="lr4-card lr4-rrg" data-bd-rrg data-lr4-rrg aria-label="Sectors versus SPY"><div class="lr4-rh"><h2>RRG <small>Sector &amp; Industry vs SPY</small></h2><span class="sp"></span>${seg}<button type="button" class="v491-expand" onclick="v491ExpandRrg(this)" aria-label="ขยาย"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 9V3h6m6 0h6v6M3 15v6h6m6 0h6v-6"/></svg><span>ขยาย</span></button></div>${status}${body}<div class="v491-rrg-foot"><div><b>แตะชื่อกลุ่มเพื่อดูทิศทาง</b><small>จุดเก่า → ลูกศรล่าสุด · 5 ${tf === 'W' ? 'สัปดาห์' : 'วัน'}</small></div>${all}</div></section>`;
 }
 /* RRG-HOLD — tap/click a dot or label → small popover: full name + Holdings ↗ · Esc / outside tap closes */
@@ -40012,6 +40012,23 @@ html body #mainWrap #tabFlow :is(.v491-industry,.lr4-cal) {
 #tabFlow .lr4-rrg:has([data-lr4-rrgempty]) {min-height:var(--v491-page-empty-chart)}
 
 html body #mainWrap #tabWatch [data-lr5-head] .v491-page-title {grid-column:1/-1}
+@media (min-width:1024px) and (max-width:1199px) {
+  html body #mainWrap #tabWatch [data-lr5-head]:not(.wc2-hd):has([data-wl1-import]) {flex-wrap:wrap}
+}
+@media (min-width:1200px) and (max-width:1320px) {
+  html body #mainWrap #tabWatch [data-lr5-head]:not(.wc2-hd):has([data-wl-clean]) {
+    column-gap:var(--v491-space-8px)
+  }
+  html body #mainWrap #tabWatch [data-lr5-head]:not(.wc2-hd):has([data-wl-clean]) .v491-page-title {display:block}
+  html:not([data-v491-restored~="watch.splitter"]) body #mainWrap #tabWatch .wlm.wl1:not(.wc2m) > .wlDet.lr5-det {
+    flex-basis:300px
+  }
+}
+@media (max-width:760px) {
+  html body #mainWrap #tabWatch [data-lr5-head] > [data-wl1-sum]:has([data-wl-shared]) {
+    flex-basis:100%;white-space:normal;overflow:visible;text-overflow:clip
+  }
+}
 html body #mainWrap #tabWatch .lr5-hd .lr5-seg {border-color:var(--v491-color-e9eaef)}
 html body #mainWrap #tabWatch :is(.nt1-list,.nt1-det) {box-shadow:var(--v491-shadow-3);border:0}
 html body #mainWrap #tabWatch .nt1-det {min-height:0}
@@ -41187,6 +41204,7 @@ html:not([data-v491-restored~="flow.sharedCaption"]) [data-v491-park="flow.share
 html:not([data-v491-restored~="flow.calendarHeader"]) [data-v491-park="flow.calendarHeader"] {display:none!important}
 html:not([data-v491-restored~="flow.inlineCalendar"]) [data-v491-park="flow.inlineCalendar"] {display:none!important}
 html:not([data-v491-restored~="flow.legacyGlance"]) [data-v491-park="flow.legacyGlance"] {display:none!important}
+html[data-v491-restored~="flow.legacyGlance"] #tabFlow .v491-flow-tape {display:none!important}
 html:not([data-v491-restored~="flow.assetTiles"]) [data-v491-park="flow.assetTiles"] {display:none!important}
 html:not([data-v491-restored~="journal.tradeTable"]) [data-v491-park="journal.tradeTable"] {display:none!important}
 #tabJournal .v491-journal-result {

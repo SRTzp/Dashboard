@@ -1,10 +1,10 @@
 # V4.9.1 handoff
 
-- Branch `v491` in `/tmp/dashboard-v491`. The Watch page commit builds on the all-page WIP `da16b83`.
-- Next page: **Flow**. Leave the remaining pages on the checklist. This page job ends at the local commit.
+- Branch `v491` in `/tmp/dashboard-v491`. The local page sequence builds on the all-page WIP `da16b83`.
+- Next page: **Journal**. Keep the remaining checklist items open. Flow page commit: `620edc7`.
 - Watch compares the mockup and Dashboard using the same mock-Firebase fixture. Side-by-side and pixel-diff PNGs are in `/tmp/v491-watch-tests-review`. The requested `~/Documents/Dashboard/v491-review` destination is outside the writable workspace.
 - Watch phone detail at 390×844 improved from 68.42% to 50.06% unmatched pixels. It uses the My ideas label, round close control, compact Edit row, and the mockup result-button styling. Results stay disabled before the effective check date and tapping shows the date. The Edit sheet contains the actions menu. Pixel parity remains open.
-- Follow-up Watch suites: 11/12 passed, with Phase 363 skipped after WebKit aborted at launch. Pass. Test journeys and assertions were retained. HF10 compares the selected desktop headers pixel-for-pixel against the V4.9.1 Watch page before the phone changes.
+- Follow-up Watch suites: 11/12 passed, with Phase 363 skipped after WebKit aborted at launch. Test journeys and assertions were retained. HF10 compares the selected desktop headers pixel-for-pixel against the V4.9.1 Watch page before the phone changes.
 - Chromium required single-process mode in this workspace. Logs: `/tmp/v491-watch-suites.22ZqIL`, `/tmp/v491-watch-suites.B2OL1n`, `/tmp/v491-watch-suites.lMELfm`. Full regression on the Mac remains pending.
 
 | Suite | Classification | Change or result |
@@ -50,14 +50,31 @@
 
 ## FLOW
 
-- [ ] Not done — RRG labels use mockup font, colour per quadrant, bold, larger (not monospace black).
-- [ ] Not done — Tails with dots and arrowheads as mockup.
-- [ ] Not done — Axis labels (“RS-Momentum ↑”, “RS-Ratio · แข็งกว่า SPY →”) and footer “แตะชื่อกลุ่มเพื่อดูทิศทาง … ทุกกลุ่ม ›”. Remove the extra “as of…” caption.
-- [ ] Not done — “ขยาย” text on the expand button.
-- [ ] Not done — Weekly Impact dates short (“30 · 21:30 ICT”).
-- [ ] Not done — Industry focus rows use name / sub-line (e.g. “XLI · Leading”) / action link as mockup.
-- [ ] Not done — Header subtitle format as mockup.
-- [ ] Not done — Strip cells with suffixes (“60% ของปกติ”).
+- [x] Implemented — RRG labels use the mockup font, larger bold type, and quadrant colours.
+- [x] Implemented — Tails with dots and arrowheads as mockup.
+- [x] Implemented — Axis labels (“RS-Momentum ↑”, “RS-Ratio · แข็งกว่า SPY →”) and footer “แตะชื่อกลุ่มเพื่อดูทิศทาง … ทุกกลุ่ม ›”. Remove the extra “as of…” caption.
+- [x] Implemented — “ขยาย” text on the expand button.
+- [x] Implemented — Weekly Impact dates short (“30 · 21:30 ICT”).
+- [x] Implemented — Industry focus rows use name / sub-line (e.g. “XLI · Leading”) / action link as mockup.
+- [x] Implemented — Header subtitle format as mockup.
+- [x] Implemented — Strip cells with suffixes (“60% ของปกติ”).
+
+- Flow suites: **6/6 passed**. Existing checks were retained. UX3 passed its full journey and its Clean up section passed again with the splitter restored.
+- Flow compares the mockup and Dashboard with mock Firebase. Side-by-side and pixel-diff PNGs are in `/tmp/v491-flow-final`. The requested review folder is outside the writable workspace.
+- Pixel parity remains open. The desktop capture changed from 29.00% to 28.18% unmatched pixels. The phone capture changed from 73.44% to 51.17%. The captures include differences in the live week subtitle, industry rows, and chart and card spacing.
+- The Flow container uses Today’s max-width and horizontal padding. The page keeps the selected real week range, current risk inputs, current RRG rows, and Weekly Impact events.
+- Fixture smoke passed at 1440×900 and 390×844 for agenda dates, RRG label color and keyboard access, industry action, calendar sheet, and Flow tools.
+
+| Suite | Classification | Checks |
+| --- | --- | --- |
+| HF3 | Existing checks | Error, progress, fallback and job storage checks passed. |
+| HF6 | Existing checks | Flat and legacy RRG tails and Firestore-save checks passed. |
+| LR4 | Restore flags, selector and copy updates, app fixes | Restored the shared caption, glance cards, asset tiles, rotation details and calendar controls. Used the new chart subtitle, timeframe control, all-groups action and Thai labels. Restored the default-open sector detail and kept the legacy glance visible without overlapping the tape. |
+| Phase 367 | Existing checks | Skills cadence and Today keyboard checks passed, including navigation into Flow. |
+| RM1 | Expected copy | The same 80% case now checks the exact current Today mood label, Mixed. |
+| UX3 | Restore flags, selector update, app fix | Restored Watch, Homework and Screen splitters and RRG source captions. Fixed the shared Watch toolbar overflow at 1099px, the 1280px list width, and phone summary clipping. |
+
+Suite logs: `/tmp/v491-watch-suites.G41SKR` (initial), `/tmp/v491-watch-suites.oAtLiy` (LR4), `/tmp/v491-watch-suites.x5vSga` (RM1), `/tmp/v491-watch-suites.6evdLJ` (UX3), `/tmp/v491-watch-suites.ZFIZMZ` (UX3 Clean up with the restored splitter). The Chromium runs used the local single-process launcher. Full regression and push remain pending.
 
 ## WATCH
 

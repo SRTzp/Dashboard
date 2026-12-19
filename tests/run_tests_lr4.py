@@ -26,6 +26,11 @@ def run(pw, w, h):
     rows = C.mock_sectors()
     b, page, pe = C.open_flow(pw, w, h)
     try:
+        js(page, """()=>{
+          ['sharedCaption', 'legacyGlance', 'assetTiles', 'rotationDetails', 'calendarHeader', 'inlineCalendar', 'calendarRows', 'mobileRotation']
+            .forEach(feature=>v491Parking.set('flow.' + feature, true));
+          bdFlowTopRender();
+        }""")
         ov = lambda: js(page, "()=>document.documentElement.scrollWidth - innerWidth")
         # --- tail = same formula
         t = js(page, TAIL_JS)
@@ -41,7 +46,7 @@ def run(pw, w, h):
         # --- glance / header
         hd = js(page, "()=>({wk:(document.querySelector('[data-lr4-week]')||{}).innerText, same:(document.querySelector('[data-lr4-same]')||{}).innerText, imp:!!document.querySelector('[data-lr4-import]')})")
         check(f"{tag} A: header = 'Flow' + week range; desktop says 'Same in Main and Family'; Import JSON exists", hd["imp"] and ("17–21 Nov" in hd["wk"]) and (w <= 600 or hd["same"] == "Same in Main and Family"), hd)
-        g = js(page, "()=>({mood:(document.querySelector('[data-lr4-mood]')||{}).innerText||'', why:(document.querySelector('[data-lr4-card=\"why\"]')||{}).innerText||'', news:[...document.querySelectorAll('[data-lr4-next]')].length, nl:(document.querySelector('[data-lr4-nextline]')||{}).innerText||''})")
+        g = js(page, "()=>({mood:(document.querySelector('[data-v491-park=\"flow.legacyGlance\"] [data-lr4-mood]')||{}).innerText||'', why:(document.querySelector('[data-v491-park=\"flow.legacyGlance\"] [data-lr4-card=\"why\"]')||{}).innerText||'', news:[...document.querySelectorAll('[data-v491-park=\"flow.legacyGlance\"] [data-lr4-next]')].length, nl:(document.querySelector('[data-lr4-nextline]')||{}).innerText||''})")
         check(f"{tag} A: mood = Risk-off + 60%; why shows Equity / Credit red + days (desktop); next news lists the coming events", "Risk-off" in g["mood"] and "60%" in g["mood"] and (w <= 600 or ("32d" in g["why"] and "24d" in g["why"])) and (g["news"] >= 2 if w > 600 else "CPI" in g["nl"]), g)
         tl = js(page, "()=>[...document.querySelectorAll('[data-lr4-tile]')].map(t=>({k:t.dataset.lr4Tile, t:t.innerText.replace(/\\s+/g,' ').slice(0,60), h:Math.round(t.getBoundingClientRect().height)}))")
         check(f"{tag} A: one tile per Weekly Impact asset, impact order (XAU HIGH first)", len(tl) >= 4 and tl[0]["k"] == "XAUUSD" and "HIGH" in tl[0]["t"] and "Bull" in tl[0]["t"], tl)
@@ -53,12 +58,12 @@ def run(pw, w, h):
         # --- Daily / Weekly toggle
         w2 = [dict(r, tailF=[v + (0.5 if i % 2 == 0 else 0) for i, v in enumerate(r["tailF"])], ratio=r["ratio"] + 0.5) for r in rows[:6]]
         js(page, "(r)=>{ const f = ffState(); f.rrg.rowsW = r.map(x=>Object.assign({model:RRG_MODEL}, x)); bdFlowTopRender(); }", w2)
-        cap_d = js(page, "()=>(document.querySelector('.lr4-fig figcaption')||{innerText:''}).innerText")
+        cap_d = js(page, "()=>document.querySelector('.v491-rrg-foot small').textContent")
         n_d = js(page, "()=>document.querySelectorAll('[data-lr4-sec]').length")
-        js(page, "()=>[...document.querySelectorAll('[data-bd-rrgtf] button')].find(b=>/^(W|Weekly)$/.test(b.innerText.trim())).click()"); page.wait_for_timeout(300)
+        js(page, "()=>[...document.querySelectorAll('[data-bd-rrgtf] button')].find(b=>b.innerText.trim() === 'Week').click()"); page.wait_for_timeout(300)
         n_w = js(page, "()=>document.querySelectorAll('[data-lr4-sec]').length"); tf = js(page, "()=>rrgTf()")
-        cap_w = js(page, "()=>(document.querySelector('.lr4-fig figcaption')||{innerText:''}).innerText")
-        check(f"{tag} B: Weekly toggle switches the rows (16 → 6) and the tail note ('last 5 days' → 'last 5 weeks')", tf == "W" and n_d == 16 and n_w == 6 and (w <= 600 or ("5 days" in cap_d and "5 weeks" in cap_w)), [tf, n_d, n_w, cap_d, cap_w])
+        cap_w = js(page, "()=>document.querySelector('.v491-rrg-foot small').textContent")
+        check(f"{tag} B: Weekly toggle switches the rows (16 → 6) and the tail note ('5 วัน' → '5 สัปดาห์')", tf == "W" and n_d == 16 and n_w == 6 and cap_d == "จุดเก่า → ลูกศรล่าสุด · 5 วัน" and cap_w == "จุดเก่า → ลูกศรล่าสุด · 5 สัปดาห์", [tf, n_d, n_w, cap_d, cap_w])
         js(page, "()=>rrgSetTf('D')"); page.wait_for_timeout(200)
         # --- row without a tail = dot only
         js(page, "()=>{ const f = ffState(); delete f.rrg.rowsD[0].tail; delete f.rrg.rowsD[0].tailF; bdFlowTopRender(); }")
@@ -79,14 +84,16 @@ def run(pw, w, h):
         else:
             ar = js(page, "()=>(document.querySelector('.lr4-arrows')||{innerText:''}).innerText")
             check(f"{tag} B: phone RRG card has the arrow lines (↗ leaders · ⤴ improving · ↘ laggards)", "↗" in ar and "⤴" in ar and "↘" in ar, ar)
-        js(page, "()=>document.querySelector('[data-lr4-allsec]').click()"); page.wait_for_timeout(300)
+        page.locator(".v491-rrg-foot [data-lr4-allsec]").click(); page.wait_for_timeout(300)
         op = js(page, "()=>({det:document.getElementById('lr4Det').open, row:document.querySelector('[data-bd-row=\"rrg\"]').open})")
-        check(f"{tag} C: 'All 23 sectors ›' opens Details › RRG details (current list)", op["det"] and op["row"], op)
+        check(f"{tag} C: 'ทุกกลุ่ม ›' opens Details › RRG details (current list)", op["det"] and op["row"], op)
         js(page, "()=>{ document.getElementById('lr4Det').open = false; }")
         # --- LR4 last pass: header = ONE row, ONE week picker · tooltip clear · every tile has a reason line
-        hr = js(page, "()=>{ const h=document.querySelector('[data-lr4-head]'), k=[...h.children].filter(e=>e.getClientRects().length).map(e=>e.getBoundingClientRect()); const sel=document.querySelectorAll('#tabFlow [data-bd-wk]'); const o=sel[0]?sel[0].selectedOptions[0].textContent:''; return {n:sel.length, inHead:!!(sel[0]&&h.contains(sel[0])), tops:k.map(r=>Math.round(r.top+r.height/2)), hh:Math.round(h.getBoundingClientRect().height), opt:o, add:document.querySelectorAll('#tabFlow [data-bd-addasset]').length, tip:document.querySelectorAll('[data-tw1-tip]').length, miss:[...document.querySelectorAll('[data-bd-mc]')].filter(e=>!(e.querySelector('[data-bd-reason]')||{innerText:''}).innerText.trim()).length}; }")
+        hr = js(page, "()=>{ const h=document.querySelector('[data-lr4-head]'), k=[...h.children].filter(e=>e.getClientRects().length).map(e=>e.getBoundingClientRect()); const sel=document.querySelectorAll('#tabFlow [data-bd-wk]'); const o=sel[0]?sel[0].selectedOptions[0].textContent:''; return {n:sel.length, inHead:!!(sel[0]&&h.contains(sel[0])), tops:k.map(r=>Math.round(r.top+r.height/2)), hh:Math.round(h.getBoundingClientRect().height), opt:o, subtitle:h.querySelector('.lr4-wkg').innerText, add:document.querySelectorAll('#tabFlow [data-bd-addasset]').length, tip:document.querySelectorAll('[data-tw1-tip]').length, miss:[...document.querySelectorAll('[data-bd-mc]')].filter(e=>!(e.querySelector('[data-bd-reason]')||{innerText:''}).innerText.trim()).length}; }")
         check(f"{tag} 6: Flow header is ONE row (all items share a centre line, height < 64)", max(hr["tops"]) - min(hr["tops"]) <= 12 and hr["hh"] < 64, hr)
-        check(f"{tag} 6: exactly one week picker in #tabFlow, inside the header; text '{'' if w <= 600 else 'Week '}17–21 Nov'", hr["n"] == 1 and hr["inHead"] and hr["opt"] == (("" if w <= 600 else "Week ") + "17–21 Nov"), hr)
+        check(f"{tag} 6: exactly one week picker in #tabFlow, inside the header with the mockup subtitle",
+              hr["n"] == 1 and hr["inHead"] and hr["opt"] == "17–21 Nov"
+              and hr["subtitle"] == "17–21 Nov · เหตุการณ์สัปดาห์นี้", hr)
         check(f"{tag} 2/4: no name tooltip on load · every asset tile has a reason line (No catalyst when empty)", hr["tip"] == 0 and hr["miss"] == 0, hr)
         # --- calendar + macro
         mq = js(page, "()=>({chip:[...document.querySelectorAll('[data-lr4-qmiss]')].map(c=>c.innerText.trim()), det:document.getElementById('lr4Det').open})")
@@ -114,16 +121,19 @@ def run(pw, w, h):
         # --- CL2 owner decision: the Flow mockup supplies the fixed Thai labels.
         js(page, "()=>{ switchTab('flow'); document.querySelectorAll('#tabFlow details').forEach(d=>d.open = true); try{ ffRenderRegime(); ffRenderThemes(); }catch(e){} }"); page.wait_for_timeout(300)
         th = js(page, THAI)
-        approved = {"ขนาดไม้ใหม่", "Core · ตัวคูณ", "ทุกกลุ่ม ›"}
-        bad = [label for label in th if label not in approved]
-        required = {"ขนาดไม้ใหม่", "Core · ตัวคูณ", "ทุกกลุ่ม ›"}
-        check(f"{tag} C: exact approved Flow copy (Details open)", not bad and required <= set(th), (bad, required - set(th)))
+        required = {
+            "17–21 Nov · เหตุการณ์สัปดาห์นี้", "ขนาดไม้ใหม่", "Core · ตัวคูณ",
+            "ของปกติ", "ขยาย", "@aria-label ขยาย", "ทุกกลุ่ม ›", "RS-Ratio · แข็งกว่า SPY →",
+            "แตะชื่อกลุ่มเพื่อดูทิศทาง", "จุดเก่า → ลูกศรล่าสุด · 5 วัน",
+        }
+        bad = [label for label in th if label not in required]
+        check(f"{tag} C: exact approved Flow copy (Details open)", not bad and required <= set(th), (bad, sorted(required - set(th))))
         check(f"{tag} no horizontal overflow", ov() <= 0, ov())
         # --- empty states
         js(page, "()=>{ wiDocs = {}; const f = ffState(); f.rrg = {rowsD:[], rowsW:[]}; rrgLastGood = {D:null, W:null}; newsEvents = ()=>[]; bdFlowTopRender(); }"); page.wait_for_timeout(300)
         es = js(page, "()=>({tiles:[...document.querySelectorAll('[data-lr4-tile]')].map(t=>t.innerText.replace(/\\s+/g,' ')), rrg:(document.querySelector('[data-lr4-rrgempty]')||{innerText:''}).innerText, evn:+document.querySelector('[data-lr4-wkgrid]').dataset.lr4Evn, news:(document.querySelector('[data-lr4-card=\"news\"]')||{innerText:''}).innerText})")
         check(f"{tag} E: no Weekly Impact → tiles say 'No Weekly Impact · Add ›'", es["tiles"] and all("No Weekly Impact · Add ›" in x for x in es["tiles"]), es["tiles"][:2])
-        check(f"{tag} E: no RRG → 'No RRG data yet' + 'All 23 sectors ›'", "No RRG data yet" in es["rrg"] and "All 23 sectors" in es["rrg"], es["rrg"])
+        check(f"{tag} E: no RRG → 'No RRG data yet' + 'ทุกกลุ่ม ›'", "No RRG data yet" in es["rrg"] and "ทุกกลุ่ม ›" in es["rrg"], es["rrg"])
         check(f"{tag} E: no events → empty calendar grid (0) and the news card says so (phone: no Next line)", es["evn"] == 0 and (w <= 600 or "No HIGH / MED news" in es["news"]), es)
         check(f"{tag} no overflow in the empty state · no page errors", ov() <= 0 and not pe, [ov(), pe])
     finally:

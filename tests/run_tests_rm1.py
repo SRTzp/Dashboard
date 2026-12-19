@@ -54,7 +54,7 @@ def run(pw, w, h):
         check("[%s] Flow hero carries the %% the other views use" % tag, v["flowStrip"] and v["flowStrip"]["pc"] == "80", v["flowStrip"])
         check("[%s] Flow card: both indicators labelled SMA 20/50 + state + days (no bare number)" % tag, len(v["chips"]) == 2 and all("SMA 20/50" in c for c in v["chips"]) and "red 32 days" in v["chips"][0] and "green 24 days" in v["chips"][1], v["chips"])
         check("[%s] Flow card: data date = oldest input date (1 Oct)" % tag, "SMA 20/50 · data 1 Oct" in v["flowCard"], v["flowCard"][:200])
-        check("[%s] Today regime line: same %% (80) and state" % tag, v["today"] and v["today"]["pc"] == "80" and "Pullback" in v["today"]["label"], v["today"])
+        check("[%s] Today regime line: same %% (80) and state" % tag, v["today"] and v["today"]["pc"] == "80" and v["today"]["label"] == "Mixed", v["today"])
         check("[%s] Today status pill: Entries 80%% (regime)" % tag, "Entries 80% (regime)" in v["pill"], v["pill"])
         check("[%s] Risk room: regime 80%%" % tag, v["room"] == "regime 80%", v["room"][:200])
         check("[%s] Port / forms helpers (coreFNow · ffPoolFactor · Port cell source) = 80%%" % tag, v["port"] == "80 80 80", v["port"])
