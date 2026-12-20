@@ -20828,7 +20828,9 @@ function lr5Render(){
   if(!rows.some(x=>x.key === LR5.sel)){ const f = rows[0]; if(f){ LR5.sel = f.key; LR5.draft = {why:LR5_WHY.some(w=>w[0] === f.why) ? f.why : '', lesson:f.lesson}; } else { LR5.sel = null; LR5.draft = null; } }
   const sw = lrSwitchHtml('journal');
   const periodCopy = {week:'สัปดาห์นี้',month:'เดือนนี้',quarter:'ไตรมาสนี้',all:'ทั้งหมด'};
-  const per = `<details class="v491-journal-period"><summary data-lr5-plabel>ช่วงเวลา · ${LR5.ym ? e(lr5PerLabel()) : periodCopy[LR5.per]} ›</summary><div class="lr-seg lr5-per" role="group" aria-label="Period" data-lr5-per>${LR5_PER.map(([k,l])=>`<button type="button" class="${LR5.per === k ? 'on' : ''}" data-lr5-per-v="${k}" aria-pressed="${LR5.per === k}" onclick="lr5Set('per','${k}')">${l}</button>`).join('')}</div></details>`;
+  const per = phone && v491Parking.has('journal.nativePeriod')
+    ? `<select class="lr5-psel" data-lr5-psel aria-label="Period" onchange="lr5Set('per',this.value)">${LR5_PER.map(([k, l])=>`<option value="${k}"${LR5.per === k ? ' selected' : ''}>${l}</option>`).join('')}</select>`
+    : `<details class="v491-journal-period"><summary data-lr5-plabel>ช่วงเวลา · ${LR5.ym ? e(lr5PerLabel()) : periodCopy[LR5.per]} ›</summary><div class="lr-seg lr5-per" role="group" aria-label="Period" data-lr5-per>${LR5_PER.map(([k,l])=>`<button type="button" class="${LR5.per === k ? 'on' : ''}" data-lr5-per-v="${k}" aria-pressed="${LR5.per === k}" onclick="lr5Set('per','${k}')">${l}</button>`).join('')}</div></details>`;
   const controls = `<div class="v491-journal-tabs">${nt1JSegHtml()}<div class="v491-journal-scope">${sw}${per}</div></div>`;
   const chips = `<div class="lr5-ports" role="group" aria-label="Port" data-lr5-ports>${LR5_PORT.map(([k, l])=>`<button type="button" class="${LR5.port === k ? 'on' : ''}" data-lr5-port-v="${k}" aria-pressed="${LR5.port === k}" onclick="lr5Set('port','${k}')">${l}</button>`).join('')}</div>`;
   const ntLink = `<div class="lr5-ntl" data-lr5-ntl>Not taken (${nt.length}) · why didn't I enter? ›</div>`;
