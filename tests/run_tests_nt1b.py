@@ -260,7 +260,6 @@ def part_near_edges(pw):
 def part_watch(pw, w, h):
     tag = "[%s]" % w
     b, page, pe = N.open_nt1(pw, w, h, my_docs=False, notes=False)
-    restore_watch(page, "ideaRowDetails", "inlineIdeaChart")
     try:
         t0 = td(page); quiet_fixture_ai(page)
         seed_my(page, {
@@ -273,7 +272,14 @@ def part_watch(pw, w, h):
             "revd": mkmy(7, ("market", "US"), "Reviewed long ago", add(t0, -90), add(t0, -80), review=N.rev("right", "", -80)),
         })
         px(page, "AVGO", 100.0)
-        T.to_my(page, "avgo"); page.wait_for_timeout(300)
+        N.goto_watch(page)
+        T.to_my(page)
+        compact = page.locator('[data-nt1-my="avgo"].v491-idea-row')
+        check(f"{tag} W default compact list shows the AVGO title and scenario",
+              compact.is_visible() and "Breakout over 190 with volume" in compact.inner_text()
+              and "A breakout 102" in compact.inner_text())
+        restore_watch(page, "ideaRowDetails", "inlineIdeaChart")
+        page.locator('[data-nt1-my="avgo"]').click()
         row = js(page, "()=>{ const r = document.querySelector('[data-nt1-my=\"avgo\"]'); return {nx:r.querySelector('[data-nt1b-nx]').innerText.replace(/\\s+/g,' '), trail:!!r.querySelector('[data-nt1b-trail]'), pill:(r.querySelector('[data-nt1b-pill]')||{}).innerText}; }")
         check(f"{tag} W list row (NT2): line 2 = the scenarios in full · no trail in the row (it moved to the detail footer)", row["nx"] == "A breakout 102" and not row["trail"], row)
         check(f"{tag} W near its level: `2.0% to A` pill on the row", row["pill"] == "2.0% to A", row)
@@ -334,10 +340,11 @@ def part_plan(pw):
     try:
         t0 = td(page)
         seed_my(page, {"avgo": mkmy(1, ("stock", "AMD"), "Breakout over 102", add(t0, -1), add(t0, 6), next="Buy the break", level=102)})
-        px(page, "AMD", 100.0)
+        px(page, "AMD", 103.0)
         to_today(page)
-        before = js(page, "()=>coreCardsList.filter(c=>coreNorm(c.ticker)==='AMD').length")
-        js(page, "()=>document.querySelector('[data-nt1b-it=\"my:avgo\"] [data-nt1b-btn]').click()"); page.wait_for_timeout(500)
+        row = page.locator('[data-nt1b-it="my:avgo"]')
+        row.get_by_role("button", name="Make plan ›", exact=True).click()
+        page.wait_for_timeout(500)
         o = js(page, "()=>({tab:activeTab, mode:coreNew && coreNew.mode, tk:(coreEl('cnTicker')||{}).value, entry:(coreEl('cnEntry')||{}).value, pend:nt1bPend && nt1bPend.id})")
         check(f"{tag} M Make plan › opens the plan editor on Plan with the ticker + level as entry", o["tab"] == "plan" and o["mode"] == "new" and o["entry"] == "102" and o["pend"] == "avgo" and (o["tk"] or "").upper() in ("AMD", ""), o)
         tr0 = js(page, "()=>myList.find(x=>x.id==='avgo').planId")
@@ -384,7 +391,7 @@ def seed_today_ideas(page):
                    "b": mkmy(2, ("market", "US"), "Risk-off until CPI", add(t0, -2), t0, next="Read CPI → still bear?", view="bear"),
                    "c": mkmy(3, ("sat", "XAU"), "Range before CPI", add(t0, -4), add(t0, -2), next="Wait for the break")})
     seed_ai(page, "ai-1", "AI power: grid", "need_evidence", recheck=t0)
-    px(page, "AVGO", 100.0)
+    px(page, "AVGO", 103.0)
 
 
 def part_layout(pw, w, h):
@@ -445,7 +452,7 @@ def part_layout(pw, w, h):
             .filter(e=>lum(getComputedStyle(e).backgroundColor) < 0.25).map(e=>[e.innerText.trim().slice(0, 20), !!e.closest('[data-ln4-act]')]); }""")
         check(f"{tag} L ① exactly ONE dark primary button on Today, and it is in Act", len(dark) == 1 and dark[0][1] is True, dark)
         ib = js(page, "()=>[...document.querySelectorAll('[data-nt1b-btn]')].map(b=>{ const s = getComputedStyle(b); return [b.innerText.trim(), s.backgroundColor, s.color, s.borderTopWidth]; })")
-        check(f"{tag} L ① Ideas buttons are outline (white fill, dark text, 1px border) — also `Make plan ›` near its level", ib and all(x[1] == "rgb(255, 255, 255)" and x[3] == "1px" for x in ib) and any(x[0] == "Make plan ›" for x in ib), ib)
+        check(f"{tag} L ① Ideas buttons are outline (white fill, dark text, 1px border) — including a fired scenario’s `Make plan ›`", ib and all(x[1] == "rgb(255, 255, 255)" and x[3] == "1px" for x in ib) and any(x[0] == "Make plan ›" for x in ib), ib)
         # ---- ② homework amber (To do group)
         js(page, """()=>{ window.__o = window.__o || ln4TodoItems; ln4TodoItems = function(M){ return [
           {c:'r', g:'ft', gl:'homework', id:'ft:A', t:'A homework overdue', fn:"void 0"}, {c:'a', g:'ft', gl:'homework', id:'ft:B', t:'B homework due today', fn:"void 0"}, {c:'g', g:'ft', gl:'homework', id:'ft:C', t:'C homework due in 3d', fn:"void 0"},
@@ -502,12 +509,18 @@ def part_layout_working(pw, w, h):
 def part_phone_watch(pw, w, h):
     tag = "[%s]" % w
     b, page, pe = N.open_nt1(pw, w, h, my_docs=False, notes=False)
-    restore_watch(page, "ideaRowDetails", "inlineIdeaChart")
     try:
         t0 = td(page)
         seed_my(page, {"a": mkmy(1, ("stock", "AVGO"), "Breakout over 190", add(t0, -1), t0, next="Close above 190", level=102), "s": mkmy(2, ("market", "TH"), "Stale one", add(t0, -50), add(t0, 5), updated_at=add(t0, -45) + "T05:00:00.000Z")})
         px(page, "AVGO", 100.0)
         N.goto_watch(page); T.to_my(page); page.wait_for_timeout(300)
+        page.locator('[data-nt1-my="a"].v491-idea-row').click()
+        detail = page.get_by_role("dialog", name="My ideas")
+        check(f"{tag} P compact row opens the selected idea in a phone dialog",
+              detail.is_visible() and detail.get_by_text("Breakout over 190", exact=True).is_visible()
+              and js(page, OVER))
+        detail.get_by_role("button", name="Close", exact=True).click()
+        restore_watch(page, "ideaRowDetails", "inlineIdeaChart")
         check(f"{tag} P My ideas list with next step · stale · no overflow", js(page, OVER) and js(page, VIS, "[data-nt1-my=a] [data-nt1b-nx]") and js(page, VIS, "[data-nt1b-stale]"))
         sz = js(page, "()=>[...document.querySelectorAll('[data-nt1b-stale] button')].map(b=>Math.round(b.getBoundingClientRect().height))")
         check(f"{tag} P stale buttons are 44px tall on a phone", sz and all(x >= 44 for x in sz), sz)
