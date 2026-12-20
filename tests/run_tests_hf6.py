@@ -43,6 +43,92 @@ def part_flow(pw):
         b.close()
 
 
+def part_refresh(pw):
+    """Start from persisted legacy rows. Never re-seed the chart on reopen."""
+    import lib_phase39 as P39
+    import re1c_common as R1
+    from copy import deepcopy
+    doc = R1.doc_c()
+    main = doc["books"]["main"]["settings"]
+    old = [[100,100],[100.4,100.1],[100.8,100.3],[101,100.5]]
+    def row(sym):
+        return dict(sym=sym, name=sym, quad="lead", ratio=101, mom=100.5,
+                    dMom=0.1, days=3, prevDays=2, err=None, tail=deepcopy(old))
+    main.update(tdKey="", flowShared=dict(ver=5, rrgTf="W", ctx=dict(rsp=-1, f="owner breadth"),
+        qe=dict(mode="QT",date="2026-11-10",note="owner QE",history=[]),
+        log=[dict(d="10 Nov",m="owner log")], themesCol=False, themesColUser=True,
+        rrg=dict(rowsD=[row("XLK"),row("XLE")],rowsW=[row("XLK")],day="",at="2026-11-10T00:00:00Z")))
+    def read(p):
+        return js(p,"()=>JSON.parse(JSON.stringify(ffState()))")
+    def user(f):
+        return {k:v for k,v in f.items() if k != 'rrg'}
+    def rows(f):
+        return [f["rrg"][k] for k in ("rowsD","rowsW")]
+    def persisted(p):
+        flush(p)
+        d = js(p,"()=>firebase.__mockDb.__getDoc(['users','testuid'])")
+        return d, d["books"]["main"]["settings"]["flowShared"]
+    def reopen(d):
+        b, _, p, *_ = P39.launch(pw,1440,900,doc=deepcopy(d),cards={},clean=True,iso=C.CLK)
+        return b,p
+    b,p = reopen(doc)
+    try:
+        before = read(p)
+        wanted = user(before)
+        orig = rows(before)
+        check("[refresh] legacy daily/weekly points loaded from document", [len(x) for x in orig]==[2,1] and
+              all("tail" not in x and x.get("tailF")==sum(old,[]) for group in orig for x in group)
+              and wanted["qe"]["note"]=="owner QE" and wanted["ctx"]["f"]=="owner breadth" and
+              wanted["rrgTf"]=="W" and wanted["log"][0]["m"]=="owner log", [len(x) for x in orig])
+        js(p,"async()=>{await rrgRunP; await rrgRefresh(false); ffPersist()}")
+        saved,stored = persisted(p)
+        check("[refresh] absent job retains converted points and user fields in memory and storage",
+              all(rows(x)==orig and user(x)==wanted for x in (stored,read(p))), [len(x) for x in rows(stored)])
+    finally:
+        b.close()
+    b,p = reopen(saved)
+    try:
+        first = read(p)
+        check("[refresh] cold reload without job retains exact legacy points and user fields",
+              rows(first)==orig and user(first)==wanted, [len(x) for x in rows(first)])
+        js(p,"async()=>{await rrgRunP; await rrgManualRefresh()}")
+        after = read(p)
+        check("[refresh] no key on forced refresh reports nokey and preserves previous rows",
+              after["rrg"].get("err")=="nokey" and rows(after)==orig and user(after)==wanted,[len(x) for x in rows(after)])
+        saved,stored = persisted(p)
+        check("[refresh] save after failed refresh retains cache timestamp, rows and non-chart fields",
+              rows(stored)==orig and user(stored)==wanted and stored["rrg"]["at"]=="2026-11-10T00:00:00Z")
+    finally:
+        b.close()
+    b,p = reopen(saved)
+    try:
+        check("[refresh] cold reload after failed refresh keeps both legacy series", rows(read(p))==orig and user(read(p))==wanted)
+        # Real background entry point, no replacement of the state by the test.
+        p.evaluate("d=>firebase.firestore().collection('users').doc('testuid').collection('rrg').doc('bars').set(d)", U.rr_doc())
+        js(p,"async()=>{rrgJobTried=false; rrgAutoDone=false; rrgAutoOnce(); await rrgRunP}")
+        fresh = read(p)
+        new = rows(fresh)
+        check("[refresh] completed job replaces both derived series with 23 flat rows each",
+              fresh["rrg"].get("src")=="job" and [len(x) for x in new]==[23,23] and
+              all(len(x.get("tailF",[]))==10 and "tail" not in x for group in new for x in group),
+              [len(x) for x in new])
+        saved,stored = persisted(p)
+        check("[refresh] after job all non-chart fields intact and daily/weekly rows match saved document",
+              user(fresh)==user(stored)==wanted and rows(stored)==new and not js(p,NEST),list(user(stored)))
+    finally:
+        b.close()
+    b,p = reopen(saved)
+    try:
+        js(p,"async()=>{await rrgRunP; switchTab('flow'); await rrgRunP}")
+        cold = read(p)
+        check("[refresh] fresh browser loads exact job rows, notes, log and preferences from saved document",
+              rows(cold)==new and user(cold)==wanted and cold["rrg"].get("src")=="job"
+              and js(p,"()=>document.querySelectorAll('[data-lr4-rrg] polyline').length")>0,
+              [len(x) for x in rows(cold)])
+    finally:
+        b.close()
+
+
 def part_old(pw):
     b, page, pe = C.open_watch(pw, 1440, 900, plan_cards=False)
     try:
@@ -129,7 +215,7 @@ def part_dangling(pw):
 
 if __name__ == "__main__":
     with sync_playwright() as pw:
-        part_flow(pw); part_old(pw); part_guard(pw); part_bar(pw); part_dangling(pw)
+        part_flow(pw); part_old(pw); part_refresh(pw); part_guard(pw); part_bar(pw); part_dangling(pw)
     bad = [r for r in results if not r[1]]
     print(f"SUMMARY hf6: {len(results) - len(bad)}/{len(results)}")
     sys.exit(1 if bad else 0)

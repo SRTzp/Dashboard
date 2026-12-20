@@ -29471,9 +29471,10 @@ function rrgRefreshTd(force){
   if(!(serverConfirmed && stateFromServer)) return Promise.resolve();   /* SH1 — ยังไม่ยืนยันกับ server: ห้ามดึง (ผลจะไม่มีที่เก็บ) */
   const f = ffState();
   const key = rrgKey();
-  if(!key){ f.rrg = {err:'nokey', at:''}; renderFundflow(); return Promise.resolve(); }
   if(rrgBusy) return rrgRunP;    /* RRG1b — เข้าร่วมคิวที่กำลังวิ่ง */
   if(!force && rrgCacheFresh(f)) return Promise.resolve();
+  // A missing key is not new market data. Retain the last good rows and their timestamp.
+  if(!key){ f.rrg.err = 'nokey'; renderFundflow(); return Promise.resolve(); }
   rrgBusy = true;
   const gen = ++rrgGen;
   rrgLastReqAt = Date.now();
