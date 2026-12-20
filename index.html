@@ -37644,44 +37644,25 @@ function v491WatchScreenAdd(sym){
   v491WatchAddSymbol = sym;
   renderWatchlist();
 }
-function rs2ExportDialog(trigger){
-  const host = trigger.closest('[data-rs2]');
-  const rows = rs2View(rs2ScreenSort());
-  if(!host || !rows.length) return;
-  const list = rows.map(r=>`<label><input type="checkbox" checked data-tv-symbol>
-    <b>${escHtml(r.t)}</b><small>${escHtml(r.e || '')}</small></label>`).join('');
-  const content = `<label><input type="checkbox" checked data-tv-all>เลือกทั้งหมด (${rows.length})</label>
-    <div class="tv-list">${list}</div>
-    <small>TradingView › Watchlist › Import list</small>
-    <button type="button" class="pill" data-rs2-dl></button>`;
-  host.insertAdjacentHTML('beforeend', v491WatchDialog('Export → TradingView', content,
-    "this.closest('dialog').close()", '', 'tv-export'));
-  const dialog = host.querySelector('.tv-export');
-  const all = dialog.querySelector('[data-tv-all]'), boxes = [...dialog.querySelectorAll('[data-tv-symbol]')];
-  const save = dialog.querySelector('[data-rs2-dl]');
-  function update(){
-    const count = boxes.filter(box=>box.checked).length;
-    all.checked = count === rows.length;
-    all.indeterminate = count > 0 && !all.checked;
-    save.disabled = !count;
-    save.textContent = `ดาวน์โหลด .txt · ${count} หุ้น`;
-  }
-  dialog.onchange = event=>{
-    if(event.target === all) boxes.forEach(box=>box.checked = all.checked);
-    update();
-  };
-  save.onclick = ()=>{
-    rs2Download(rows.filter((_,i)=>boxes[i].checked));
-    dialog.close();
-  };
-  dialog.onclose = ()=>dialog.remove();
-  update();
-  dialog.showModal();
+function rs2ScreenTick(input, event){
+  const key = input.dataset.rs2Tick;
+  if(key == null) rs2TkAll(input.checked);
+  else rs2Tk(key, event);
+  // The shared selection helpers redraw Screen. Keep keyboard focus on the same control.
+  const selector = key == null ? '[data-rs2-tick-all]' : `[data-rs2-tick="${CSS.escape(key)}"]`;
+  document.querySelector('#tabWatch ' + selector)?.focus({preventScroll:true});
 }
 function v491WatchScreen(host, rows, sel){
   const find = v491WatchBtn('ค้นหา ›', "v491WatchFind('screen')");
-  const exportBtn = v491WatchBtn('↓ TradingView', 'rs2ExportDialog(this)', 'link',
-    'data-rs2-export aria-label="Export to TradingView" aria-haspopup="dialog" title="Export to TradingView (.txt)"' + (rows.length ? '' : ' disabled'));
+  const count = rows.filter(r=>rs2.tick[r.t]).length;
+  const exportBtn = v491WatchBtn('↓ TradingView' + (count ? ' (' + count + ')' : ''),
+    'rs2DlTicked(rs2ScreenSort())', 'link',
+    `data-rs2-export aria-label="Export to TradingView (${count})" title="${count ? 'ดาวน์โหลด .txt สำหรับ TradingView' : 'เลือกหุ้นข้าง Ticker ก่อนดาวน์โหลด'}"${count ? '' : ' disabled'}`);
+  const withTick = (body, sym)=>`<div class="screen-entry"><label>
+    <input type="checkbox" onclick="rs2ScreenTick(this,event)" ${sym == null
+      ? 'data-rs2-tick-all aria-label="Select all filtered stocks"' + (rows.length ? '' : ' disabled')
+      : `data-rs2-tick="${escHtml(sym)}" aria-label="Select ${escHtml(sym)}"${rs2.tick[sym] ? ' checked' : ''}`}>
+    </label>${body}</div>`;
   const presets = v491WatchSeg(Object.entries(rs2Presets()).map(([k,p])=>[k,p.name]), rs2.preset,
     "rs2Set('preset',this.dataset.key)", 'Screen presets');
   const sort = rs2ScreenSort();
@@ -37694,9 +37675,9 @@ function v491WatchScreen(host, rows, sel){
   }).join('');
   const list = rows.map(r=>{
     const s = rs2Sec(r);
-    return v491WatchBtn(`<b>${escHtml(r.t)}<small>${escHtml(s.etf || s.short || '—')}</small></b><b class="green">${r.r ?? '—'}</b><span>${r.m3 ?? '—'}</span><span>${r.m1 ?? '—'}</span>
+    return withTick(v491WatchBtn(`<b>${escHtml(r.t)}<small>${escHtml(s.etf || s.short || '—')}</small></b><b class="green">${r.r ?? '—'}</b><span>${r.m3 ?? '—'}</span><span>${r.m1 ?? '—'}</span>
       <span>${r.o == null ? '—' : wl2Pct(r.o)}</span><span>${r.mc ? rs2Cap(r.mc).replace(/^\$/, '') : '—'}</span><span>${r.v ? rs2Usd(r.v).replace(/^\$/, '') : '—'}</span>`,
-      'rs2Pick(this.dataset.key)', 'screenrow' + (r.t === sel?.t ? ' sel' : ''), `${v491WatchKey(r.t)} data-rs2-row data-sym="${escHtml(r.t)}"`);
+      'rs2Pick(this.dataset.key)', 'screenrow' + (r.t === sel?.t ? ' sel' : ''), `${v491WatchKey(r.t)} data-rs2-row data-sym="${escHtml(r.t)}"`), r.t);
   }).join('');
   const detail = sel ? v491WatchScreenCard(sel) : '';
   const add = v491WatchAddSymbol;
@@ -37712,8 +37693,12 @@ function v491WatchScreen(host, rows, sel){
   const stale = ux3Stale();
   const source = `<small>USD · ${rows.length} หุ้น${stale ? ` <span class="amber" data-rs2-stale role="status">· stale ${escHtml(lr5Day(stale.asOf))}</span>` : ''}</small>`;
   v491WatchMount(host, 'screen', v491WatchTitle('US Screen', v491WatchBetween(exportBtn, find, 'screen-tools')) + `<div class="chips">${presets}
-    ${rs2.ind ? v491WatchBtn('All ×',"rs2Set('ind','')",'mini') : ''}</div><div class="screenrow smallcap" role="group" aria-label="Screen sort">${cols}</div>`
+    ${rs2.ind ? v491WatchBtn('All ×',"rs2Set('ind','')",'mini') : ''}</div>`
+    + withTick(`<div class="screenrow smallcap" role="group" aria-label="Screen sort">${cols}</div>`)
     + (list || empty) + source, detail, dialog, 'data-rs2 data-rs2-view-on="stocks"');
+  const all = host.querySelector('[data-rs2-tick-all]');
+  all.checked = count > 0 && count === rows.length;
+  all.indeterminate = count > 0 && count < rows.length;
 }
 
 function wl5Header(mode, nMatch){
@@ -39703,7 +39688,7 @@ function rs2Download(list){
   }catch(e){ console.warn('rs2 download:', e); rs2ToastShow('ดาวน์โหลดไม่สำเร็จ กรุณาลองอีกครั้ง', 3500); return; }
   rs2ToastShow(`<span class="rs2-tmsg" data-rs2-tmsg data-rs2-exported>${list.length} symbol${list.length === 1 ? '' : 's'} → <b>${escHtml(name)}</b> · TradingView › Watchlist › Import list</span>`, 5000);
 }
-function rs2DlTicked(){ rs2Download(rs2View().filter(r=>rs2.tick[r.t])); }
+function rs2DlTicked(order = rs2.sort){ rs2Download(rs2View(order).filter(r=>rs2.tick[r.t])); }
 function rs2DlShown(){ rs2.pmenu = false; rs2Download(rs2View()); renderWatchlist(); }   /* phone: every row in the current preset / filter */
 function rs2AddTicked(){
   const L = rs2View().filter(r=>rs2.tick[r.t]), fresh = L.filter(r=>!rs2Has(r.t));
@@ -43183,13 +43168,14 @@ html body #mainWrap #tabWatch .nt1-lb:has(.v491-idea-row) .nt1-sj {line-height:i
   border-radius:22px 22px 0 0;background:white;color:#191a1e;box-shadow:0 16px 80px #1113
 }
 #tabWatch .v491-watch-reference .screen-tools {gap:14px}
-#tabWatch .screen-tools button {min-height:44px}
-#tabWatch .tv-export label {display:flex;gap:10px;align-items:center;min-height:44px;cursor:pointer}
-#tabWatch .tv-export input {width:17px;height:17px;accent-color:var(--blue)}
-#tabWatch .tv-export .tv-list {max-height:42dvh;overflow:auto;overscroll-behavior:contain;border-block:1px solid var(--line);margin-bottom:12px}
-#tabWatch .tv-export .pill {margin-top:10px;min-height:44px;width:100%}
-@media(min-width:901px){
-  #tabWatch .tv-export {inset:0;margin:auto;width:420px;border-radius:20px;padding:20px}
+#tabWatch .screen-tools button {position:relative}
+#tabWatch .screen-tools button::after {content:"";position:absolute;inset:-10px 0}
+#tabWatch .screen-entry {display:flex;align-items:stretch}
+#tabWatch .screen-entry > label {display:flex;align-items:center;flex:none;width:28px;cursor:pointer}
+#tabWatch .screen-entry input {margin:0;width:15px;height:15px;accent-color:#0666cf;cursor:pointer}
+#tabWatch .v491-watch-reference .screen-entry .screenrow {flex:1;min-width:0;width:auto}
+@media(max-width:900px){
+  #tabWatch .screen-entry > label {width:24px}
 }
 @media(max-width:365px){
   #tabWatch .v491-watch-reference .screen-tools {gap:8px}
