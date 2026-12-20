@@ -85,6 +85,8 @@ def partB(pw, w, h):
         wi_seed(page, doc)
         P11.seed_pb(page, [P11.pbver(1, "2026-09-20T00:00:00.000Z", x="up", b="down", r="flat", xa={"confidence": "mid", "why": "PV1 SAMPLE quarter why", "change_if": "PV1 SAMPLE change if"})])
         js(page, "()=>{ switchTab('flow'); satWeekPickWrite(wpWeekKey(), ['XAUUSD','BTCUSD']); ffRenderThemes(); bdFlowTopRender(); }"); page.wait_for_timeout(600)
+        # Full Weekly Impact notes and the editor live in the restorable asset tiles.
+        js(page, "()=>v491Parking.set('flow.assetTiles', true)")
         cards = js(page, "()=>[...document.querySelectorAll('[data-bd-mc]')].map(e=>{const r=e.getBoundingClientRect(); return {k:e.dataset.bdMc, h:Math.round(r.height), role:e.getAttribute('role')}})")
         check("[%s] B: LR4 tiles are real buttons (role=button, tappable height >= 44)" % tag, cards and all(c["role"] == "button" and c["h"] >= 44 for c in cards), cards)   # LR4: old Details ▾ button + 3-line clamp replaced by the whole tile
         mut = True
@@ -155,11 +157,14 @@ def partC(pw, w, h):
     try:
         js(page, SAT_PLANS_JS); page.wait_for_timeout(700); refresh(page)
         js(page, "()=>{ switchTab('plan'); bdRender(); }"); page.wait_for_timeout(500)
+        # PV1 checks the complete Plan money lines. Use the restored card details.
+        js(page, "()=>{ v491Parking.set('plan.cardContext'); bdSetSeg('plan'); }")
         # ── Planned OK (short): six numbers, valid with stop above entry
         c = card_txt(page, "ps")
         check("[%s] C: Planned Short card — Long/Short word (PV1b: now Blocked here: min stop not set in this fixture)" % tag, js(page, "()=>{const c=document.querySelector('[data-bd-card=ps]'); return c.querySelector('[data-pv-dir]').dataset.pvDir==='Short'}"), c)
         check("[%s] C: Planned card money line — Stop · Risk · Reward · R (PV1b)" % tag, re.search(r"\bSL\s*75,000\b", c) and all(x in c for x in ("Risk −$595", "reward +$7.3k", "12.3R")), c)
         # ── Blocked: chip replaces Ready, reason, fix button names the fix, not sized
+        page.locator('[data-bd-card="pb"] [data-v491-place-reason]').click()
         cb = card_txt(page, "pb")
         check("[%s] C: blocked plan → amber warning with the fix named (PC2), no ⚑ Ready" % tag, js(page, "()=>{const c=document.querySelector('[data-bd-card=pb]'); return !!c.querySelector('[data-pc2-warn]') && !c.querySelector('[data-re2-ready]')}"), cb)
         check("[%s] C: blocked plan shows its real reason + Fix button (PV1b)" % tag, "Not picked this week" not in cb and "Set min stop" in cb and "Open Settings" in cb and "Risk not sized" in cb, cb)   # EF1: an unpicked asset is no longer a block; the real block (min stop) shows
@@ -173,6 +178,7 @@ def partC(pw, w, h):
         tt = js(page, "()=>document.body.innerText")
         check("[%s] C: 'Fix risk' / 'Risk / size not OK' removed from Plan and Today" % tag, "Fix risk" not in alltxt + tt and "Risk / size not OK" not in alltxt + tt)
         js(page, "()=>{switchTab('plan'); bdRender();}"); page.wait_for_timeout(300)
+        js(page, "()=>bdSetSeg('hold')")
         # ── Holding: six numbers
         ch = card_txt(page, "ccmwdlk56w91") or card_txt(page, "cN")
         hid = js(page, "()=>bdItems().find(x=>x.sym==='NVDA').id")
