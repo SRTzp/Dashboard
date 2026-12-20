@@ -116,7 +116,7 @@ def run(playwright, width):
     )
     browser, _, page, console, errors, _ = fixture.launch(
         playwright, width, 844 if width == 390 else 900,
-        doc=doc, cards={"overdue": overdue}, clean=True, extra=observe_startup,
+        doc=doc, cards={"overdue": overdue, "ready": plan_card("ABC", 70, 64, px=70.5, ready=True, track="ladder")}, clean=True, extra=observe_startup,
     )
     try:
         page.set_default_timeout(5000)
@@ -126,16 +126,47 @@ def run(playwright, width):
         assert page.evaluate("() => window.focusTestNudges") == 0
         expect(page.locator("[data-ng1]")).to_have_count(0)
 
+        # A keyboard dismissal must never mark a planned order as placed.
+        ready = page.locator('[data-focus-do] [data-td6b-di="b:ready"] [data-td6c-doact]')
+        for action in (".uX", "[data-pb2-no]"):
+            ready.click()
+            place = page.locator("#bdPop")
+            expect(place.locator(".uX")).to_be_focused()
+            place.locator(action).focus()
+            page.keyboard.press("Enter")
+            expect(place).to_have_count(0)
+            expect(ready).to_be_focused()
+            assert page.evaluate("() => bdById('ready').status") == "plan"
+
         # Opening and leaving Fill / Edit must never change an existing order.
         row = page.locator('[data-focus-do] [data-td6b-di="b:overdue"]')
         expect(row.locator(".routeInfo")).to_have_text("Main · Momentum Stock")
         before = page.evaluate("() => bdById('overdue').ref.plan")
         row.locator("[data-td6c-doact]").click()
         expect(page.locator(".core-sheet .uTitle")).to_have_text("บันทึก Fill")
+        page.locator("#cbPx").fill("61.25")
         page.locator(".core-sheet .rEdit").click()
+        expect(page.locator("[data-fill-keep]")).to_be_focused()
+        page.keyboard.press("Escape")
+        expect(page.locator("#cbPx")).to_have_value("61.25")
+        page.locator(".core-sheet .rEdit").click()
+        page.locator("[data-fill-drop]").click()
         drawer = page.locator("#bdDr .review")
         expect(drawer.locator(".uTitle")).to_have_text("จัดการคำสั่ง")
         expect(drawer.locator("[data-bd-cancel]")).to_be_visible()
+        close = drawer.locator("[data-bd-x]")
+        expect(close).to_be_focused()
+        page.keyboard.press("Shift+Tab")
+        expect(drawer.locator(".rActions button:visible").last).to_be_focused()
+        page.keyboard.press("Tab")
+        expect(close).to_be_focused()
+        page.keyboard.press("2")
+        expect(page.locator("#tabToday")).to_be_visible()
+        page.keyboard.press("Escape")
+        expect(drawer).to_have_count(0)
+        expect(row.locator("[data-td6c-doact]")).to_be_focused()
+        page.keyboard.press("Enter")
+        page.locator(".core-sheet .rEdit").click()
         drawer.locator("[data-bd-update]").click()
         expect(page.locator(".core-sheet .uTitle")).to_have_text("แก้ไขคำสั่ง")
         expect(page.locator("#cnEntry")).to_have_value("60")

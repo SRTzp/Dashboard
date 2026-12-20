@@ -192,6 +192,13 @@ def run(pw, w, h):
 
 def main():
     with sync_playwright() as pw:
+        b, page, pe = C.open_journal(pw, 768, 1024)
+        try:
+            cols = page.locator('#tabJournal .lr5-cols:visible')
+            widths = cols.evaluate("el=>[el.clientWidth,el.querySelector('.v49-journal-side').offsetWidth]")
+            check("[768] Journal summary spans the stacked trades column", widths[0]>0 and abs(widths[0]-widths[1])<=1 and not pe, widths)
+        finally:
+            b.close()
         for w, h in ((1440, 900), (390, 844), (360, 740)):
             run(pw, w, h)
     bad = [r for r in results if not r[1]]

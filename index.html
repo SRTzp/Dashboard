@@ -6908,6 +6908,7 @@ html body:has(#mainWrap:not([style*="none"])){padding-top:env(safe-area-inset-to
 <!-- ===== Main app ===== -->
 <div class="wrap" id="mainWrap" style="display:none">
 
+<a class="skipContent" href="#tabToday" onclick="event.preventDefault();document.getElementById(TAB_MAP[activeTab]).focus()">ข้ามไปยังเนื้อหาหลัก</a>
 <header class="topbar">
   <div class="brand" title="Trading Dashboard — total risk + trading journal · THB base">
     <span class="brandMark" aria-hidden="true"><i></i><i></i><i></i></span><span class="brandName">Trading</span>
@@ -6952,16 +6953,16 @@ html body:has(#mainWrap:not([style*="none"])){padding-top:env(safe-area-inset-to
 
 <div id="lrHiddenPort" class="lrHp" data-lr-hidden-port style="display:none"></div>
 <!-- ---- TD1: แท็บ วันนี้ (Daily routine + รายการต้องทำ · อ่านอย่างเดียวจากฟังก์ชันเดิม) ---- -->
-<div id="tabToday"></div>
+<div id="tabToday" role="main" aria-labelledby="tabBtnToday" tabindex="-1"></div>
 
 <!-- ---- TAB 0: Watchlist ---- -->
-<div id="tabWatch" style="display:none">
+<div id="tabWatch" role="main" aria-labelledby="tabBtnWatch" tabindex="-1" style="display:none">
   <h1 class="v49-watch-title">Watch</h1>
   <div id="watchGroups"></div>
 </div>
 
 <!-- ---- TAB 1: แผนเทรด & Risk ---- -->
-<div id="tabPlan" style="display:none">
+<div id="tabPlan" role="main" aria-labelledby="tabBtnPlan" tabindex="-1" style="display:none">
   <div id="bdBoard" class="bd ln4" data-bd-board></div>
   <div class="strip" id="strip"></div>
 
@@ -6993,7 +6994,7 @@ html body:has(#mainWrap:not([style*="none"])){padding-top:env(safe-area-inset-to
 </div>
 
 <!-- ---- TAB 2: Trading Journal ---- -->
-<div id="tabJournal" style="display:none">
+<div id="tabJournal" role="main" aria-labelledby="tabBtnJournal" tabindex="-1" style="display:none">
   <div id="lr5Host" data-lr5-host></div>
   <div id="jIncomplete"></div>
   <details class="lr4-det lr5-det" id="lr5Det" data-lr5-det data-v491-park="journal.legacyDetails"><summary><b>Details</b><small>Account chips · summary · closed table · setup stats · cancelled · conditions</small><i>▾</i></summary>
@@ -7061,7 +7062,7 @@ html body:has(#mainWrap:not([style*="none"])){padding-top:env(safe-area-inset-to
 </div>
 
 <!-- ---- TAB 3: Portfolio Mix — รวมทุกบัญชี (สร้างจาก JS ทั้งแผง) ---- -->
-<div id="tabMix" style="display:none">
+<div id="tabMix" role="main" aria-labelledby="tabBtnMix" tabindex="-1" style="display:none">
   <div id="lr5cHost" data-lr5c-host></div>
   <details class="lr5c-more" data-lr5c-more data-v491-park="port.legacyDetails"><summary>More ▾</summary>
   <div id="bdPortRisk" class="bd-portrisk"></div>
@@ -7071,7 +7072,7 @@ html body:has(#mainWrap:not([style*="none"])){padding-top:env(safe-area-inset-to
 </div>
 
 <!-- ---- TAB 4: Fund-flow / Risk-on–Risk-off ---- -->
-<div id="tabFlow" style="display:none">
+<div id="tabFlow" role="main" aria-labelledby="tabBtnFlow" tabindex="-1" style="display:none">
   <div id="bdFlowTop" class="bd-flowtop"></div>
   <div id="nt1FlowCtx" data-nt1-flow data-v491-park="flow.contextRibbon"></div>
 
@@ -7278,11 +7279,11 @@ html body:has(#mainWrap:not([style*="none"])){padding-top:env(safe-area-inset-to
     <h3>Close position — choose size</h3>
     <div class="hint" id="cpInfo" style="margin-bottom:12px"></div>
     <div class="frow">
-      <div class="f"><label>Exit Price</label><input type="number" step="any" inputmode="decimal" id="cpExitPrice" oninput="cpRefresh()"></div>
-      <div class="f"><label>Exit Date</label><input type="date" id="cpExitDate"></div>
+      <div class="f"><label for="cpExitPrice">Exit Price</label><input type="number" step="any" inputmode="decimal" id="cpExitPrice" name="cpExitPrice" aria-describedby="cpPreview" autocomplete="off" oninput="cpRefresh()"></div>
+      <div class="f"><label for="cpExitDate">Exit Date</label><input type="date" id="cpExitDate" name="cpExitDate" aria-describedby="cpPreview" autocomplete="off"></div>
     </div>
-    <div class="f"><label>Qty to close (max <span id="cpMaxQty"></span>)</label>
-      <input type="number" step="any" inputmode="decimal" id="cpQty" oninput="cpRefresh()">
+    <div class="f"><label for="cpQty">Qty to close (max <span id="cpMaxQty"></span>)</label>
+      <input type="number" step="any" inputmode="decimal" id="cpQty" name="cpQty" aria-describedby="cpPreview" autocomplete="off" oninput="cpRefresh()">
     </div>
     <div class="seg" style="margin-top:6px">
       <button type="button" onclick="cpSetFraction(0.25)">25%</button>
@@ -7290,7 +7291,7 @@ html body:has(#mainWrap:not([style*="none"])){padding-top:env(safe-area-inset-to
       <button type="button" onclick="cpSetFraction(0.75)">75%</button>
       <button type="button" onclick="cpSetFraction(1)">All</button>
     </div>
-    <div class="hint" id="cpPreview" style="margin-top:12px"></div>
+    <div class="hint" id="cpPreview" aria-live="polite" aria-atomic="true" style="margin-top:12px"></div>
     <div class="btns">
       <button onclick="document.getElementById('closePosOverlay').classList.remove('show')">Cancel</button>
       <button data-no-enter class="primary" id="cpConfirmBtn" onclick="confirmClosePos()">Confirm close</button>
@@ -10456,10 +10457,10 @@ function re1SatStopOpen(id){
   const px = i.lastPx && +i.lastPx.v > 0 ? +i.lastPx.v : null;   /* HF5 — a stop on the wrong side of the typed price is refused */
   coreDlg = {kind:'stop', sat:true, id, acct:rows[0].accId, cur, long, px};
   coreSheet('stop', `<h3>Move stop · ${escHtml(i.asset)}</h3><div class="ccSub">Current stop ${fmt2(cur)} · ${long ? 'raise' : 'lower'} only${px ? ' · last price ' + fmt2(px) : ''}</div>
-    <div class="ccF"><label>New stop</label><input type="text" inputmode="decimal" id="csStop" data-hf5-stop style="font-size:16px!important" oninput="re1SatStopIn()"></div>
+    <div class="ccF"><label for="csStop">New stop</label><input type="text" inputmode="decimal" id="csStop" name="csStop" aria-describedby="csErr" autocomplete="off" data-hf5-stop style="font-size:16px!important" oninput="re1SatStopIn()"></div>
     <div class="hf5-prev num" id="hf5Prev" data-hf5-prev></div>
     <div id="csRe1" data-re1-stop></div>
-    <div class="ccErr" id="csErr" style="display:none"></div>
+    <div class="ccErr" id="csErr" aria-live="polite" aria-atomic="true" style="display:none"></div>
     <div class="ccFoot"><button type="button" class="ccBtn" onclick="coreSheetClose()">Cancel</button><button data-enter-primary type="button" class="ccBtn pri" id="csSave" data-cs-save onclick="re1SatStopSave()" disabled>Save</button></div>`);
 }
 function re1SatStopIn(){
@@ -10471,7 +10472,8 @@ function re1SatStopIn(){
   else if(Math.abs(ns - d.cur) < 1e-9) msg = 'Same as the current stop';
   else if(d.px > 0 && (d.long ? ns >= d.px : ns <= d.px)) msg = `A ${d.long ? 'Long' : 'Short'} stop must be ${d.long ? 'below' : 'above'} the last price ${fmt2(d.px)} · ${fmt2(ns)} is on the wrong side`;
   hf5StopPrev(ns, msg);
-  er.style.display = msg && (ns > 0) ? '' : 'none'; er.textContent = msg; coreEl('csSave').disabled = !!msg;
+  coreEl('csStop').setAttribute('aria-invalid', String(!!msg));
+  er.style.display = msg && coreEl('csStop').value.trim() ? '' : 'none'; er.textContent = msg; coreEl('csSave').disabled = !!msg;
   try{ re1StopRefresh(ns); }catch(e){}
   return !msg;
 }
@@ -13320,7 +13322,7 @@ document.addEventListener('keydown', ev=>{
 }, true);
 window.addEventListener('beforeunload', ev=>{
   let any = false; try{ Object.keys(wlMtDraft).forEach(t=>{ if(wlMtDirty(t)){ any = true; wlMtFlush(t); } }); }catch(e){}
-  if(any){ ev.preventDefault(); ev.returnValue = ''; return ''; }
+  if(any || coreFillDirty()){ ev.preventDefault(); ev.returnValue = ''; return ''; }
 });
 document.addEventListener('visibilitychange', ()=>{ if(document.visibilityState === 'hidden') try{ Object.keys(wlMtDraft).forEach(t=>{ if(wlMtDirty(t)) wlMtFlush(t); }); }catch(e){} });
 window.addEventListener('resize', ()=>wlMtGrowAll());
@@ -17707,7 +17709,10 @@ function switchTab(t){
   });
   Object.keys(TAB_BTN).forEach(k=>{
     const el = document.getElementById(TAB_BTN[k]);
-    if(el) el.classList.toggle('on', k===t);
+    if(el){
+      el.classList.toggle('on', k===t);
+      el.setAttribute('aria-current', k===t ? 'page' : 'false');
+    }
   });
   if(t==='journal'){ jAcct = acctActive; try{ lrSwReset('journal'); LR5.sel = null; }catch(e){} try{ renderJournal(); }catch(e){ console.warn('journal open:', e); } }   /* 7F — เปิดแท็บ Journal = เริ่มที่บัญชีที่ใช้งานอยู่ */
   if(t==='watch'){ renderWatchlist(); rsLoad(); }
@@ -17846,7 +17851,7 @@ function swipeStartOk(e, t){
 })();
 document.addEventListener('keydown', (e)=>{
   if(e.key==='Escape' || e.key==='Esc') return;   /* ESC1 — Esc ทั้งหมด (รวม Watch กลับรายการ) อยู่ที่ escCloseTop() */
-  if(kbEditableTarget(e.target)) return;
+  if(todayFocus.open() || kbEditableTarget(e.target)) return;
   if(e.isComposing || e.keyCode===229) return;
   if(e.defaultPrevented) return;
   if(e.metaKey || e.ctrlKey || e.altKey) return;
@@ -19422,9 +19427,9 @@ function lfStopOpen(id){
   coreSheet('stop', `<h3>Move stop · ${escHtml(c.ticker)}</h3>
     <div class="ccSub" data-lf-stopcur>SL Base ${fmt2(v.stop)}${v.accT ? ` · SL accel ${fmt2(v.accStop)}` : ''} · can only move up</div>
     ${v.accT ? `<div class="ccF"><div class="ccSeg" data-lf-stoplayer><button type="button" class="on" data-cs-layer="base" onclick="lfStopLayer('base')">Base</button><button type="button" data-cs-layer="acc" onclick="lfStopLayer('acc')">Accel</button><button type="button" data-cs-layer="both" onclick="lfStopLayer('both')">Both</button></div></div>` : ''}
-    <div class="ccF"><label>New stop</label><input type="text" inputmode="decimal" id="csStop" oninput="coreStopIn()"></div>
+    <div class="ccF"><label for="csStop">New stop</label><input type="text" inputmode="decimal" id="csStop" name="csStop" aria-describedby="csErr" autocomplete="off" oninput="coreStopIn()"></div>
     <div id="csRe1" data-re1-stop></div>
-    <div class="ccErr" id="csErr" style="display:none"></div>
+    <div class="ccErr" id="csErr" aria-live="polite" aria-atomic="true" style="display:none"></div>
     <div class="ccFoot"><button type="button" class="ccBtn" onclick="coreSheetClose()">Cancel</button><button data-enter-primary type="button" class="ccBtn pri" id="csSave" data-cs-save onclick="coreStopSave()" disabled>Save</button></div>`);
 }
 function lfStopLayer(l){
@@ -19443,7 +19448,8 @@ function lfStopIn(){
   else if(curs.some(x=>ns < x - 1e-9)) msg = 'New stop is below the current stop — it can only move up';
   else if(curs.every(x=>Math.abs(ns-x) < 1e-9)) msg = 'Same as the current stop';
   else if(coreErr) msg = coreErr;
-  er.style.display = msg && (ns>0) ? '' : 'none'; er.textContent = msg;
+  coreEl('csStop').setAttribute('aria-invalid', String(!!msg));
+  er.style.display = msg && coreEl('csStop').value.trim() ? '' : 'none'; er.textContent = msg;
   coreEl('csSave').disabled = !!msg;
   try{ re1StopRefresh(ns); }catch(e){}
   return !msg;
@@ -19493,7 +19499,7 @@ function coreSheet(kind, html){
   }
   document.body.insertAdjacentHTML('beforeend', UI.sheet(`<div class="ccSh" data-core-sheet="${kind}">${html}</div>`).replace('ui-sheet-backdrop','ui-sheet-backdrop core-sheet'));
   const el = document.body.lastElementChild;
-  el.addEventListener('click', e=>{ if(e.target===el) coreSheetClose(); });
+  el.addEventListener('click', e=>{ if(e.target===el) coreDismissSheet(); });
   lfWords(el); lfWordsWatch(el);
   if(todayPanels()){
     todayPanelMount(el);
@@ -19504,6 +19510,31 @@ function coreSheet(kind, html){
     }
   }
   return el;
+}
+/* Preserve the actual fill fields until the user explicitly discards them.
+   Successful saves still call coreSheetClose directly. */
+function coreFillDirty(form = document.querySelector('.core-sheet [data-core-sheet="buy1"]')){
+  return !!form && Array.from(form.querySelectorAll('input')).some(el=>el.value!==el.defaultValue || el.validity.badInput);
+}
+function coreDismissSheet(after){
+  const form = document.querySelector('.core-sheet [data-core-sheet="buy1"]');
+  const finish = ()=>{ coreSheetClose(); if(typeof after==='function') after(); };
+  if(!form) return finish();
+  const keep = form.parentElement.querySelector('[data-fill-keep]');
+  if(keep) return keep.click();
+  if(!coreFillDirty(form)) return finish();
+  const prior = form.contains(document.activeElement) ? document.activeElement : form.querySelector('input');
+  const ask = document.createElement('div');
+  ask.className = 'ccSh';
+  ask.setAttribute('role','alertdialog');
+  ask.setAttribute('aria-labelledby','fillDiscardTitle');
+  ask.innerHTML = '<h3 id="fillDiscardTitle">ทิ้งข้อมูล Fill ที่ยังไม่ได้บันทึก?</h3><div class="ccFoot uBar"><button type="button" class="ccBtn" data-fill-keep>แก้ไขต่อ</button><button type="button" class="ccBtn" data-fill-drop>ทิ้งข้อมูล</button></div>';
+  const back = ask.querySelector('[data-fill-keep]');
+  back.onclick = ()=>{ ask.remove(); form.style.removeProperty('display'); prior?.focus(); };
+  ask.querySelector('[data-fill-drop]').onclick = finish;
+  form.style.setProperty('display','none','important');
+  form.after(ask);
+  back.focus();
 }
 function coreSheetClose(){ document.querySelectorAll('.core-sheet').forEach(el=>el.remove()); const sd = document.getElementById('lfCoreSide'); if(sd){ sd.classList.remove('on'); sd.innerHTML = ''; try{ lfSideHint(); }catch(e){} } coreNew = null; coreDlg = null; coreTi = null; }
 function coreEl(id){ return document.getElementById(id); }
@@ -19522,7 +19553,7 @@ function cl2FillOpen(id, accId, t){
   cl2Fill = {id, accId, tid:t.id};
   coreSheet('cl2fill', `<h3>Filled · ${escHtml(t.sym || '')}</h3><div class="ccSub">The entry price you got · planned ${escHtml(td3Num(+t.entry))}</div>
     <div class="ccF"><label>Entry price</label><input type="text" inputmode="decimal" autocomplete="off" id="cl2FillPx" data-cl2-fillpx style="font-size:16px!important" value="${escHtml(String(t.entry))}" oninput="cl2FillIn()"></div>
-    <div class="ccErr" id="csErr" style="display:none"></div>
+    <div class="ccErr" id="csErr" aria-live="polite" aria-atomic="true" style="display:none"></div>
     <div class="ccFoot"><button type="button" class="ccBtn" onclick="coreSheetClose()">Cancel</button><button data-enter-primary type="button" class="ccBtn pri" id="csSave" data-cl2-fillsave onclick="cl2FillSave()">Save</button></div>`);
   setTimeout(()=>{ const el = document.getElementById('cl2FillPx'); if(el){ try{ el.focus(); el.select(); }catch(x){} } }, 60);
 }
@@ -20140,12 +20171,12 @@ function coreBuy1Open(id){
   if(!r || !r.ok || r.zeroLot) return;
   coreDlg = {kind:'buy1', id, rec:r.qty};
   coreSheet('buy1', `<h3>Record buy #1 · ${escHtml(c.ticker)}</h3>
-    <div class="ccF"><label>Actual buy price</label><input type="text" inputmode="decimal" id="cbPx" value="${escHtml(String(c.plan.entry))}" oninput="coreBuy1In()"></div>
-    <div class="ccF"><label>Quantity (suggested ${fmt0(r.qty)} · rounded down to the market lot)</label><input type="text" inputmode="decimal" id="cbQty" value="${r.qty}" oninput="coreBuy1In()"></div>
-    <div class="ccF"><label>Date</label><input type="date" id="cbDate" value="${posThaiToday()}" oninput="coreBuy1In()"></div>
-    <div class="ccF"><label>Stop</label><input type="text" inputmode="decimal" id="cbStop" value="${escHtml(String(c.plan.stop))}" oninput="coreBuy1In()"></div>
-    <div class="ccErr" id="cbErr" style="display:none"></div>
-    <div class="ccFoot"><button type="button" class="ccBtn" onclick="coreSheetClose()">Cancel</button><button data-enter-primary type="button" class="ccBtn pri" id="cbSave" data-cb-save onclick="coreBuy1Save()">Save</button></div>`);
+    <div class="ccF"><label for="cbPx">Actual buy price</label><input type="text" inputmode="decimal" id="cbPx" name="cbPx" aria-describedby="cbErr" autocomplete="off" value="${escHtml(String(c.plan.entry))}" oninput="coreBuy1In()"></div>
+    <div class="ccF"><label for="cbQty">Quantity (suggested ${fmt0(r.qty)} · rounded down to the market lot)</label><input type="text" inputmode="decimal" id="cbQty" name="cbQty" aria-describedby="cbErr" autocomplete="off" value="${r.qty}" oninput="coreBuy1In()"></div>
+    <div class="ccF"><label for="cbDate">Date</label><input type="date" id="cbDate" name="cbDate" aria-describedby="cbErr" autocomplete="off" value="${posThaiToday()}" oninput="coreBuy1In()"></div>
+    <div class="ccF"><label for="cbStop">Stop</label><input type="text" inputmode="decimal" id="cbStop" name="cbStop" aria-describedby="cbErr" autocomplete="off" value="${escHtml(String(c.plan.stop))}" oninput="coreBuy1In()"></div>
+    <div class="ccErr" id="cbErr" aria-live="polite" aria-atomic="true" style="display:none"></div>
+    <div class="ccFoot"><button type="button" class="ccBtn" onclick="coreDismissSheet()">Cancel</button><button data-enter-primary type="button" class="ccBtn pri" id="cbSave" data-cb-save onclick="coreBuy1Save()">Save</button></div>`);
   coreBuy1In();
 }
 function coreBuy1Read(){
@@ -20158,13 +20189,18 @@ function coreBuy1In(){
   const errs = [], warns = [];
   if(!(d.px>0)) errs.push('Buy price must be above 0');
   if(!(d.stop>0)) errs.push('Stop must be above 0');
-  if(d.px>0 && d.stop>0 && !(d.px>d.stop)) errs.push('Buy price must be above Stop');
+  const badPair = d.px>0 && d.stop>0 && !(d.px>d.stop);
+  if(badPair) errs.push('Buy price must be above Stop');
   if(!(d.qty>0)) errs.push(`Quantity must be at least 1 ${d.mk==='TH'?'lot (100 shares)':'share'}`);
   else if(d.rawQty!==d.qty) warns.push(`Rounded down to ${fmt0(d.qty)} for the market lot`);
   if(!d.date) errs.push('Enter a date');
   if(coreErr) errs.push(coreErr);
   try{ if(d.qty > 0 && d.px > 0 && d.stop > 0){ const fi = re1FillInfo(d.c, d.qty, d.px, d.stop); if(fi) warns.push(fi.text); } }catch(e){}   /* RE-C1 · LR-F2 10 — amber warning in plain numbers, Save stays enabled */
   const hard = errs.slice();
+  coreEl('cbPx').setAttribute('aria-invalid', String(!(d.px>0) || badPair));
+  coreEl('cbStop').setAttribute('aria-invalid', String(!(d.stop>0) || badPair));
+  coreEl('cbQty').setAttribute('aria-invalid', String(!(d.qty>0)));
+  coreEl('cbDate').setAttribute('aria-invalid', String(!d.date));
   const er = coreEl('cbErr'); er.style.display = (errs.length || warns.length) ? '' : 'none';
   er.className = 'ccErr' + (errs.length ? '' : ' ccAmber'); er.setAttribute('data-cb-warn', warns.length ? '1' : '0');
   er.innerHTML = errs.map(x=>`<div class="ccEL">${escHtml(x)}</div>`).concat(warns.map(x=>`<div class="ccWL">${escHtml(x)}</div>`)).join('');
@@ -20279,9 +20315,9 @@ function coreStopOpen(id){
   const v = coreView(c, coreCtxC(c)); if(v.kind!=='open') return;
   coreDlg = {kind:'stop', id, cur:v.stop};
   coreSheet('stop', `<h3>Move stop · ${escHtml(c.ticker)}</h3><div class="ccSub">Current stop ${fmt2(v.stop)} · can only move up</div>
-    <div class="ccF"><label>New stop</label><input type="text" inputmode="decimal" id="csStop" oninput="coreStopIn()"></div>
+    <div class="ccF"><label for="csStop">New stop</label><input type="text" inputmode="decimal" id="csStop" name="csStop" aria-describedby="csErr" autocomplete="off" oninput="coreStopIn()"></div>
     <div id="csRe1" data-re1-stop></div>
-    <div class="ccErr" id="csErr" style="display:none"></div>
+    <div class="ccErr" id="csErr" aria-live="polite" aria-atomic="true" style="display:none"></div>
     <div class="ccFoot"><button type="button" class="ccBtn" onclick="coreSheetClose()">Cancel</button><button data-enter-primary type="button" class="ccBtn pri" id="csSave" data-cs-save onclick="coreStopSave()" disabled>Save</button></div>`);
 }
 function coreStopIn(){
@@ -20293,7 +20329,8 @@ function coreStopIn(){
   else if(ns < coreDlg.cur - 1e-9) msg = 'New stop is below the current stop — it can only move up';
   else if(Math.abs(ns-coreDlg.cur) < 1e-9) msg = 'Same as the current stop';
   else if(coreErr) msg = coreErr;
-  er.style.display = msg && (ns>0) ? '' : 'none'; er.textContent = msg;
+  coreEl('csStop').setAttribute('aria-invalid', String(!!msg));
+  er.style.display = msg && coreEl('csStop').value.trim() ? '' : 'none'; er.textContent = msg;
   coreEl('csSave').disabled = !!msg;
   try{ re1StopRefresh(ns); }catch(e){}
   return !msg;
@@ -21685,7 +21722,7 @@ function set1ProdRender(){
   /* สินค้า Sat ที่ยังไม่มีสเปค */
   try{ satAssets({all:true}).forEach(a=>{ if(!productFor(a.key)) h += `<div class="set1pr no" data-set1-miss="${e(a.key)}"><span><b>${e(sat7dLabel(a.key))}</b></span><span>spec missing · <a href="#" class="setgo" data-set-go="prod:${e(a.key)}" onclick="event.preventDefault();setGo('prod:${e(a.key)}')">Set ›</a></span></div>`; }); }catch(err){}
   const lot = set1PnType==='lot';
-  h += `<details class="setsec set1add" id="set1AddProd"><summary class="set1advs">+ Add product <span class="set1sm">name · Lot or % loss</span><button type="button" class="primary small set1addgo" onclick="event.stopPropagation();set1ProdAdd()">Add product</button></summary><div class="secbody">
+  h += `<details class="setsec set1add" id="set1AddProd"><summary class="set1advs">+ Add product <span class="set1sm">name · Lot or % loss</span><button type="button" class="small set1addgo" onclick="event.stopPropagation();set1ProdAdd()">Add product</button></summary><div class="secbody">
     <div class="f"><label>Type</label><select id="set1PnType" onchange="set1PnType=this.value;set1ProdRender();document.getElementById('set1AddProd').open=true">
       <option value="lot"${lot ? ' selected' : ''}>Lot (value per point)</option><option value="pct"${lot ? '' : ' selected'}>% loss (risk ÷ stop%)</option></select></div>
     <div class="f"><label>Name <span class="crUnit">A–Z 0–9, 2–10</span></label><input type="text" id="set1PnName" maxlength="10" autocapitalize="characters" autocomplete="off" spellcheck="false"></div>
@@ -25882,6 +25919,8 @@ function cpRefresh(){
   const q = parseFloat(document.getElementById('cpQty').value);
   const prev = document.getElementById('cpPreview');
   const btn = document.getElementById('cpConfirmBtn');
+  document.getElementById('cpQty').setAttribute('aria-invalid', String(!(q>0) || q>t.qty+1e-9));
+  document.getElementById('cpExitPrice').setAttribute('aria-invalid', String(!(ex>0)));
   let valid = true, msg = '';
   if(!(q>0) || q>t.qty+1e-9){ valid=false; msg = `<span style="color:var(--amber)">⚠ Qty must be between 0 and ${fmt2(t.qty)}</span>`; }
   else if(!(ex>0)){ valid=false; msg = '<span style="color:var(--amber)">⚠ Type the exit price</span>'; }
@@ -26277,7 +26316,7 @@ function escCloseTop(){
   const sh = Array.from(document.querySelectorAll('.ui-sheet-backdrop')).pop();
   if(sh){
     const c = sh.classList;
-    if(c.contains('core-sheet')) coreSheetClose();
+    if(c.contains('core-sheet')) coreDismissSheet();
     else if(c.contains('hw2-sheet')) hw2EditClose();   /* HW2 C */
     else if(c.contains('cl2a-sheet')) cl2aSheetClose();
     else if(c.contains('s7del-sheet')) satV3ClosedDelClose();
@@ -26348,7 +26387,7 @@ function en1Key(e){
   const t = e.target, tag = t && t.tagName ? t.tagName.toUpperCase() : '';
   if(t && t.nodeType === 1 && !box.contains(t) && t !== document.body) return;
   if(tag === 'TEXTAREA' && !(e.metaKey || e.ctrlKey)) return;
-  if(tag === 'SELECT' || tag === 'BUTTON' || tag === 'A' || (t && t.getAttribute && (t.getAttribute('role') === 'button' || t.getAttribute('aria-expanded') === 'true'))) return;
+  if(tag === 'SUMMARY' || tag === 'SELECT' || tag === 'BUTTON' || tag === 'A' || (t && t.getAttribute && (t.getAttribute('role') === 'button' || t.getAttribute('aria-expanded') === 'true'))) return;
   if(document.querySelector('.ccMenu.on, .scorePop.show')) return;
   const btn = Array.from(box.querySelectorAll('[data-enter-primary]')).find(b=>!b.hasAttribute('data-no-enter') && b.getClientRects().length);
   if(!btn) return;
@@ -33345,6 +33384,73 @@ function bdDrawerBody(it){
   const gate = it.kind === 'core' && (it.status === 'plan' || it.status === 'hold') ? pc2Gate(it) : null;
   return `${pc2BlockedBox(it, gate, pv)}${pc2RiskHtml(it, pv, gate)}${pc2EntriesHtml(it, pv, gate)}${pc2PositionHtml(it, pv)}${pc2HomeworkHtml(it)}${pc2SetupHtml(it)}${pc2FoldedHtml(it, pv)}`;
 }
+/* Today panels replace one another during a single order flow. Keep the original
+   launcher through that handoff, even if Today refreshes underneath the panel. */
+const todayFocus = (()=>{
+ let launcher, clickTarget, active, locked;
+ const visible=n=>n?.getClientRects().length && getComputedStyle(n).visibility==='visible' && !n.closest('[inert]') && !n.matches(':disabled');
+ const controls=panel=>Array.from(panel.querySelectorAll('button,input,select,textarea,a[href],summary,[tabindex]')).filter(n=>n.tabIndex>=0 && visible(n));
+ const observer=new MutationObserver(sync);
+ document.addEventListener('click',e=>{
+  if(active || !e.target.closest?.('#tabToday'))return;
+  clickTarget=e.target.closest('button,[tabindex]') || e.target.closest('[data-td6b-di]')?.querySelector('button');
+  setTimeout(()=>{clickTarget=null},0);
+ },true);
+ function restore(){
+  observer.disconnect();
+  if(locked)locked.inert=false;
+  locked=active=null;
+  let target=launcher;launcher=null;
+  if(!visible(target)){
+   for(const key of ['data-td6c-doact','data-td6b-act','id']){
+    const value=target?.getAttribute(key);
+    if(!value)continue;
+    const match=Array.from(document.querySelectorAll('#tabToday ['+key+'="'+CSS.escape(value)+'"]')).find(visible);
+    if(match){target=match;break}
+   }
+  }
+  if(visible(target))target.focus({preventScroll:true});
+ }
+ function sync(){
+  const panels=Array.from(document.querySelectorAll('#bdDrawer,.ui-sheet-backdrop,.overlay.show,dialog[open]')).filter(visible);
+  const top=panels.find(n=>n.matches('dialog[open]')) || panels.sort((a,b)=>(parseInt(getComputedStyle(a).zIndex)||0)-(parseInt(getComputedStyle(b).zIndex)||0)).pop();
+  if(!top){restore();return}
+  active=top;
+  if(top.matches('dialog'))return; // showModal owns native keyboard navigation.
+  const panel=top.querySelector('.uPanel');
+  if(panel){
+   top.setAttribute('role','dialog');top.setAttribute('aria-modal','true');
+   top.setAttribute('aria-label',panel.getAttribute('aria-label'));
+  }
+  if(!top.contains(document.activeElement)){
+   const first=controls(top);
+   (first.find(n=>n.classList.contains('uX'))||first[0])?.focus({preventScroll:true});
+  }
+ }
+ window.addEventListener('keydown',e=>{
+  if(!active || e.defaultPrevented || e.isComposing || active.matches('dialog'))return;
+  if(e.key==='Tab'&&!e.ctrlKey&&!e.metaKey&&!e.altKey){
+   const list=controls(active), i=list.indexOf(document.activeElement);
+   e.preventDefault();e.stopPropagation();
+   const next=i<0 ? (e.shiftKey?list.length-1:0) : (i+(e.shiftKey?-1:1)+list.length)%list.length;
+   list[next]?.focus();
+  }else if(!active.contains(e.target) && e.key!=='Escape' && e.key!=='Esc'){
+   e.preventDefault();e.stopPropagation();sync();
+  }
+ },true);
+ function mount(root){
+  if(!root.matches('.uPanel')&&!root.querySelector('.uPanel'))return;
+  if(!active){
+   launcher=clickTarget || document.activeElement;
+   const main=document.getElementById('mainWrap');
+   if(main && !main.inert && !main.contains(root)){locked=main;locked.inert=true}
+   observer.observe(document.body,{childList:true});
+   document.querySelectorAll('.overlay').forEach(n=>observer.observe(n,{attributes:true,attributeFilter:['class']}));
+  }
+  sync();
+ }
+ return {mount,open:()=>!!active};
+})();
 function todayPanelHead(node,title,meta,btn,close){
  if(!node||node.classList.contains('uHead'))return;
  const panel=node.closest('.ui-sheet,#bdDr,#sx1Ticket,.modal');
@@ -33380,7 +33486,7 @@ function todayPanelMount(root){
  if(!name||kind==='new'&&!job.startsWith('Edit'))continue;
  const item=kind!=='new'&&coreDlg?.id?bdById(coreDlg.id):null;
  const meta=[sym,item?lr2AcctWord([lr2AcctOf(item)]):'',kind==='mt1'||kind==='buyadd'||kind==='buy1'?job:''].filter(Boolean).join(' · ');
- todayPanelHead(n,name,meta,n.querySelector('[data-lf-x]'),()=>coreSheetClose());
+ todayPanelHead(n,name,meta,n.querySelector('[data-lf-x]'),()=>coreDismissSheet());
  }
  const c=root.querySelector('#closePosOverlay.show .modal>h3');
  if(c)todayPanelHead(c,'ปิดสถานะ','เลือกจำนวนที่ขายจริง',null,()=>root.querySelector('#closePosOverlay .btns button').click());
@@ -33388,9 +33494,10 @@ function todayPanelMount(root){
  if(p)todayPanelHead(p,'ทบทวนคำสั่ง',[p.querySelector('.lrf-sym')?.textContent,p.querySelector('.lrf-t')?.textContent].filter(Boolean).join(' · '),p.querySelector('[data-bd-popx]'),bdPopClose);
  const ex=root.querySelector('.ex2-sheet .ex2-h:not(.uHead)');
  if(ex&&ex.children.length===2&&ex.querySelector('b')&&ex.querySelector('[data-ex2-close]')){const txt=ex.querySelector('b').textContent;todayPanelHead(ex,txt==='Check broker'?'ตรวจคำสั่งกับโบรกเกอร์':txt,txt==='Check broker'?'Check broker':'',ex.querySelector('button'),ex2Close)}
+ todayFocus.mount(root);
 }
 function reviewMove(){const id=bdOpenId;bdClose();coreStopOpen(id)}
-function reviewOrder(){const id=coreDlg.id;coreSheetClose();bdOpen(id)}
+function reviewOrder(){const id=coreDlg.id;coreDismissSheet(()=>bdOpen(id))}
 
 function bdDrawerHtml(it){
   const e = bdE, p = bdPill(it), id = e(it.id);
@@ -33996,7 +34103,7 @@ function rxExit50Open(id){
     <div class="ccSub" id="rxMath" data-rx-math></div>
     ${canMove ? `<label class="rx-chk" data-rx-stoprow><input type="checkbox" id="rxStop" data-rx-stop checked onchange="rxExit50In()"><span>Move the stop on the rest to entry <b>${escHtml(td3Num(entry))}</b> (no risk left)</span></label>` : `<div class="ccSub" data-rx-stopdone>The stop is already at entry or better</div>`}
     <div class="rx-sum num" id="rxSum" data-rx-sum></div>
-    <div class="ccErr" id="csErr" style="display:none"></div>
+    <div class="ccErr" id="csErr" aria-live="polite" aria-atomic="true" style="display:none"></div>
     <div class="ccFoot"><button type="button" class="ccBtn" onclick="coreSheetClose()">Cancel</button><button data-enter-primary type="button" class="ccBtn pri" id="csSave" data-rx-save onclick="rxExit50Save()">Save</button></div>`);
   rxExit50In();
   setTimeout(()=>{ const el = document.getElementById('rxQty'); if(el){ try{ el.focus(); el.select(); }catch(x){} } }, 60);
@@ -34136,12 +34243,12 @@ function mt1Open(id){
   const stopOnly = !(s.part > 0), q0 = stopOnly ? 0 : s.part;
   coreDlg = {kind:'mt1', id, stopOnly};
   coreSheet('mt1', `<h3>${stopOnly ? `Raise the stop at ${s.next.n}R` : `Sell 1/3 at ${s.next.n}R`} · ${escHtml(it.sym)}</h3>
-    ${stopOnly ? `<div class="ccSub">Too few shares to sell 1/3 (#${escHtml(fmt0(s.held))}) — only the stop moves</div>` : `<div class="ccPair"><div class="ccF"><label>Shares to sell</label><input type="text" inputmode="decimal" autocomplete="off" id="mt1Qty" data-mt1-qty style="font-size:16px!important" value="${q0}" oninput="mt1In()"></div>
-      <div class="ccF"><label>Price</label><input type="text" inputmode="decimal" autocomplete="off" id="mt1Px" data-mt1-px style="font-size:16px!important" value="${escHtml(rxQ(s.px))}" oninput="mt1In()"></div></div>
+    ${stopOnly ? `<div class="ccSub">Too few shares to sell 1/3 (#${escHtml(fmt0(s.held))}) — only the stop moves</div>` : `<div class="ccPair"><div class="ccF"><label for="mt1Qty">Shares to sell</label><input type="text" inputmode="decimal" autocomplete="off" id="mt1Qty" name="mt1Qty" aria-describedby="csErr" data-mt1-qty style="font-size:16px!important" value="${q0}" oninput="mt1In()"></div>
+      <div class="ccF"><label for="mt1Px">Price</label><input type="text" inputmode="decimal" autocomplete="off" id="mt1Px" name="mt1Px" aria-describedby="csErr" data-mt1-px style="font-size:16px!important" value="${escHtml(rxQ(s.px))}" oninput="mt1In()"></div></div>
     <div class="ccSub" id="mt1Math" data-mt1-math></div>`}
     ${s.canMove ? `<label class="rx-chk" data-mt1-stoprow><input type="checkbox" id="mt1Stop" data-mt1-stop checked${stopOnly ? ' disabled' : ''} onchange="mt1In()"><span>Raise the stop on the rest to ${escHtml(mt1StopLbl(s))}${s.stopTo >= s.pv.avgEntry - 1e-9 && s.dir !== 'short' && s.n === 0 ? ' (no risk left)' : ''}</span></label>` : `<div class="ccSub" data-mt1-stopdone>The stop is already at ${escHtml(td3Num(s.stopTo))} or better</div>`}
     <div class="rx-sum num" id="mt1Sum" data-mt1-sum></div>
-    <div class="ccErr" id="csErr" style="display:none"></div>
+    <div class="ccErr" id="csErr" aria-live="polite" aria-atomic="true" style="display:none"></div>
     <div class="ccFoot"><button type="button" class="ccBtn" onclick="coreSheetClose()">Cancel</button><button data-enter-primary type="button" class="ccBtn pri" id="csSave" data-mt1-save onclick="mt1Save()">Save</button></div>`);
   mt1In();
   setTimeout(()=>{ const el = document.getElementById(stopOnly ? 'csSave' : 'mt1Qty'); if(el){ try{ el.focus(); if(el.select) el.select(); }catch(x){} } }, 60);
@@ -34154,7 +34261,9 @@ function mt1In(){
     if(!(q > 0)) msg = 'Enter the shares to sell';
     else if(q >= s.held - 1e-9) msg = 'That sells everything — use Close instead';
     else if(Math.abs(q / lot - Math.round(q / lot)) > 1e-6) msg = mk === 'TH' ? 'Thai shares sell in lots of 100' : 'Whole shares only';
-    else if(!(ex > 0)) msg = 'Enter the price';
+    coreEl('mt1Qty').setAttribute('aria-invalid', String(!!msg));
+    coreEl('mt1Px').setAttribute('aria-invalid', String(!(ex>0)));
+    if(!msg && !(ex > 0)) msg = 'Enter the price';
     coreEl('mt1Math').textContent = q === s.part ? `1/3 of #${fmt0(s.qty0)} = ${fmt0(s.part)} · keeps #${fmt0(Math.max(0, s.held - s.part))}` : `Selling #${fmt0(q || 0)} of #${fmt0(s.held)} · keeps #${fmt0(Math.max(0, s.held - (q || 0)))}`;
   }else if(!mv) msg = 'Tick the box to raise the stop';
   let sum = '';
@@ -34185,7 +34294,7 @@ function hf5PriceOpen(id){
   coreDlg = {kind:'price', hf5:true, id};
   coreSheet('price', `<h3>Price · ${escHtml(it.sym)}</h3><div class="ccSub">${cur ? 'Last saved ' + escHtml(td3Num(+cur.v)) + ' (' + escHtml(hf5When(cur.at)) + ')' : 'Type today’s price to see P&amp;L'} · shows P&amp;L only, never used for size or limits</div>
     <div class="ccF"><label>Last price</label><input type="text" inputmode="decimal" autocomplete="off" id="hf5Px" data-hf5-px style="font-size:16px!important" value="${cur ? escHtml(String(cur.v)) : ''}" oninput="hf5PriceIn()"></div>
-    <div class="ccErr" id="csErr" style="display:none"></div>
+    <div class="ccErr" id="csErr" aria-live="polite" aria-atomic="true" style="display:none"></div>
     <div class="ccFoot"><button type="button" class="ccBtn" onclick="coreSheetClose()">Cancel</button><button data-enter-primary type="button" class="ccBtn pri" id="csSave" data-hf5-save onclick="hf5PriceSave()" disabled>Save</button></div>`);
   setTimeout(()=>{ const el = document.getElementById('hf5Px'); if(el){ try{ el.focus(); el.select(); }catch(x){} } }, 60);
 }
@@ -34856,7 +34965,7 @@ function pb2Render(focusFirst){
   box.classList.toggle('pb2-wide', pb2.step === 2 || pb2.step === 'place' || pb2.step === 'cplace');
   try{ ex2bArrows(ov); }catch(e){}   /* EX2b */
   if(pb2.step === 2){ pb2Refresh(); const f = pb2.focus; pb2.focus = ''; const el = f ? box.querySelector(f === 'SL' ? '[data-pb2-in="sl"]' : f === 'TP' ? '[data-pb2-in="tp"]' : f === 'Entry' ? '[data-pb2-in="entry"]' : f === 'Trend' ? '[data-pb2-tg="ema"]' : null) : null; if(el){ try{ el.focus(); if(el.select) el.select(); }catch(e){} } else if(focusFirst){ const en = box.querySelector('[data-pb2-in="entry"]'); if(en && !pb2.entry){ try{ en.focus(); }catch(e){} } } }
-  else { const b = box.querySelector('.bd-opt.bd-sel') || box.querySelector('[data-pb2-yes]'); if(b) try{ b.focus(); }catch(e){} }
+  else { const b = box.querySelector('.bd-opt.bd-sel') || box.querySelector('.uHead .uX') || box.querySelector('[data-pb2-yes]'); if(b) try{ b.focus(); }catch(e){} }
 }
 const pb2Seg = (items, cur, fn, attr)=>`<span class="pb2-seg" role="group">${items.map(x=>`<button type="button" class="${cur === x[0] ? 'on' : ''}" aria-pressed="${cur === x[0]}" data-${attr}="${bdE(x[0])}" onclick="${fn}('${bdE(x[0])}')">${bdE(x[1])}</button>`).join('')}</span>`;
 function pb2InputsHtml(){
@@ -34953,7 +35062,11 @@ function pb2Key(e){
     if(ed) return true;
     e.stopImmediatePropagation(); return true;
   }
-  if(st === 'place' || st === 'cplace'){ if(k === 'Enter'){ stop(); if(st === 'cplace') efCorePlaceYes(); else pb2PlaceYes(); return true; } e.stopImmediatePropagation(); return true; }
+  if(st === 'place' || st === 'cplace'){
+    // Native Enter must activate only the focused control, including X and Not yet.
+    if(k === 'Enter' && (e.repeat || !t?.closest?.('#bdPop button,#bdPop summary,#bdPop a[href]')))e.preventDefault();
+    e.stopImmediatePropagation(); return true;
+  }
   return false;
 }
 /* ── save ── */
@@ -42291,7 +42404,7 @@ html body #mainWrap #tabToday .v491-today .v491-board .v49-swing {font-size:var(
   html body #mainWrap #tabToday .v491-today .v491-board .v491-strategy .td6b-nm {font-size:var(--v491-type-16px)}
   html body #mainWrap #tabToday .v491-today .v491-board .td6b-it:not(.tile) .td6c-act {font-size:var(--v491-type-13px)}
   html body #mainWrap #tabToday .v491-today .v491-actions .row {padding-block:var(--v491-space-9px)}
-  html body #mainWrap #tabToday .v491-today .v491-board .v491-strategy.open .td6b-fold {position:absolute;right:0;bottom:0}
+  html body #mainWrap #tabToday .v491-today .v491-board .v491-strategy.open .td6b-fold {position:static;flex:0 0 auto;margin-block:-6px;margin-inline-end:36px;padding:0}
 }
 html body #mainWrap #tabToday .v491-today .side[data-vs-side]::before {content:none}
 html body #mainWrap #tabToday .v491-today .v491-risk .v491-cap-hit,
@@ -43262,7 +43375,7 @@ html body #mainWrap #tabJournal .v491-journal-trade small {font:400 12px/1.42 va
 #tabJournal .v491-journal-execution small {margin-top:3px;font-size:12px}
 #tabJournal .v491-journal-execution .v491-ex-progress {margin-top:8px}
 @media(max-width:900px){
-  html body #mainWrap #tabJournal .lr5-cols {grid-template-columns:1fr}
+  html body #mainWrap #tabJournal .lr5-cols {display:grid;grid-template-columns:minmax(0,1fr)}
   html body #mainWrap #tabJournal .v491-journal-tabs {gap:12px;margin-bottom:12px}
   html body #mainWrap #tabJournal .lr5-hd {margin-bottom:12px}
   html body #mainWrap #tabJournal .nt1-jseg {gap:15px;margin-inline:2px}
@@ -43604,5 +43717,38 @@ document.addEventListener('click',ev=>{
 })();
 </script>
 
+<style id="today-dense-board">
+/* Split a busy Stock card at existing section boundaries on wide, short screens. */
+@media(min-width:1360px) and (max-height:1050px){
+ html body #mainWrap #tabToday .v491-today.page:has([data-focus-do]):has(.v491-strategy.mom .td6b-sec:nth-child(4)):has(.v491-strategy.mom .td6b-it ~ .td6b-it) {
+  padding-block:10px 8px;
+  & .heading {margin-bottom:6px}
+  & .td6b-do {padding-block:10px;margin-bottom:9px}
+  & .v491-risk {margin-block:9px;padding-block:9px}
+  & .v491-board {grid-template-columns:minmax(0,1fr) minmax(0,1.88fr) minmax(0,1fr);gap:12px}
+  & .v491-board .v491-strategy {padding:12px 15px}
+  & .mom .td6b-body {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:24px;align-items:start}
+  & .mom .td6b-body .td6b-sec {min-width:0}
+  & .mom .td6b-body .td6b-sec:nth-child(2) {border-top:none}
+  & .v491-board .td6b-body .row {padding-block:5px}
+  & .v491-board .td6b-body .tile {padding-block:5px}
+  & .v491-board .td6b-body .tile .metrics {margin-block:4px;padding-block:4px}
+  & .v491-board .td6b-body .tile .td6c-act {padding-block:5px}
+  & .v491-board .td6b-body .qSetup {padding-block:6px}
+  & .v491-board .td6b-body .qMethods button {padding-inline:6px}
+  & .td6d-mrow {padding-block:4px}
+ }
+}
+</style>
+<style id="dashboard-navigation-fit">
+.v491-stop-review:not([open]) > .wk2-stop {display:none!important}
+#setOverlay .set1addgo {background:#edf4ff;color:#075ca9;border:1px solid #b8d1ed}
+#mainWrap .skipContent {position:fixed;top:8px;left:8px;z-index:9999;background:white;color:#075ca9;padding:12px;border-radius:8px}
+#mainWrap .skipContent:not(:focus) {clip-path:inset(50%);width:1px;height:1px;overflow:hidden;pointer-events:none;padding:0}
+@media(max-width:365px){
+ /* The icon disappears at this breakpoint. Give its former column to the label. */
+ html body #mainWrap #tabToday .v491-today.page .v491-actions .row.v491-action {grid-template-columns:minmax(0,1fr) auto!important}
+}
+</style>
 </body>
 </html>
