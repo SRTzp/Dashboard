@@ -21,6 +21,19 @@ STATE = "()=>({mut:window.__e2.mut, warns:window.__e2.warns.length, ov:document.
 # CL2 owner decision, 19 Dec 2026: use the exact approved Trading-V4.9.html labels,
 # including its Thai and English mix. Keep scanning every visited screen and sheet.
 THAI = r"""()=>{ const approved = [
+    // Focus review: fixed copy must match both the label and its control.
+    [/^Placed · รอ Fill$/, '#tabToday [data-focus-do] :is(.td6d-f,.td6d-s), #bdDr .review .rRow .subtitle'],
+    [/^ตรวจ SL$/, '#bdDr [data-review-status="hold"] .uTitle'],
+    [/^จัดการคำสั่ง$/, '#bdDr [data-review-status="ord"] .uTitle'],
+    [/^P&L ที่ SL$/, '#bdDr .review > .rRow'],
+    [/^(?:ห่าง|เลย) SL \d+\.\dR$/, '#bdDr .review > .rRow strong'],
+    [/^รายละเอียด · Risk, Entries, Homework$/, '#bdDr .review > details > summary'],
+    [/^เลื่อน SL$/, '[data-core-sheet="stop"] .uTitle'],
+    [/^บันทึก Fill$/, '[data-core-sheet="buy1"] .uTitle'],
+    [/^ตรวจคำสั่งกับโบรกเกอร์$/, '.ex2-sheet .uTitle'],
+    [/^ทบทวนคำสั่ง$/, '#bdPop [data-pb2-step="place"] .uTitle'],
+    [/^ปิดสถานะ$/, '#closePosOverlay .uTitle'],
+    [/^เลือกจำนวนที่ขายจริง$/, '#closePosOverlay .uMeta'],
     [/^บัญชี$/, '#td4RiskSheet [data-td-nums] th:first-child'],
     [/^(?:ไม้ใหม่ Sat|ชั้น 2 Core)$/, '#td4RiskSheet [data-td-nums] th .full'],
     [/^(?:ไม้ใหม่|ชั้น 2)$/, '#td4RiskSheet [data-td-nums] th .short'],
@@ -103,6 +116,14 @@ THAI = r"""()=>{ const approved = [
   const out=[]; const w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT); let n;
   while(n=w.nextNode()){ const p=n.parentElement; if(!p||/^(SCRIPT|STYLE|NOSCRIPT|TEMPLATE)$/.test(p.tagName)) continue; const t=n.nodeValue.replace(/\s+/g,' ').trim(); if(t && TH.test(strip(t)) && vis(p) && !approved.some(([pattern, selector])=>p.matches(selector) && (pattern.test(t) || pattern.test(strip(t).trim()))) && !dataLabels.some(([selector, label])=>p.matches(selector) && t === label)) out.push(t); }
   const approvedAria = [
+    [/^ปิด$/, '.uHead button.uX'],
+    [/^ตรวจ SL [A-Z0-9.:-]+ · (?:Main|Family) · (?:SAT|COMP|Stock) · Holding$/, '#bdDrawer, #bdDr'],
+    [/^จัดการคำสั่ง [A-Z0-9.:-]+ · (?:Main|Family) · (?:SAT|COMP|Stock) · Placed$/, '#bdDrawer, #bdDr'],
+    [/^เลื่อน SL [A-Z0-9.:-]+ · (?:Main|Family)$/, '.core-sheet, .core-sheet .uPanel'],
+    [/^บันทึก Fill [A-Z0-9.:-]+ · (?:Main|Family) · Record buy #1$/, '.core-sheet, .core-sheet .uPanel'],
+    [/^ทบทวนคำสั่ง [A-Z0-9.:-]+ · Place order$/, '#bdPop, #bdPop .uPanel'],
+    [/^ตรวจคำสั่งกับโบรกเกอร์ Check broker$/, '.ex2-sheet, .ex2-sheet .uPanel, .ui-sheet-backdrop:has(.ex2-sheet)'],
+    [/^ปิดสถานะ เลือกจำนวนที่ขายจริง$/, '#closePosOverlay, #closePosOverlay .modal'],
     [/^(?:ขยาย|ย่อ)$/, '#tabFlow [data-lr4-rrg] .v491-expand'],
     [/^ค้นหา$/, '#tabWatch .v491-watch-dialog']
   ];

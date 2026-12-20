@@ -179,9 +179,9 @@ def part_b(pw, w):
         if SH: png(page, f"mt1-manage-3r-{w}", r)
         # --- the sheet ---
         ok = click(page, r.locator('[data-mt1-btn="sell"]'), "Sell 1/3 ›", J)[0]; page.wait_for_timeout(250)
-        sh = js(page, "()=>({q: document.getElementById('mt1Qty').value, px: document.getElementById('mt1Px').value, math: document.getElementById('mt1Math').innerText, chk: document.getElementById('mt1Stop').checked, lab: document.querySelector('[data-mt1-stoprow]').innerText.replace(/\\s+/g,' '), sum: document.getElementById('mt1Sum').innerText.replace(/\\s+/g,' '), h3: document.querySelector('.core-sheet h3').innerText, foc: document.activeElement && document.activeElement.id})")
+        sh = js(page, "()=>({q: document.getElementById('mt1Qty').value, px: document.getElementById('mt1Px').value, math: document.getElementById('mt1Math').innerText, chk: document.getElementById('mt1Stop').checked, lab: document.querySelector('[data-mt1-stoprow]').innerText.replace(/\\s+/g,' '), sum: document.getElementById('mt1Sum').innerText.replace(/\\s+/g,' '), title: document.querySelector('.core-sheet .uTitle').innerText, meta: document.querySelector('.core-sheet .uMeta').innerText, foc: document.activeElement && document.activeElement.id})")
         check(f"{tag} Sell 1/3 sheet: shares 12 · price 75.4 · '1/3 of #36 = 12 · keeps #24' · ☑ 'Raise the stop on the rest to entry 60 (no risk left)' · 'Locks in +$185 · rest #24 trails · Risk on the rest: $0 (was $180)'",
-              ok and sh["q"] == "12" and sh["px"] == "75.4" and "1/3 of #36 = 12" in sh["math"] and "keeps #24" in sh["math"] and sh["chk"] and "Raise the stop on the rest to entry 60 (no risk left)" in sh["lab"] and "Locks in +$185" in sh["sum"] and "rest #24 trails" in sh["sum"] and "Risk on the rest: $0 (was $180)" in sh["sum"] and sh["h3"] == "Sell 1/3 at 3R · BBB", sh)
+              ok and sh["q"] == "12" and sh["px"] == "75.4" and "1/3 of #36 = 12" in sh["math"] and "keeps #24" in sh["math"] and sh["chk"] and "Raise the stop on the rest to entry 60 (no risk left)" in sh["lab"] and "Locks in +$185" in sh["sum"] and "rest #24 trails" in sh["sum"] and "Risk on the rest: $0 (was $180)" in sh["sum"] and sh["title"] == "บันทึกขายบางส่วน" and sh["meta"] == "BBB · Main · Sell 1/3 at 3R", sh)
         if SH and w == 390: png(page, "mt1-sell-third")
         # Esc cancels, nothing recorded
         page.keyboard.press("Escape"); page.wait_for_timeout(250)
@@ -237,10 +237,10 @@ def part_b(pw, w):
         t = rtxt(page, "SMALL")
         check(f"{tag} #2 (too small): 'Too few shares to sell 1/3 — raise the stop only ›' · no Sell 1/3 button", "Too few shares to sell 1/3 — raise the stop only ›" in t and row(page, "SMALL").locator('[data-mt1-btn="sell"]').count() == 0, t)
         click(page, row(page, "SMALL").locator("[data-mt1-stoponly]"), "raise the stop only ›", J); page.wait_for_timeout(250)
-        so = js(page, "()=>({h3: document.querySelector('.core-sheet h3').innerText, qty: !!document.getElementById('mt1Qty'), chk: document.getElementById('mt1Stop').checked})")
+        so = js(page, "()=>({title: document.querySelector('.core-sheet .uTitle').innerText, meta: document.querySelector('.core-sheet .uMeta').innerText, qty: !!document.getElementById('mt1Qty'), chk: document.getElementById('mt1Stop').checked})")
         click(page, "[data-mt1-save]", "Save", J); page.wait_for_timeout(500)
         st = trade(page, "tS")
-        check(f"{tag} stop-only sheet: no share field · Save raises the stop to entry 60, no leg, qty stays 2", so["h3"] == "Raise the stop at 3R · SMALL" and not so["qty"] and so["chk"] and st["sl"] == 60 and not st["legs"] and st["qty"] == 2, [so, st])
+        check(f"{tag} stop-only sheet: no share field · Save raises the stop to entry 60, no leg, qty stays 2", so["title"] == "เลื่อน SL" and so["meta"] == "SMALL · Main · Raise the stop at 3R" and not so["qty"] and so["chk"] and st["sl"] == 60 and not st["legs"] and st["qty"] == 2, [so, st])
         # --- stale close ---
         today(page)
         check(f"{tag} close from 25 Sep (stale, > 3 trading days) past 3R: no reminder, no row", row(page, "OLDD").count() == 0)

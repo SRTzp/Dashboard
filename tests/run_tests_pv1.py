@@ -19,6 +19,14 @@ def shot(page, name):
     page.screenshot(path=os.path.join(SHOTS, "pv1-%s.png" % name))
 
 
+def expand_position(page):
+    # The compact review keeps the full position table behind its disclosure.
+    summary = page.locator("#bdDr .review > details:not([open]) > summary")
+    if summary.count():
+        summary.click(timeout=4000)
+    page.locator("#bdDr [data-pv-block]").wait_for(state="visible", timeout=4000)
+
+
 def partA(pw, w, h):
     tag = str(w)
     b, page, ce, pe = launch(pw, w, h, doc_sat(), cards_pv())
@@ -33,6 +41,7 @@ def partA(pw, w, h):
         check("[%s] posView NVDA: held 11 · planned 29 · cost · value · plan risk" % tag, pv["heldQty"] == 11 and pv["plannedQty"] == 29 and abs(pv["cost"] - 58674.88) < .01 and abs(pv["value"] - 60475.976) < .01 and abs(pv["plannedRisk"] - 36055.68) < .01 and abs(pv["openRisk"] - 17825.28) < .01, pv)
         # drawer shows the same numbers
         js(page, "()=>bdOpen(bdItems().find(x=>x.sym==='NVDA').id)"); page.wait_for_timeout(300)
+        expand_position(page)
         dt = txt(page, "[data-pv-block]")
         check("[%s] drawer POSITION block: same value, weight, open risk, whole plan" % tag, "$1,791" in dt and "1.2% of account" in dt and "+$53" in dt and "1R = 48 per share" in dt, dt)   # PC2: Position group; loss-at-stop lives in Entries, whole plan in Formulas & FX
         check("[%s] drawer: price + date shown, no bare dash" % tag, "162.85" in dt and "13 Nov" in dt and " — " not in dt.replace("—", "—") .replace(" — ", "") if False else "162.85" in dt and "13 Nov" in dt, dt)
@@ -42,8 +51,10 @@ def partA(pw, w, h):
         check("[%s] Sat planned row = plan 0.42 lot · risk $588 · 0.40%%" % tag, sp["XAU"]["sz"] == "plan 0.42 lot" and sp["XAU"]["rk"].startswith("risk $588 · 0.40%"), sp["XAU"])
         check("[%s] Sat holding without price: 'value: no live price' and open risk kept" % tag, sp["BTC"]["sz"] == "0.02 lot" and "value: no live price" in sp["BTC"]["rk"] and "open risk $20" in sp["BTC"]["rk"], sp["BTC"])
         js(page, "()=>bdOpen(bdItems().find(x=>x.sym==='BTC').id)"); page.wait_for_timeout(300)
+        expand_position(page)
         check("[%s] Sat drawer: manual Last price field is hidden (PV1b)" % tag, not js(page, "()=>!!document.getElementById('pvLastIn')") and "no live price" in txt(page, "[data-pv-block]"))
         js(page, "()=>{ const i=satIdeasList.find(x=>x.id==='bi'); i.lastPx={v:61000, at:new Date().toISOString()}; bdRender(); bdDrawerRender(); }"); page.wait_for_timeout(400)
+        expand_position(page)
         dt = txt(page, "[data-pv-block]"); st = js(page, "()=>satIdeasList.find(x=>x.id==='bi').lastPx")
         check("[%s] stored lastPx still drives value / P&L with 'manual'" % tag, st and st["v"] == 61000 and st["at"] and "manual" in dt and "$" in dt and "P&L" in dt and "+$20" in dt, [st, dt])
         sp2 = js(page, "()=>pvRowParts(bdItems().find(x=>x.sym==='BTC'))")
@@ -203,6 +214,7 @@ def partC(pw, w, h):
         js(page, "()=>{switchTab('today'); todayRefresh(true);}"); page.wait_for_timeout(400)
         today = " ".join(r["t"] for r in rows(page, "manage"))
         js(page, "(i)=>bdOpen(i)", hid); page.wait_for_timeout(300)
+        expand_position(page)
         dr = txt(page, "#bdDr"); js(page, "()=>bdClose()")
         check("[%s] C: value, weight, open risk equal on Today · Plan card · drawer" % tag, "$528" in today and   # EF1b: Today row uses the card format (risk only; value+weight live on the Plan card and drawer)
                all(x in ch for x in ("$1.8k", "1.2%", "$528")) and all(x in dr for x in ("$1,791", "1.2%", "$528")), [today, ch, dr])
