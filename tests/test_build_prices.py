@@ -90,5 +90,16 @@ check("6 stdout/stderr ไม่มีค่า FIREBASE_SA / UID", SECRET not i
 src = open(os.path.join(HERE, "..", "scripts", "build_prices.py"), encoding="utf-8").read()
 check("6 โค้ดไม่ print ตัวแปร env / ค่า sa (มีแต่ชื่อ secret ในข้อความเตือน)", not any("print" in ln and ("environ" in ln or "{sa" in ln or ", sa" in ln or "(sa" in ln) for ln in src.splitlines() if not ln.strip().startswith("#")))
 
+# Portfolio uses the latest completed daily bar without changing weekly history.
+bars = [(D(2026,10,2),100),(D(2026,10,5),104),(D(2026,10,6),109),(D(2026,10,7),110)]
+check("US pre-close excludes today's bar", B.portfolio_daily(bars,"AAA",U(2026,10,6,20))["close"] == 104)
+check("TH completed while US still open", B.portfolio_daily(bars,"AAA.BK",U(2026,10,6,12))["close"] == 109)
+check("TH intraday excluded", B.portfolio_daily(bars,"AAA.BK",U(2026,10,6,8))["close"] == 104)
+check("Bad close excluded", all(B.portfolio_daily([(D(2026,10,6),v)],"AAA",U(2026,10,6,23)) is None for v in [0,-1,math.inf,math.nan]))
+check("Large daily jump flagged", B.portfolio_daily(bars[:2]+[(D(2026,10,6),180)],"AAA",U(2026,10,6,23))["suspect"])
+out = {}
+B.run([{"ticker":"AAA","status":"open"}],lambda _:bars, out.__setitem__,U(2026,10,6,22))
+check("Tuesday quote alongside unchanged Friday close and EMA", out["AAA"]["daily"] == {"close":109,"date":"2026-10-06","suspect":False} and out["AAA"]["close"] == 100 and out["AAA"]["closeDate"] == "2026-10-02" and out["AAA"]["ema10w"] == B.ema10([100]))
+
 n_ok = sum(res); print(f"\n==== SUMMARY (test_build_prices) ====\nPASS: {n_ok}  FAIL: {len(res) - n_ok}  TOTAL: {len(res)}")
 sys.exit(0 if n_ok == len(res) else 1)
