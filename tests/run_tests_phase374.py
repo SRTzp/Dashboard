@@ -72,9 +72,16 @@ def card_db(page, cid): return page.evaluate("(id)=>window.firebase.__mockDb.__d
 def ovf(page): return js(page, "()=>document.documentElement.scrollWidth-document.documentElement.clientWidth")
 def go_watch(page):
     js(page, "()=>{ switchTab('watch'); wlSetView('wl'); }"); settle(page, 600)
+def restore_watch_table(page):
+    js(page, "()=>{ v491Parking.set('watch.stockTable'); v491Parking.set('watch.inlineToolbar'); renderWatchlist(); }")
+def stock_rows(page):
+    return page.locator('[data-v491-watch-stock]:visible').evaluate_all("""rows=>rows.map(row=>[
+        row.dataset.sym, row.querySelector('.grow small').innerText.split(' · ')[0],
+        row.querySelector('.right b').innerText.trim()
+    ])""")
 def rows(page): return js(page, "()=>[...document.querySelectorAll('[data-wl1-row]')].map(e=>e.dataset.sym)")
 def chip(page, sym): return js(page, "(s)=>{ const e=document.querySelector('[data-wl1-row][data-sym=\"'+s+'\"] [data-wl1-chip]'); return e ? e.innerText.trim() : null; }", sym)
-def rowtxt(page, sym): return js(page, "(s)=>{ const e=document.querySelector('[data-wl1-row][data-sym=\"'+s+'\"]'); return e ? e.innerText.replace(/\\s+/g,' ').trim() : null; }", sym)
+def rowtxt(page, sym): return js(page, "(s)=>{ const e=document.querySelector('[data-wl1-row][data-sym=\"'+s+'\"]'); return e ? e.innerText.replace(/\\s+/g,' ').trim() : ''; }", sym)
 def todo(page, pre): return js(page, "(p)=>ln4TodoItems(tdLast || {today:thaiToday(), weekday:true}).filter(x=>x.id.indexOf(p)===0).map(x=>x.t)", pre)
 def refresh_today(page):
     js(page, "()=>{ switchTab('today'); todayRefresh(true); }"); settle(page, 500)
@@ -133,20 +140,47 @@ def swipe(page, dx, dy=0, x=195, y=330, sel=None):
     r = page.evaluate(SW, [x, y, dx, dy, 120, sel]); settle(page, 350); return r
 
 
+def swipe_watch_list(page, dx, dy):
+    card = page.locator('.v491-watch-reference .grid > section.card')
+    box = card.bounding_box()
+    w = page.viewport_size['width']
+    x = min(w - 22, box['x'] + box['width'] - 6) if dx < 0 else max(22, box['x'] + 6)
+    return swipe(page, dx, dy, x=x, y=box['y'] + box['height'] / 2)
+
+
 # ───────────────────────── 1 Watch list · status · split layout ─────────────────────────
 def watch_list(pw, w, h):
     tag = f"[{ENGINE}/{w}]"
     b, page, ce, pe = launch(pw, w, h)
     try:
         seed_main(page); go_watch(page)
+        stock = stock_rows(page)
+        check(f"{tag} 1 default Momentum: four ordered stocks with their own status and homework progress",
+              stock == [["ADBE", "Holding", "0/3 ›"], ["MSFT", "Holding", "✓ ›"],
+                        ["AMD", "Plan ready", "1/3 ›"], ["HANA.BK", "No plan", "0/3 ›"]] and ovf(page) <= 0, stock)
+        page.locator('[data-v491-watch-stock][data-sym="MSFT"] button.row').click()
+        detail = page.locator('.v491-watch-dialog[open]' if w < 1024 else '.v491-watch-reference aside.desktop')
+        check(f"{tag} 1 default stock action opens MSFT detail without overflow",
+              detail.is_visible() and 'MSFT' in detail.inner_text() and 'Azure growth < 25%' in detail.inner_text() and ovf(page) <= 0)
+        if w < 1024:
+            detail.get_by_role('button', name='Close').click()
+            check(f"{tag} 1 default stock sheet closes back to the same Momentum list", not detail.is_visible() and stock_rows(page) == stock)
+        page.locator('[data-wl1-seg="ladder"]').click()
+        core = stock_rows(page)
+        check(f"{tag} 1 default Core: two ordered stocks with separate holding and watching status",
+              [r[:2] for r in core] == [["NVDA", "Add-on planned"], ["AVGO", "No plan"]] and ovf(page) <= 0, core)
+        page.locator('[data-wl1-seg="winner"]').click()
+        restore_watch_table(page)
         r = rows(page)
         check(f"{tag} 1 Momentum list: ADBE (Holding, homework missing) → MSFT (Holding, done) → AMD (Planned) → HANA (No plan); no Compounder rows", r == ["ADBE", "MSFT", "AMD", "HANA.BK"], r)   # UX3 E: HOLDING (not done first) → PLANNED → WATCHING
         check(f"{tag} 1 status chips: Holding · Holding · Planned · No plan", [chip(page, s) for s in r] == ["Holding", "Holding", "Plan ready", "No plan"], [chip(page, s) for s in r])
         check(f"{tag} 1 cap tags: not done = 50% · done = 100%; homework text names what is missing", "Not started" in rowtxt(page, "ADBE") and "✓" in rowtxt(page, "MSFT") and "Homework 1/3" in rowtxt(page, "AMD"), [rowtxt(page, s) for s in r])
         check(f"{tag} 1 summary line: 4 stocks · 3 need homework", re.search(r"4 stocks.*3 need homework", txt(page, "[data-wl1-sum]") or "") is not None, txt(page, "[data-wl1-sum]"))
-        check(f"{tag} 1 segmented control shows counts Momentum 4 | Compounder 2", re.search(r"Momentum · Stock 4|Mom(entum)? 4|Stock 4", txt(page, "[data-wl1-segs]") or "") is not None and re.search(r"Core 2|Comp(ounder)? 2", txt(page, "[data-wl1-segs]") or "") is not None, txt(page, "[data-wl1-segs]"))
-        js(page, "()=>wl1TrkSet('ladder')"); settle(page, 400)
+        page.locator('[data-wl1-seg="ladder"]').click()
         r2 = rows(page)
+        check(f"{tag} 1 strategy tabs separate Momentum Stock (4) from Core (2)",
+              txt(page, '[data-wl1-seg="winner"]') == 'Momentum Stock' and txt(page, '[data-wl1-seg="ladder"]') == 'Core'
+              and len(r) == 4 and len(r2) == 2 and '2 stocks' in (txt(page, '[data-wl1-sum]') or ''), [r, r2])
         check(f"{tag} 1 Compounder list: NVDA (Holding, done) before AVGO (No plan) · NVDA = 'Holding · Add-on planned' (2nd plan on the same key)", r2 == ["NVDA", "AVGO"] and chip(page, "NVDA") == "Add-on planned" and chip(page, "AVGO") == "No plan", [r2, chip(page, "NVDA")])
         check(f"{tag} 1 all 4 states reachable: No plan / Planned / Holding / Holding · Add-on planned", {chip(page, "NVDA"), chip(page, "AVGO")} == {"Add-on planned", "No plan"}, "")
         check(f"{tag} 1 key = exchange + symbol + strategy", js(page, "()=>wl1KeyOf(wlItemOf('NVDA'))") == "NASDAQ:NVDA|ladder" and js(page, "()=>wl1KeyOf(wlItemOf('HANA.BK'))") == "SET:HANA|winner", js(page, "()=>wl1KeyOf(wlItemOf('NVDA'))"))
@@ -154,7 +188,6 @@ def watch_list(pw, w, h):
         check(f"{tag} 1 the Candidates tab is gone (Ideas + Watch only)", cnt(page, "[data-wl-view='cand']") == 0 and js(page, "()=>{ wlSetView('cand'); return wlView; }") == "wl", "")
         check(f"{tag} 1 no leftover 'ตัวรอสร้าง Thesis' line / Candidate wording in the list header", "ตัวรอสร้าง" not in (txt(page, ".wlListHead") or "") and "Candidate" not in (txt(page, ".wlListHead") or ""), txt(page, ".wlListHead"))
         check(f"{tag} 1 no horizontal overflow", ovf(page) <= 0, ovf(page))
-        rowsw = js(page, "()=>{ const l=document.querySelector('.wlm.wl1 .wlList'); return l ? Math.round(l.getBoundingClientRect().width) : null; }")
         if w >= 1024:
             check(f"{tag} 1 Mac: table rows are ONE line with an action button (LR5a)", js(page, "()=>{ const r=document.querySelector('[data-wl1-row]'); const a=r.querySelector('[data-vs1-hw]'); return r.getBoundingClientRect().height <= 64 && !!a && getComputedStyle(a).display !== 'none'; }"), "")
             js(page, "()=>wl5Full('ADBE','sum')"); settle(page, 300)
@@ -166,7 +199,6 @@ def watch_list(pw, w, h):
         else:
             a = js(page, "()=>{ const r=document.querySelector('[data-wl1-row]'); const a=r.querySelector('[data-vs1-hw]'); const b=a.getBoundingClientRect(), c=r.getBoundingClientRect(); return {disp:getComputedStyle(a).display, inside:b.right<=c.right+1&&b.left>=c.left-1, l1:r.querySelector('.lr5-id').getBoundingClientRect().height, l2:r.querySelector('.l2').getBoundingClientRect().height}; }")
             check(f"{tag} 1 iPhone: 2-line rows, one homework pill inside the row (VS1)", a["disp"] != "none" and a["inside"] and a["l1"] < 48 and a["l2"] < 48, a)
-            js(page, "()=>document.querySelectorAll('[data-wl1-row] > .l1, [data-wl1-row] > .l2').forEach(e=>{})")
             check(f"{tag} 1 iPhone: homework pill: 'Not started · 0/3 ›' / '✓ n/n' (VS1)", "Not started" in rowtxt(page, "ADBE") and "✓" in rowtxt(page, "MSFT"), rowtxt(page, "MSFT"))
         # panel always opens on Summary (ignores remembered sub-tab)
         js(page, "()=>{ ltSubSave('ADBE','exit'); ltSubSave('AMD','trk'); }")
@@ -217,23 +249,23 @@ def keys_swipe(pw, w, h):
             check(f"{tag} 2 choice remembered per device", js(page, "()=>localStorage.getItem('dash.wl1Trk')") == "winner", "")
         else:
             js(page, "()=>wl1SegGo('winner')"); settle(page, 300)   # NT1: Watch opens on Ideas · these swipes start from Momentum
-            check(f"{tag} 2 iPhone: middle swipe left → Compounder (+ one-time hint)", swipe(page, -120, 5) == "ok" and trk() == "ladder" and js(page, "()=>!!localStorage.getItem('dash.sw2Hint.watch')"), trk())
-            swipe(page, -120, 5)
+            check(f"{tag} 2 iPhone: middle swipe left → Compounder (+ one-time hint)", swipe_watch_list(page, -120, 5) == "ok" and trk() == "ladder" and js(page, "()=>!!localStorage.getItem('dash.sw2Hint.watch')"), trk())
+            swipe_watch_list(page, -120, 5)
             check(f"{tag} 2 iPhone: swipe left again → Screen (NT1: Ideas · Momentum · Compounder · Screen)", js(page, "()=>wlView") == "screen", js(page, "()=>wlView"))
             js(page, "()=>wl1SegGo('ladder')"); settle(page, 300)   # NT1: the Screen list is a horizontal scroller — step back from Compounder
-            swipe(page, 120, -5)
+            swipe_watch_list(page, 120, -5)
             check(f"{tag} 2 iPhone: middle swipe right → Momentum", trk() == "winner", trk())
             check(f"{tag} 2 iPhone: choice remembered", js(page, "()=>localStorage.getItem('dash.wl1Trk')") == "winner", "")
             swipe(page, -120, 5, sel="#tabsMain")
-            check(f"{tag} 2 iPhone: bottom-bar swipe unchanged (list stays; main tab changes only there)", trk() == "winner", [trk(), js(page, "()=>activeTab")])
+            check(f"{tag} 2 iPhone: bottom-bar swipe moves to Journal while preserving Momentum", trk() == "winner" and js(page, "()=>activeTab") == "journal", [trk(), js(page, "()=>activeTab")])
             go_watch(page)
             js(page, "()=>wl1ImpOpen()"); settle(page, 300)
-            swipe(page, -120, 5, y=120)
-            check(f"{tag} 2 iPhone: swipe ignored with the Import sheet open", trk() == "winner", trk())
+            sent = swipe(page, -120, 5, sel='.wl1-sheet .ui-sheet')
+            check(f"{tag} 2 iPhone: swipe ignored with the Import sheet open", sent == 'ok' and trk() == "winner" and page.locator('.wl1-sheet .ui-sheet').is_visible(), trk())
             js(page, "()=>wl1ImpClose()")
             js(page, "()=>wl5Full('ADBE')"); settle(page, 500)
-            swipe(page, -120, 5, y=300)
-            check(f"{tag} 2 iPhone: swipe ignored inside the full-screen sheet", trk() == "winner", trk())
+            sent = swipe(page, -120, 5, sel='.wlDBody')
+            check(f"{tag} 2 iPhone: swipe ignored inside the full-screen sheet", sent == 'ok' and trk() == "winner" and page.locator('.wlDBody').is_visible(), trk())
     finally:
         b.close()
 
@@ -340,6 +372,9 @@ def workflow(pw, w, h):
         refresh_today(page)
         check(f"{tag} 4 second fill → still ONE Watch item and ONE Today task", wl_ids(page).count("FFIL") == 1 and len([t for t in todo(page, "wl1hw:") if "FFIL" in t]) == 1, [wl_ids(page), todo(page, "wl1hw:")])
         go_watch(page)
+        stock = stock_rows(page)
+        check(f"{tag} 4 default Watch shows the first-filled FFIL as holding", [r[:2] for r in stock if r[0] == 'FFIL'] == [['FFIL', 'Holding']], stock)
+        restore_watch_table(page)
         check(f"{tag} 4 Watch row = Holding · 70%", chip(page, "FFIL") == "Holding" and re.search(r"#\d+ · [+−-]?\d+% ", rowtxt(page, "FFIL")) is not None, rowtxt(page, "FFIL"))
         # homework: fields + confirm
         js(page, "()=>hwOpen('FFIL')"); settle(page, 500)   # HW1: confirm = Save · mark done on the Homework page
@@ -465,6 +500,7 @@ def candidates(pw, w, h):
         check(f"{tag} 7 Candidate with a plan moved into Watch automatically (no duplicate); others stay out", wl_ids(page).count("CANDP") == 1 and "CANDA" not in wl_ids(page), wl_ids(page))
         check(f"{tag} 7 no Candidates tab / list / entry points (V key, pills, Today Find card)", cnt(page, "[data-wl-view='cand']") == 0 and cnt(page, "[data-ln4-find]") == 0 or js(page, "()=>{ switchTab('today'); todayRefresh(true); return document.querySelectorAll('[data-ln4-find]').length; }") == 0, "")
         go_watch(page)
+        restore_watch_table(page)
         check(f"{tag} 7 one-time notice: 'Candidates moved to TradingView · Export 2 as .txt ›'", "Candidates moved to TradingView" in (txt(page, "[data-wl1-note]") or "") and "Export 2 as .txt" in (txt(page, "[data-wl1-note]") or ""), txt(page, "[data-wl1-note]"))
         page.locator("[data-wl1-export]").click(); settle(page, 400)
         ex = js(page, "()=>window.__wl1Exported")
@@ -485,6 +521,10 @@ def watch360(pw):
     try:
         seed_main(page); go_watch(page)
         check(f"{tag} 1 iPhone 360: list has no horizontal overflow", ovf(page) <= 0, ovf(page))
+        stock = stock_rows(page)
+        bad = page.locator('[data-v491-watch-stock]:visible').evaluate_all("rows=>rows.filter(row=>row.scrollWidth > row.clientWidth + 1).map(row=>row.dataset.sym)")
+        check(f"{tag} 1 default four rows fit without clipping", len(stock) == 4 and not bad, [stock, bad])
+        restore_watch_table(page)
         bad = js(page, "()=>[...document.querySelectorAll('[data-wl1-row]')].filter(r=>r.scrollWidth > r.clientWidth + 1).map(r=>r.dataset.sym)")
         check(f"{tag} 1 rows fit (no clipped content)", bad == [], bad)
         js(page, "()=>wl5Full('MSFT')"); settle(page, 500)
