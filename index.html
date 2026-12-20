@@ -37386,13 +37386,13 @@ function v491WatchHeader(mode){
     isIdeas ? 'data-nt1-new' : 'data-wl1-import');
   const tab = (name, key, selected, handler, hook) =>
     v491WatchBtn(name, handler, selected ? 'on' : '', `${hook} role="tab" aria-selected="${selected}" data-wl-view="${key}"`);
-  return `<div class="between heading" data-lr5-head><div><h1>Watch</h1><small>ใช้ร่วมกันทั้งสองบัญชี</small></div>${add}</div>
+  return `<div class="watch-toolbar"><div class="between heading" data-lr5-head><div><h1>Watch</h1><small>ใช้ร่วมกันทั้งสองบัญชี</small></div>${add}</div>
     <div class="tabs" role="tablist" aria-label="Strategy" data-wl1-segs>
       ${tab('Ideas', 'idea', isIdeas, "v491AiHomework='';wlSetView('idea')", 'data-wl1-ideas')}
       ${tab('Momentum Stock', 'wl', mode === 'wl' && wl1Trk === 'winner', "wlSetView('wl');wl1TrkSet('winner')", 'data-wl1-seg="winner"')}
       ${tab('Core', 'wl', mode === 'wl' && wl1Trk === 'ladder', "wlSetView('wl');wl1TrkSet('ladder')", 'data-wl1-seg="ladder"')}
       ${tab('Screen', 'screen', mode === 'screen', "wlSetView('screen')", 'data-rs2-tab')}
-    </div>`;
+    </div></div>`;
 }
 function v491WatchMount(host, mode, list, detail, dialog = '', attrs = ''){
   host.innerHTML = `<div class="v491-watch-reference" data-lr5 ${attrs}>${v491WatchHeader(mode)}
@@ -43004,6 +43004,15 @@ html body #mainWrap #tabWatch .nt1-lb:has(.v491-idea-row) .nt1-sj {line-height:i
   flex:none;padding:8px 0 11px;color:var(--mut);font-weight:500;white-space:nowrap;border-radius:0;border-bottom:2px solid transparent
 }
 #tabWatch .v491-watch-reference .tabs .on {color:#7653be;border-bottom-color:currentColor}
+@media (min-width:1024px) {
+  #tabWatch .v491-watch-reference .watch-toolbar {
+    display:flex;align-items:center;flex-wrap:wrap;gap:10px clamp(28px,4vw,64px);margin-bottom:14px
+  }
+  #tabWatch .v491-watch-reference .watch-toolbar .heading {display:contents}
+  #tabWatch .v491-watch-reference .watch-toolbar .heading > .pill {order:1;margin-left:auto}
+  #tabWatch .v491-watch-reference .watch-toolbar .tabs {margin:0;border-bottom:0;gap:20px}
+  #tabWatch .v491-watch-reference .watch-toolbar .tabs button {min-height:44px;padding-block:10px 8px}
+}
 #tabWatch .v491-watch-reference .grid {display:grid;gap:14px;align-items:start}
 #tabWatch .v491-watch-reference .g2 {grid-template-columns:minmax(300px,32%) minmax(0,1fr)}
 #tabWatch .v491-watch-reference .g2:has(.screenrow) {grid-template-columns:minmax(0,1fr) clamp(310px,29vw,418px)}
