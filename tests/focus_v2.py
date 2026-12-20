@@ -209,7 +209,8 @@ def run(playwright, width):
             assert len(heights) == 3 and len(set(heights)) == 1, heights
         assert no_overflow(page), "Today Focus overflows horizontally"
         account(page, "fam")
-        expect(focus).to_have_count(0)
+        expect(focus).to_be_visible()
+        expect(focus).to_have_attribute("data-today-owner", "main")
         account(page, "main")
         expect(focus).to_be_visible()
 

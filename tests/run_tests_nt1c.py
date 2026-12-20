@@ -62,18 +62,18 @@ def part_watch(pw, w, h):
               const table = list.querySelector('.nt1-lb').getBoundingClientRect(), chips = filters.getBoundingClientRect();
               const onRow = (a, b) => Math.max(a.top, b.top) < Math.min(a.bottom, b.bottom);
               return {header: title.innerText === 'Watch' && scope.innerText === 'ใช้ร่วมกันทั้งสองบัญชี' && onRow(tr, sr) && tr.right <= sr.left + 1
-                        && nav.top >= Math.max(tr.bottom, sr.bottom) - 1 && nav.bottom <= list.getBoundingClientRect().top + 1
+                        && (innerWidth >= 1024 ? onRow(tr, nav) && sr.right <= nav.left : nav.top >= Math.max(tr.bottom, sr.bottom) - 1) && nav.bottom <= list.getBoundingClientRect().top + 1
                         && tabs.querySelectorAll('[role=tab]').length === 4 && tabs.scrollWidth <= tabs.clientWidth + 1,
                 filters: !!filters.querySelector('[data-nt1-chips]') && !h.querySelector('[data-nt1-chips]')
                         && source.getBoundingClientRect().bottom <= chips.top + 1 && chips.bottom <= table.top + 1,
                 headTxt:h.innerText.replace(/\s+/g,' '), ltTxt:filters.innerText.replace(/\s+/g,' ')};
             }""")
-            check(f"{tag} 2 {seg}: title and shared-account label above the four strategy tabs", m["header"], m)
+            check(f"{tag} 2 {seg}: title and shared-account label aligned with the four strategy tabs", m["header"], m)
             check(f"{tag} 2 {seg}: the list shows source tabs, then filter chips, then ideas", m["filters"], m)
             if seg == "my":
                 check(f"{tag} 2 my: list top row = All · Due · Markets · Stocks · Lev · Plan + ⌕ (NT1d: + Idea is in the title row)", all(x in m["ltTxt"] for x in ("All", "Due", "Markets", "Stocks", "Lev", "Plan", "⌕")) and "+ Idea" not in m["ltTxt"] and "⌕" not in m["headTxt"], m)   # NT1d v6: + Idea moves to the title row
-                ia = js(page, "()=>{ const b = document.querySelector('[data-nt1-new]'), h = document.querySelector('[data-lr5-head]'); const r = b.getBoundingClientRect(); return [h.contains(b), r.right <= innerWidth + 1, r.left >= 0, r.bottom <= h.querySelector('[data-wl1-segs]').getBoundingClientRect().top + 1]; }")
-                check(f"{tag} 2 + Idea sits in the title row above the strategy tabs and inside the viewport", all(ia), ia)
+                ia = js(page, "()=>{ const b = document.querySelector('[data-nt1-new]'), h = document.querySelector('[data-lr5-head]'); const r = b.getBoundingClientRect(); return [h.contains(b), r.right <= innerWidth + 1, r.left >= 0, innerWidth >= 1024 ? r.left >= h.querySelector('[data-wl1-segs]').getBoundingClientRect().right && r.top < h.querySelector('h1').getBoundingClientRect().bottom : r.bottom <= h.querySelector('[data-wl1-segs]').getBoundingClientRect().top + 1]; }")
+                check(f"{tag} 2 + Idea sits in the title row clear of the strategy tabs and inside the viewport", all(ia), ia)
                 page.click("[data-nt1-find]"); page.wait_for_timeout(200)
                 check(f"{tag} 2 ⌕ Find still opens the search field (in the card)", js(page, B.VIS, "[data-nt1-q]") and js(page, "()=>!!document.querySelector('[data-nt1-lt] [data-nt1-q]')"))
                 js(page, "()=>{ myFindOpen = false; myQ = ''; renderWatchlist(); }")
