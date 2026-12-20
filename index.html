@@ -5623,6 +5623,7 @@ html body .lr5 .rs2-dotbtn{display:none}
 html body .rs2-toast{position:fixed;left:0;right:0;margin:0 auto;width:fit-content;bottom:22px;z-index:10050;background:#fff;color:#14161A;border:1px solid #E1E4E9;border-radius:12px;padding:10px 12px 10px 16px;display:none;gap:12px;align-items:center;font-size:13px;box-shadow:0 8px 24px rgba(0,0,0,.2);max-width:calc(100vw - 24px);flex-wrap:wrap}
 html body .rs2-toast.show{display:flex}
 html body .rs2-toast .rs2-tmsg{white-space:nowrap}
+html body .rs2-toast .rs2-tmsg[data-rs2-exported]{white-space:normal;overflow-wrap:anywhere}
 html body .rs2-toast .rs2-tx{font:inherit;background:transparent;border:0;padding:0 4px;color:#A3A9B2;cursor:pointer;min-height:0;height:auto}
 html body .rs2-toast .rs2-tlink{font:600 13px system-ui,sans-serif;color:#2F5BD3;background:transparent;border:0;padding:0;cursor:pointer}
 html body .rs2-toast .mut{color:#6b7280}
@@ -37643,8 +37644,44 @@ function v491WatchScreenAdd(sym){
   v491WatchAddSymbol = sym;
   renderWatchlist();
 }
+function rs2ExportDialog(trigger){
+  const host = trigger.closest('[data-rs2]');
+  const rows = rs2View(rs2ScreenSort());
+  if(!host || !rows.length) return;
+  const list = rows.map(r=>`<label><input type="checkbox" checked data-tv-symbol>
+    <b>${escHtml(r.t)}</b><small>${escHtml(r.e || '')}</small></label>`).join('');
+  const content = `<label><input type="checkbox" checked data-tv-all>เลือกทั้งหมด (${rows.length})</label>
+    <div class="tv-list">${list}</div>
+    <small>TradingView › Watchlist › Import list</small>
+    <button type="button" class="pill" data-rs2-dl></button>`;
+  host.insertAdjacentHTML('beforeend', v491WatchDialog('Export → TradingView', content,
+    "this.closest('dialog').close()", '', 'tv-export'));
+  const dialog = host.querySelector('.tv-export');
+  const all = dialog.querySelector('[data-tv-all]'), boxes = [...dialog.querySelectorAll('[data-tv-symbol]')];
+  const save = dialog.querySelector('[data-rs2-dl]');
+  function update(){
+    const count = boxes.filter(box=>box.checked).length;
+    all.checked = count === rows.length;
+    all.indeterminate = count > 0 && !all.checked;
+    save.disabled = !count;
+    save.textContent = `ดาวน์โหลด .txt · ${count} หุ้น`;
+  }
+  dialog.onchange = event=>{
+    if(event.target === all) boxes.forEach(box=>box.checked = all.checked);
+    update();
+  };
+  save.onclick = ()=>{
+    rs2Download(rows.filter((_,i)=>boxes[i].checked));
+    dialog.close();
+  };
+  dialog.onclose = ()=>dialog.remove();
+  update();
+  dialog.showModal();
+}
 function v491WatchScreen(host, rows, sel){
   const find = v491WatchBtn('ค้นหา ›', "v491WatchFind('screen')");
+  const exportBtn = v491WatchBtn('↓ TradingView', 'rs2ExportDialog(this)', 'link',
+    'data-rs2-export aria-label="Export to TradingView" aria-haspopup="dialog" title="Export to TradingView (.txt)"' + (rows.length ? '' : ' disabled'));
   const presets = v491WatchSeg(Object.entries(rs2Presets()).map(([k,p])=>[k,p.name]), rs2.preset,
     "rs2Set('preset',this.dataset.key)", 'Screen presets');
   const sort = rs2ScreenSort();
@@ -37674,7 +37711,7 @@ function v491WatchScreen(host, rows, sel){
   const empty = rs2Body() || v491WatchSmall('ไม่มีรายการในตัวกรองนี้');
   const stale = ux3Stale();
   const source = `<small>USD · ${rows.length} หุ้น${stale ? ` <span class="amber" data-rs2-stale role="status">· stale ${escHtml(lr5Day(stale.asOf))}</span>` : ''}</small>`;
-  v491WatchMount(host, 'screen', v491WatchTitle('US Screen', find) + `<div class="chips">${presets}
+  v491WatchMount(host, 'screen', v491WatchTitle('US Screen', v491WatchBetween(exportBtn, find, 'screen-tools')) + `<div class="chips">${presets}
     ${rs2.ind ? v491WatchBtn('All ×',"rs2Set('ind','')",'mini') : ''}</div><div class="screenrow smallcap" role="group" aria-label="Screen sort">${cols}</div>`
     + (list || empty) + source, detail, dialog, 'data-rs2 data-rs2-view-on="stocks"');
 }
@@ -39663,8 +39700,8 @@ function rs2Download(list){
   try{
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([txt], {type:'text/plain'})); a.download = name; a.style.display = 'none';
     document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); }, 1500);
-  }catch(e){ console.warn('rs2 download:', e); }
-  rs2ToastShow(`<span class="rs2-tmsg" data-rs2-tmsg>${list.length} symbol${list.length === 1 ? '' : 's'} → <b>${escHtml(name)}</b> · TradingView › Watchlist › Import list</span>`, 5000);
+  }catch(e){ console.warn('rs2 download:', e); rs2ToastShow('ดาวน์โหลดไม่สำเร็จ กรุณาลองอีกครั้ง', 3500); return; }
+  rs2ToastShow(`<span class="rs2-tmsg" data-rs2-tmsg data-rs2-exported>${list.length} symbol${list.length === 1 ? '' : 's'} → <b>${escHtml(name)}</b> · TradingView › Watchlist › Import list</span>`, 5000);
 }
 function rs2DlTicked(){ rs2Download(rs2View().filter(r=>rs2.tick[r.t])); }
 function rs2DlShown(){ rs2.pmenu = false; rs2Download(rs2View()); renderWatchlist(); }   /* phone: every row in the current preset / filter */
@@ -43144,6 +43181,19 @@ html body #mainWrap #tabWatch .nt1-lb:has(.v491-idea-row) .nt1-sj {line-height:i
   position:fixed;inset:auto 0 0;margin:0 auto;box-sizing:border-box;width:min(100%,600px);max-width:100%;
   max-height:88dvh;overflow:auto;padding:14px 14px max(14px,env(safe-area-inset-bottom));border:0;
   border-radius:22px 22px 0 0;background:white;color:#191a1e;box-shadow:0 16px 80px #1113
+}
+#tabWatch .v491-watch-reference .screen-tools {gap:14px}
+#tabWatch .screen-tools button {min-height:44px}
+#tabWatch .tv-export label {display:flex;gap:10px;align-items:center;min-height:44px;cursor:pointer}
+#tabWatch .tv-export input {width:17px;height:17px;accent-color:var(--blue)}
+#tabWatch .tv-export .tv-list {max-height:42dvh;overflow:auto;overscroll-behavior:contain;border-block:1px solid var(--line);margin-bottom:12px}
+#tabWatch .tv-export .pill {margin-top:10px;min-height:44px;width:100%}
+@media(min-width:901px){
+  #tabWatch .tv-export {inset:0;margin:auto;width:420px;border-radius:20px;padding:20px}
+}
+@media(max-width:365px){
+  #tabWatch .v491-watch-reference .screen-tools {gap:8px}
+  #tabWatch .screen-tools .link {font-size:12px}
 }
 #tabWatch .v491-watch-dialog::backdrop {background:#12233d42;backdrop-filter:blur(5px)}
 #tabWatch .v491-watch-dialog .ico {
