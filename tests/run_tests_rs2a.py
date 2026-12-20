@@ -25,8 +25,32 @@ def run(pw, w, h):
         screen.locator('[data-rs2-row][data-sym=NVDA]').wait_for()
         tabs = screen.get_by_role("tab").all_inner_texts()
         check(f"{tag} mockup Watch tab order", tabs == ["Ideas", "Momentum Stock", "Core", "Screen"], tabs)
-        sorts = screen.get_by_role("group", name="Screen sort").get_by_role("button").all_inner_texts()
-        check(f"{tag} mockup Screen has three sorts and 86 matching rows", sorts == ["RS", "Near high", "Avg $vol"] and len(js(page, ROWS)) == 86, sorts)
+        presets = screen.get_by_role("group", name="Screen presets")
+        headers = screen.get_by_role("group", name="Screen sort")
+        def order(key):
+            return headers.locator(f'[data-rs2-th="{key}"]')
+        check(f"{tag} Screen exposes RS, near high and average dollar volume with 86 rows",
+              all(order(k).is_visible() for k in ("rs", "high", "vol")) and len(js(page, ROWS)) == 86)
+        check(f"{tag} three presets", presets.get_by_role("button").all_inner_texts() == ["Leaders", "Emerging", "Pullback"])
+        def values(field):
+            return page.evaluate("""key=>{const map=new Map(rs2.rows.map(r=>[r.t,r[key]]));
+                return [...document.querySelectorAll('[data-rs2-row]')].map(el=>map.get(el.dataset.sym))}""",field)
+        check(f"{tag} RS highest first", values("r") == sorted(values("r"), reverse=True))
+        for key, field in [("rs","r"),("high","o"),("vol","v")] + ([("mc","mc")] if desk else []):
+            for desc in (False,True) if key == "rs" else (True,False):
+                order(key).click()
+                nums = values(field)
+                expected = sorted([v for v in nums if v is not None], reverse=desc) + [None]*nums.count(None)
+                check(f"{tag} {key} descending={desc}, blanks last", nums == expected and order(key).get_attribute("data-rs2-dir") == ("desc" if desc else "asc"))
+        for name, prefix, count, key in [("Emerging","EM",10,"m3"), ("Pullback","PB",6,"m1")]:
+            presets.get_by_text(name, exact=True).click()
+            check(f"{tag} {name} exact matches", set(js(page, ROWS)) == {prefix+str(i) for i in range(count)}, js(page, ROWS))
+            order(key).click()
+            check(f"{tag} {key} highest first", values(key) == sorted(values(key), reverse=True))
+            order(key).click()
+            check(f"{tag} {key} lowest first", values(key) == sorted(values(key)))
+        presets.get_by_text("Leaders", exact=True).click()
+        order("rs").click()
         screen.locator('[data-rs2-row][data-sym=PLTR]').click()
         detail = screen.locator('aside') if desk else screen.get_by_role("dialog", name="Screen")
         detail_text = detail.inner_text()
@@ -34,6 +58,7 @@ def run(pw, w, h):
         if not desk:
             detail.get_by_role("button", name="Close").click()
         check(f"{tag} mockup Screen has no horizontal overflow", js(page, "()=>document.documentElement.scrollWidth <= innerWidth"))
+        js(page, "()=>rs2Reset()")  # Start legacy checks with the original Near high + RS default.
         restore_watch(page, 'screenWorkbench', 'inlineToolbar')
 
         # ---- segment + header

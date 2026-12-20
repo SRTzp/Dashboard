@@ -37563,7 +37563,7 @@ function v491WatchScreenCard(r){
   const brief = wlItemOf(r.t), why = brief ? wl5Why(brief) : null;
   return v491WatchTitle(`${escHtml(r.t)} ${v491WatchSmall([rs2ShortName(r.n), sector.etf || sector.short].filter(Boolean).join(' · '))}`,
     v491WatchTag(`RS ${r.r ?? '—'}`, 'green'))
-    + v491WatchNote(`<b>${escHtml(why?.why || '')}</b><p>${escHtml(why?.trigger || '')}</p>`)
+    + (why?.why || why?.trigger ? v491WatchNote(`<b>${escHtml(why?.why || '')}</b><p>${escHtml(why?.trigger || '')}</p>`) : '')
     + v491WatchRow('RS · 12M / 3M / 1M', '', [r.r,r.m3,r.m1].map(n=>n ?? '—').join(' / '))
     + v491WatchRow('Sector vs SPY', sector.etf || sector.short, escHtml(quad?.[2] || '—'))
     + v491WatchRow('จาก High', '', r.o == null ? '—' : wl2Pct(r.o))
@@ -37579,12 +37579,19 @@ function v491WatchScreenAdd(sym){
 }
 function v491WatchScreen(host, rows, sel){
   const find = v491WatchBtn('ค้นหา ›', "v491WatchFind('screen')");
-  const sorts = v491WatchSeg([['rs','RS'],['high','Near high'],['vol','Avg $vol']],
-    rs2.sort === 'nearhigh' ? 'rs' : rs2.sort, "rs2Set('sort',this.dataset.key)", 'Screen sort');
-  const cols = ['Ticker','Sector','RS','High','Cap','$vol'].map(t=>`<span>${t}</span>`).join('');
+  const presets = v491WatchSeg(Object.entries(rs2Presets()).map(([k,p])=>[k,p.name]), rs2.preset,
+    "rs2Set('preset',this.dataset.key)", 'Screen presets');
+  const sort = rs2ScreenSort();
+  const cols = '<span>Ticker</span>' + [
+    ['rs','RS','12M RS'], ['m3','3M','3M RS'], ['m1','1M','1M RS'],
+    ['high','High','Distance from 52-week high'], ['mc','Cap','Market cap'], ['vol','$vol','Avg $vol']
+  ].map(([k,label,name])=>{
+    const dir = sort === k ? (rs2.rev ? 'asc' : 'desc') : '';
+    return `<button type="button" data-rs2-th="${k}" data-rs2-dir="${dir}" aria-label="Sort by ${name}${dir ? (rs2.rev ? ', ascending' : ', descending') : ''}" title="${name}" onclick="rs2ScreenOrder('${k}')">${label}</button>`;
+  }).join('');
   const list = rows.map(r=>{
     const s = rs2Sec(r);
-    return v491WatchBtn(`<b>${escHtml(r.t)}</b><span>${escHtml(s.etf || s.short || '—')}</span><b class="green">${r.r ?? '—'}</b>
+    return v491WatchBtn(`<b>${escHtml(r.t)}<small>${escHtml(s.etf || s.short || '—')}</small></b><b class="green">${r.r ?? '—'}</b><span>${r.m3 ?? '—'}</span><span>${r.m1 ?? '—'}</span>
       <span>${r.o == null ? '—' : wl2Pct(r.o)}</span><span>${r.mc ? rs2Cap(r.mc).replace(/^\$/, '') : '—'}</span><span>${r.v ? rs2Usd(r.v).replace(/^\$/, '') : '—'}</span>`,
       'rs2Pick(this.dataset.key)', 'screenrow' + (r.t === sel?.t ? ' sel' : ''), `${v491WatchKey(r.t)} data-rs2-row data-sym="${escHtml(r.t)}"`);
   }).join('');
@@ -37601,8 +37608,8 @@ function v491WatchScreen(host, rows, sel){
   const empty = rs2Body() || v491WatchSmall('ไม่มีรายการในตัวกรองนี้');
   const stale = ux3Stale();
   const source = `<small>USD · ${rows.length} หุ้น${stale ? ` <span class="amber" data-rs2-stale role="status">· stale ${escHtml(lr5Day(stale.asOf))}</span>` : ''}</small>`;
-  v491WatchMount(host, 'screen', v491WatchTitle('US Screen', find) + `<div class="chips">${sorts}
-    ${rs2.ind ? v491WatchBtn('All ×',"rs2Set('ind','')",'mini') : ''}</div><div class="screenrow smallcap">${cols}</div>`
+  v491WatchMount(host, 'screen', v491WatchTitle('US Screen', find) + `<div class="chips">${presets}
+    ${rs2.ind ? v491WatchBtn('All ×',"rs2Set('ind','')",'mini') : ''}</div><div class="screenrow smallcap" role="group" aria-label="Screen sort">${cols}</div>`
     + (list || empty) + source, detail, dialog, 'data-rs2 data-rs2-view-on="stocks"');
 }
 
@@ -39054,7 +39061,7 @@ function nt1ReviewsHtml(){
 /* ═══ RS2a — Watch › Screen · ranked RS list of liquid US stocks (docs/briefs/lr/ScreenRS.dc.html + ScreenRSPhone.dc.html) · display only, never a gate ═══
    data: users/{uid}/rs2/latest (+ latest_0..k) · rs2/_meta — written by the daily prices job (scripts/build_rs2.py) · short keys:
    t n e s i | r (12M rating) p (4w ago) m3 m1 (3M / 1M ratings) l h o x xd c v | a3 a6 a9 a12 (returns) | nx (next earnings) */
-const RS2_SORTS = [['nearhigh', 'Near high + RS'], ['rs', 'RS high first'], ['high', 'Closest to high'], ['mc', 'M.Cap'], ['vol', 'Avg $vol'], ['earn', 'Earnings soonest']];   /* RS2a2 — header clicks use the same keys */
+const RS2_SORTS = [['nearhigh', 'Near high + RS'], ['rs', 'RS high first'], ['high', 'Closest to high'], ['mc', 'M.Cap'], ['vol', 'Avg $vol'], ['earn', 'Earnings soonest'], ['m3', '3M RS'], ['m1', '1M RS']];   /* RS2a2 — header clicks use the same keys */
 const RS2_MC_MIN = [[0, 'Any'], [3e8, '$300M'], [1e9, '$1B'], [2e9, '$2B'], [1e10, '$10B'], [5e10, '$50B']];
 const RS2_PAGE = 50;
 /* preset thresholds = settings (edit here or override with localStorage 'dash.rs2Presets' = {"emerging":{"m3Min":92}}) · scripts/build_rs2.py PRESETS mirrors them for the earnings lookups */
@@ -39170,7 +39177,14 @@ function rs2MatchBase(r){   /* preset + filters + search (the Industries view ig
   if(q && !(r.t.includes(q) || String(r.n || '').toUpperCase().includes(q))) return false;
   return true;
 }
-function rs2View(){
+// The compact Screen defaults to pure RS. Keep the legacy combined sort in the workbench.
+function rs2ScreenSort(){ return ['nearhigh','earn'].includes(rs2.sort) || (rs2.sort === 'mc' && innerWidth <= 900) ? 'rs' : rs2.sort; }
+function rs2ScreenOrder(k){
+  if(k === rs2ScreenSort()) rs2.sort = k;
+  rs2Th(k);
+  document.querySelector('#tabWatch .screenrow [data-rs2-th="' + k + '"]')?.focus({preventScroll:true});
+}
+function rs2View(order = rs2.sort){
   const all = rs2.rows || [], L = all.filter(rs2Match).map((r, i)=>({r, i}));
   const far = r=>r.o != null && Math.round(r.o * 100) < -25 ? 1 : 0, off = r=>r.o == null ? -9 : r.o;
   /* RS2a2 — header sorts: a missing value (no M.Cap / no earnings date) is always last · rev flips the direction */
@@ -39179,11 +39193,12 @@ function rs2View(){
   const by = {
     nearhigh:(a, b)=>far(a.r) - far(b.r) || b.r.r - a.r.r || off(b.r) - off(a.r),
     rs:(a, b)=>dir * (b.r.r - a.r.r) || off(b.r) - off(a.r),
+    m3:keyed(r=>r.m3, 1), m1:keyed(r=>r.m1, 1),
     high:keyed(r=>r.o, 1),
     mc:keyed(r=>typeof r.mc === 'number' ? r.mc : null, 1),
     vol:keyed(r=>r.v, 1),
     earn:keyed(r=>{ const e = rs2Earn(r); return e ? e.d : null; }, -1)
-  }[rs2.sort] || (()=>0);
+  }[order] || (()=>0);
   L.sort((a, b)=>by(a, b) || a.i - b.i);
   return L.map(x=>x.r);
 }
@@ -39539,7 +39554,8 @@ function rs2OpenWl(sym){
 }
 /* ← / → on Screen: Leaders ↔ Emerging ↔ Pullback, stops at the ends */
 function rs2StepRow(d){   /* ↑/↓ moves the selected row through the rows shown · stops at the ends · keeps it in view */
-  const All = rs2View(); let V = All.slice(0, rs2.shown); if(!V.length) return false;
+  const compact = document.querySelector('#tabWatch .v491-watch-reference[data-rs2]');
+  const All = rs2View(compact ? rs2ScreenSort() : rs2.sort); let V = All.slice(0, rs2.shown); if(!V.length) return false;
   const i = V.findIndex(r=>r.t === rs2.sel);
   if(d > 0 && i === V.length - 1 && V.length < All.length){ rs2.shown += RS2_PAGE; V = All.slice(0, rs2.shown); }   /* ↓ on the last shown row = Show more, then on to the next row */
   const j = i < 0 ? (d > 0 ? 0 : V.length - 1) : i + d;
@@ -39711,7 +39727,7 @@ function rs2Body(){
 function rs2Render(host){
   rs2Load();
   const restored = ['screenWorkbench','inlineToolbar','splitter'].some(key=>v491Parking.has('watch.' + key));
-  const IND = restored && rs2.view === 'ind', V = IND ? [] : rs2View(), ok = rs2.state === 'ok' || ((rs2.rows || []).length > 0), x3 = rs2.preset !== 'leaders';
+  const IND = restored && rs2.view === 'ind', V = IND ? [] : rs2View(restored ? rs2.sort : rs2ScreenSort()), ok = rs2.state === 'ok' || ((rs2.rows || []).length > 0), x3 = rs2.preset !== 'leaders';
   let nHead = V.length;
   if(IND){ const D = rs2IndRows(); rs2.indK = D.all.length; nHead = D.all.reduce((a, x)=>a + x.m, 0); const vis = rs2IndVisible(); if(!vis.some(x=>x.ind === rs2.isel)) rs2.isel = vis.length ? vis[0].ind : ''; }
   if(!IND && (rs2.rows || []).length && (!rs2.sel || !V.some(r=>r.t === rs2.sel))) rs2.sel = V.length ? V[0].t : '';   /* RS2a3 — a Today alert may set sel before the list has loaded */
@@ -43028,8 +43044,18 @@ html body #mainWrap #tabWatch .nt1-lb:has(.v491-idea-row) .nt1-sj {line-height:i
 #tabWatch .v491-watch-reference .hero small {color:#e5e8f5}
 #tabWatch .v491-watch-reference .hero .key {margin:5px 0;font-size:21px;font-weight:650;color:#f3f8ff;overflow-wrap:anywhere}
 #tabWatch .v491-watch-reference .screenrow {
-  display:grid;grid-template-columns:1.1fr 1.25fr .7fr 1fr 1fr 1fr;align-items:center;
+  display:grid;grid-template-columns:1.45fr repeat(3,.7fr) 1fr 1fr 1fr;align-items:center;text-align:right;font-variant-numeric:tabular-nums;
   gap:7px;width:100%;border-bottom:1px solid #e9edf4;padding:15px 6px
+}
+#tabWatch .v491-watch-reference .screenrow > :first-child {text-align:left;overflow-wrap:anywhere}
+#tabWatch .v491-watch-reference .screenrow small {display:block;font-size:11px;font-weight:400}
+#tabWatch .v491-watch-reference .screenrow.smallcap {padding-block:0}
+#tabWatch .v491-watch-reference .screenrow button {min-height:44px;white-space:nowrap;text-align:right}
+#tabWatch .v491-watch-reference .screenrow button:is(:hover,[data-rs2-dir="desc"],[data-rs2-dir="asc"]) {color:#0968bc;font-weight:600}
+#tabWatch .v491-watch-reference .screenrow button[data-rs2-dir="desc"]::after {content:"↓"}
+#tabWatch .v491-watch-reference .screenrow button[data-rs2-dir="asc"]::after {content:"↑"}
+@media(min-width:901px) {
+  #tabWatch .v491-watch-reference .screenrow small {display:inline;margin-left:8px}
 }
 #tabWatch .v491-watch-reference .screenrow.sel {background:#ecf4ff;border-radius:10px}
 #tabWatch .v491-watch-reference .screenrow span {min-width:0;overflow-wrap:anywhere}
@@ -43081,8 +43107,8 @@ html body #mainWrap #tabWatch .v491-my-dialog .v491-idea-detail .nt1-rev .btn {h
   #tabWatch .v491-watch-reference .row .right {font-size:13px}
   #tabWatch .v491-watch-reference .inside,#tabWatch .v491-watch-reference .hero {padding:12px}
   #tabWatch .v491-watch-reference .hero .key {font-size:17px}
-  #tabWatch .v491-watch-reference .screenrow {grid-template-columns:1.2fr 1fr .6fr 1fr}
-  #tabWatch .v491-watch-reference .screenrow span:nth-last-child(-n+2) {display:none}
+  #tabWatch .v491-watch-reference .screenrow {grid-template-columns:1.35fr repeat(3,.85fr) 1.23fr 1.3fr;gap:4px;padding:9px 2px}
+  #tabWatch .v491-watch-reference .screenrow > :nth-last-child(2) {display:none}
   #tabWatch .v491-watch-reference .desk45 {display:none}
 }
 

@@ -62,7 +62,9 @@ def watch(pw):
               right == left == "ok" and after_right == seg() == s0, [s0, after_right, seg()])
         js(page, "()=>document.getElementById('ph1chips').remove()"); page.wait_for_timeout(150)
         # Screen's stock rows are buttons. Start in the visible, non-interactive list header.
-        list_header = "#tabWatch .screenrow.smallcap"
+        list_header = "#tabWatch .screenrow.smallcap > span:first-child"  # Ticker remains a label
+        on_sort = swipe(page, 120, 5, sel="#tabWatch .screenrow.smallcap [data-rs2-th=rs]")
+        check(f"{tag} swipe on sortable header stays on Screen", on_sort == "ok" and seg() == s0)
         diagonal = swipe(page, 120, 120, sel=list_header)
         check(f"{tag} diagonal (|dx| = |dy|) → none", diagonal == "ok" and seg() == s0, [s0, seg()])
         slow = swipe(page, 120, 5, sel=list_header, ms=700)
