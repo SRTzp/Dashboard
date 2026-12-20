@@ -49,6 +49,13 @@ def run(pw, w):
         js(page, "()=>localStorage.removeItem('dash.nudgeTest')"); fresh(page); run_now(page)
         check(f"{t} automated browser without dash.nudgeTest → never shows (older suites unaffected)", pop(page) is None)
         js(page, "()=>localStorage.setItem('dash.nudgeTest', '1')")
+        # V2 leaves actionable rows in Today and never interrupts a launch or resume.
+        fresh(page)
+        js(page, "()=>{ todayRefresh(true); ng1Run(); NG1.hiddenAt=Date.now()-360001; ng1Resume('visible'); }")
+        page.wait_for_timeout(1250)
+        check(f"{t} no default nudge on load, refresh or resume with due rows",
+              pop(page) is None and store(page) is None and js(page, "()=>!NG1.t && ng1Items().length===2"))
+        js(page, "()=>v491Parking.set('today.nudge',true)")
         # ---------- shows through the normal path (todayRefresh → debounced check)
         before = js(page, "()=>document.getElementById('tabToday').innerHTML")
         fresh(page); js(page, "()=>todayRefresh(true)"); page.wait_for_timeout(1500)

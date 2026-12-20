@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""PX1 — ทดสอบ P2-prices-upload/scripts/build_prices.py (ไม่ใช้เน็ต · ไม่ต้องมี pandas) · รัน: python3 tests/test_build_prices.py"""
+"""PX1 — ทดสอบ scripts/build_prices.py (ไม่ใช้เน็ต · ไม่ต้องมี pandas) · รัน: python3 tests/test_build_prices.py"""
 import contextlib, datetime as dt, io, json, math, os, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.join(HERE, "..", "P2-prices-upload", "scripts"))
+sys.path.insert(0, os.path.join(HERE, "..", "scripts"))
 import build_prices as B
 
 res = []
@@ -72,7 +72,7 @@ check("5 ไม่เขียน doc ตัวที่ 2", "BBB" not in writes
 check("5 การ์ด closed ไม่ถูกดึง · ticker ซ้ำ 2 บัญชี → fetch ครั้งเดียว", "OLD" not in calls and calls.count("AAA") == 1, calls)
 w = writes["AAA"]
 check("5 doc: sym/ySym/close/closeDate/ema10w/weeks/suspect/src ครบ", all(k in w for k in ("sym", "ySym", "close", "closeDate", "ema10w", "weeks", "suspect", "src")) and w["src"] == "yfinance" and w["weeks"] == 13 and w["closeDate"] == "2026-10-02" and w["suspect"] is False, w)
-check("5 _meta: runAt/ok/failed/n/ver", set(writes["_meta"]) >= {"runAt", "ok", "failed", "n", "ver"} and writes["_meta"]["n"] == 3 and writes["_meta"]["ver"] == 1)
+check("5 _meta: runAt/ok/failed/n/ver", set(writes["_meta"]) >= {"runAt", "ok", "failed", "n", "ver"} and writes["_meta"]["n"] == 3 and writes["_meta"]["ver"] == 2 and writes["_meta"]["runAt"] == NOW.isoformat())
 w2 = {}
 rc = B.run(cards, lambda y: (_ for _ in ()).throw(RuntimeError("x")), lambda i, d: w2.__setitem__(i, d), NOW)
 check("5 ล้มหมด → exit code 1 (ยังเขียน _meta)", rc == 1 and "_meta" in w2 and list(w2) == ["_meta"])
@@ -87,7 +87,7 @@ with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(err):
     B.run(cards, fetch, write, NOW); B.main.__globals__["os"].environ.get("FIREBASE_SA")
 out = buf.getvalue() + err.getvalue()
 check("6 stdout/stderr ไม่มีค่า FIREBASE_SA / UID", SECRET not in out and "uid-xyz-789" not in out and "private_key" not in out, out)
-src = open(os.path.join(HERE, "..", "P2-prices-upload", "scripts", "build_prices.py"), encoding="utf-8").read()
+src = open(os.path.join(HERE, "..", "scripts", "build_prices.py"), encoding="utf-8").read()
 check("6 โค้ดไม่ print ตัวแปร env / ค่า sa (มีแต่ชื่อ secret ในข้อความเตือน)", not any("print" in ln and ("environ" in ln or "{sa" in ln or ", sa" in ln or "(sa" in ln) for ln in src.splitlines() if not ln.strip().startswith("#")))
 
 n_ok = sum(res); print(f"\n==== SUMMARY (test_build_prices) ====\nPASS: {n_ok}  FAIL: {len(res) - n_ok}  TOTAL: {len(res)}")

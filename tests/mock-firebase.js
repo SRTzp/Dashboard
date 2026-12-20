@@ -226,6 +226,19 @@
   }
 
   const db = {
+    // Single-document create-if-absent transactions used by backup restore.
+    async runTransaction(fn){
+      let write;
+      const result=await fn({
+        get: ref=>ref.get(),
+        set(ref,value){
+          if(write) throw Error('Mock supports one transaction write');
+          write=()=>ref.set(value);
+        }
+      });
+      if(write) await write();
+      return result;
+    },
     collection(name){ return makeColRef([name]); },
     settings(o){ if(o && o.ignoreUndefinedProperties) ignoreUndef = true; /* the other SDK knobs (long polling etc) are irrelevant to the mock */ },
     enablePersistence(){ return Promise.resolve(); },

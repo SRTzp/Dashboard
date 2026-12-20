@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
 """JD1 — delete a closed Journal entry (⋯ → Delete entry… → confirm sheet → toast Undo) · bulk delete of test entries · soft copy book.deletedTrades purged after 7 days.
 Run: python3 tests/run_tests_jd1.py"""
-import lib_phase39 as _P39
-import sys, os, copy, datetime
+import sys
 from playwright.sync_api import sync_playwright
 from re1d_common import js, check, results
 import lr5b_common as JC
@@ -21,16 +20,27 @@ SNAP = "()=>{ const B = getBook('main'); return {ids: B.trades.map(t=>t.id), del
 ROWS = "()=>[...document.querySelectorAll('[data-lr5-row]')].map(r=>r.getAttribute('data-lr5-row'))"
 
 def click_delete(page, key):
-    js(page, "(k)=>lr5Pick(k)", key) if False else js(page, "()=>lr5Pick('%s')" % key); page.wait_for_timeout(300)
-    page.click("[data-jd1-more]"); page.wait_for_timeout(150)
-    page.click("[data-jd1-delitem]"); page.wait_for_timeout(250)
+    page.locator(f'[data-lr5-row="{key}"]').click()
+    review = page.locator(f'[data-lr5-review="{key}"]:visible')
+    review.get_by_role("button", name="More", exact=True).click()
+    review.get_by_role("menuitem", name="Delete entry…").click()
 
 def run(pw, w, h):
     tag = "[%s]" % w
     b, page, pe = JC.open_journal(pw, w, h, doc_=doc_with_tests())
     try:
-        js(page, "()=>lrSwPick('journal','both')"); page.wait_for_timeout(300)
-        js(page, "()=>lr5Set('per','all')"); page.wait_for_timeout(300)
+        check(f"{tag} default Journal keeps bulk deletion behind Filter",
+              page.get_by_role("button", name="Filter ›").is_visible()
+              and not page.locator("[data-jd1-tests]").is_visible())
+        click_delete(page, "main:b1")
+        check(f"{tag} the default trade review exposes a visible delete confirmation",
+              page.locator("[data-jd1-sheet]").is_visible())
+        page.locator("[data-jd1-cancel]").click()
+        page.get_by_role("button", name="Filter ›").click()
+        page.evaluate("()=>{ v491Parking.set('journal.inlineReview'); lr5Render(); }")
+        page.locator('[data-lr-sw="journal"] [data-lr-sw-v="both"]').click()
+        page.locator("[data-lr5-plabel]").click()
+        page.locator('[data-lr5-per-v="all"]').click()
         before = js(page, SNAP); rows0 = js(page, ROWS)
         stats0 = js(page, "()=>{ const s = lr5Stats(lr5Collect(), []); return [s.n, s.rSum, s.thb]; }")
         # one entry
@@ -64,7 +74,8 @@ def run(pw, w, h):
         w2 = js(page, "()=>window.__w")
         check(f"{tag} 1 Undo re-links the plan card to the same trade id", w2[-1] == ["cc1", {"trade_id": "b1"}], w2)
         # bulk
-        link = js(page, "()=>{ const l = document.querySelector('[data-jd1-tests]'); return l ? l.innerText : null; }")
+        bulk = page.locator("[data-jd1-tests]")
+        link = bulk.inner_text() if bulk.is_visible() else None
         check(f"{tag} 2 link '2 test entries · Delete…' (Testing + ทดสอบ; 'latest' is not a match)", link == "2 test entries · Delete…", link)
         page.click("[data-jd1-tests]"); page.wait_for_timeout(250)
         bs = js(page, "()=>{ const s = document.querySelector('[data-jd1-sheet]'); return {t: s.innerText, n: s.querySelectorAll('[data-jd1-li]').length, red: [...s.querySelectorAll('button')].map(x=>x.innerText.trim()), h: [...s.querySelectorAll('button')].map(x=>x.getBoundingClientRect().height), ow: document.documentElement.scrollWidth <= innerWidth + 1}; }")

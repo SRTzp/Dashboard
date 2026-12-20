@@ -6,6 +6,7 @@ C  1440 + 390: no overflow, no '…', one dark button per area unchanged · Comp
 D  390: pill at the right end of line 1 · sheet strip (wrap allowed, never '…')
 Screenshots: tests/screenshots/wc3-{list-1440,panel-1440,list-390,sheet-390}.png (also docs/screenshots/)
 Run: python3 tests/run_tests_wc3.py"""
+from watch_restore import restore_watch
 import sys, os, re
 from playwright.sync_api import sync_playwright
 import lr5_common as L
@@ -45,6 +46,7 @@ def run(pw, w):
     tag = "[%d]" % w
     ph = w < 600
     b, page, pe = L.open_watch(pw, w, 900 if w > 600 else 844)
+    restore_watch(page, 'stockTable')
     try:
         js(page, "()=>{ switchTab('watch'); wlSetView('wl'); wl1TrkSet('winner'); rs2.rows = []; rs2.state = 'ok'; rs2.at = Date.now(); renderWatchlist(); }"); page.wait_for_timeout(500)
         d5, d9, d0, d18, dm1 = (day_plus(page, n) for n in (5, 9, 0, 18, -1))

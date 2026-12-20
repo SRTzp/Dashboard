@@ -5,6 +5,7 @@ import sys, os, json, copy
 from playwright.sync_api import sync_playwright
 import net_stub
 from re1d_common import js, check, results
+from watch_restore import restore_watch
 import hw1_common as H
 import fs2_common as F
 
@@ -241,6 +242,7 @@ def run(pw, w, h):
         F.go(page, "WHSE", "ladder", "business")
         check(f"{tag} no facts: HW1c fallback unchanged (steps + import link) inside the Business tab", js(page, "()=>document.querySelector('[data-hw1-facts]').dataset.hw1Facts") == "fallback" and js(page, VIS, "[data-hw1-nofacts]") and js(page, VIS, "[data-hw1-import-link]") and "No Fact Sheet yet" in (js(page, TXT, "[data-hw1-nofacts]") or ""))
         # ================= I · layout
+        restore_watch(page, 'inlineToolbar')
         F.setf(page, "COST", F.COMP); F.setf(page, "AAPL", F.MOM)
         for sym, trk in (("COST", "ladder"), ("AAPL", "winner")):
             for tab in ("business", "results", "ai"):

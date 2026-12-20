@@ -23,6 +23,8 @@ def form(page): return js(page, "()=>{ const f = document.querySelector('[data-s
 def run(pw, w):
     t = "[%d]" % w
     b, page, ce, pe = H.start(pw, w, 900 if w > 600 else 844)
+    # Restore the original alert sheet for its full compatibility contract.
+    js(page, "()=>{ v491Parking.set('orders.legacy',true); todayRefresh(true); }")
     try:
         js(page, "()=>{ const s = document.createElement('style'); s.textContent = '#tabsMain{display:none!important}'; document.head.appendChild(s); window.prompt = (m, d)=>String(d); }")
         js(page, "()=>{ td6PortsWrite(wpWeekKey(), c=>{ c.sat.assets = [{k:'XAUUSD', dir:'up'}, {k:'BTCUSD', dir:'down'}]; c.saved = true; }); todayRefresh(true); }"); page.wait_for_timeout(500)
@@ -37,8 +39,11 @@ def run(pw, w):
         js(page, "()=>{ pb2.tk = 'anet'; pb2.ema = true; pb2.acts = ['ema50']; pb2.zone = '120 – 125'; pb2Refresh(); pb2Save(false); }"); page.wait_for_timeout(600)
         sid = js(page, "()=>{ const c = (coreCardsList || []).filter(x=>x.ticker === 'ANET' && x.s1)[0]; return c ? c.id : null; }")
         check(f"{t} fixtures exist (lev + stock Stage 1)", bool(lid) and bool(sid), [lid, sid])
-        js(page, "()=>{ re1Cache = {}; switchTab('plan'); bdRender(); }"); page.wait_for_timeout(500)
+        js(page, "()=>{ re1Cache = {}; switchTab('plan'); bdSetSeg('setup'); bdRender(); }"); page.wait_for_timeout(500)
         # ---------- (1) Plan lists them
+        default = js(page, "()=>[...document.querySelectorAll('#bdBoard [data-sx2-row]')].every(r=>r.checkVisibility() && r.querySelector('[data-sx2-hit]').innerText.trim()==='In Zone' && r.querySelector('[data-sx2-zone]').checkVisibility() && !r.querySelector('[data-sx2-tags]').checkVisibility())")
+        check(f"{t} default compact setup shows zone and In Zone, with extra context parked", default)
+        js(page, "()=>{v491Parking.set('plan.setupContext',true);v491Parking.set('plan.riskDetails',true)}")
         R = wait_rows(page); by = {r["id"]: r for r in R}
         check(f"{t} Plan › 'Waiting for alert' lists both Stage 1 plans", set(by) == {lid, sid}, R)
         hd = js(page, "()=>[...document.querySelectorAll('#bdBoard .sx2-h')].map(x=>x.innerText.trim())")
@@ -47,7 +52,7 @@ def run(pw, w):
         check(f"{t} Lev row: LEV · XAU ↑ · tags · zone · age", l.get("type") == "LEV" and l.get("dir") == "↑" and "XAU" in l.get("sym", "") and l.get("tags") == "Break EMA50 + Break range" and "2,330" in l.get("zone", "") and l.get("age", "").endswith(" d"), l)
         check(f"{t} Stock row: STOCK · ANET ↑ · tags · zone · age", s.get("type") == "STOCK" and s.get("dir") == "↑" and s.get("sym") == "ANET" and s.get("tags") == "Break EMA50" and "120" in s.get("zone", "") and s.get("age", "").endswith(" d"), s)
         check(f"{t} Rows sit in the right account section", l.get("sec") == "main" and s.get("sec") == "main", [l.get("sec"), s.get("sec")])
-        check(f"{t} Actions: Alert hit › · Edit · ⋯", l.get("btns") == ["Alert hit ›", "Edit", "⋯"], l.get("btns"))
+        check(f"{t} Actions: Alert hit › · Edit · ⋯", l.get("btns") == ["In Zone", "Edit", "⋯"], l.get("btns"))
         sm = js(page, "()=>(document.querySelector('#bdBoard [data-sx2-wn]') || {}).textContent || ''")
         check(f"{t} Plan summary shows 'Waiting n' next to the planned count", sm == "2" and "waiting for alert" in js(page, "()=>document.querySelector('#bdBoard [data-bd-sum]').textContent"), sm)
         check(f"{t} Stage 1 plans are in the visible block, not inside the collapsed 'need entry or stop' group", js(page, "()=>!document.querySelector('#bdBoard [data-bd-wait] [data-bd-card]') || ![...document.querySelectorAll('#bdBoard [data-bd-wait] [data-bd-card]')].some(c=>/XAU|ANET/.test(c.innerText))"))
@@ -84,15 +89,16 @@ def run(pw, w):
         js(page, "()=>{ pb2Act('range'); pb2.zone = '118 – 122'; pb2Refresh(); pb2Save(false); }"); page.wait_for_timeout(600)
         c = card(page, sid)
         check(f"{t} Stock edit saved on the same card (id kept, one card)", c and c["setup"]["acts"] == ["ema50", "range"] and c["sx1_zone"] == "118 – 122" and js(page, "()=>(coreCardsRaw || []).filter(x=>x.ticker === 'ANET').length") == 1, c and [c["setup"], c["sx1_zone"]])
-        js(page, "()=>{ re1Cache = {}; switchTab('plan'); bdRender(); }"); page.wait_for_timeout(400)
+        js(page, "()=>{ re1Cache = {}; switchTab('plan'); bdSetSeg('setup'); bdRender(); }"); page.wait_for_timeout(400)
         s = {r["id"]: r for r in wait_rows(page)}.get(sid, {})
         check(f"{t} Plan shows the stock's new tags + zone", s.get("tags") == "Break EMA50 + Break range" and "118" in s.get("zone", ""), s)
         # ---------- (4) Alert hit › still opens Stage 2
-        js(page, "()=>{ switchTab('today'); todayRefresh(true); }"); page.wait_for_timeout(400)
-        js(page, "(id)=>ex2AlertHit(id)", lid); page.wait_for_timeout(500)
+        js(page, "()=>{ switchTab('plan'); bdSetSeg('setup'); bdRender(); }"); page.wait_for_timeout(400)
+        page.locator(f'[data-sx2-row="{lid}"] [data-sx2-hit]').click(); page.wait_for_timeout(500)
         st2 = js(page, "()=>!!document.querySelector('[data-sx1-form], [data-sx1-in]') || !!document.querySelector('[data-ex2-sheet]') || !!document.getElementById('bdPop')")
         check(f"{t} 'Alert hit ›' still opens the Stage 2 sheet", st2)
         close_all(page)
+        js(page, "()=>{switchTab('today');todayRefresh(true)}")
         js(page, "(id)=>{ sat7dWrite('satIdeas', id, {alertAt:null, alertLog:[]}); const i = sat7dIdea(id); i.alertAt = null; i.alertLog = []; re1Cache = {}; todayRefresh(true); }", lid); page.wait_for_timeout(300)
         # ---------- iPhone short rows / desktop rows: ⋯ + body tap on Today
         geo = js(page, "()=>{ const rows = [...document.querySelectorAll('[data-td6b-it], [data-td6d-sr]')].filter(x=>x.offsetParent !== null && x.querySelector('[data-sx2-more]')); return {n:rows.length, more:rows.map(r=>{ const b = r.querySelector('[data-sx2-more]').getBoundingClientRect(); return [Math.round(b.width), Math.round(b.height)]; }), over:document.documentElement.scrollWidth > innerWidth, rowOver:rows.some(r=>r.scrollWidth > r.clientWidth + 1), btnOn:rows.every(r=>r.getBoundingClientRect().right <= innerWidth + 1)}; }")

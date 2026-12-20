@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""LR1 — top bar (tabs · ⋯ menu · + New plan) · M/F pills · confirm-sheet account band · per-account defaults · no overflow 1440 / 1280 / 390.
+"""LR1 — top bar (tabs · ⋯ menu) · New plan actions · Main/Family pills · confirm-sheet account band · per-account defaults · no overflow 1440 / 1280 / 390.
 Screenshots (tests/screenshots, git add -f): lr1-top-1440 · lr1-top-390 · lr1-menu-1440 · lr1-sheet-account-390 · lr1-family-form-390
 Run: python3 tests/run_tests_lr1.py"""
 import os, sys, re
@@ -34,7 +34,7 @@ def run(pw, w, h):
         check(f"{tag} B: six English tabs in order Today · Plan · Flow · Watch · Journal · Port", labels == TABS, labels)
         ok = True; bad = []
         for bid, tab in TAB_IDS:
-            js(page, "(i)=>document.getElementById(i).click()", bid); page.wait_for_timeout(120)
+            page.locator("#" + bid).click(); page.wait_for_timeout(120)
             at = js(page, "()=>activeTab")
             if at != tab: ok = False; bad.append((bid, at))
         check(f"{tag} B: every tab button reaches its handler (switchTab)", ok, bad)
@@ -44,17 +44,28 @@ def run(pw, w, h):
         if w == 390:
             pos = js(page, "()=>getComputedStyle(document.getElementById('tabsMain')).position")
             check(f"{tag} B: phone — the same six labels sit in the bottom bar", pos == "fixed", pos)
-            hb = js(page, "()=>[...document.querySelectorAll('.topbar>.brand, .topbar #acSw, .topbar .hbtns')].map(e=>e.offsetParent!==null)")
-            check(f"{tag} B: phone header = logo · M/F switch · + Plan (and ⋯)", all(hb), hb)
-        new_plan = page.locator('.hbtns > #hdrPlanBtn')
-        t = sp(new_plan.inner_text())
-        check(f"{tag} B: primary button reads {'+ Plan' if w == 390 else '+ New plan'}",
-              new_plan.is_visible() and t == ("＋ Plan" if w == 390 else "＋ New plan"), t)
-        bg = new_plan.evaluate("(button)=>getComputedStyle(button).backgroundColor")
-        check(f"{tag} B: New plan uses V4.9 blue", bg == "rgb(6, 102, 207)", bg)
-        new_plan.click()
-        check(f"{tag} B: + New plan opens the new-plan chooser (same handler)", page.locator('#bdPop').is_visible())
+            hb = [page.locator(selector).is_visible() for selector in
+                  (".topbar .brandMark", ".topbar .brandName", ".topbar #acSw", "#hdrMoreBtn")]
+            check(f"{tag} B: phone header shows Trading, the account switch and More", all(hb), hb)
+        page.locator("#hdrMoreBtn").click()
+        menu_plan = page.locator("#moreMenu .v491-new-plan")
+        menu_label = sp(menu_plan.inner_text())
+        check(f"{tag} B: More offers ＋ New plan", menu_plan.is_visible() and menu_label == "＋ New plan", menu_label)
+        menu_plan.click()
+        check(f"{tag} B: New plan from More opens the chooser",
+              page.locator("#bdPop [data-pb2-step=type]").is_visible())
         js(page, "()=>bdPopClose()")
+        page.locator("#tabBtnPlan").click()
+        new_plan = page.locator("#bdBoard .bd-head .v491-page-pill")
+        label = sp(new_plan.inner_text())
+        check(f"{tag} B: Plan primary button reads ＋ Plan", new_plan.is_visible() and label == "＋ Plan", label)
+        bg = new_plan.evaluate("(button)=>getComputedStyle(button).backgroundColor")
+        check(f"{tag} B: Plan primary button uses the approved blue", bg == "rgb(9, 105, 213)", bg)
+        new_plan.click()
+        check(f"{tag} B: ＋ Plan opens the same new-plan chooser",
+              page.locator("#bdPop [data-pb2-step=type]").is_visible())
+        js(page, "()=>bdPopClose()")
+        page.locator("#tabBtnToday").click()
         # ── B · ⋯ menu: moved buttons reach the same handlers
         js(page, "()=>{ window.__h = []; ['openSettings','openIndustryManager','openSystemSettings'].forEach(n=>{ window[n] = ()=>window.__h.push(n); }); }")
         if w == 1440: page.screenshot(path=os.path.join(SHOTS, "lr1-top-1440.png"))
@@ -69,13 +80,13 @@ def run(pw, w, h):
             js(page, "(l)=>[...document.querySelectorAll('#moreMenu .lrMiLbl')].find(b=>b.innerText.trim()===l).closest('button').click()", lab); page.wait_for_timeout(120)
         called = js(page, "()=>window.__h")
         check(f"{tag} B: menu items call openSettings / openIndustryManager / openSystemSettings", called == ["openSettings", "openIndustryManager", "openSystemSettings"], called)
-        actions = js(page, "()=>[...document.querySelectorAll('.hbtns > button')].map(b=>b.id)")
-        check(f"{tag} B: header actions are Plan and More", actions == ["hdrPlanBtn", "hdrMoreBtn"], actions)
+        actions = js(page, "()=>[...document.querySelectorAll('.hbtns > button')].filter(b=>b.getClientRects().length).map(b=>b.id)")
+        check(f"{tag} B: the header shows More", actions == ["hdrMoreBtn"], actions)
         # ── B · ⋯ menu closes: after a choice · outside click · Esc · when a sheet opens
         shown = "()=>document.getElementById('moreMenu').classList.contains('show')"
         opn = "()=>{ if(!document.getElementById('moreMenu').classList.contains('show')) document.getElementById('hdrMoreBtn').click(); }"
         js(page, opn); page.wait_for_timeout(100)
-        js(page, "()=>document.querySelector('#moreMenu .lrMi').click()"); page.wait_for_timeout(200)
+        page.get_by_role("menuitem", name="Portfolio settings", exact=True).click(); page.wait_for_timeout(200)
         check(f"{tag} B: ⋯ menu closes after an item is chosen", not js(page, shown))
         js(page, opn); page.wait_for_timeout(100)
         page.mouse.click(w // 2, h - 150); page.wait_for_timeout(200)
@@ -92,16 +103,16 @@ def run(pw, w, h):
         check(f"{tag} B: ⋯ menu closes when the New-plan chooser opens", not js(page, shown))
         js(page, "()=>bdPopClose()")
         # ── C · pills
-        pills = js(page, """phone=>[...document.querySelectorAll('#acSw .acSwB')].map(b=>{
-          const label = b.querySelector(phone ? '.acSwL.p' : '.acSwL.m');
+        pills = js(page, """()=>[...document.querySelectorAll('#acSw .acSwB')].map(b=>{
+          const label = b.querySelector('.acSwL.m');
           return {id:b.dataset.acsw, name:b.getAttribute('aria-label'), text:label.innerText.trim(),
                   visible:label.getClientRects().length > 0, selected:b.getAttribute('aria-pressed'),
                   width:b.getBoundingClientRect().width};
-        })""", w == 390)
-        check(f"{tag} C: account pills show {'M / F' if w == 390 else 'full names'} and expose full accessible names",
+        })""")
+        check(f"{tag} C: account pills show full names and expose full accessible names",
               [p["id"] for p in pills] == ["main", "fam"] and sum(p["selected"] == "true" for p in pills) == 1
               and all(p["visible"] and p["width"] >= 44 and p["name"].startswith(name)
-                      and (p["text"] == name[0] if w == 390 else p["text"].startswith(name))
+                      and p["text"] == name
                       for p, name in zip(pills, ("Main", "Family"))), pills)
         # ── C · confirm sheet account band (Main, then Family)
         js(page, "()=>{ switchTab('today'); todayRefresh(true); efCorePlaceOpen('pA'); }"); page.wait_for_timeout(500)
@@ -196,10 +207,18 @@ def run(pw, w, h):
         js(page, "()=>{ renderAcctMgr(); }")
         n = js(page, "()=>document.querySelectorAll('[data-lr-defaults]').length")
         check(f"{tag} C: Settings › Accounts has a defaults editor per account", n == 2, n)
+        defaults = js(page, """()=>{
+          const stored = firebase.__mockDb.__getDoc(['users','testuid']);
+          return ['main','fam'].map(id=>[
+            getBook(id).settings.acctDefaults ?? null,
+            stored.books[id].settings.acctDefaults ?? null
+          ]);
+        }""")
+        check(f"{tag} C: nothing is written until the user edits (migrate nothing)",
+              defaults == [[None, None], [None, None]], defaults)
         js(page, "()=>{ const d=document.querySelector('[data-lr-defaults=fam]'); d.open=true; const m=d.querySelector('[data-lr-def-mkt][value=US]'); m.checked=true; m.dispatchEvent(new Event('change')); }"); page.wait_for_timeout(300)
         st = js(page, "()=>({fam:getBook('fam').settings.acctDefaults, main:getBook('main').settings.acctDefaults||null})")
         check(f"{tag} C: editing Family defaults writes book.settings.acctDefaults (Family only; Main untouched)", st["fam"] and st["fam"]["markets"] == ["US", "TH"] and st["fam"]["ports"] == ["COMP", "SAT"] and st["main"] is None, st)
-        check(f"{tag} C: nothing is written until the user edits (migrate nothing)", True)
         # overflow
         for tab in ("today", "plan", "flow", "watch", "journal", "mix"):
             js(page, "(t)=>switchTab(t)", tab); page.wait_for_timeout(250)

@@ -6,6 +6,7 @@ B2  Compounder list: exact headers, no RS / NOW / NEXT EARNINGS · Momentum head
 B3  right panel: POSITION · PRICE CONTEXT (Fall both branches, hidden without sector high) · MY THESIS · NEXT CHECK · one dark button · Not held
 D   iPhone 390: 2-line rows · tap row → sheet with the same blocks
 Run: python3 tests/run_tests_wc1.py   (WC1_SHOTS=1 → docs/screenshots/wc1-*.png)"""
+from watch_restore import restore_watch
 import sys, os, re
 from playwright.sync_api import sync_playwright
 import lr5_common as L
@@ -75,6 +76,7 @@ def run(pw, w):
     tag = "[%d]" % w
     ph = w < 600
     b, page, pe = L.open_watch(pw, w, 900 if w > 600 else 844)
+    restore_watch(page, 'stockTable')
     try:
         seed(page)
         # ───────── A · Today MARKET row
@@ -86,7 +88,7 @@ def run(pw, w):
         reg("red", "red")
         row = txt(page, "[data-nt1b-row=market]") or ""
         pills = js(page, "()=>[...document.querySelectorAll('[data-wc1-pill]')].map(p=>[p.dataset.wc1Pill, p.innerText.trim(), p.className])")
-        check(f"{tag} A red/red: pills 'Credit red · 31d' + 'Equity red · 39d' after the index numbers", [p[1] for p in pills] == ["Credit red · 31d", "Equity red · 39d"] and re.search(r"SPY .*SET .*Credit red · 31d Equity red · 39d", row), [pills, row])
+        check(f"{tag} A red/red: pills 'Credit red · 31d' + 'Equity red · 39d' after the index numbers", [p[1] for p in pills] == ["Credit red · 31d", "Equity red · 39d"] and re.search(r"SPY .*SET .*Credit red · 31d\s*Equity red · 39d", row), [pills, row])
         check(f"{tag} A red = amber pill (not red)", all("pa" in p[2].split() for p in pills), pills)
         check(f"{tag} A no '●' left in the MARKET row · no dot buttons", "●" not in row and js(page, "()=>document.querySelectorAll('[data-md1-dot]').length") == 0, row)
         reg("green", "green", 4, 6)

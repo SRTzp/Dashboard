@@ -254,6 +254,10 @@ def rrg_tip(pw, w, h):
         check(f"{tag} 5 every visible ticker with a known name carries it (data + title)", all(t["title"] == t["name"] for t in nm) and len(nm) > 0, nm[:4])
         miss = [t["sym"] for t in vis if not t["name"]]
         check(f"{tag} 5 tickers without a name show the ticker only (none invented): {miss}", all(t["title"] is None for t in vis if not t["name"]), miss)
+        # The desktop speed list lives inside the parked rotation disclosure.
+        if w >= 700:
+            js(page, "()=>{ v491Parking.set('flow.rotationDetails', true); bdFlowTopRender(); }")
+            settle(page, 300)
         sel = "[data-bd-rrg] .lr4-speed .li[data-tw1-name]" if w >= 700 else "[data-bd-rrg] g[data-tw1-name]"   # LR4: speed list rows on desktop, chart groups on the phone
         first = js(page, "(s)=>{ const e = document.querySelector(s); return e ? e.getAttribute('data-tw1-name') : null; }", sel)
         if w >= 700:

@@ -6,6 +6,7 @@ import sys
 from playwright.sync_api import sync_playwright
 import rs2a_common as C
 from re1d_common import js, check, results
+from watch_restore import restore_watch
 
 ROWS = "()=>[...document.querySelectorAll('[data-rs2-row]')].map(r=>r.dataset.sym)"
 TXT = "(s)=>{ const r = document.querySelector('[data-rs2-row][data-sym=\"'+s+'\"]'); return r ? r.innerText.replace(/\\s+/g,' ').trim() : null }"
@@ -33,6 +34,7 @@ def over(page):
 def desk(pw, w, h):
     tag = "[%s]" % w
     b, page, pe, ce = C.open_screen(pw, w, h)
+    restore_watch(page, 'screenWorkbench', 'inlineToolbar')
     try:
         # ---- 1 M.Cap
         check(f"{tag} 1 rs2Cap: $1.3T · $4.2B · $860M · missing → —", js(page, "()=>[rs2Cap(1.3e12), rs2Cap(4.2e9), rs2Cap(860e6), rs2Cap(null), rs2Cap(0), rs2Cap(undefined)]") == ["$1.3T", "$4.2B", "$860M", "—", "—", "—"])
@@ -156,6 +158,7 @@ def desk(pw, w, h):
 def phone(pw, w, h):
     tag = "[%s]" % w
     b, page, pe, ce = C.open_screen(pw, w, h)
+    restore_watch(page, 'screenWorkbench', 'inlineToolbar')
     try:
         t = js(page, TXT, "NVDA")
         check(f"{tag} 7 phone row has no M.Cap column (line 2 unchanged: name · sector · earnings)", "$4.4T" not in t and t.startswith("NVDA RS 99") and "earnings in 6d" in t, t)

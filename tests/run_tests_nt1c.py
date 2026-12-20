@@ -11,6 +11,7 @@ from re1d_common import js, check, results
 import nt1_common as N
 import run_tests_nt1 as T
 import run_tests_nt1b as B
+from watch_restore import restore_watch
 
 LONG = "Long title that used to be cut with dots next to the pill"
 
@@ -50,16 +51,17 @@ def part_watch(pw, w, h):
     b, page, pe = N.open_nt1(pw, w, h)
     try:
         T.extra_ai(page); N.goto_watch(page)
+        restore_watch(page, "aiWorkbench", "ideaSearch")
         for seg in ("my", "ai"):
             (T.to_my if seg == "my" else T.to_ai)(page); page.wait_for_timeout(250)
             m = js(page, r"""()=>{
-              const h = document.querySelector('[data-lr5-head]'), title = h.querySelector('h1'), scope = h.querySelector('.v49-shared');
+              const h = document.querySelector('[data-lr5-head]'), title = h.querySelector('h1'), scope = h.querySelector('.v491-page-title small');
               const tabs = h.querySelector('[data-wl1-segs]'), list = document.querySelector('[data-nt1-list]');
               const source = list.querySelector('[data-nt1-segs]'), filters = list.querySelector('[data-nt1-lt]');
               const tr = title.getBoundingClientRect(), sr = scope.getBoundingClientRect(), nav = tabs.getBoundingClientRect();
               const table = list.querySelector('.nt1-lb').getBoundingClientRect(), chips = filters.getBoundingClientRect();
               const onRow = (a, b) => Math.max(a.top, b.top) < Math.min(a.bottom, b.bottom);
-              return {header: title.innerText === 'Watch' && onRow(tr, sr) && tr.right <= sr.left + 1
+              return {header: title.innerText === 'Watch' && scope.innerText === 'ใช้ร่วมกันทั้งสองบัญชี' && onRow(tr, sr) && tr.right <= sr.left + 1
                         && nav.top >= Math.max(tr.bottom, sr.bottom) - 1 && nav.bottom <= list.getBoundingClientRect().top + 1
                         && tabs.querySelectorAll('[role=tab]').length === 4 && tabs.scrollWidth <= tabs.clientWidth + 1,
                 filters: !!filters.querySelector('[data-nt1-chips]') && !h.querySelector('[data-nt1-chips]')
@@ -76,7 +78,7 @@ def part_watch(pw, w, h):
                 check(f"{tag} 2 ⌕ Find still opens the search field (in the card)", js(page, B.VIS, "[data-nt1-q]") and js(page, "()=>!!document.querySelector('[data-nt1-lt] [data-nt1-q]')"))
                 js(page, "()=>{ myFindOpen = false; myQ = ''; renderWatchlist(); }")
             else:
-                check(f"{tag} 2 ai: top row = chips (All · Themes · Trades · Needs evidence · Ready) + Import JSON; header has neither", all(x in m["ltTxt"] for x in ("All", "Themes", "Trades", "Needs evidence", "Ready", "Import JSON")) and "Import JSON" not in m["headTxt"], m)
+                check(f"{tag} 2 ai: top row = chips (All · Themes · Trades · Needs evidence · Ready) + Import JSON; header has neither", all(x in m["ltTxt"] for x in ("All", "Themes", "Trades", "Needs evidence", "Ready")) and page.locator("[data-nt1-lt]").get_by_role("button", name="Import JSON").is_visible() and not page.locator("[data-lr5-head] [data-nt1-import]").count(), m)
         check(f"{tag} 2 no overflow · no page errors", js(page, B.OVER) and not pe, pe[:3])
     finally:
         b.close()
@@ -87,8 +89,24 @@ def part_phone(pw, w, h):
     b, page, pe = N.open_nt1(pw, w, h)
     try:
         N.goto_watch(page); T.to_my(page); page.wait_for_timeout(250)
-        m = js(page, "()=>({lt:!!document.querySelector('[data-nt1-list] [data-nt1-lt]'), head:!!document.querySelector('[data-lr5-head] [data-nt1-chips]'), sz:[...document.querySelectorAll('[data-nt1-lt] button')].filter(b=>b.getClientRects().length).map(b=>Math.round(b.getBoundingClientRect().height))})")
-        check(f"{tag} 2 phone: chips + Find + Idea in the list card · 44px targets · no overflow", m["lt"] and not m["head"] and m["sz"] and all(x >= 44 for x in m["sz"]) and js(page, B.OVER), m)
+        default_chips = page.locator("[data-nt1-lt] [data-nt1-f]").evaluate_all(
+            "buttons => buttons.map(b => Math.round(b.getBoundingClientRect().height))"
+        )
+        check(f"{tag} 2 phone default shows compact rows, the title action and the original chip layout",
+              page.locator(".v491-idea-row").first.is_visible()
+              and page.locator("[data-lr5-head] [data-nt1-new]").is_visible()
+              and not page.locator("[data-nt1-find]").is_visible()
+              and default_chips == [31] * 6, default_chips)
+        restore_watch(page, "ideaSearch")
+        m = js(page, """()=>{
+          const list = document.querySelector('[data-nt1-list] [data-nt1-lt]');
+          const head = document.querySelector('[data-lr5-head]');
+          const buttons = [...list.querySelectorAll('button')].filter(b=>b.getClientRects().length);
+          return {lt:!!list, head:!!head.querySelector('[data-nt1-chips]'),
+            sz:buttons.map(b=>Math.round(b.getBoundingClientRect().height))};
+        }""")
+        check(f"{tag} 2 phone: chips and restored Find in the list card · 44px targets · no overflow",
+              m["lt"] and not m["head"] and m["sz"] and all(x >= 44 for x in m["sz"]) and js(page, B.OVER), m)
         check(f"{tag} no page errors", not pe, pe[:3])
     finally:
         b.close()

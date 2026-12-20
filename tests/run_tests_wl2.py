@@ -2,6 +2,7 @@
 """WL2 — Watch: RS · from high column (3-slot grid · colours · new-high chip · phone line 2) · detail RS block (+ Holdings ↗) · From living thesis + "Use this thesis ✓"
 · sector auto-fill from prices industry/sector · sort "Near high + RS" · Exch? chip · old price docs (no new fields) → rating only, no errors · 360/390/1440.
 Run: python3 tests/run_tests_wl2.py"""
+from watch_restore import restore_watch
 import sys
 from playwright.sync_api import sync_playwright
 import net_stub
@@ -10,6 +11,27 @@ import wl2_common as W
 
 RGB = {"mut": "rgb(82, 97, 121)", "ink": "rgb(25, 26, 30)", "amb": "rgb(154, 91, 0)"}
 ROWS = "()=>[...document.querySelectorAll('[data-lr5-row]')].map(r=>r.dataset.sym)"
+SYMBOLS = sorted(["AAPL", "AMD", "AVGO", "GE", "PLTR", "MU", "GLBE", "RELY", "TEAM", "NVDA"])
+TOOLBAR = """()=>{
+  const header = document.querySelector('.lr5-hd[data-lr5-head]');
+  const children = [...header.children].filter(c=>c.getClientRects().length && c.getBoundingClientRect().width > 0);
+  const rects = children.map(c=>c.getBoundingClientRect());
+  const centers = rects.map(r=>r.top + r.height / 2);
+  const inOneRow = Math.max(...centers) - Math.min(...centers) <= 6;
+  // The heading has a second line for account scope. Measure the action row separately.
+  const controls = children.filter(c=>!c.matches('.v491-page-title'));
+  const controlRects = controls.map(c=>c.getBoundingClientRect());
+  const actionHeight = Math.max(...controlRects.map(r=>r.bottom)) - Math.min(...controlRects.map(r=>r.top));
+  const add = header.querySelector('[data-wl1-import]');
+  const addRect = add.getBoundingClientRect();
+  const range = document.createRange();
+  const visibleLabel = [...add.children].find(label=>label.getClientRects().length);
+  range.selectNodeContents(visibleLabel);
+  const addLines = [...range.getClientRects()].filter(r=>r.width && r.height);
+  return {inOneRow, actionHeight, add:add.innerText.trim(), addLines:addLines.length,
+          inBounds:addRect.left >= 0 && addRect.right <= innerWidth,
+          overflow:document.documentElement.scrollWidth - innerWidth};
+}"""
 
 
 def row(page, sym, sel=""):
@@ -21,9 +43,27 @@ def run(pw, w, h):
     desk = w >= 1024
     b, page, pe = W.open_watch(pw, w, h, ideas=False)
     try:
-        js(page, "()=>{ switchTab('watch'); wlSetView('wl'); renderWatchlist(); }"); page.wait_for_timeout(500)
+        js(page, "()=>{ switchTab('watch'); wlSetView('wl'); renderWatchlist(); }")
+        default_rows = page.locator('.v491-watch-reference [data-v491-watch-stock]')
+        symbols = default_rows.evaluate_all("rows=>rows.map(row=>row.dataset.sym)")
+        check(f"{tag} A: default Momentum list shows all ten stocks and fits the viewport",
+              sorted(symbols) == SYMBOLS and not page.locator('.lr5-tbl').is_visible()
+              and js(page, "()=>document.documentElement.scrollWidth <= innerWidth"), symbols)
+        if not desk:
+            mu = page.locator('[data-v491-watch-stock][data-sym=MU]')
+            check(f"{tag} A: default MU row displays RS 98", "RS 98" in mu.inner_text())
+            mu.locator('button.row').click()
+            detail = page.get_by_role("dialog", name="Watch", exact=True)
+            check(f"{tag} A: the default MU row opens its phone detail",
+                  detail.is_visible() and "MU" in detail.inner_text() and "RS 98" in detail.inner_text())
+            detail.locator('[data-lr5-close]').click()
+            check(f"{tag} A: closing MU returns to the default list",
+                  not detail.is_visible() and mu.is_visible())
+        layouts = ('stockTable', 'inlineToolbar') if desk else ('stockTable',)
+        restore_watch(page, *layouts)
+        page.wait_for_timeout(500)
         o = js(page, ROWS)
-        check(f"{tag} A: all Momentum rows listed", sorted(o) == sorted(["AAPL", "AMD", "AVGO", "GE", "PLTR", "MU", "GLBE", "RELY", "TEAM", "NVDA"]), o)
+        check(f"{tag} A: all Momentum rows listed in the restored table", sorted(o) == SYMBOLS, o)
         # ---- D: RS cell
         cell = lambda s: row(page, s, ".c-rs") if desk else row(page, s, ".l2")
         if desk:
@@ -49,8 +89,10 @@ def run(pw, w, h):
             pos = js(page, "()=>[...document.querySelectorAll('[data-lr5-row]')].filter(r=>r.querySelector('[data-lr5-rs-phone]')).map(r=>{ const l = r.querySelector('.l2').getBoundingClientRect(), p = r.querySelector('[data-lr5-rs-phone]').getBoundingClientRect(), t = r.querySelector('.l2 .t').getBoundingClientRect(); return {s:r.dataset.sym, pin:Math.abs(l.right - p.right) <= 1, noOverlap:t.right <= p.left + 1, h:Math.round(l.height)} })")
             check(f"{tag} D: RS pinned right on line 2, left text wraps (UX3 H), never overlaps, ≤ 4 lines", all(x["pin"] and x["noOverlap"] and x["h"] <= 96 for x in pos), pos)
         if desk:
-            hd = js(page, "()=>{ const h = document.querySelector('.lr5-hd'); const k = [...h.children].filter(c=>getComputedStyle(c).display !== 'none'); const tops = k.map(c=>Math.round(c.getBoundingClientRect().top + c.getBoundingClientRect().height / 2)); return {rows:Math.max(...tops) - Math.min(...tops), add:document.querySelector('.lr5-add').getBoundingClientRect().right <= innerWidth, h:h.getBoundingClientRect().height, sw:document.documentElement.scrollWidth - innerWidth} }")
-            check(f"{tag} H: header is ONE row (nothing wraps · '+ Add stock' on the same line · no overflow)", hd["rows"] <= 6 and hd["add"] and hd["sw"] <= 0 and hd["h"] <= 50, hd)
+            hd = js(page, TOOLBAR)
+            check(f"{tag} H: restored toolbar is one row with an unwrapped '+ Add stock' and no overflow",
+                  hd["inOneRow"] and hd["add"] == "+ Add stock" and hd["addLines"] == 1
+                  and hd["inBounds"] and hd["overflow"] <= 0 and hd["actionHeight"] <= 50, hd)
             tr = js(page, "()=>[...document.querySelectorAll('[data-lr5-row] .sec .nm')].map(n=>({t:n.innerText, cut:n.scrollWidth > n.clientWidth + 1, title:n.closest('.sec').title})).filter(x=>x.cut)")
             check(f"{tag} H: no sector cell truncated in the fixture", tr == [], tr)
             sn = js(page, "()=>({a:row, }) " if False else "()=>[...document.querySelectorAll('[data-lr5-row]')].map(r=>[r.dataset.sym, (r.querySelector('.sec .nm')||{}).innerText, (r.querySelector('.sec')||{title:''}).title])")
@@ -67,8 +109,10 @@ def run(pw, w, h):
         lab = js(page, "()=>document.querySelector('[data-lr5-sort-wrap] .t').innerText.trim()")
         check(f"{tag} H: Sort label shows the active sort — 'Sort: Near high + RS ▾' (plain 'Sort ▾' on Default)", lab == "Sort: Near high + RS ▾", lab)
         if desk:
-            hd2 = js(page, "()=>{ const h = document.querySelector('.lr5-hd'); const k = [...h.children].filter(c=>getComputedStyle(c).display !== 'none'); const t = k.map(c=>Math.round(c.getBoundingClientRect().top + c.getBoundingClientRect().height / 2)); return Math.max(...t) - Math.min(...t) }")
-            check(f"{tag} H: header still one row with the longer Sort label", hd2 <= 6, hd2)
+            hd2 = js(page, TOOLBAR)
+            check(f"{tag} H: restored toolbar stays on one row with the longer Sort label",
+                  hd2["inOneRow"] and hd2["inBounds"] and hd2["overflow"] <= 0
+                  and hd2["actionHeight"] <= 50, hd2)
         o = js(page, ROWS)
         near = ["GE", "AAPL", "TEAM", "RELY"]; nodata = [x for x in ("AMD", "PLTR", "NVDA") if x in o]; far = ["MU", "AVGO", "GLBE"]
         check(f"{tag} F: Near high + RS — by rating (GE 91 · AAPL 87 · TEAM 76 · RELY 63), unrated next, rows beyond −25% below (MU 98 · AVGO 64 · GLBE 54)", o[:4] == near and o[-3:] == far and sorted(o[4:-3]) == sorted(nodata), o)

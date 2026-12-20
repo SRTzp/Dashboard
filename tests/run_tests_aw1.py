@@ -34,7 +34,10 @@ def make(extra=None, old_fam_snap=False):
 
 
 def badge(page):
-    return js(page, "()=>{const b=[...document.querySelectorAll('[data-acsw]')].map(x=>({id:x.dataset.acsw,n:(x.querySelector('[data-acsw-n]')||{}).innerText||''}));return b}")
+    return js(page, """()=>[...document.querySelectorAll('[data-acsw]')].map(button=>{
+      const count = button.querySelector('[data-acsw-n]');
+      return {id:button.dataset.acsw,n:count?.getClientRects().length ? count.innerText : ''};
+    })""")
 
 
 def run(pw, w, h):
@@ -51,10 +54,22 @@ def run(pw, w, h):
         check("[%s] ⋯ menu has no account select (#acctSel / #mmAcct gone)" % tag, js(page, "()=>!document.getElementById('acctSel') && !document.getElementById('mmAcct')"))
         if mobile:
             vis = js(page, "()=>[...document.querySelectorAll('#acSw .acSwL')].filter(e=>e.offsetParent).map(e=>e.innerText)")
-            check("[%s] iPhone: labels shortened to a letter" % tag, all(len(x) <= 2 for x in vis) and len(vis) == 2, vis)
-            check("[%s] iPhone: no 'Trading' word / sync text, logo + sync dot stay" % tag, js(page, "()=>{const v=id=>{const e=document.getElementById(id)||document.querySelector(id);return e&&e.offsetParent!==null};return !document.querySelector('.brandName').offsetParent && !document.getElementById('brandSyncTime').offsetParent && !!document.querySelector('.brandMark').offsetParent && !!document.getElementById('acctDot').offsetParent && document.querySelectorAll('.hbtns>button').length>=2}"))
-            tap = js(page, "()=>[...document.querySelectorAll('#acSw button')].map(b=>{const r=b.getBoundingClientRect();return [Math.round(r.width),Math.round(r.height)]})")
-            check("[%s] iPhone: tap targets ≥ 44 px" % tag, all(x[0] >= 44 and x[1] >= 44 for x in tap), tap)
+            check("[%s] iPhone: account labels read Main and Family" % tag, vis == ["Main", "Family"], vis)
+            brand = page.locator(".topbar .brandName")
+            check("[%s] iPhone: Trading and logo visible, sync uses the dot with no inline time" % tag,
+                  brand.is_visible() and brand.inner_text() == "Trading"
+                  and page.locator(".topbar .brandMark").is_visible()
+                  and page.locator("#acctDot").is_visible()
+                  and not page.locator("#brandSyncTime").is_visible())
+            tap = js(page, """()=>[...document.querySelectorAll('#acSw button')].map(b=>{
+              const rect = b.getBoundingClientRect();
+              const hit = (x,y) => document.elementFromPoint(x,y)?.closest('button') === b;
+              const x = rect.left + rect.width / 2, y = rect.top + rect.height / 2;
+              const edges = [hit(x - 21.9,y), hit(x + 21.9,y), hit(x,y - 21.9), hit(x,y + 21.9)];
+              return {id:b.dataset.acsw, width:rect.width, height:rect.height, edges};
+            })""")
+            check("[%s] iPhone: account tap targets cover 44 px without hitting a neighbour" % tag,
+                  len(tap) == 2 and all(all(x["edges"]) for x in tap), tap)
             js(page, "()=>document.getElementById('brandSync').click()"); page.wait_for_timeout(200)
             check("[%s] iPhone: tapping the sync dot opens the ⋯ menu" % tag, js(page, "()=>document.getElementById('moreMenu').classList.contains('show')"))
             js(page, "()=>closeMoreMenu()")
@@ -94,6 +109,9 @@ def run(pw, w, h):
         check("[%s] [ steps the filter back" % tag, js(page, "()=>bdChip") == c0)
         js(page, "()=>switchTab('today')"); page.wait_for_timeout(200)
         # ── §3 badge
+        check("[%s] default header parks the Family waiting badge" % tag,
+              [x["n"] for x in badge(page)] == ["", ""], badge(page))
+        js(page, "()=>v491Parking.set('nav.pendingCount')")
         bd = badge(page)
         check("[%s] badge only on the inactive account: Family = 1 Enter row + snapshot due = 2" % tag, bd[0]["n"] == "" and bd[1]["n"] == "2", bd)
         check("[%s] badge number = Act rows + snapshot due (+ review due) from the same functions" % tag, js(page, "(a)=>{const M=re2Model(a);return M.enter.length+M.check.length+M.manage.length+(aw1SnapDue(a)?1:0)+(re4Due(a)?1:0)}", ids[1]) == 2)
@@ -108,7 +126,7 @@ def run(pw, w, h):
         d2["books"]["main"]["settings"]["equitySnapshots"][0]["bkkDate"] = "2026-09-21"; d2["books"]["fam"]["settings"]["equitySnapshots"][0]["bkkDate"] = "2026-09-21"
         b2, p2, ce2, pe2 = launch(pw, w, h, d2, cs2)
         try:
-            js(p2, "()=>aw1SnapOpen()"); p2.wait_for_timeout(300)
+            js(p2, "()=>{ v491Parking.set('nav.pendingCount'); aw1SnapOpen(); }"); p2.wait_for_timeout(300)
             f = js(p2, "()=>[...document.querySelectorAll('.ccFoot button')].map(b=>b.innerText.trim())")
             check("[%s] both due → footer 'Later' · 'Confirm both'" % tag, f == ["Later", "Confirm both"], f)
             if w == 390: shot(p2, "snapshot-sheet-390")
@@ -123,21 +141,44 @@ def run(pw, w, h):
             check("[%s] no console / page errors (sheet run)" % tag, not ce2 and not pe2, ce2 + pe2)
         finally:
             b2.close()
-        # ── §5 ✕ on the Planned card
-        js(page, "()=>{ switchTab('plan'); bdSetSeg('plan'); bdRender(); }"); page.wait_for_timeout(350)
-        x = js(page, "()=>{const c=document.querySelector('[data-bd-status=plan] [data-re4-card]');if(!c)return null;const r=c.getBoundingClientRect(),cs=getComputedStyle(c);return {t:c.innerText.trim(),w:Math.round(r.width),h:Math.round(r.height),label:c.getAttribute('aria-label'),title:c.title,br:cs.borderRadius,hit:getComputedStyle(c,'::after').content}}")
-        check("[%s] Planned card: round ✕ (LR-F: 44 px phone · 32 px desktop), aria-label + title 'Cancel plan'" % tag, x and x["t"] == "✕" and x["w"] == (0 if mobile else 32) and x["h"] == (0 if mobile else 32) and x["label"] == "Cancel plan" and x["title"] == "Cancel plan", x)
-        if mobile: check("[%s] iPhone (PH1): ✕ hidden — Cancel plan lives in the ⋯ menu" % tag, x and x["w"] == 0, x)
+        # ── §5 Cancel plan on the Planned card
+        js(page, "()=>{ switchTab('plan'); bdSetSeg('plan'); }")
+        planned = page.locator('.pc2-card[data-bd-status=plan]:visible').first
+        legacy_cancel = planned.locator('[data-re4-card]')
+        more = planned.locator('[data-pc2-menu]')
+        check("[%s] default Planned card parks the original ✕ and ⋯ controls" % tag,
+              planned.is_visible() and not legacy_cancel.is_visible() and not more.is_visible())
+        planned.locator('.bd-tk').click()
+        drawer_cancel = page.locator('#bdDrawer [data-re4-cancel]')
+        dr = drawer_cancel.inner_text().strip()
+        check("[%s] drawer foot keeps the words 'Cancel plan ›'" % tag,
+              drawer_cancel.is_visible() and dr == "Cancel plan ›", dr)
+        drawer_cancel.click()
+        check("[%s] default Planned card drawer opens the Cancel plan reason sheet" % tag,
+              page.locator('[data-core-sheet=cxplan] #cxReason').is_visible())
+        page.locator('[data-re4-keep]').click()
+        js(page, "()=>bdClose()")
+        js(page, "()=>v491Parking.set('plan.cardContext')")
+        x = legacy_cancel.evaluate("""c=>{
+          const r=c.getBoundingClientRect(), cs=getComputedStyle(c);
+          return {t:c.innerText.trim(),w:Math.round(r.width),h:Math.round(r.height),
+                  label:c.getAttribute('aria-label'),title:c.title,br:cs.borderRadius};
+        }""")
+        size = 0 if mobile else 32
+        check("[%s] restored Planned card: round ✕, desktop 32 px, aria-label and title 'Cancel plan'" % tag,
+              x == {"t":"✕", "w":size, "h":size, "label":"Cancel plan", "title":"Cancel plan", "br":"50%"}, x)
+        if mobile:
+            check("[%s] iPhone: ✕ hidden and ⋯ visible" % tag, not legacy_cancel.is_visible() and more.is_visible())
         before = js(page, "()=>JSON.stringify(coreCardsList.map(c=>[c.id,c.status]))")
-        js(page, "()=>document.querySelector('[data-bd-status=plan] [data-re4-card]').click()"); page.wait_for_timeout(300)
-        check("[%s] ✕ opens the Cancel plan reason sheet" % tag, js(page, "()=>!!document.querySelector('[data-core-sheet=cxplan] #cxReason')"))
-        js(page, "()=>document.querySelector('[data-re4-keep]').click()"); page.wait_for_timeout(300)
+        if mobile:
+            more.click()
+            planned.get_by_role("menuitem", name="Cancel plan", exact=True).click()
+        else:
+            legacy_cancel.click()
+        check("[%s] Planned card action opens the Cancel plan reason sheet" % tag,
+              page.locator('[data-core-sheet=cxplan] #cxReason').is_visible())
+        page.locator('[data-re4-keep]').click(); page.wait_for_timeout(300)
         check("[%s] Keep closes the sheet and changes nothing" % tag, js(page, "()=>!document.querySelector('[data-core-sheet=cxplan]')") and js(page, "()=>JSON.stringify(coreCardsList.map(c=>[c.id,c.status]))") == before)
-        js(page, "()=>{ const id=document.querySelector('[data-bd-status=plan]').dataset.bdId||''; }")
-        js(page, "()=>bdOpen(document.querySelector('[data-bd-status=plan]').dataset.bdCard)"); page.wait_for_timeout(400)   # PV1b: tapping the card toggles More; the drawer opens from Edit
-        dr = js(page, "()=>{const b=document.querySelector('#bdDrawer [data-re4-cancel]');return b?b.innerText.replace(/\\s+/g,' ').trim():null}")
-        check("[%s] drawer foot keeps the words 'Cancel plan ›'" % tag, dr == "Cancel plan ›", dr)
-        js(page, "()=>{ try{ bdClose(); }catch(e){} }"); page.wait_for_timeout(200)
         if w in (390, 1440): js(page, "()=>{ switchTab('plan'); bdSetSeg('plan'); bdRender(); window.scrollTo(0,0); }"); page.wait_for_timeout(300); shot(page, "plan-%d" % w) if w in (390, 1440) else None
         # ── §6 Risk room chip never 'Review due'
         d3, cs3 = make()

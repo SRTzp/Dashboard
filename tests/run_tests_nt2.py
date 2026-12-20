@@ -95,6 +95,7 @@ def overlap(ls):
 def part_logic(pw):
     tag = "[logic]"
     b, page, pe = N.open_nt1(pw, 1440, 900, my_docs=False, notes=False)
+    js(page, "(flags)=>flags.forEach(flag=>v491Parking.set(flag, true))", ['watch.ideaSearch', 'watch.ideaRowDetails', 'watch.inlineIdeaChart', 'watch.emptyScenario', 'watch.addScenario', 'watch.splitter'])
     try:
         t0 = B.td(page); B.quiet_fixture_ai(page); now = now_iso(page)
         # ───── 1 · migration
@@ -167,6 +168,7 @@ def part_logic(pw):
 def part_desktop(pw):
     tag = "[1440]"
     b, page, pe = N.open_nt1(pw, 1440, 900, my_docs=False, notes=False)
+    js(page, "(flags)=>flags.forEach(flag=>v491Parking.set(flag, true))", ['watch.ideaSearch', 'watch.ideaRowDetails', 'watch.inlineIdeaChart', 'watch.emptyScenario', 'watch.addScenario', 'watch.splitter'])
     try:
         stub(page); t0 = B.td(page); B.quiet_fixture_ai(page); clip(page); now = now_iso(page)
         ang = {"tech": "แนวรับสำคัญ 3,290–3,340 ระดับ Month · EMA ยังชันขึ้น · กรอบบน 3,500 = high เดิม", "sent": "ทองลง ~11% ใน 8 สัปดาห์ · positioning เบาลง", "fund": "ธนาคารกลางยังซื้อต่อ · real yield ลดลง", "macro": "CPI 20:30 พฤหัส · Fed 8–9 ธ.ค."}
@@ -406,6 +408,7 @@ def part_desktop(pw):
 def part_today_shot(pw):
     tag = "[today shot]"
     b, page, pe = N.open_nt1(pw, 1440, 900, my_docs=False, notes=False)
+    js(page, "(flags)=>flags.forEach(flag=>v491Parking.set(flag, true))", ['watch.ideaSearch', 'watch.ideaRowDetails', 'watch.inlineIdeaChart', 'watch.emptyScenario', 'watch.addScenario', 'watch.splitter'])
     try:
         t0 = B.td(page); B.quiet_fixture_ai(page); now = now_iso(page)
         B.seed_my(page, {"w": idea(1, ("sat", "BTC"), "Pullback to 82k", t0, B.add(t0, 5), scs=[sc("pullback", 80000, 82000)], view="bull", next=None, invLevel=80500, lastPx={"v": 80100, "at": now}),
@@ -424,6 +427,7 @@ def part_today_shot(pw):
 def part_resize(pw, w=1440):
     tag = "[resize %s]" % w
     b, page, pe = N.open_nt1(pw, w, 900, my_docs=False, notes=False)
+    js(page, "(flags)=>flags.forEach(flag=>v491Parking.set(flag, true))", ['watch.ideaSearch', 'watch.ideaRowDetails', 'watch.inlineIdeaChart', 'watch.emptyScenario', 'watch.addScenario', 'watch.splitter'])
     try:
         stub(page); t0 = B.td(page); B.quiet_fixture_ai(page); now = now_iso(page)
         B.seed_my(page, {"g": idea(1, ("sat", "XAU"), GOLD, t0, scs=[sc("pullback", 3290, 3340), sc("breakout", 3500, i="B")], view="bull", chart=TV, next=None, ang={"tech": "x", "sent": "y"}, lastPx={"v": 3412, "at": now})})
@@ -482,6 +486,7 @@ def part_resize(pw, w=1440):
 def part_narrow(pw):
     tag = "[1000]"
     b, page, pe = N.open_nt1(pw, 1000, 800, my_docs=False, notes=False)
+    js(page, "(flags)=>flags.forEach(flag=>v491Parking.set(flag, true))", ['watch.ideaSearch', 'watch.ideaRowDetails', 'watch.inlineIdeaChart', 'watch.emptyScenario', 'watch.addScenario', 'watch.splitter'])
     try:
         t0 = B.td(page); B.quiet_fixture_ai(page)
         B.seed_my(page, {"g": idea(1, ("sat", "XAU"), GOLD, t0, scs=[sc("pullback", 3290, 3340)], view="bull", next=None)})
@@ -495,6 +500,7 @@ def part_narrow(pw):
 def part_phone(pw):
     tag = "[390]"
     b, page, pe = N.open_nt1(pw, 390, 844, my_docs=False, notes=False)
+    js(page, "(flags)=>flags.forEach(flag=>v491Parking.set(flag, true))", ['watch.ideaSearch', 'watch.ideaRowDetails', 'watch.inlineIdeaChart', 'watch.emptyScenario', 'watch.addScenario', 'watch.splitter'])
     try:
         stub(page); t0 = B.td(page); B.quiet_fixture_ai(page); now = now_iso(page)
         ang = {"tech": "แนวรับสำคัญ 3,290–3,340", "sent": "ทองลง ~11%", "fund": "ธนาคารกลางยังซื้อต่อ", "macro": "CPI 20:30 พฤหัส"}

@@ -4,6 +4,7 @@ const html = require('node:fs').readFileSync(__dirname+'/../index.html','utf8');
 let today='2026-12-15', cfg={}, items=[], writes=0, sheet='', action, allow=true, count=0;
 const eq=(a,b)=>{assert.deepEqual(a,b); count++};
 const s=vm.createContext({
+  window:{v491Parking:{has:key=>key==='orders.legacy'}},
   console, EX2:{}, EX2_AGE:{stock:3,sat:2}, TD6B_DO:3, pb2:null, bdWatch:{},
   thaiToday:()=>today, ln4Cfg:()=>cfg, ln4Write:f=>{if(!allow)return false;f(cfg);writes++;return true},
   bdItems:()=>items,bdById:id=>items.find(x=>x.id===id),posView:x=>x.pv||{},
@@ -17,7 +18,7 @@ const s=vm.createContext({
   re4Open:(...a)=>action=a,ex2bQuick:id=>action=['mark',id],
   RiskEngine:{mpFor:id=>({weekPct:id==='X'?1.5:1.2})}
 });
-for(const name of `ex2Cfg ex2Base ex2Day ex2Hm ex2Log ex2Biz ex2NextBiz tdDow ex2PlanDays ex2Timed ex2Due ex2Decision ex2Reached ex2Wrap ex2Skip ex2bFoot ex2Later ex2Drop sx1Bias mp3S1 ex2BcGet ex2BcRows ex2BcTodo ex2BrokerItem ex2BrokerRender ex2Head ex2Ticket ex2BcCurrent ex2BcWrite ex2MatchRest ex2Tick ex2OrderAction bdFill bdCancelLv td6bDoNow au2Outcome au2Exec au2WeekExec au2ChipHtml ex2NotPlacedOpen ex2MarkPlaced re1Pct mpWeekCap mpWeekText`.split(' ')){
+for(const name of `focusLegacy focusTodayReady focusTodayStage1 ex2Cfg ex2Base ex2Day ex2Hm ex2Log ex2Biz ex2NextBiz tdDow ex2PlanDays ex2Timed ex2Due ex2Decision ex2Reached ex2Wrap ex2Skip ex2bFoot ex2Later ex2Drop sx1Bias mp3S1 ex2BcGet ex2BcRows ex2BcTodo ex2BrokerItem ex2BrokerRender ex2Head ex2Ticket ex2BcCurrent ex2BcWrite ex2MatchRest ex2Tick ex2OrderAction bdFill bdCancelLv td6bDoNow au2Outcome au2Exec au2WeekExec au2ChipHtml ex2NotPlacedOpen ex2MarkPlaced re1Pct mpWeekCap mpWeekText`.split(' ')){
   const start=html.indexOf('function '+name+'(');assert.ok(start>=0,name);
   let script='',ok=false;
   for(const line of html.slice(start,start+14000).split('\n')){
@@ -29,8 +30,13 @@ for(const name of `ex2Cfg ex2Base ex2Day ex2Hm ex2Log ex2Biz ex2NextBiz tdDow ex
 const order={id:'o',sym:'ABC',acct:'M',kind:'core',status:'ord',placed:new Set([0]),levels:[{px:32,qty:4}],ref:{},k:0};
 const holding={id:'h',sym:'DEF',acct:'F',kind:'core',status:'hold',placed:new Set([1]),levels:[{}, {px:21,qty:2}],ref:{},pv:{heldQty:3,stop:16},k:1};
 items=[order,holding];
-const tasks=[3,2,1].map(dn=>({_a:{dn},sym:String(dn)}));
+const tasks=[3,2,1].map(dn=>({key:String(dn),_a:{dn},sym:String(dn)}));
 eq(s.td6bDoNow(tasks).map(x=>x.sym).join(','),'Check broker,1,2');
+s.window.v491Parking.has=()=>false;
+const fill={key:'f',sym:'NVDA',_a:{dn:null,k:'fill'}};
+eq(s.td6bDoNow([...tasks,fill,fill]).map(x=>x.sym).join(','),'Check broker,1,2,3,NVDA');
+s.window.v491Parking.has=key=>key==='orders.legacy';
+
 s.ex2BrokerRender();eq(sheet.includes('#2 @ 21'),true);eq(s.ex2BcTodo().n,3);
 s.ex2Tick('M','o');eq(s.ex2BcTodo().n,2);s.ex2Tick('M','o');eq(s.ex2BcTodo().n,3);
 s.ex2MatchRest();eq(writes,3);eq(s.ex2BcTodo().n,0);eq(!!s.ex2BcTodo().at,true);eq(s.ex2BrokerItem(),null);

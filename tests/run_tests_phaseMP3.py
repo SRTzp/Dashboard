@@ -29,6 +29,8 @@ def act(page, k): js(page, "(k)=>pb2Act(k)", k); page.wait_for_timeout(80)
 def run(pw, w):
     t = "[%d]" % w
     b, page, ce, pe = H.start(pw, w, 900 if w > 600 else 844)
+    # Restore the original alert sheet for its full compatibility contract.
+    js(page, "()=>{ v491Parking.set('orders.legacy',true); todayRefresh(true); }")
     try:
         js(page, "()=>{ const s = document.createElement('style'); s.textContent = '#tabsMain{display:none!important}'; document.head.appendChild(s); window.prompt = (m, d)=>String(d); }")
         js(page, "()=>{ td6PortsWrite(wpWeekKey(), c=>{ c.sat.assets = [{k:'XAUUSD', dir:'up'}, {k:'BTCUSD', dir:'down'}]; c.saved = true; }); todayRefresh(true); }"); page.wait_for_timeout(500)
@@ -142,8 +144,14 @@ def run(pw, w):
         lay = js(page, "()=>({over:document.documentElement.scrollWidth > innerWidth, btn:[...document.querySelectorAll('.ex2-sheet button')].filter(b=>b.getClientRects().length).every(b=>b.getBoundingClientRect().height >= 44 - 0.5)})")
         check(f"{t} Stage 2 sheet: no overflow, buttons ≥ 44px", not lay["over"] and lay["btn"], lay)
         js(page, "()=>{ window.__w1c = wl1Check; wl1Check = ()=>({ok:true, msg:''}); }")   # the existing Watchlist homework cap is not under test here (the fixture has no thesis for ANET)
-        js(page, "()=>sx1Mark()"); page.wait_for_timeout(700)
-        js(page, "()=>{ wl1Check = window.__w1c; }")
+        # Place opens asynchronously after the plan write and redraw.
+        try:
+            js(page, "()=>sx1Mark()")
+            page.wait_for_function(
+                "id => !!pb2 && pb2.step === 'cplace' && pb2.id === id && !!document.getElementById('bdPop')",
+                arg=c["id"], timeout=5000)
+        finally:
+            js(page, "()=>{ wl1Check = window.__w1c; }")
         c3 = card(page, "ANET"); pl = c3["plan"]
         check(f"{t} Place order › writes the plan (entry 120 · stop 116 · tp 132 · tp2 136 · tp_r [3, 4] · t1 50 %) and opens the existing Place sheet", pl["entry"] == 120 and pl["stop"] == 116 and pl["tp"] == 132 and pl["tp2"] == 136 and pl["tp_r"] == [3, 4] and pl["t1"] == {"m": "pct", "v": 50} and js(page, "()=>!!pb2 && pb2.step === 'cplace' && !!document.getElementById('bdPop')"), [pl])
         close_all(page)

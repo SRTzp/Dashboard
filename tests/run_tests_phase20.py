@@ -3,6 +3,7 @@
 mock Firestore (ไม่ต่อเน็ต) · 1440px + 430px · seed.json ปัจจุบัน · ภาพเก็บที่ tests/screenshots/cl2b-*.png
 รัน: python3 run_tests_phase20.py [/path/to/index.html]
 เทียบขนาด/ไอคอนปุ่ม ＋ กับ index.backup-pre-CL2b.html (อยู่โฟลเดอร์แม่ของ index.html) — ถ้าไม่มีไฟล์นั้นจะข้ามเฉพาะเคสเทียบ (พิมพ์ SKIP)"""
+from watch_restore import restore_watch
 import copy, json, os, re, sys
 from playwright.sync_api import sync_playwright
 import net_stub  # TS1: no real network in tests
@@ -98,6 +99,7 @@ def btn_info(page):
 def run(pw, w, h, label):
     tag = f"[chromium/{label}]"
     browser, context, page, ce, pe, dialogs = launch(pw, w, h, make_doc())
+    restore_watch(page, 'stockTable')
     try:
         # ───── §1 ปุ่ม ＋ / ปุ่มลัด T — CL2-c ลบฟอร์ม Add Trade + ปุ่ม ＋ + ปุ่มลัด T (7E-2 จะเปิดใหม่ที่การ์ด Core) ─────
         R_ADD = "CL2-c ลบฟอร์ม Add Trade + ปุ่ม ＋ + ปุ่มลัด T"

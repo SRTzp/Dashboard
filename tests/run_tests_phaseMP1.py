@@ -53,6 +53,7 @@ def near(a, b, e=1e-6): return a is not None and abs(a - b) < e
 def tests(pw, w, h):
     tag = f"[{w}]"
     b, page, ce, pe = T.launch(pw, w, h, iso=NOW, picks=(), weekly=False)
+    js(page, "()=>{v491Parking.set('today.compactLayout',true);v491Parking.set('weekend.portLayout',true);v491Parking.set('today.navBadges',true);todayRefresh(true);}")
     try:
         T.go_today(page)
         # ── 2 · rules ──
@@ -209,9 +210,10 @@ def place_ui(pw, w, h):
         d = K.doc_c(equity=5000000, fam_equity=15000000); d["books"]["main"]["settings"]["shared"].pop("mp1", None)
         d["books"]["main"]["trades"] = trades; d["books"]["fam"]["trades"] = []
         b, page, ce, pe = L2(pw, w, h, d=d, c=LF.cards_today())
+        js(page, "()=>{v491Parking.set('today.compactLayout',true);}")
         LF.today(page); settle(page, 600)
         return b, page, ce, pe
-    card = "()=>{ const c=document.querySelector('[data-td6b-card=mom]'); return {btn:[...c.querySelectorAll('button:not([data-td6d-sact])')].map(x=>x.innerText.trim()).filter(x=>/Place|Open/.test(x)), txt:c.textContent.replace(/\\s+/g,' ')}; }"
+    card = "()=>{ const c=document.querySelector('[data-td6b-card=mom]'); return {btn:[...c.querySelectorAll('[data-lr2-acct=main] button:not([data-td6d-sact])')].map(x=>x.innerText.trim()).filter(x=>/Place|Open/.test(x)), txt:[...c.querySelectorAll('[data-lr2-acct=main]')].map(r=>r.textContent).join(' ').replace(/\\s+/g,' ')}; }"
     b, page, ce, pe = fresh([])
     try:
         c = js(page, card)
@@ -252,6 +254,7 @@ def place_ui(pw, w, h):
 
 def snapshot_labels(pw):
     b, page, ce, pe = T.launch(pw, 1440, 900, iso=NOW, picks=(), weekly=False)
+    js(page, "()=>{v491Parking.set('today.compactLayout',true);v491Parking.set('weekend.portLayout',true);v491Parking.set('today.navBadges',true);todayRefresh(true);}")
     try:
         T.go_today(page)
         html = js(page, "()=>in1SplitHtml('main', true)")

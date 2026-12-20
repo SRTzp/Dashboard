@@ -4,6 +4,7 @@ Run: python3 tests/run_tests_ux3.py   (UX3_SHOTS=1 writes docs/screenshots/ux3-*
 import sys, os, json
 from playwright.sync_api import sync_playwright
 from re1d_common import js, check, results
+from watch_restore import restore_watch
 import lr5_common as C
 import hw1_common as H
 import rs2a_common as R
@@ -36,10 +37,18 @@ PAGES = {
 
 def open_page(pw, which, w, h=900):
     if which == "wl":
-        b, page, pe = C.open_watch(pw, w, h); js(page, "()=>{ switchTab('watch'); wlSetView('wl'); }"); page.wait_for_timeout(600); return b, page, pe
-    if which == "hw":
-        b, page, pe = H.open_hw(pw, w, h); H.go(page, "AVGO"); return b, page, pe
-    b, page, pe, ce = R.open_screen(pw, w, h); return b, page, pe
+        b, page, pe = C.open_watch(pw, w, h)
+        js(page, "()=>{ v491Parking.set('watch.splitter', true); switchTab('watch'); wlSetView('wl'); }")
+        page.wait_for_timeout(600)
+    elif which == "hw":
+        b, page, pe = H.open_hw(pw, w, h)
+        js(page, "()=>v491Parking.set('watch.splitter', true)")
+        H.go(page, "AVGO")
+    else:
+        b, page, pe, ce = R.open_screen(pw, w, h)
+        restore_watch(page, "screenWorkbench")
+        js(page, "()=>v491Parking.set('watch.splitter', true)")
+    return b, page, pe
 
 
 def part_a(pw):
@@ -176,7 +185,7 @@ def rr_prep(page, doc, key=""):
     page.wait_for_timeout(300)
 
 
-STATUS = "()=>{ const e = document.querySelector('[data-lr4-rrg] .lr4-rh .nt'); return e ? e.textContent.replace(/\\s+/g, ' ').trim() : null; }"
+STATUS = "()=>{ const e = document.querySelector('[data-lr4-rrg] [data-rrg-note]'); return e ? e.textContent.replace(/\\s+/g, ' ').trim() : null; }"
 
 
 def part_c(pw):
@@ -190,7 +199,7 @@ def part_c(pw):
         page.route(re.compile(r"api\.twelvedata\.com"), rr_td_handler(full800, tdcalls))
         # 1 · fresh job doc, NO Twelve Data key → tails straight from the job
         rr_prep(page, rr_doc(), key="")
-        js(page, "()=>{ switchTab('flow'); const f = ffState(); f.themesCol = false; f.themesColUser = true; ffRenderThemes(); }"); page.wait_for_timeout(1500)
+        js(page, "()=>{ v491Parking.set('flow.rrgProvenance', true); switchTab('flow'); const f = ffState(); f.themesCol = false; f.themesColUser = true; ffRenderThemes(); }"); page.wait_for_timeout(1500)
         st = js(page, STATUS)
         n = js(page, "()=>{ const r = ffState().rrg; return {src:r.src, d:(r.rowsD||[]).length, w:(r.rowsW||[]).length, tails:(r.rowsD||[]).filter(x=>x.tailF && x.tailF.length === 10).length, err:r.err||''}; }")
         check(f"{tag} fresh rrg/bars (even with no Twelve Data key): 23 rows with 5-point tails, src job, no Twelve Data call", n["src"] == "job" and n["d"] == 23 and n["w"] == 23 and n["tails"] == 23 and not reqs and not n["err"], [n, reqs[:2]])
@@ -231,7 +240,7 @@ def part_c(pw):
     b, page, pe = C.open_watch(pw, 390, 844, plan_cards=False)
     try:
         rr_prep(page, rr_doc(), key="")
-        js(page, "()=>{ switchTab('flow'); const f = ffState(); f.themesCol = false; f.themesColUser = true; ffRenderThemes(); }"); page.wait_for_timeout(1500)
+        js(page, "()=>{ v491Parking.set('flow.rrgProvenance', true); switchTab('flow'); const f = ffState(); f.themesCol = false; f.themesColUser = true; ffRenderThemes(); }"); page.wait_for_timeout(1500)
         n = js(page, "()=>{ const r = ffState().rrg; return {src:r.src, d:(r.rowsD||[]).length}; }")
         ok_ = js(page, "()=>{ const e = document.querySelector('[data-lr4-rrg]'); if(!e) return false; const r = e.getBoundingClientRect(); return r.right <= innerWidth + 1 && document.documentElement.scrollWidth <= innerWidth + 1; }")
         check(f"{tag} 390: tails from the job, RRG card inside the screen, no horizontal scroll", n["src"] == "job" and n["d"] == 23 and ok_, [n, ok_])
@@ -297,6 +306,7 @@ def part_d(pw):
     # Screen header reuses the same check
     for asof, want in (("2026-11-18", False), ("2026-11-16", True)):
         b, page, pe, ce = R.open_screen(pw, 1440, 900, meta_=dict(R.meta(), asOf=asof))
+        restore_watch(page, "screenWorkbench")
         try:
             js(page, "([a])=>{ rs2.asOf = a; rs2.meta.asOf = a; renderWatchlist(); }", [asof]); page.wait_for_timeout(400)
             n = js(page, "()=>{ const e = document.querySelector('[data-rs2-stale]'); const s = document.querySelector('[data-rs2-sum] .lg'); return {has:!!e && e.getBoundingClientRect().width > 0, txt:s ? s.textContent.replace(/\\s+/g, ' ') : ''}; }")
@@ -339,6 +349,7 @@ def part_e(pw):
     tag = "[E groups]"
     for w, h in ((1440, 900), (390, 844)):
         b, page, pe = C.open_watch(pw, w, h)
+        restore_watch(page, "stockTable")
         try:
             seed_groups(page)
             st = js(page, "()=>Object.fromEntries(['AAPL','AVGO','GE','PLTR','AMD','HOLDA','HOLDB','PLNA','PLNB'].map(t=>[t, [wl1Status(wlItemOf(t)).k, wl1HwDone(wlItemOf(t))]]))")
@@ -378,6 +389,7 @@ def part_f(pw):
     tag = "[F focus]"
     for w, h in ((1440, 900), (390, 844)):
         b, page, pe = C.open_watch(pw, w, h)
+        restore_watch(page, "stockTable")
         try:
             seed_focus(page)
             o = js(page, ORDER)
@@ -465,6 +477,7 @@ def part_g(pw):
     tag = "[G clean]"
     for w, h in ((1440, 900), (390, 844)):
         b, page, pe = C.open_watch(pw, w, h)
+        restore_watch(page, "stockTable", "inlineToolbar")
         dlgs = []
         try:
             seed_g(page)
@@ -545,6 +558,7 @@ def part_g(pw):
     # Compounder
     for w, h in ((1440, 900), (390, 844)):
         b, page, pe = C.open_watch(pw, w, h)
+        restore_watch(page, "stockTable", "inlineToolbar")
         try:
             seed_g(page); t = "%s Compounder %d:" % (tag, w)
             js(page, "()=>{ wl1TrkSet('ladder'); wlSetView('wl'); renderWatchlist(); }"); page.wait_for_timeout(400)
@@ -585,9 +599,11 @@ def part_g(pw):
     # 1280 + the narrowest list the splitter allows
     for w in (1280, 1440):
         b, page, pe = C.open_watch(pw, w, 900)
+        restore_watch(page, "stockTable", "inlineToolbar")
         try:
             seed_g(page); t = "%s %d%s:" % (tag, w, " (list at its narrowest)" if w == 1440 else "")
             if w == 1440:
+                js(page, "()=>v491Parking.set('watch.splitter', true)")
                 page.focus('[data-split="wl"]'); page.keyboard.press("End"); page.wait_for_timeout(300)
             js(page, "()=>{ window.scrollTo(0, 0); }")
             hd = js(page, HDR); tb = js(page, TBL)

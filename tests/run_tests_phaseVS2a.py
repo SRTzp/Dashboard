@@ -31,6 +31,13 @@ PROBE = """([sels, iph])=>{ const all=[...document.body.querySelectorAll(iph)].m
   out.push({sel, box: box || (r.width>=43.5&&r.height>=43.5), clash, bad, txt:(e.innerText||e.getAttribute('aria-label')||'').slice(0,20)}); }); }); return out; }"""
 
 
+REVIEW_TARGETS = {
+    ".review .rActions button": 3,
+    ".review > details > summary": 1,
+    ".review details.pc2-fold > summary": 2,
+}
+
+
 def probe(pw):
     rows = []
     for (w, h) in ((390, 844), (375, 667)):
@@ -44,6 +51,26 @@ def probe(pw):
                 except Exception: continue
                 page.wait_for_timeout(450)
                 for o in js(page, PROBE, [FIXED, IPH]) or []: o.update(view=nm, w=w); rows.append(o)
+                if nm == "Manage drawer":
+                    # The Today review has its own action bar. Check it before expanding
+                    # details, then exercise the existing folded controls inside it.
+                    review = page.locator("#bdDr .review")
+                    review.wait_for(state="visible")
+                    for sel in REVIEW_TARGETS:
+                        if "pc2-fold" in sel:
+                            review.locator(":scope > details > summary").click()
+                        controls = page.locator(sel)
+                        for i in range(controls.count()):
+                            control = controls.nth(i)
+                            if not control.is_visible(): continue
+                            control.evaluate("el=>{el.scrollIntoView({block:'center',behavior:'instant'});el.dataset.vsReview='1'}")
+                            try:
+                                for item in js(page, PROBE, [["[data-vs-review]"], IPH]):
+                                    item.update(sel=sel, view=nm, w=w)
+                                    rows.append(item)
+                            finally:
+                                control.evaluate("el=>delete el.dataset.vsReview")
+
         finally:
             b.close()
         b, page, pe2 = HW.open_hw(pw, w, h); page.set_default_timeout(5000); page.add_style_tag(content=NOANIM)
@@ -59,14 +86,51 @@ def probe(pw):
     return rows
 
 
+DO_NOW = ".v491-today .td6c-dl[data-td6c-doact]"
+RISK_LINK = ".v491-today .v491-risk-link"
+
+
+def today_probe(pw):
+    # Default V4.9.1 views: scroll each target clear of fixed navigation first.
+    selectors = {
+        "Today · Daily": [".v491-today .market46[data-td3-rg]", ".v491-today .td6c-act.a[data-td6b-act]", DO_NOW, RISK_LINK],
+        "Today · Weekend": [".v491-today [data-td3-wk=wk_stops] :is(summary,button[data-td3-wgo])", ".v491-today .td3-wk:not([data-td3-wk=wk_stops]) .td3-lk[data-td3-wgo]"],
+    }
+    rows = []
+    for w, h in ((390,844),(375,667)):
+        b, page, ce, pe = AU._seed(pw,w,h)
+        try:
+            for nm, setup, kind in AU.views():
+                if nm not in selectors: continue
+                js(page,R.RESET); js(page,setup); page.wait_for_timeout(400)
+                for sel in selectors[nm]:
+                    targets = page.locator(sel)
+                    n = targets.count()
+                    for k in range(n):
+                        target=targets.nth(k)
+                        if not target.is_visible(): continue
+                        target.evaluate("e=>{e.scrollIntoView({block:'center'});e.dataset.v491Probe='1'}")
+                        page.wait_for_timeout(100)
+                        for row in js(page,PROBE,[["[data-v491-probe]"],IPH]):
+                            row.update(sel=sel,w=w,view=nm); rows.append(row)
+                        target.evaluate("e=>delete e.dataset.v491Probe")
+        finally:
+            b.close()
+    return rows
+
+
 if __name__ == "__main__":
     prop = json.load(open(AU.PROPOSED_FILE))
     with sync_playwright() as pw:
         rows = probe(pw)
+        today = today_probe(pw)
         AU.VIEWPORTS = [(390, 844), (375, 667)]
         found = AU.audit(pw)
-    sels = {o["sel"] for o in rows}
+    sels = {o["sel"] for o in rows if o["sel"] in FIXED}
     check(f"[A] {len(rows)} fixed controls probed on screen ({len(sels)} of {len(FIXED)} selectors seen)", len(rows) >= 40 and len(sels) >= 8, sorted(sels)[:12])
+    for sel, minimum in REVIEW_TARGETS.items():
+        counts = {w: sum(o["sel"] == sel and o["w"] == w for o in rows) for w in (375, 390)}
+        check(f"[Focus] {sel} probed on both phones", min(counts.values()) >= minimum, counts)
     check("[A] every probed control has a >= 44 x 44 hit box (own size or ::after)", all(o["box"] for o in rows), [o for o in rows if not o["box"]][:4])
     check("[A] no other control's centre inside any enlarged box (neighbours stay tappable)", all(o["clash"] == 0 for o in rows), [o for o in rows if o["clash"]][:4])
     check("[A] the enlarged box is not clipped / covered (free points of the box hit the control)", all(o["bad"] == 0 for o in rows), [o for o in rows if o["bad"]][:4])
@@ -74,6 +138,10 @@ if __name__ == "__main__":
     check("[B] IPH1 check 4 finds none of the fixed controls", not [k for k in c4 if FIXED_ROWS.search(k)], [k for k in c4 if FIXED_ROWS.search(k)][:5])
     check("[B] the fixed rows are gone from tests/iph1_proposed.json", not [k for k in prop if k.startswith("4|") and FIXED_ROWS.search(k)], [k for k in prop if k.startswith("4|") and FIXED_ROWS.search(k)][:5])
     check("[C] every other check-4 finding is still listed as proposed", all(k in prop for k in c4), [k for k in c4 if k not in prop][:5])
+    check("[Job 7] all four Today target patterns seen on both phone sizes", len({(o["sel"],o["w"]) for o in today if o["sel"] not in (DO_NOW, RISK_LINK)}) == 8, today)
+    check("[Focus] Do now targets probed on both phone sizes", {o["w"] for o in today if o["sel"] == DO_NOW} == {375, 390}, today)
+    check("[Focus] Risk link probed on both phone sizes", {o["w"] for o in today if o["sel"] == RISK_LINK} == {375, 390}, today)
+    check("[Job 7] Today target boxes >=44px with no neighbouring clash or clipping after scrolling", bool(today) and all(o["box"] and not o["clash"] and not o["bad"] for o in today), [o for o in today if not o["box"] or o["clash"] or o["bad"]])
     bad = [r for r in results if not r[1]]
     print("SUMMARY phaseVS2a: %d checks, %d failing" % (len(results), len(bad)))
     sys.exit(1 if bad else 0)

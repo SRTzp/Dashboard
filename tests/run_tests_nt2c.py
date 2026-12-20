@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """NT2c — TV undo · Today › Ideas fill to 3 + AI row anatomy · Today resizable split · Watch › AI list fits any width (docs/briefs/NT2c-brief.md).
 Run: python3 tests/run_tests_nt2c.py   (NT2C_SHOTS=1 writes docs/screenshots/nt2c-*.png)"""
+from watch_restore import restore_watch
 import lib_phase39 as _P39
 if __name__ == "__main__": _P39.TD6B_LEGACY = True   # TD6b: this suite checks the pre-TD6 Daily layout (dev hook dash.td6bLegacy) — see tests/TD6_retired.md
 import sys, os
@@ -44,6 +45,7 @@ FIT = """(sel)=>[...document.querySelectorAll(sel)].map(r=>{
 def part_tv(pw):
     tag = "[tv undo]"
     b, page, pe = N.open_nt1(pw, 1440, 900, my_docs=False, notes=False)
+    restore_watch(page, 'ideaTradingViewTools')
     try:
         t0 = B.td(page); B.quiet_fixture_ai(page); now = P2.now_iso(page)
         B.seed_my(page, {"g": P2.idea(1, ("sat", "XAU"), P2.GOLD, t0, B.add(t0, 5), scs=[P2.sc("pullback", 3290, 3340), P2.sc("breakout", 3500, i="B")], view="bull", next=None, lastPx={"v": 3412, "at": now}, invLevel=2900)})
@@ -71,6 +73,7 @@ def part_tv(pw):
 def part_today(pw, w=1440):
     tag = "[today fill]"
     b, page, pe = N.open_nt1(pw, w, 900, my_docs=False, notes=False)
+    restore_watch(page, 'aiWorkbench')
     try:
         t0 = B.td(page); now = P2.now_iso(page)
         B.quiet_fixture_ai(page)
@@ -114,6 +117,7 @@ def part_today(pw, w=1440):
 def part_today_fit(pw):
     tag = "[today rows fit]"
     b, page, pe = N.open_nt1(pw, 1440, 900, my_docs=False, notes=False)
+    restore_watch(page, 'aiWorkbench')
     try:
         t0 = B.td(page); now = P2.now_iso(page)
         B.quiet_fixture_ai(page)
@@ -141,6 +145,7 @@ def part_today_fit(pw):
 def part_split(pw):
     tag = "[today split]"
     b, page, pe = N.open_nt1(pw, 1440, 900, my_docs=False, notes=False)
+    restore_watch(page, 'aiWorkbench')
     try:
         B.to_today(page); page.wait_for_timeout(300)
         W = lambda: js(page, "()=>{ const s = document.querySelector('.lr2-side').getBoundingClientRect(), a = document.querySelector('.lr2-actcol').getBoundingClientRect(); return [Math.round(a.width), Math.round(s.width)]; }")
@@ -183,7 +188,9 @@ def part_split(pw):
 def part_ai(pw):
     tag = "[ai list]"
     b, page, pe = N.open_nt1(pw, 1440, 900, my_docs=False, notes=False)
+    restore_watch(page, 'aiWorkbench')
     try:
+        js(page, "(flags)=>flags.forEach(flag=>v491Parking.set(flag, true))", ['watch.splitter'])
         t0 = B.td(page)
         seed_ai_rich(page, "ai-a", "US 30 Outperform: Democrats win both House and Senate so gridlock caps fiscal expansion", B.add(t0, -5), 7, 6,
                      "4 พ.ย. Dow ปิด 53,356.12 (+3.03%) ดีสุดตั้งแต่ 9 เม.ย. 2025 · S&P 500 +1.58% · Nasdaq +1.44% · ทอง spot กลับเหนือ $4,000 และ yield ลงแรงหลังผลโหวตออก ทำให้ตลาดอ่านว่า gridlock จำกัด fiscal expansion ราคาหุ้น large-cap ที่ไม่ใช่ AI จึงได้เปรียบ")

@@ -4,6 +4,7 @@ Run: python3 tests/run_tests_vs1.py   (VS1_SHOTS=1 writes docs/screenshots/vs1-*
 import lib_phase39 as _P39
 if __name__ == "__main__": _P39.TD6B_LEGACY = True   # TD6c: this suite checks the pre-TD6 Daily layout (dev hook dash.td6bLegacy) — see tests/TD6_retired.md
 import sys, os, re
+from watch_restore import restore_watch
 from playwright.sync_api import sync_playwright
 from re1d_common import js, check, results
 import lrf_side as S_
@@ -72,6 +73,7 @@ def b_momentum(pw, w):
     tag = "[B %d]" % w
     b, page, pe = V.watch(pw, w, 900 if w > 600 else 844)
     try:
+        restore_watch(page, "stockTable")
         js(page, "()=>{ coreCardsList.forEach(c=>{ if(c.ticker === 'AVGO') c.px = 96; if(c.ticker === 'AAPL') c.px = 110; }); renderWatchlist(); }"); page.wait_for_timeout(300)
         rows = js(page, "()=>[...document.querySelectorAll('[data-wl1-row]')].map(r=>({s:r.dataset.sym, btn:[...r.querySelectorAll('button')].filter(x=>!x.matches('[data-vs1-hw],[data-wl-rm],[data-wl-focus]')).length, act:!!r.querySelector('[data-wl1-act],.lr5-act'), te:(r.querySelector('[data-vs1-te]')||{}).innerText, tek:(r.querySelector('[data-vs1-te]')||{}).dataset && r.querySelector('[data-vs1-te]').dataset.vs1Te, hw:(r.querySelector('[data-vs1-hw]')||{}).innerText, hwc:r.querySelector('[data-vs1-hw]') ? getComputedStyle(r.querySelector('[data-vs1-hw]')).color : ''}))")
         by = {r["s"]: r for r in rows}
@@ -125,6 +127,7 @@ def c_screen(pw, w):
     tag = "[C %d]" % w
     b, page, pe = V.screen(pw, w)
     try:
+        restore_watch(page, "screenWorkbench", "inlineToolbar")
         g = js(page, "()=>{ const seg = document.querySelector('[data-rs2-presets]').getBoundingClientRect(), n = document.querySelector('[data-rs2-note]').getBoundingClientRect(), rs = document.querySelector('[data-rs2-reset]').getBoundingClientRect(); return {segTop: Math.round(seg.top), segBot: Math.round(seg.bottom), nTop: Math.round(n.top), nBot: Math.round(n.bottom), resetR: Math.round(rs.right), nLeft: Math.round(n.left), txt: document.querySelector('[data-rs2-note]').innerText.replace(/\\s+/g, ' ').trim()}; }")
         if w >= 1280:
             check(f"{tag} rule line is on the SAME row as the presets, after Reset", g["nTop"] >= g["segTop"] - 4 and g["nBot"] <= g["segBot"] + 4 and g["nLeft"] >= g["resetR"], g)

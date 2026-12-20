@@ -8,6 +8,7 @@ from playwright.sync_api import sync_playwright
 import net_stub  # TS1: no real network in tests
 import lib_phase44 as P44
 import lib_phase47 as P47
+from watch_restore import restore_watch
 
 P40 = P47.P40
 js, check, txt_of = P40.js, P40.check, P40.txt_of
@@ -29,8 +30,18 @@ def launch(pw, w, h, user=None, **mods):
     return P47.launcher(pw, w, h, [(idea(**mods), user)] if user is not None else [idea(**mods)], wl=())   # นาฬิกา 2026-10-05 แบบ phase47
 
 
-def go_evd(page):
-    P44.go_ideas(page, IID); P44.tabk(page, "evd")
+def go_evd(page, default=False):
+    if default:
+        P44.go_ideas(page)
+        page.locator(f'[data-idea="{IID}"] button.row').click()
+        page.locator("button.row:visible").filter(has=page.get_by_text("Homework", exact=True)).click()
+    else:
+        restore_watch(page, "aiWorkbench")
+        P44.go_ideas(page, IID)
+    fold = page.locator('[data-nt1-fold="evd"]')
+    if fold.get_attribute("open") is None:
+        fold.get_by_role("tab", name="Evidence").click()
+    page.locator('[data-nt1-fold="evd"][open] [data-idea-gaps]').wait_for()
 
 
 def rows(page):
@@ -57,10 +68,12 @@ def tests(pw, w, h, label):
     # ───── 1 · ตาราง ─────
     b, c, page, ce, pe, dl = launch(pw, w, h)
     try:
-        go_evd(page)
+        go_evd(page, default=True)
         R = rows(page)
         main = [r for r in R if not r["inSkip"]]; skip = [r for r in R if r["inSkip"]]
         chk = lambda n, ok, d="": check(f"{tag} {n}", ok, d)
+        chk("1 Homework opens the selected theme and its visible Evidence fold",
+            js(page, "()=>v491AiHomework") == IID and page.locator('[data-nt1-fold="evd"][open]').is_visible())
         chk("1 เรียง must → Track (1, 2, 3) แม้ข้อมูลเรียง 3,1,2 · ข้ามอยู่ในพับ 'Skip (1)' (ข้อ 4) · ปิดไว้เป็นค่าเริ่ม", [r["id"] for r in main] == ["1", "2", "3"] and [r["id"] for r in skip] == ["4"] and "Skip (1)" in (txt_of(page, "[data-idea-gap-skip] > summary") or "") and js(page, "()=>document.querySelector('[data-idea-gap-skip]').open") is False, json.dumps([[r["id"] for r in main], [r["id"] for r in skip]]))
         chk("1 แถว open ทุกแถวมีติ๊ก + 📝 Answer + Cannot find (รวมข้อในพับ)", all(r["st"] == "open" and r["tick"] and r["ans"] and r["un"] for r in R) and len(R) == 4, json.dumps([[r["id"], r["tick"], r["ans"], r["un"]] for r in R]))
         chk("1 ปุ่ม '📝 Answer selected (0)' กดตอนยังไม่ติ๊ก", js(page, "()=>document.querySelector('[data-idea-gap-ansel]').disabled") is True and "(0)" in (txt_of(page, "[data-idea-gap-ansel]") or ""))
@@ -69,7 +82,7 @@ def tests(pw, w, h, label):
             chk("1 มือHolding: entriesซ้อน (.ltStk · not table) · ปุ่มสูง ≥ 36px", js(page, "()=>!document.querySelector('[data-idea-gaps] table') && !!document.querySelector('[data-idea-gaps] .ltStk')") and hs and min(hs) >= 36, json.dumps(hs))
         else:
             chk("1 เดสก์ท็อป: เป็นตาราง (หัว Gap · Level · Status · คำตอบ)", js(page, "()=>!!document.querySelector('[data-idea-gaps] table')") and "Gap" in (txt_of(page, "[data-idea-gaps] th:nth-child(2)") or ""))
-        shot_el(page, f"id3b-gaps-table-{sfx}.png", ".wlDBody")
+        shot_el(page, f"id3b-gaps-table-{sfx}.png", "[data-idea-gaps]")
         chk("7 (1) ไม่ล้นแนวนอน · none console error", overflow(page) <= 0 and not ce and not pe, json.dumps([overflow(page), ce, pe]))
     finally: b.close()
 
@@ -220,7 +233,6 @@ def tests(pw, w, h, label):
         chk("6 ข้อ 2 = Cannot find (จาก AI) · แสดงเหตุผล + ใช้แทน · noneปุ่มReopen", R["2"]["st"] == "unanswerable" and "use instead: ผลตอบแทน SOX รายเดือน" in R["2"]["txt"] and not R["2"]["reopen"], json.dumps(R["2"], ensure_ascii=False)[:300])
         dr = drafts(page) or {}
         chk("6 ร่าง localStorage: ข้อ 1 (not open แล้ว) ถูกล้าง · ข้อ 3 (ยัง open) ยังอยู่", f"{IID}|1" not in dr and dr.get(f"{IID}|3") == "ร่างข้อ 3 ที่ยังเปิด", json.dumps(dr, ensure_ascii=False))
-        js(page, "()=>ideaSetTab('evd')"); page.wait_for_timeout(200)   # NT1: the Evidence fold-out is a toggle — make sure it is open
         chk("6 ป้าย U ในตารางEvidenceแสดง '(user)' · มีคำอธิบายป้าย", page.locator("[data-tag-u]").count() == 1 and "(user)" in (txt_of(page, "[data-tag-u]") or "") and page.locator("[data-idea-taglegend]").count() == 1, str(page.locator("[data-tag-u]").count()))
         snap = copy.deepcopy(P44.idb(page, IID))
         err2, prev2 = P44.import_text(page, json.dumps(new, ensure_ascii=False))

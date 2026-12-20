@@ -26,7 +26,9 @@ def shot(page, name):
 def tests(pw, w, h):
     tag = f"[{w}]"
     b, page, ce, pe = T.launch(pw, w, h, iso=T.NOW, picks=(), weekly=False)
+    js(page, "()=>{v491Parking.set('today.compactLayout',true);v491Parking.set('weekend.portLayout',true);v491Parking.set('today.navBadges',true);todayRefresh(true);}")
     try:
+        js(page, "()=>{v491Parking.set('weekend.portLayout',true);v491Parking.set('weekend.todo',true);v491Parking.set('weekend.nextStep',true);v491Parking.set('today.navBadges',true)}")
         W.set_book(page, [W.trade(1, 90), W.trade(2, 95, port="satB")])
         js(page, "()=>{ td5Write(a=>a.concat([{id:'wk2b1', t:'Call the broker', at:'2026-10-01T05:00:00Z', done:false}])); }"); settle(page, 500)   # a to-do of my own → the list is not empty
         T.go_today(page)

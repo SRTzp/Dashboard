@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """LR5c — Port tab: household total = sum of the accounts (฿) · holdings by hand (shared NVDA = both accounts, S50 = notional, Thai stock) · open risk per account = Today's ·
-futures leverage = Today's (hidden with no futures) · % of household: stock rows + cash = 100 ±0.5 · Main / Family views · More keeps the old sections · no Thai in the new block · no overflow 360/390/1440.
+futures leverage = Today's (hidden with no futures) · % of household: stock rows + cash = 100 ±0.5 · Main / Family views · More keeps the old sections · only approved Thai labels in the Port view · no overflow 360/390/1440.
 Fixture: tests/lr5c_common.py. Run: python3 tests/run_tests_lr5c.py"""
 import sys
 from playwright.sync_api import sync_playwright
@@ -8,8 +8,23 @@ import net_stub
 from re1d_common import js, check, results
 import lr5c_common as C
 
-THAI = """()=>{ const out = []; const w = document.createTreeWalker(document.getElementById('tabMix'), NodeFilter.SHOW_TEXT); let n; while(n = w.nextNode()){ if(/[\\u0E00-\\u0E3E\\u0E40-\\u0E7F]/.test(n.nodeValue)) out.push(n.nodeValue.trim().slice(0, 60)); }
-  document.querySelectorAll('#tabMix [title],#tabMix [aria-label],#tabMix [placeholder]').forEach(e=>['title', 'aria-label'].forEach(a=>{ const v = e.getAttribute(a); if(v && /[\\u0E00-\\u0E3E\\u0E40-\\u0E7F]/.test(v)) out.push('@' + a + ' ' + v.slice(0, 60)); })); return out; }"""
+THAI = r"""()=>{ const out = []; const w = document.createTreeWalker(document.getElementById('tabMix'), NodeFilter.SHOW_TEXT); let n;
+  while(n = w.nextNode()){ if(/[\u0E00-\u0E3E\u0E40-\u0E7F]/.test(n.nodeValue)) out.push(n.nodeValue.trim()); }
+  document.querySelectorAll('#tabMix [title],#tabMix [aria-label],#tabMix [placeholder]').forEach(e=>['title', 'aria-label', 'placeholder'].forEach(a=>{ const v = e.getAttribute(a); if(v && /[\u0E00-\u0E3E\u0E40-\u0E7F]/.test(v)) out.push('@' + v); })); return out; }"""
+RESTORE = [
+    "nav.extraScope", "port.totalValue", "port.holdingsTable", "port.futures",
+    "port.accountNote", "port.legacyDetails",
+]
+PORT_LABELS = {
+    "สถานะเปิด", "ต้นทุน / notional", "Stock และ Lev ใช้เพดานร่วมกันภายในบัญชีเดียว",
+    "วงเงินที่เหลือ · คำนวณจากความเสี่ยงสัปดาห์นี้",
+}
+
+
+def restore_port(page, flags=RESTORE):
+    js(page, "(flags)=>{ flags.forEach(flag=>v491Parking.set(flag,true)); lr5cRender(); }", flags)
+
+
 # by hand (fx 33): AAPL 30×200×33 = 198,000 · XAU 0.05×2640×100×33 = 435,600 · NVDA (11+5)×100×33 = 52,800 · PTT 3,000×33 = 99,000 · S50 notional 4×900×200 = 720,000
 HAND = {"AAPL": 198000, "XAUUSD": 435600, "NVDA": 52800, "PTT.BK": 99000, "S50": 720000}
 # stops: AAPL 10×30×33 = 9,900 · XAU 40×0.05×100×33 = 6,600 · NVDA 5×11×33 + 5×5×33 = 2,640 · PTT 3×3,000 = 9,000 · S50 20×4×200 = 16,000
@@ -21,6 +36,7 @@ def run(pw, w, h):
     ph = w <= 560
     b, page, pe = C.open_port(pw, w, h)
     try:
+        restore_port(page)
         sw = js(page, "()=>[...document.querySelectorAll('[data-lr-sw=\"port\"] button')].map(b=>b.innerText.trim().replace(/\\s+/g,' '))")
         check(f"{tag} A: switch Main · Family · Both from the shared LR5b switch, default Both", sw == ["M Main", "F Family", "Both"] and js(page, "()=>lrSwCur('port')") == "both", sw)
         D = js(page, "()=>{ const D = lr5cData(); return {total:D.total, rows:D.rows.map(r=>({sym:r.sym, thb:r.thb, risk:r.risk, fut:r.fut})), E:D.sel.map(x=>x.E)}; }")
@@ -43,11 +59,23 @@ def run(pw, w, h):
             check(f"{tag} B: % of household — stock rows + cash = 100 ±0.5 and never above 100.5", abs(s - 100) <= 0.5 and s <= 100.5, (s, pcts, cash))
             check(f"{tag} B: 'at cost' wording — card 'Total value · at cost' and column 'Value · at cost'", js(page, "()=>document.querySelector('[data-lr5c-card=\"total\"] .lbl').textContent.trim()") == "Total value · at cost" and "Value · at cost" in js(page, "()=>document.querySelector('.lr5c-tbl thead').textContent"))
         # open risk = Today's (same function) and the card shows each account's own value
-        risk = js(page, "()=>({m:re1Pct(lr2OpenRisk('main'),3), f:re1Pct(lr2OpenRisk('fam'),3), card:document.querySelector('[data-lr5c-riskleg]').innerText.replace(/\\s+/g,' '), cap:mpWeekCap('main')})")
-        check(f"{tag} B: open risk — each account's own % of {risk['cap']}% (never combined)", risk["m"] in risk["card"] and risk["f"] in risk["card"] and risk["card"].count("of %s%%" % risk["cap"]) == 2, risk)
+        risk = js(page, """()=>{
+            const cards = [...document.querySelectorAll('[data-lr5c-week]')];
+            return {
+                m:re1Pct(lr2OpenRisk('main'),3), f:re1Pct(lr2OpenRisk('fam'),3),
+                cards:cards.map(el=>({acct:el.dataset.lr5cWeek, label:el.querySelector('small').innerText})),
+                caps:['main','fam'].map(id=>mpWeekCap(id))
+            };
+        }""")
+        expected = [
+            {"acct": acct, "label": f"Week · {risk[key]} / {cap}%"}
+            for (acct, key), cap in zip((("main", "m"), ("fam", "f")), risk["caps"])
+        ]
+        check(f"{tag} B: open risk — each account's own % of its cap (never combined)", risk["cards"] == expected, risk)
         # futures = Today's
         lev = js(page, "()=>document.querySelector('[data-lr5c-lev=\"fam\"]').innerText.trim()")
         js(page, "()=>switchTab('today')"); page.wait_for_timeout(600)
+        page.locator("#tabToday .v491-heading-details > summary").click()
         today = js(page, "()=>({fut:[...document.querySelectorAll('[data-lr2-fut]')].map(e=>e.innerText.trim()), risk:[...document.querySelectorAll('[data-lr2-orisk]')].map(e=>e.innerText.replace(/\\s+/g,' '))})")
         check(f"{tag} B: futures leverage equals Today's ({lev})", lev in today["fut"], [lev, today])
         check(f"{tag} B: open risk % equals the Today header's", all(v in " ".join(today["risk"]) for v in (risk["m"], risk["f"])), [risk, today["risk"]])
@@ -63,15 +91,24 @@ def run(pw, w, h):
         check(f"{tag} C: Family view — Family's positions + the futures card", r2 == ["S50", "PTT.BK", "NVDA"] and js(page, "()=>!!document.querySelector('[data-lr5c-card=\"fut\"]')"), r2)
         js(page, "()=>lrSwPick('port','both')"); page.wait_for_timeout(300)
         # More keeps the old sections
-        more = js(page, "()=>{ const d = document.querySelector('[data-lr5c-more]'); d.open = true; return {sum:!!d.querySelector('#mixSummary'), body:!!d.querySelector('#mixBody'), risk:!!d.querySelector('#bdPortRisk'), txt:d.querySelector('#mixBody').innerText.length > 20}; }")
+        page.locator("[data-lr5c-more] > summary").click()
+        more = js(page, "()=>{ const d = document.querySelector('[data-lr5c-more]'); return {sum:!!d.querySelector('#mixSummary'), body:!!d.querySelector('#mixBody'), risk:!!d.querySelector('#bdPortRisk'), txt:d.querySelector('#mixBody').innerText.length > 20}; }")
         check(f"{tag} C: More ▾ keeps the existing summary, risk blocks and per-account sections", more["sum"] and more["body"] and more["risk"] and more["txt"], more)
-        js(page, "()=>{ document.querySelector('[data-lr5c-more]').open = false; }")
-        th = []
-        for v in ("both", "main", "fam"):
-            js(page, "(v)=>{ lrSwPick('port', v); document.querySelectorAll('#tabMix details').forEach(d=>d.open = true); }", v); page.wait_for_timeout(300)
-            th += [v + ': ' + x for x in js(page, THAI)]
-        js(page, "()=>{ lrSwPick('port','both'); document.querySelectorAll('#tabMix details').forEach(d=>d.open = false); }"); page.wait_for_timeout(200)
-        check(f"{tag} D: no Thai anywhere in the Port tab — new block and Port › More opened (Both / Main / Family)", th == [], th)
+        page.locator("[data-lr5c-more] > summary").click()
+        for view, scope, accounts in (("both", "Both", 2), ("main", "Main", 1), ("fam", "Family", 1)):
+            js(page, "(v)=>{ lrSwPick('port', v); document.querySelectorAll('#tabMix details').forEach(d=>d.open = true); }", view)
+            page.wait_for_timeout(300)
+            left = js(page, """()=>[...document.querySelectorAll('[data-lr5c-week]')].map(
+                row=>{ const k=mpRules(row.dataset.lr5cWeek).counters;
+                  const known=!k.unknownRisk.length && Number.isFinite(k.weekUsed) && k.weekLimit>0;
+                  return (known ? '฿'+Math.round(Math.max(0,k.weekLimit-k.weekUsed)).toLocaleString('en-US') : '—')+' เหลือ';
+                })""")
+            labels = PORT_LABELS | {f"{scope} · ต้นสัปดาห์"}
+            thai = js(page, THAI)
+            check(f"{tag} D: exact approved Thai labels only in Port and open More ({scope})",
+                  len(left) == accounts and sorted(thai) == sorted([*labels, *left]), thai)
+        js(page, "()=>{ lrSwPick('port','both'); document.querySelectorAll('#tabMix details').forEach(d=>d.open = false); }")
+        page.wait_for_timeout(200)
         ov = js(page, "()=>({doc:document.documentElement.scrollWidth - document.documentElement.clientWidth, host:(()=>{ const h = document.getElementById('lr5cHost'); return [...h.querySelectorAll('.lr5c-card,.lr5c-list,.lr5-hd')].filter(e=>e.scrollWidth > e.clientWidth + 1).length; })()})")
         check(f"{tag} D: no horizontal overflow", ov["doc"] <= 0 and ov["host"] == 0, ov)
         if w <= 390:
@@ -85,6 +122,7 @@ def run(pw, w, h):
 def run_nofut(pw):
     b, page, pe = C.open_port(pw, 1440, 900, doc_=C.doc(with_fut=False))
     try:
+        restore_port(page, ["port.totalValue", "port.futures"])
         check("[nofut] futures card hidden when no futures are open (2 cards)", js(page, "()=>!document.querySelector('[data-lr5c-card=\"fut\"]') && document.querySelectorAll('[data-lr5c-card]').length") == 2)
     finally:
         b.close()

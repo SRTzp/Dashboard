@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """HW2 — A: one way into Homework (hwGo) · B: your thesis fitted to holding time (Momentum / Compounder, chips) · C: Edit chips.
 Run: python3 tests/run_tests_hw2.py   (HW2_SHOTS=1 writes docs/screenshots/hw2-*.png)"""
+from watch_restore import restore_watch
 import sys, os, re, json
 from playwright.sync_api import sync_playwright
 import net_stub
@@ -14,7 +15,6 @@ SHOTS_ON = bool(os.environ.get("HW2_SHOTS"))
 ON_PAGE = "()=>{ const p = document.querySelector('[data-hw1-page]'); return p ? p.dataset.hw1Page : null; }"
 FOCUS = "()=>{ const a = document.activeElement; const f = a && a.closest ? a.closest('[data-hw1-f]') : null; return f ? f.dataset.hw1F : null; }"
 HL = "()=>{ const f = document.querySelector('[data-hw1-page] .hw2-hl'); return f ? f.dataset.hw1F : null; }"
-FULLVIEW = "()=>!!(wl5FullSym && !hwSym)"
 
 
 def shot(page, name):
@@ -26,18 +26,38 @@ def shot(page, name):
     if vp["width"] >= 1024: page.set_viewport_size(vp)
 
 
-def landed(page, sym, first, narrow):
-    """On the Homework page for `sym`, the first missing required field is the one in focus / outlined; phone: My thesis active."""
-    on = js(page, ON_PAGE) == sym
-    f = js(page, HL) if narrow else (js(page, FOCUS) or js(page, HL))
-    mine = js(page, "()=>{ const p = document.querySelector('[data-hw1-page]'); return p ? p.dataset.hw1Show : null; }") == "mine" if narrow else True
-    return on and f == first and mine and not js(page, FULLVIEW), (on, f, mine)
+def click_and_check_landing(page, button, sym, first, narrow):
+    """Sample all landing checks together 500 ms after the real click.
+
+    The phone outline lasts 2.2 s. Waiting for the click to return and making
+    several browser round trips can miss it under parallel regression load.
+    """
+    button.evaluate("""button => {
+        window.__hw2Landing = null;
+        button.addEventListener('click', () => setTimeout(() => {
+            const pg = document.querySelector('[data-hw1-page]');
+            const focused = document.activeElement?.closest('[data-hw1-f]');
+            const outline = pg?.querySelector('.hw2-hl');
+            window.__hw2Landing = {
+                page: pg?.dataset.hw1Page, show: pg?.dataset.hw1Show,
+                focus: focused?.dataset.hw1F, outline: outline?.dataset.hw1F,
+                full: !!(wl5FullSym && !hwSym)
+            };
+        }, 500), {once: true, capture: true});
+    }""")
+    button.click()
+    snapshot = page.wait_for_function("() => window.__hw2Landing", timeout=5000).json_value()
+    on = snapshot.get("page") == sym
+    f = snapshot.get("outline") if narrow else (snapshot.get("focus") or snapshot.get("outline"))
+    mine = not narrow or snapshot.get("show") == "mine"
+    return on and f == first and mine and not snapshot["full"], snapshot
 
 
 def part_a(pw, w, h):
     tag = "[%s]" % w; narrow = w < 1024
     # ---- Watch row + Watch detail (Momentum AAPL, Compounder COST)
     b, page, pe = H.open_hw(pw, w, h)
+    restore_watch(page, 'stockTable')
     try:
         for sym in ("AAPL", "COST"):
             first = js(page, "(s)=>{ const it = wlItemOf(s); return hw1Prog(it, hw1Vals(it)).miss[0]; }", sym)
@@ -46,14 +66,12 @@ def part_a(pw, w, h):
             # detail button (Do homework ›)
             btn = page.locator('[data-lr5-main]').first
             check(f"{tag} A {sym} detail main button is the homework entry", btn.count() == 1 and "omework" in btn.inner_text(), btn.inner_text() if btn.count() else None)
-            btn.click(); page.wait_for_timeout(500)
-            ok, d = landed(page, sym, first, narrow); check(f"{tag} A {sym} Watch detail › Homework page, first missing field ({first})", ok, d)
+            ok, d = click_and_check_landing(page, btn, sym, first, narrow); check(f"{tag} A {sym} Watch detail › Homework page, first missing field ({first})", ok, d)
             js(page, "()=>hwBack()"); page.wait_for_timeout(300)
             # list row Homework › (desktop table only has it as a cell button)
             row = page.locator(f'[data-lr5-row][data-sym="{sym}"] [onclick*="wl5Hw"], [data-sym="{sym}"] [data-lr5-hw]').first
             if row.count() and row.is_visible():
-                row.click(); page.wait_for_timeout(500)
-                ok, d = landed(page, sym, first, narrow); check(f"{tag} A {sym} Watch row Homework › lands on {first}", ok, d)
+                ok, d = click_and_check_landing(page, row, sym, first, narrow); check(f"{tag} A {sym} Watch row Homework › lands on {first}", ok, d)
                 js(page, "()=>hwBack()"); page.wait_for_timeout(300)
         # no entry reaches wlOpen(sym, sub) / wl5Full: instrument and press the remaining entry functions
         js(page, "()=>{ window.__wo = []; const o = window.wlOpen; window.wlOpen = function(s, sub){ window.__wo.push([s, sub || '']); return o.apply(this, arguments); }; const f = window.wl5Full; window.wl5Full = function(){ window.__wo.push(['FULL']); return f.apply(this, arguments); }; }")
@@ -89,6 +107,7 @@ def part_a(pw, w, h):
         cs["hMOMH"] = P.held_card("MOMH", 40, 100, 90, "hm1", [{"px": 100, "qty": 40}, {"px": 110, "qty": 12, "createdAt": "2026-11-18T00:00:00.000Z"}], price=102, lots_date="2026-09-01")
         cs["cmh"] = P.held_card("CMPH", 10, 100, 90, "hc1", [{"px": 100, "qty": 10}], track="ladder", price=101)
     b, page, ce, pe = P.run_with(pw, w, h, cards, trades, tab="today")
+    restore_watch(page, 'stockTable')
     try:
         for t in ("CMPH", "MOMH"): P.hw(page, t, False)
         js(page, "()=>{ switchTab('today'); re1Cache = {}; td6bOpen = {comp:true, mom:true, sat:true}; todayRefresh(true); }"); page.wait_for_timeout(500)   # TD6: phone Today cards fold their sections — open them
@@ -136,6 +155,7 @@ def chip_on(page, k, txt):
 def part_b(pw, w, h):
     tag = "[%s]" % w; narrow = w < 1024
     b, page, pe = H.open_hw(pw, w, h)
+    restore_watch(page, 'stockTable')
     try:
         # ---- header + hold text + size cap per type
         H.go(page, "AAPL", "winner")
@@ -310,6 +330,7 @@ def part_c(pw, w, h):
     import lib_phase44 as P44
     tag = "[%s]" % w; narrow = w < 1024
     b, page, pe = H.open_hw(pw, w, h)
+    restore_watch(page, 'stockTable')
     texts = lambda k: js(page, "(k)=>[...document.querySelectorAll('[data-hw1-page] [data-hw2-chips=\"'+k+'\"] .hw2-chip')].map(c=>c.dataset.txt)", k)
     rowsN = lambda k: js(page, "(k)=>document.querySelectorAll('[data-hw1-page] [data-hw1-f=\"'+k+'\"] .hw2-grp').length", k)
     def to_mine(sym):

@@ -7,9 +7,14 @@
 cd "$(dirname "$0")" || exit 1
 ROOT="$(cd .. && pwd)"
 QUICK=0; [ "$1" = "--quick" ] && QUICK=1
+# Direct suite invocations may be filtered. Regression must always use their full defaults.
+unset E2E1_ONLY HW2_ONLY HF3_PARTS HF5_PARTS LR3_PARTS PV1_PARTS UX3_PARTS
+unset FS3_SIZES WL1W TW1W IPH1_NOAUDIT ENGINES INDEX_HTML_V3ON
 JOBS="${JOBS:-4}"
-OUT="${REG_OUT:-$(mktemp -d "${TMPDIR:-/tmp}/regression.XXXXXX")}"; mkdir -p "$OUT/logs"
-: > "$OUT/summary.tsv"
+OUT="${REG_OUT:-$(mktemp -d "${TMPDIR:-/tmp}/regression.XXXXXX")}"; [ -n "$OUT" ] || exit 1
+mkdir -p "$OUT/logs" || exit 1
+OUT="$(cd "$OUT" && pwd)" || exit 1
+: > "$OUT/summary.tsv" || exit 1
 START=$(date +%s)
 
 # ---- fast checks (sequential): name | command
@@ -67,10 +72,25 @@ run_one() { # suite
   echo "$n $rc $(( $(date +%s)-s ))" > "$OUT/logs/$n.res"
 }
 export -f run_one; export OUT ROOT
-echo "$BROWSER" | tr ' ' '\n' | xargs -P "$JOBS" -I{} bash -c 'run_one {}'
-for n in $BROWSER; do read -r a rc t < "$OUT/logs/$n.res"; line "$n" "$rc" "$t" "$OUT/logs/$n.log"; done
+# A reused output directory must never supply a previous worker's result.
+for n in $BROWSER; do : > "$OUT/logs/$n.res" || exit 1; done
+workers_rc=0
+echo "$BROWSER" | tr ' ' '\n' | xargs -P "$JOBS" -I{} bash -c 'run_one {}' || workers_rc=$?
+for n in $BROWSER; do
+  if ! read -r a rc t < "$OUT/logs/$n.res" || [ "$a" != "$n" ] ||
+     ! [[ "$rc" =~ ^[0-9]+$ && "$t" =~ ^[0-9]+$ ]]; then
+    echo "Missing or invalid result for $n" >&2
+    rc=1; t=0
+  fi
+  line "$n" "$rc" "$t" "$OUT/logs/$n.log"
+done
 
 FAILS=$(awk -F'\t' '$2!=0' "$OUT/summary.tsv" | wc -l | tr -d ' '); TOTAL=$(wc -l < "$OUT/summary.tsv" | tr -d ' ')
+set -- $BROWSER
+if [ "$workers_rc" != 0 ] || [ "$TOTAL" -ne "$(( ${#FAST[@]} + $# ))" ]; then
+  echo "Incomplete regression: worker exit $workers_rc, $TOTAL recorded results · logs: $OUT/logs" >&2
+  exit 1
+fi
 echo "----"
 echo "regression: $((TOTAL-FAILS))/$TOTAL ok · $FAILS failing · $(( $(date +%s)-START ))s · logs: $OUT/logs"
 [ "$FAILS" = 0 ] && exit 0 || exit 1

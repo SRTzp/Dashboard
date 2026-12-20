@@ -27,6 +27,18 @@ def run(pw, w):
     try:
         C.seed(page)
         js(page, HOT); js(page, GOAL, 20)
+        if not ph:
+            js(page, "()=>localStorage.removeItem('dash.td6bLegacy')")
+            C.today(page)
+            geometry = js(page, """()=>{
+                const page = document.querySelector('#tabToday .v491-today.page');
+                const rect = page.getBoundingClientRect(), css = getComputedStyle(page);
+                return [rect.width, parseFloat(css.paddingLeft), parseFloat(css.paddingRight)];
+            }""")
+            check(f"{tag} mockup Today uses the full-width page with 3.4% desktop gutters",
+                  abs(geometry[0] - w) <= 1 and all(abs(gutter - w * 0.034) <= 0.1 for gutter in geometry[1:]), geometry)
+            js(page, "()=>localStorage.setItem('dash.td6bLegacy','1')")
+        js(page, "()=>v491Parking.set('today.compactLayout')")
         state(page)
         # ───── 1 · rows
         rows = js(page, ROWS)
@@ -76,9 +88,16 @@ def run(pw, w):
         check(f"{tag} Mood card top within 16px of the title line (gap {sp[0]}px)", 0 <= sp[0] <= 16, sp)
         # ───── 5 · widths (desktop) · no clipping
         if not ph:
-            ws = js(page, "()=>[document.querySelector('.lr2-side').getBoundingClientRect().width, document.querySelector('.lr2-actcol').getBoundingClientRect().width, localStorage.getItem('td.rightW')]")
+            widths = "()=>{ const main = document.querySelector('.lr2-main'); return [main.querySelector('.lr2-side').getBoundingClientRect().width, main.querySelector('.lr2-actcol').getBoundingClientRect().width, localStorage.getItem('td.rightW'), main.clientWidth, parseFloat(getComputedStyle(main).columnGap)]; }"
+            ws = js(page, widths)
             check(f"{tag} right column +20% over 440 (528 ±2%) · saved width untouched · left column still ≥ 640", abs(ws[0] - 528) <= 528 * 0.02 and ws[2] is None and ws[1] >= 640, ws)
-            if w == 1440: check(f"{tag} left column ≈ 730–760 at 1440", 720 <= ws[1] <= 770, ws)
+            if w == 1440:
+                # MD1 used the lean shell's 1280px cap. The shared mockup shell removed it.
+                page.set_viewport_size({"width": 1280, "height": 900})
+                narrow = js(page, widths)
+                page.set_viewport_size({"width": w, "height": 900})
+                check(f"{tag} left column fills the 1440px shell and stays ≈ 730–760 at the former 1280px cap",
+                      ws[3] == w and abs(ws[0] + ws[1] + ws[4] - w) <= 1 and 720 <= narrow[1] <= 770, [ws, narrow])
             clip = js(page, """()=>{ const out=[]; document.querySelectorAll('.lr2-actcol *').forEach(e=>{ const c=getComputedStyle(e); if((c.textOverflow==='ellipsis' || c.overflow==='hidden') && e.scrollWidth > e.clientWidth + 1 && e.clientWidth > 0 && e.children.length === 0 && e.innerText.trim()) out.push(e.className + ' :: ' + e.innerText.slice(0, 40)); }); return out; }""")
             check(f"{tag} every left-column row fits on its line (no '…')", not clip, clip[:6])
         # ───── 6 · no "…" in the card / nothing sticks out

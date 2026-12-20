@@ -8,6 +8,7 @@ from re1d_common import js, check, results
 import nt1_common as N
 import run_tests_nt1 as T
 import run_tests_nt1b as B
+from watch_restore import restore_watch
 
 TXT, VIS, OVER, DOC = B.TXT, B.VIS, B.OVER, B.DOC
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -72,8 +73,10 @@ def part_desktop(pw, w, h):
         tv = "https://www.tradingview.com/x/AbC123/"
         # ───── A · the text rows are no longer squeezed into the 44px close button
         B.seed_ai(page, "ai-rc", "Recheck theme with a long name", "need_evidence", recheck=B.add(t0, 5))
-        T.to_ai(page); js(page, "()=>ideaOpen('ai-rc')"); page.wait_for_timeout(250)
-        js(page, "()=>document.querySelector('[data-nt1-fold=\"evd\"]>summary').click()"); page.wait_for_timeout(250)
+        restore_watch(page, "aiWorkbench")
+        T.to_ai(page)
+        page.locator('[data-idea="ai-rc"]').click()
+        page.locator('[data-nt1-fold="evd"] > summary').click()
         a = js(page, """()=>{ const n = document.querySelector('.nt1-note'); if(!n) return null; const r = n.getBoundingClientRect(), s = document.querySelector('[data-nt1-fold="evd"]>summary').getBoundingClientRect();
             return {w:Math.round(r.width), cw:getComputedStyle(n).width, overlap:!(r.bottom <= s.top + 1 || r.top >= s.bottom - 1 || r.right <= s.left || r.left >= s.right), txt:n.innerText}; }""")
         check(f"{tag} A Recheck row is > 300px wide, computed width ≠ 44px, does not overlap the fold header", a and a["w"] > 300 and a["cw"] != "44px" and not a["overlap"], a)

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """CG1 — showGuideToast (timing · hover pause · replace · ✕/tap close · reduced motion · 390/1440 light+dark shots)
 + mode prefix 'idea-scout <mode>:' line 1 + Export JSON pick/update · เทส CG1"""
+from watch_restore import restore_watch
 import json, os
 from playwright.sync_api import sync_playwright
 import net_stub  # TS1: no real network in tests
@@ -23,6 +24,7 @@ def check(name, ok, detail=""):
 def toast_tests(pw, w, h):
     tag = f"[{ENGINE}/{w}]"
     b, page, ce, pe = T.launch(pw, w, h)
+    restore_watch(page, 'aiWorkbench')
     try:
         ms = js(page, "()=>[cgToastMs(['x'.repeat(40)]), cgToastMs(['x'.repeat(200)]), cgToastMs(['x'.repeat(120)]), cgToastMs(['x'.repeat(60),'y'.repeat(60)])]")
         check(f"{tag} timing 40→5s · 200→10s (cap) · 120→9.7s · ผลรวมหลายบรรทัด", ms == [5000, 10000, 9700, 9700], ms)
@@ -80,6 +82,7 @@ def sheet_tests(pw, w, h):
     """toast-fix: opening a sheet hides the current toast; toasts shown while a sheet is open sit at the top and never overlap its buttons."""
     tag = f"[{ENGINE}/{w}]"
     b, page, ce, pe = T.launch(pw, w, h)
+    restore_watch(page, 'aiWorkbench')
     try:
         js(page, "()=>{ switchTab('watch'); }"); settle(page, 300)
         js(page, "()=>showGuideToast(CG_GUIDE.scanNew)"); settle(page, 250)
@@ -104,6 +107,7 @@ def sheet_tests(pw, w, h):
 
 def reduced_motion(pw):
     b, page, ce, pe = T.launch(pw, 1440, 900)   # TS1b: the standard launcher (firebase stub etc.); a bare goto() died on "firebase is not defined"
+    restore_watch(page, 'aiWorkbench')
     try:
         page.emulate_media(reduced_motion="reduce")
         css = page.evaluate("""()=>{ showGuideToast(['x']); const t=document.getElementById('cgToast'); const a=getComputedStyle(t).transform; t.classList.remove('show'); const b=getComputedStyle(t).transform; return [a,b,getComputedStyle(t).transitionProperty]; }""")
@@ -117,6 +121,7 @@ def shots(pw):
     for w, h in ((390, 800), (1440, 900)):
         for theme in ("light", "dark"):
             b, page, ce, pe = T.launch(pw, w, h)
+            restore_watch(page, 'aiWorkbench')
             try:
                 js(page, "(t)=>{ document.documentElement.setAttribute('data-theme', t); showGuideToast(CG_GUIDE.ask); }", theme); settle(page, 400)
                 page.screenshot(path=os.path.join(SHOTS, f"cg1_{w}_{theme}.png"))

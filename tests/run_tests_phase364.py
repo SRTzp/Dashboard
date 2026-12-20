@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """PL2b item 9 — "เลือกศึกษา" (Value Chain pick): ticked-first display order · user choice kept separate from the AI pick · export = user choice only · เทส 364
 Chromium · 390 + 1440 · รัน: python3 run_tests_phase364.py"""
+from watch_restore import restore_watch
 import copy, json, sys
 from playwright.sync_api import sync_playwright
 import net_stub  # TS1: no real network in tests
@@ -41,6 +42,7 @@ def open_vc(page):
 def tests(pw, w, h):
     tg = f"[{ENGINE}/{w}]"
     b, c, page, ce, pe, dl, env = P59.launch(pw, w, h, ideas=[make_idea()])
+    restore_watch(page, 'aiWorkbench')
     try:
         open_vc(page)
         src_order = js(page, "()=>ideaList.find(d=>d.id==='i1').idea.chain.segments.map(s=>s.name)")

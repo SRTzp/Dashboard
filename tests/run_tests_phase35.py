@@ -5,6 +5,7 @@ seed: AVGO (Watchlist + research_card: catalysts 3 [estimated 2026-12-10 · conf
       CALM (tripwire none check) · NOCARD (none research_card) · CAND1 (candidate · ไม่อยู่ Watchlist)
 ภาพเก็บที่ tests/screenshots/wl1-*.png
 รัน: python3 run_tests_phase35.py [/path/to/index.html]"""
+from watch_restore import restore_watch
 import json, copy, os, re, sys
 from playwright.sync_api import sync_playwright
 import net_stub  # TS1: no real network in tests
@@ -119,6 +120,7 @@ def overflow(page):
 def checks(pw, w, h, label):
     tag = f"[chromium/{label}]"
     browser, context, page, ce, pe, dialogs = p29.launch(pw, w, h, doc26(), wl=WL)
+    restore_watch(page, 'stockTable')
     try:
         p24.set_ff(page, FF_OPEN()); seed(page)
         # 1 ─ AVGO สรุป (WL2 · เดิม Overview)

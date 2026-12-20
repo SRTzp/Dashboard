@@ -6,6 +6,7 @@ C  invalidate pending (title pill · list pill · Today row + priority · Keep �
 D  stock side (Watch right panel both lists · Homework header · dropped ideas hidden)
 E  layout: no document scroll at 1440×900 with 6+6 criteria · 390/360 no overflow · no "…"
 Run: python3 tests/run_tests_ic1.py   (IC1_SHOTS=1 → docs/screenshots/ic1-*.png)"""
+from watch_restore import restore_watch
 import lib_phase39 as _P39
 if __name__ == "__main__": _P39.TD6B_LEGACY = True   # TD6c: this suite checks the pre-TD6 Daily layout (dev hook dash.td6bLegacy) — see tests/TD6_retired.md
 import sys, os, re, json
@@ -53,6 +54,8 @@ def run(pw, w):
     tag = "[%d]" % w
     ph = w < 600
     b, page, pe = N.open_nt1(pw, w, 900 if w > 600 else 844)
+    restore_watch(page, 'stockTable', 'myIdeaSheet')
+    js(page, "(flags)=>flags.forEach(flag=>v491Parking.set(flag, true))", ['watch.ideaRowDetails', 'watch.ideaReviewBadge'])
     try:
         put(page, "g1", gold())
         put(page, "g2", N.my(2, ("market", "US"), "Plain old idea", "neutral", None, {"tech": "x"}))
@@ -130,7 +133,7 @@ def run(pw, w):
         # ───────── C · invalidate pending
         page.click("[data-ic1-crit=c3]"); page.wait_for_timeout(600)
         pill = js(page, TX, "[data-ic1-title-pill]")
-        check(f"{tag} C invalidate ticked → title pill 'invalidate ticked · review' after the Bull pill", pill == "invalidate ticked · review" and js(page, "()=>{ const h=document.querySelector('.nt1-dh'); const k=[...h.querySelectorAll('*')].map(e=>e.className);   /* HF10: the header now has line wrappers → document order of all descendants */ return k.findIndex(c=>/nt1-vw/.test(c)) < k.findIndex(c=>/ic1-tp/.test(c)); }"))
+        check(f"{tag} C invalidate ticked → title pill 'invalidate ticked · review' after the Bull pill", pill == "invalidate ticked · review" and js(page, "()=>{ const h=document.querySelector('[data-sh-hd]'); const k=[...h.querySelectorAll('*')].map(e=>e.className);   /* HF10: the header now has line wrappers → document order of all descendants */ return k.findIndex(c=>/nt1-vw/.test(c)) < k.findIndex(c=>/ic1-tp/.test(c)); }"))
         rv = js(page, "()=>({t:document.querySelector('[data-ic1-review]').innerText.replace(/\\s+/g,' ').trim(), dark:[...document.querySelectorAll('[data-ic1-review] .btn')].filter(b=>getComputedStyle(b).backgroundColor==='rgb(20, 22, 26)').map(b=>b.innerText.trim())})")
         check(f"{tag} C 'Review: Keep idea · Drop idea' with Drop idea the one dark button", rv["t"] == "Review: Keep idea Drop idea" and rv["dark"] == ["Drop idea"], rv)
         if not ph:

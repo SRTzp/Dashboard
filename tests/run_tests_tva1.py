@@ -22,10 +22,16 @@ def alert(page, id, sym, side, price, ago_min, **kw):
     js(page, "([id, d, ago])=>{ d.at = new Date(Date.now() - ago * 60000).toISOString(); return firebase.__mockDb.collection('users').doc('testuid').collection('tvAlerts').doc(id).set(d); }", [id, d, ago_min]); page.wait_for_timeout(600)
 
 
+def wait_for_hit(page, alert_id):
+    # The mock write returns before the plan snapshot has necessarily arrived.
+    page.wait_for_function("""id => sat7dIdea('s1')?.alertLog?.some(e => e.alertId === id)""",
+                           arg=alert_id, timeout=5000)
+
+
 def row(page):
     return js(page, "()=>{ const r = document.querySelector('[data-td6b-it][data-re2-row=\"XAU\"]'); if(!r) return null; const st = r.querySelector('[data-ex2-st]'); return {st:st ? st.innerText.trim() : '', btn:r.querySelector('[data-td6b-act]').innerText.trim(), l2:r.querySelector('[data-td6c-l2]').innerText.replace(/\\s+/g, ' ')}; }")
 def plan(page): return js(page, "()=>{ const i = sat7dIdea('s1'); return {at:i.alertAt || null, log:i.alertLog || [], st:bdById('s1').status}; }")
-def mkt(page): return js(page, "()=>{ const l = document.querySelector('[data-td6b-mkl]'); return {txt:l ? l.innerText.replace(/\\s+/g, ' ') : '', btn:[...document.querySelectorAll('[data-tva1-alert]')].filter(b=>b.getClientRects().length).map(b=>b.innerText.trim()), more:[...document.querySelectorAll('[data-tva1-more]')].filter(b=>b.getClientRects().length).map(b=>b.innerText.trim())}; }")
+def mkt(page): return js(page, "()=>{ const l = [...document.querySelectorAll('[data-td6b-mkl],[data-td6d-mp]')].find(e=>e.getClientRects().length); return {txt:l ? l.innerText.replace(/\\s+/g, ' ') : '', btn:[...document.querySelectorAll('[data-tva1-alert]')].filter(b=>b.getClientRects().length).map(b=>b.innerText.trim()), more:[...document.querySelectorAll('[data-tva1-more]')].filter(b=>b.getClientRects().length).map(b=>b.innerText.trim())}; }")
 def used(page, id): return js(page, "(id)=>{ const d = firebase.__mockDb.__getDoc(['users','testuid','tvAlerts',id]); return d ? d.usedBy || null : 'missing'; }", id)
 def clear(page):
     js(page, "()=>{ const db = firebase.__mockDb.__dump(); Object.keys(db).filter(k=>k.indexOf('tvAlerts') >= 0).forEach(k=>firebase.__mockDb.collection('users').doc('testuid').collection('tvAlerts').doc(k.split('/').pop()).delete()); const i = sat7dIdea('s1'); sat7dWrite('satIdeas', 's1', {alertAt:null, alertLog:[]}); i.alertAt = null; i.alertLog = []; TVA1.list = []; TVA1.busy = {}; re1Cache = {}; todayRefresh(true); }"); page.wait_for_timeout(500)
@@ -60,7 +66,7 @@ def run(pw, w):
         m = mkt(page)
         check(f"{t} two loose alerts → one item + '+1', newest first (BTC)", len(m["btn"]) == 1 and m["btn"][0].startswith("BTC alert ") and m["more"] == ["+1"], m)
         # tap → New plan prefilled
-        js(page, "()=>document.querySelector('[data-tva1-alert]').click()"); page.wait_for_timeout(400)
+        js(page, "()=>[...document.querySelectorAll('[data-tva1-alert]')].find(e=>e.getClientRects().length).click()"); page.wait_for_timeout(400)
         f = js(page, "()=>({open:!!document.getElementById('bdPop'), a:pb2 && pb2.a, dir:pb2 && pb2.dir, entry:pb2 && pb2.entry})")
         check(f"{t} tap › opens New plan prefilled with sym / side / price", f["open"] and f["a"] == "BTCUSD" and f["dir"] == "Sell" and f["entry"] == "90500", f)
         js(page, "()=>{ try{ pb2 = null; bdPopClose(); }catch(e){} document.querySelectorAll('.ui-sheet-backdrop').forEach(n=>n.remove()); }")
@@ -77,6 +83,7 @@ def run(pw, w):
         before = js(page, SIG)
         ago = 25
         alert(page, "a_hit", "OANDA:XAUUSD", "short", 2650, ago)
+        wait_for_hit(page, "a_hit")
         p = plan(page); r = row(page)
         al = js(page, "()=>sat7dIdea('s1').alertAt")
         at = js(page, "(a)=>tva1Ms({at:a})", al)
@@ -97,6 +104,7 @@ def run(pw, w):
         check(f"{t} layout: new elements outside the Planned row / Do now / Market line are exactly those of a manual Alert hit (existing state chips only)", sorted(extra) == sorted(manual), [[x.split('>')[-1] for x in extra if x not in manual], [x.split('>')[-1] for x in manual if x not in extra], len(extra), len(manual)])
         clear(page)
         alert(page, "a_hit", "OANDA:XAUUSD", "short", 2650, ago)
+        wait_for_hit(page, "a_hit")
         shot(page, f"tva1-matched-{w}")
         # ---------- duplicate / re-delivery → applied once
         js(page, "()=>{ tva1Apply(); tva1Apply(); }"); alert(page, "a_hit", "OANDA:XAUUSD", "short", 2650, ago, usedBy=["s1"])
@@ -106,6 +114,7 @@ def run(pw, w):
         check(f"{t} usedBy missing (rule not deployed) → the plan's own log still prevents a second hit", len([x for x in plan(page)["log"] if x["action"] == "hit"]) == 1, plan(page))
         first_at = plan(page)["at"]
         alert(page, "a_hit2", "XAUUSD", "short", 2651, 5)
+        wait_for_hit(page, "a_hit2")
         p = plan(page)
         check(f"{t} a second alert for an already-alerted plan keeps the first alertAt", p["at"] == first_at, p)
         # ---------- alert BEFORE the plan existed does not hit it

@@ -126,7 +126,11 @@ def run(pw, w, h):
         check(f"{tag} 8 30 open → '+' disabled with tooltip '30 open — finish one first'", c == {"n": 30, "dis": True, "title": "30 open — finish one first"}, c)
         o = over(page)
         check(f"{tag} 8 no overflow with 30 rows expanded", o["sw"] <= 0 and o["bad"] == 0, o)
-        js(page, "()=>document.querySelectorAll('[data-td5-row] [data-td5-del]')[0].click()"); page.wait_for_timeout(700)
+        # Wait for the deferred deletion itself, not a fixed delay under parallel load.
+        removed = js(page, """()=>{ const row = document.querySelector('[data-td5-row]');
+            row.querySelector('[data-td5-del]').click(); return row.dataset.td5Row; }""")
+        page.wait_for_function("id=>!td5Pend.has(id) && !td5List().some(x=>x.id===id)", arg=removed, timeout=4000)
+        check(f"{tag} 8 only the selected item left the full list", js(page, "()=>td5List().length") == 29)
         check(f"{tag} 8 finishing one re-enables '+'", js(page, "()=>!document.querySelector('[data-td5-plus]').disabled"))
         js(page, "()=>{ ln4TodoAll = false; todayRefresh(true); }")
         if w <= 600:

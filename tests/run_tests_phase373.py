@@ -145,7 +145,7 @@ def run(pw, w, h):
         check(f"{tag} 3 Planned < 3% → primary 'Place'; far → secondary 'Place' (PC2 2c)", pill("ccPL").startswith("place|go p") and pill("ccFA").startswith("place|go|"), [pill("ccPL"), pill("ccFA")])
         check(f"{tag} 3 Ordered → 'Filled ✓'; Holding (Starter add-on removed, TS1b) → 'Edit'; below avg → 'Edit' (never 'Raise stop')", pill("ccOR").startswith("fill") and pill("ccST").startswith("edit") and pill("ccFU").startswith("edit") and "Raise" not in txt(page, "[data-bd-cols]"), [pill("ccOR"), pill("ccST"), pill("ccFU")])
         js(page, "(i)=>{ const x=bdItems().find(y=>y.id===i); if(x) bdSetSeg(x.status); }", "ccPL"); settle(page, 150)
-        page.locator('[data-bd-card="ccPL"] [data-bd-pill]').click(); settle(page, 300); page.locator('[data-pb2-yes]').click(); settle(page, 800)   # EF1: Place › opens the confirm sheet; one Confirm
+        page.locator('[data-bd-card="ccPL"] [data-bd-pill="place"]').click(); settle(page, 300); page.locator('[data-pb2-yes]').click(); settle(page, 800)   # EF1: Place › opens the confirm sheet; one Confirm
         check(f"{tag} 3 Place order → card moves to 📌 Ordered + log entry", "ccPL" in col(page, "ord") and "ccPL" not in col(page, "plan") and any(t.startswith("Order placed") for t in logs(page, "ccPL")), [col(page, "ord"), logs(page, "ccPL")])
         # drawer
         js(page, "(i)=>{ const x=bdItems().find(y=>y.id===i); if(x) bdSetSeg(x.status); }", "ccPL"); settle(page, 150)
@@ -170,7 +170,7 @@ def run(pw, w, h):
         check(f"{tag} 4 dim click closes the drawer", cnt(page, "#bdDrawer") == 0)
         # Filled ✓ → Holding + log (watch flag set by the pill; the fill itself = existing coreBuy1 flow, simulated by writing the lot)
         js(page, "(i)=>{ const x=bdItems().find(y=>y.id===i); if(x) bdSetSeg(x.status); }", "ccOR"); settle(page, 150)
-        page.locator('[data-bd-card="ccOR"] [data-bd-pill]').click(); settle(page, 600)
+        page.locator('[data-bd-card="ccOR"] [data-bd-pill="fill"]').click(); settle(page, 600)
         check(f"{tag} 3 Filled ✓ opens the existing buy flow (sheet)", cnt(page, ".core-sheet") >= 1 or cnt(page, "[data-core-sheet]") >= 1)
         js(page, "()=>coreSheetClose()")
         js(page, "(t)=>{ const B=getBook('main'); B.trades.push(t); saveBook('main'); }", P13.T("tOR", "core", "open", sym="AVGO", entry=341.2, sl=320, qty=3, cur="USD", date="2026-10-01"))
@@ -214,6 +214,7 @@ def run(pw, w, h):
         check(f"{tag} 13 Journal shows 'log N entries ›' collapsed under the trade", cnt(page, "[data-bd-jlog]") >= 1 and "entr" in txt(page, "[data-bd-jlog] summary"), txt(page, "[data-bd-jlog] summary"))
         # ── 7 Flow / Plan placement ──
         tab(page, "flow")
+        js(page, "()=>v491Parking.set('flow.assetTiles', true)")
         check(f"{tag} 7 Macro + Weekly Impact on Flow (top, above Fund flow / RRG)", cnt(page, "#tabFlow [data-bd-macro]") == 1 and cnt(page, "#tabFlow [data-wi-panel]") == 1 and js(page, "()=>{ const t=document.getElementById('bdFlowTop'), a=document.getElementById('ffAction'); return !!(t && a && (t.compareDocumentPosition(a) & Node.DOCUMENT_POSITION_FOLLOWING)); }"))
         plan(page)
         check(f"{tag} 7 Macro / Weekly Impact absent on Plan", cnt(page, "#tabPlan [data-wi-panel]") == 0 and cnt(page, "#tabPlan [data-bd-macro]") == 0)
@@ -224,6 +225,7 @@ def run(pw, w, h):
         js(page, "()=>wiPasteClose()")
         # ── 8 Port risk ──
         tab(page, "mix")
+        js(page, "()=>v491Parking.set('port.legacyDetails', true)")
         stub(page, "window.ps1Model = (A)=>({A:A||tdHome(), E:1000000, cfg:{total:5, buckets:{winner:{cap:1.5,label:'MMT'},ladder:{cap:3,label:'COMP'},sat:{cap:0.5,label:'SAT'}}}, P:{principalPct:1.2, buckets:{winner:{principalPct:1.3,cap:1.5},ladder:{principalPct:0.9,cap:3},sat:{principalPct:0.6,cap:0.5}}, ideas:[]}, pos:[]});")
         js(page, "()=>render()"); settle(page, 500); tab(page, "mix")
         rk = txt(page, "[data-bd-risk]") or ""
@@ -259,13 +261,18 @@ def run(pw, w, h):
         for t in ("today", "flow", "watch", "plan", "journal", "mix"):
             tab(page, t)
             js(page, "()=>window.scrollTo(0,0)"); settle(page, 150)
-            page.locator("#hdrPlanBtn").click(); settle(page, 300)
-            ok1 = cnt(page, "#bdPop") == 1 and js(page, "()=>activeTab") == t
-            page.keyboard.press("Escape"); settle(page, 200)
+            if t == "plan":
+                page.locator("#bdBoard .v491-page-pill").click(); settle(page, 300)
+                click_ok = cnt(page, "#bdPop") == 1 and js(page, "()=>activeTab") == t
+                page.keyboard.press("Escape"); settle(page, 200)
+            else:
+                click_ok = page.locator("#hdrPlanBtn").is_hidden()
             page.keyboard.press("n"); settle(page, 300)
-            ok2 = cnt(page, "#bdPop") == 1 and js(page, "()=>activeTab") == t
+            shortcut_ok = cnt(page, "#bdPop") == 1 and js(page, "()=>activeTab") == t
             page.keyboard.press("Escape"); settle(page, 200)
-            check(f"{tag} 10 ＋ and N open the popup on '{t}' without switching tab", ok1 and ok2, [ok1, ok2])
+            action = "the ＋ Plan button works" if t == "plan" else "the old header button is parked"
+            check(f"{tag} 10 On '{t}', {action} and N opens the popup without changing tabs",
+                  click_ok and shortcut_ok, [click_ok, shortcut_ok])
         tab(page, "plan")
         check(f"{tag} 10 Esc closes the popup", cnt(page, "#bdPop") == 0)
         page.keyboard.press("s"); settle(page, 300)
@@ -288,6 +295,7 @@ def run(pw, w, h):
         tab(page, "journal")
         page.keyboard.press("n"); settle(page, 300); page.keyboard.press("s"); settle(page, 700)
         page.fill("[data-mp3-tk]", "AAPL"); settle(page, 300)   # MP3: Stage 1 = ticker + Trend ✓ + a structure action
+        page.fill("[data-sx1-zone]", "195 – 200")
         js(page, "()=>{ pb2.ema = true; pb2Act('ema50'); }"); settle(page, 300)
         if js(page, "()=>!document.querySelector('[data-pb2-save]').disabled"):
             page.locator("[data-pb2-save]").click(); settle(page, 900)
@@ -404,7 +412,7 @@ def mss_on(page): return js(page, "()=>[...document.querySelectorAll('[data-pb2-
 def mss_click(page, yes): page.click(f'[data-pb2-mss] button[data-pb2-mss="{1 if yes else 0}"]'); settle(page, 60)
 def warn(page): return cnt(page, "[data-pb2-warn]")
 def pb_items(page): return js(page, "()=>bdItems().filter(x=>x.kind==='sat').map(x=>({id:x.id, sym:x.sym, st:x.status, inc:x.inc&&x.inc.text, blocked:!!x.blocked}))")
-def sat_card(page, iid): return js(page, "(i)=>{ const c=document.querySelector('[data-bd-card=\"'+i+'\"]'); if(!c) return null; const p=c.querySelector('[data-bd-pill]'); return {txt:c.innerText.replace(/\\s+/g,' '), pill:p?p.dataset.bdPill:null, dis:p?p.disabled:null, title:p?p.title:null, tag:(c.querySelector('[data-bd-trendtag]')||{}).innerText||'', blk:!!c.querySelector('[data-bd-blockedtag]'), nw:!!c.querySelector('[data-bd-nearwarn]'), need:(c.querySelector('[data-bd-need]')||{}).innerText||''}; }", iid)
+def sat_card(page, iid): return js(page, "(i)=>{ const c=document.querySelector('[data-bd-card=\"'+i+'\"]'); if(!c) return null; const p=c.querySelector('[data-bd-pill]:not([data-bd-pill=edit])'); return {txt:c.innerText.replace(/\\s+/g,' '), pill:p?p.dataset.bdPill:null, dis:p?p.disabled:null, title:p?p.title:null, tag:(c.querySelector('[data-bd-trendtag]')||{}).innerText||'', blk:!!c.querySelector('[data-bd-blockedtag]'), nw:!!c.querySelector('[data-bd-nearwarn]'), need:(c.querySelector('[data-bd-need]')||{}).innerText||''}; }", iid)
 def last_idea(page): return js(page, "()=>{ const l=satIdeasList.filter(x=>x.pb2); return l.length ? l[l.length-1].id : null; }")
 
 
@@ -523,6 +531,8 @@ def pb1b(pw, w, h):
         check(f"{tag} 3b complete ✓✓ plan = 📝 Planned with an enabled 'Place order ›'", c1 and c1["pill"] == "place" and c1["dis"] is False and i1 in col(page, "plan"), c1)
         # MP3 — an unplaced plan that is not EMA ✓ + Structure ✓ is not a setup: its pill says 'Needs setup check ›'; nothing asks MSS, nothing is 65 %
         i2 = new_plan(page, 2, ema=False, strc=True)
+        reason = page.locator(f'[data-bd-card="{i2}"] [data-v491-place-reason]')
+        reason.click()
         c2 = sat_card(page, i2)
         check(f"{tag} 3b MP3 EMA ✗ / Str ✓ plan: 'Needs setup check ›', no nearest-target icon, no 65 %", c2 and "Needs setup check" in c2["txt"] and "Not a setup" in c2["txt"] and not c2["nw"] and c2["pill"] == "fix", c2)
         open_form(page, 3)    # USDJPY (3rd ★)
@@ -530,6 +540,8 @@ def pb1b(pw, w, h):
         check(f"{tag} 3b MP3 EMA ✓ / Str ✗: no MSS question in the form", mssq(page) == 0)
         page.click("[data-pb2-save]"); settle(page, 500)
         i3 = last_idea(page)
+        reason = page.locator(f'[data-bd-card="{i3}"] [data-v491-place-reason]')
+        reason.click()
         c3 = sat_card(page, i3)
         check(f"{tag} 3b MP3 saved EMA ✓ / Str ✗ plan: 'Needs setup check ›', no Counter-trend tag, Place order not offered", c3 and "Needs setup check" in c3["txt"] and "Counter trend" not in c3["txt"] and c3["pill"] == "fix", c3)
         check(f"{tag} 3 MP3 no counter-trend confirm sheet appears", cnt(page, "[data-ln4-cs-ok]") == 0 and cnt(page, ".ln4-cs") == 0)
@@ -546,18 +558,18 @@ def pb1b(pw, w, h):
         js(page, "()=>bdClose()")
         # ── §2b Place order confirm ──
         js(page, "()=>bdSetSeg('plan')"); settle(page, 150)
-        page.locator(f'[data-bd-card="{i1}"] [data-bd-pill]').click(); settle(page, 400)   # MP3: there are no MSS trades any more — the ✓✓ plan is the one that is placed
+        page.locator(f'[data-bd-card="{i1}"] [data-bd-pill="place"]').click(); settle(page, 400)   # MP3: there are no MSS trades any more — the ✓✓ plan is the one that is placed
         check(f"{tag} 2b Place order opens 'Setup ready on Execution TF?' with the setup line and summary (MP3: no MSS line)", pop_step(page) == "place" and "Setup ready on Execution TF?" in txt(page, "#pb2Body") and all(x in txt(page, "[data-pb2-checks]") for x in ("In Zone", "Trend Neutral", "EMA50 = HVN", "Pivot MMT")) and cnt(page, "[data-pb2-mssok]") == 0 and "buy" in txt(page, "[data-pb2-summary]").lower() and "entry" in txt(page, "[data-pb2-summary]").lower() and "Counter trend" not in txt(page, "[data-pb2-summary]"), txt(page, "#pb2Body"))
         check(f"{tag} 2b buttons [Not yet] [Confirm] (EF1: was 'Yes · mark ordered') + 'records only' note", "Not yet" in txt(page, "[data-pb2-no]") and "Confirm" in txt(page, "[data-pb2-yes]") and "place the order at your broker" in txt(page, "#pb2Body"))
         shot(page, "place-confirm", w)
         page.click("[data-pb2-no]"); settle(page, 300)
         d3 = idea_db(page, i1) or {}
         check(f"{tag} 2b [Not yet] changes nothing (no ordered flag, no snapshot)", cnt(page, "#bdPop") == 0 and not (d3.get("ln4") or {}).get("placedAt") and not (d3.get("ln4") or {}).get("snap") and i1 in col(page, "plan"), d3.get("ln4"))
-        page.locator(f'[data-bd-card="{i1}"] [data-bd-pill]').click(); settle(page, 400)
+        page.locator(f'[data-bd-card="{i1}"] [data-bd-pill="place"]').click(); settle(page, 400)
         check(f"{tag} 2b non-MSS trade: no 'MSS confirmed' line", cnt(page, "[data-pb2-mssok]") == 0 and pop_step(page) == "place")
         page.keyboard.press("Escape"); settle(page, 200)
         check(f"{tag} 2b Esc = Not yet", cnt(page, "#bdPop") == 0 and i1 in col(page, "plan"))
-        page.locator(f'[data-bd-card="{i1}"] [data-bd-pill]').click(); settle(page, 300)
+        page.locator(f'[data-bd-card="{i1}"] [data-bd-pill="place"]').click(); settle(page, 300)
         page.keyboard.press("Enter"); settle(page, 800)
         d1 = idea_db(page, i1) or {}; sn = ((d1.get("ln4") or {}).get("snap") or {}).get("0") or {}
         need = {"t", "entry", "sl", "tp", "dir", "acct", "ema", "structure", "mss", "label", "mult", "lot", "riskPct", "riskAmt", "macro", "setupOk"}
@@ -569,11 +581,11 @@ def pb1b(pw, w, h):
         check(f"{tag} 2b editing the plan later leaves the snapshot unchanged (plan entry 2640 · snapshot still 2642/2628)", d1.get("entry") == 2640 and sn2 == sn and sn2.get("entry") == 2642 and sn2.get("sl") == 2628, [d1.get("entry"), sn2])
         # Filled ✓ → trade open, snapshot copied
         js(page, "()=>bdSetSeg('ord')"); settle(page, 150)
-        pf = page.locator(f'[data-bd-card="{i1}"] [data-bd-pill]'); fp = pf.inner_text()
+        pf = page.locator(f'[data-bd-card="{i1}"] [data-bd-pill="fill"]'); fp = pf.inner_text()
         pf.click(); settle(page, 900)
         if cnt(page, "#cl2FillPx"): page.locator("[data-cl2-fillsave]").click(); settle(page, 500)   # CL2: Filled opens the entry-price sheet
         tr = js(page, "(i)=>{ const x=satIdeasList.find(y=>y.id===i); const out=[]; sat7dAccts().forEach(a=>{ const s=(x.accts||{})[a.id]; if(s&&s.trade_id){ const t=getBook(a.id).trades.find(q=>q.id===s.trade_id); if(t) out.push({st:t.status, snap:!!t.orderSnap, e:t.entry}); } }); return out; }", i1)
-        check(f"{tag} 2b Ordered → Filled ✓ records the trade open (snapshot carried to the trade)", "Filled" in fp and len(tr) >= 1 and tr[0]["st"] == "open" and tr[0]["snap"], [fp, tr])
+        check(f"{tag} 2b Ordered → Filled ✓ records the trade open (snapshot carried to the trade)", fp == "ตรวจ Fill" and len(tr) >= 1 and tr[0]["st"] == "open" and tr[0]["snap"], [fp, tr])
         # blocked card cannot place
         js(page, "()=>bdSetSeg('plan')"); settle(page, 150)
         d_blk = new_plan(page, 4, ema=True, strc=False, mss=False, e=6010, sl=5900, tp=6300) if False else None
@@ -585,6 +597,7 @@ def pb1b(pw, w, h):
         js(page, "()=>setPlanScope('stock')"); plan(page)
         # ── Flow top ──
         tab(page, "flow")
+        js(page, "()=>v491Parking.set('flow.assetTiles', true)")
         shot(page, "flow-top", w)
         order = js(page, "()=>{ const h=document.getElementById('bdFlowTop'); return [...h.querySelectorAll('[data-bd-rs],[data-bd-macro],[data-bd-events],[data-bd-rrg]')].map(e=>e.hasAttribute('data-bd-rs')?'risk':e.hasAttribute('data-bd-macro')?'macro':e.hasAttribute('data-bd-events')?'events':'rrg'); }")
         check(f"{tag} 4 Flow top order (PB1c): Risk strip → Macro cards → Events → RRG", order == ["macro", "rrg"], order)   # LR4: risk strip → mood card, Events → "Next news" card + calendar tab
@@ -605,12 +618,12 @@ def pb1b(pw, w, h):
         plan(page)
         js(page, "()=>coreWrite('ccMH', {px:483, pxDate:'2026-10-01'})"); settle(page, 600); plan(page)
         js(page, "()=>bdSetSeg('hold')"); settle(page, 200)
-        pm = js(page, "()=>{ const x=bdItems().find(y=>y.id==='ccMH'); const p=document.querySelector('[data-bd-card=\"ccMH\"] [data-bd-pill]'); return {pct:x.pct, lv:x.pctLv, pill:p&&p.dataset.bdPill, t:p&&p.innerText}; }")
+        pm = js(page, "()=>{ const x=bdItems().find(y=>y.id==='ccMH'); const p=document.querySelector('[data-bd-card=\"ccMH\"] [data-bd-pill=\"place\"]'); return {pct:x.pct, lv:x.pctLv, pill:p&&p.dataset.bdPill, t:p&&p.innerText}; }")
         check(f"{tag} 5 Holding, next unfilled level (480) Planned and < 2% away → pill 'Place order ›' for that level; % = nearest unfilled level", pm["pill"] == "place" and "Place" in pm["t"] and pm["lv"] == 1 and abs(pm["pct"] - (480 - 483) / 483 * 100) < 0.01, pm)
         js(page, "()=>{ const it = wlItemOf('ADBE'); if(it){ it.my_thesis = {why:'', exit:'e'}; it.hw = {trigger:'t', confirmedAt:'2026-09-03T00:00:00Z', doneAt:'2026-09-03T00:00:00Z'}; } }")   # WL1 — homework done (an earlier case rewrites the Watch item)
-        page.locator('[data-bd-card="ccMH"] [data-bd-pill]').click(); settle(page, 700)
+        page.locator('[data-bd-card="ccMH"] [data-bd-pill="place"]').click(); settle(page, 700)
         if cnt(page, "[data-ef-core-place]"): page.click("[data-pb2-yes]"); settle(page, 700)   # EF1b — level place opens the confirm sheet
-        pm = js(page, "()=>{ const x=bdItems().find(y=>y.id==='ccMH'); const p=document.querySelector('[data-bd-card=\"ccMH\"] [data-bd-pill]'); return {placed:[...x.placed], pill:p&&p.dataset.bdPill}; }")
+        pm = js(page, "()=>{ const x=bdItems().find(y=>y.id==='ccMH'); const p=document.querySelector('[data-bd-card=\"ccMH\"] [data-bd-pill=\"fill\"]'); return {placed:[...x.placed], pill:p&&p.dataset.bdPill}; }")
         check(f"{tag} 5 …tapping it orders that level (then Filled ✓)", pm["placed"] == [1] and pm["pill"] == "fill", [pm, js(page, "()=>window.__wl1Msg")])
         js(page, "()=>coreWrite('ccMH', {px:560})"); settle(page, 500)
         pm = js(page, "()=>{ const x=bdItems().find(y=>y.id==='ccML'); return {pct:x.pct, lv:x.pctLv}; }")
@@ -650,7 +663,7 @@ def pb1c(pw, w, h):
         rows = page.evaluate("(" + RF.MODELIZE_JS + ")", rr_rows())
         page.evaluate("(r)=>{ const f=ffState(); f.rrg.rowsD=r; f.rrg.rowsW=r; f.rrg.build=RRG_BUILD; f.rrg.day=rrgToday(); }", rows)
         # ── empty Weekly Impact ──
-        tab(page, "flow"); js(page, "()=>{ ffRenderThemes(); bdFlowTopRender(); }"); settle(page, 400)
+        tab(page, "flow"); js(page, "()=>{ v491Parking.set('flow.legacyGlance', true); v491Parking.set('flow.assetTiles', true); v491Parking.set('flow.rotationDetails', true); ffRenderThemes(); bdFlowTopRender(); }"); settle(page, 400)
         check(f"{tag} Events empty state: 'No Weekly Impact yet · Import'", (ph or cnt(page, "[data-lr4-card=news]") == 1) and (ph or cnt(page, "[data-lr4-import]") >= 1), txt(page, "[data-lr4-card=news]"))   # LR4: next-news card + header Import JSON
         wi_seed(page, P100.sample())
         js(page, "()=>{ ffRenderThemes(); bdFlowTopRender(); }"); settle(page, 400)
@@ -740,7 +753,7 @@ def pb1d(pw, w, h):
         settle(page, 700); ov0 = js(page, "()=>getComputedStyle(document.getElementById('tabFlow')).opacity")
         check(f"{tag} no opacity / overlay left on the Flow page after load (tab fade-in finished)", float(ov0) == 1.0 and not js(page, "()=>bdFormUp()"), ov0)
         # LR4: ⑤|⑥ side-by-side pair replaced by the calendar card tabs (Economic calendar | Macro quarter) → tests/run_tests_lr4.py
-        js(page, "()=>{ lr4Tab = 'macro'; lr4CalRender(); }"); settle(page, 400)
+        js(page, "()=>{ v491Parking.set('flow.calendarHeader', true); v491Parking.set('flow.inlineCalendar', true); lr4Tab = 'macro'; lr4CalRender(); }"); settle(page, 400)
         check(f"{tag} Macro quarter tab shows the playbook panel (#pbPanel) inside the calendar card", cnt(page, "#lr4Cal #pbPanel") == 1 or cnt(page, "#lr4Cal [data-pb-card]") >= 1, txt(page, "#lr4Cal")[:120])
         js(page, "()=>{ lr4Tab = 'cal'; lr4CalRender(); }"); settle(page, 300)
         check(f"{tag} Flow no horizontal overflow (⑤|⑥ included)", ovf(page) <= 0, ovf(page))

@@ -7,6 +7,7 @@ C  earnings warning (9 d · 9 d done · today · 18 d · no date · past date) i
 D  390×844: row cards · chips row scrolls · tap targets ≥ 44 · no "…" · full-screen sheet opens / closes without a page jump · sticky Do homework
 Screenshots: tests/screenshots/wc2-{list-1440,panel-earn-1440,list-390,sheet-390}.png (also docs/screenshots/)
 Run: python3 tests/run_tests_wc2.py"""
+from watch_restore import restore_watch
 import sys, os, re
 from playwright.sync_api import sync_playwright
 import lr5_common as L
@@ -54,8 +55,11 @@ def run(pw, w):
     tag = "[%d]" % w
     ph = w < 600
     b, page, pe = L.open_watch(pw, w, 900 if w > 600 else 844)
+    restore_watch(page, 'stockTable')
     try:
         W.seed(page)
+        js(page, "(flags)=>flags.forEach(flag=>v491Parking.set(flag))",
+           ["watch.coreKeyboardHint", "watch.coreToolbarScroll"])
         js(page, "()=>{ rs2.rows = []; rs2.state = 'ok'; rs2.at = Date.now(); }")
         sel(page, "AAPL")
         if not ph:

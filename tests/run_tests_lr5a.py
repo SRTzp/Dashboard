@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 """LR5a — Watch tab: header · one-line rows · status chips · RS column (↗ → ↘ · new high · missing + reason) · Sort / Filter (counts, order, RS null last, remembered per device) · detail panel · Archived · phone sheet · Ideas · English only · no overflow at 360/390/1440.
 Run: python3 tests/run_tests_lr5a.py"""
+from watch_restore import restore_watch
 import re, sys, json
 from playwright.sync_api import sync_playwright
 import net_stub
 from re1d_common import js, check, results
 import lr5_common as C
 
-THAI = """()=>{ const out = []; const root = document.getElementById('tabWatch'); const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT); let n; while(n = w.nextNode()){ if(n.parentElement.matches('.v49-shared') && n.nodeValue==='ใช้ร่วมกันทั้งสองบัญชี') continue; if(/[\\u0E00-\\u0E7F]/.test(n.nodeValue)) out.push(n.nodeValue.trim().slice(0, 60)); }
+THAI = """()=>{ const out = []; const root = document.getElementById('tabWatch'); const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT); let n; while(n = w.nextNode()){ if(n.parentElement.matches('.v491-page-title > small') && n.nodeValue==='ใช้ร่วมกันทั้งสองบัญชี') continue; if(/[\\u0E00-\\u0E7F]/.test(n.nodeValue)) out.push(n.nodeValue.trim().slice(0, 60)); }
   root.querySelectorAll('[title],[aria-label],[placeholder]').forEach(e=>['title', 'aria-label', 'placeholder'].forEach(a=>{ const v = e.getAttribute(a); if(v && /[\\u0E00-\\u0E7F]/.test(v)) out.push('@' + a + ' ' + v.slice(0, 60)); })); return out; }"""
 ROWS = "()=>[...document.querySelectorAll('[data-lr5-row]')].map(r=>r.dataset.sym)"
 
@@ -24,11 +25,13 @@ def run(pw, w, h):
     tag = "[%s]" % w
     desk = w >= 1024
     b, page, pe = C.open_watch(pw, w, h, ideas=True)
+    restore_watch(page, 'stockTable', 'aiWorkbench')
+    js(page, "(flags)=>flags.forEach(flag=>v491Parking.set(flag, true))", ['watch.legend'])
     try:
         js(page, "()=>{ switchTab('watch'); wlSetView('wl'); renderWatchlist(); }"); page.wait_for_timeout(500)
         # ---- header
         hd = js(page, "()=>({h1:document.querySelector('.lr5-h1').innerText, segs:[...document.querySelectorAll('[data-wl1-segs] button')].map(b=>b.innerText.replace(/\\s+/g,' ').trim()), sum:document.querySelector('[data-wl1-sum]').innerText.replace(/\\s+/g,' ').trim(), find:!!document.querySelector('[data-lr5-q]') && getComputedStyle(document.querySelector('[data-lr5-q]').closest('label')).display !== 'none', add:document.querySelector('[data-wl1-import]').innerText.trim()})")
-        check(f"{tag} A: header = Watch · Ideas · Momentum · Stock 5 · Core 1 · Screen", hd["h1"] == "Watch" and hd["segs"] in (["Ideas", "Momentum · Stock 5", "Core 1", "Screen"], ["Ideas", "Stock 5", "Core 1", "Screen"]), hd)   # RS2a: 4th segment Screen · phone short labels (ScreenRSPhone mockup)
+        check(f"{tag} A: header = Watch · Ideas · Momentum Stock · Core · Screen", hd["h1"] == "Watch" and hd["segs"] == ["Ideas", "Momentum Stock", "Core", "Screen"], hd)   # RS2a: 4th segment Screen · phone short labels (ScreenRSPhone mockup)
         check(f"{tag} A: summary line '5 stocks · 3 need homework'" + (" · ⓘ (shared by Main and Family in the tooltip)" if desk else ""), hd["sum"].startswith("5 stocks · 3 need homework") and (("shared by" not in hd["sum"] and "ⓘ" in hd["sum"]) if desk else True), hd["sum"])
         check(f"{tag} A: desktop has Find ticker + '+ Add stock'; phone has Find ticker + '+ Add' (BL2: owner accepted the Find ticker on the phone)", (hd["find"] and hd["add"] == "+ Add stock") if desk else (hd["find"] and hd["add"] == "+ Add"), hd)
         # ---- rows + statuses

@@ -30,6 +30,7 @@ Q = """()=>{ const r = s=>{ const e = document.querySelector(s); if(!e) return n
 def run(pw, w):
     t = "[%d]" % w
     b, page, ce, pe = H.start(pw, w, 900 if w > 600 else 844)
+    js(page, "()=>{v491Parking.set('today.compactLayout',true);v491Parking.set('weekend.portLayout',true);v491Parking.set('today.navBadges',true);todayRefresh(true);}")
     try:
         js(page, HIDE); page.wait_for_timeout(500)
         q = js(page, Q)

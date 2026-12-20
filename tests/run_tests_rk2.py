@@ -11,7 +11,7 @@ import lib_phase39 as _P39
 if __name__ == "__main__": _P39.TD6B_LEGACY = True   # TD6c: this suite checks the pre-TD6 Daily layout (dev hook dash.td6bLegacy) — see tests/TD6_retired.md
 import sys, os, json
 from playwright.sync_api import sync_playwright
-from re1d_common import js, launch, check, results
+from re1d_common import js, launch, check, results, no_overflow
 import run_tests_lrf as LF
 import hf5_common as H
 import re1c_common as K
@@ -90,11 +90,30 @@ def money(pw):
         js(page, "()=>{ switchTab('today'); todayRefresh(true); }"); page.wait_for_timeout(400)
         ttl = js(page, "()=>[...document.querySelectorAll('[data-re2-chip=sat]')].map(e=>e.title)")
         check("2 Today SAT chip tooltips: FAM ฿60,000 · Main ฿12,500", any("Budget per idea ฿60,000" in t for t in ttl) and any("Budget per idea ฿12,500" in t for t in ttl), ttl)
-        js(page, "()=>{ switchTab('port'); }"); page.wait_for_timeout(500)
-        port = js(page, "()=>[...document.querySelectorAll('[data-re1-port]')].map(e=>e.innerText.replace(/\\s+/g,' '))")
-        fb = [p for p in port if "15,000,000" in p]; mb = [p for p in port if "5,000,000" in p and "15,000,000" not in p]
-        check("2 Port risk room FAM: Sat 0.4% = ฿60,000 · week 1.6%", fb and "0.4% = ฿60,000" in fb[0] and "of 1.6%" in fb[0], port)
-        check("2 Port risk room Main: Sat 0.25% = ฿12,500 · week 1%", mb and "0.25% = ฿12,500" in mb[0] and "of 1%" in mb[0], port)
+        js(page, "()=>switchTab('mix')")
+        more = page.locator('[data-lr5c-more]')
+        for acct, equity in [('main', '฿5,000,000'), ('fam', '฿15,000,000')]:
+            js(page, "a=>acctSwitch(a)", acct)
+            rows = page.locator('[data-lr5c-week]:visible').evaluate_all("rows=>rows.map(row=>row.dataset.lr5cWeek)")
+            total = page.locator('[data-lr5c-total]:visible').all_inner_texts()
+            check("2 Default Port shows only the active account's risk and equity (%s)" % acct,
+                  rows == [acct] and total == [equity] and not more.is_visible() and no_overflow(page), [rows, total])
+        js(page, "()=>{ acctSwitch('main'); v491Parking.set('port.legacyDetails'); lrSwPick('port','both'); }")
+        more.locator(':scope > summary').click()
+        blocks = more.locator('[data-re1-port]')
+        visible = more.locator('[data-re1-port]:visible').evaluate_all("blocks=>blocks.map(block=>block.dataset.re1Port)")
+        check("2 Port Both shows two separate visible risk blocks without overflow",
+              blocks.count() == 2 and sorted(visible) == ['fam', 'main'] and no_overflow(page), visible)
+        for acct, name, equity, budget, other_budget, week in [
+            ('fam', 'FAM', '฿15,000,000', '0.4% = ฿60,000', '฿12,500', '1.6%'),
+            ('main', 'Main', '฿5,000,000', '0.25% = ฿12,500', '฿60,000', '1%'),
+        ]:
+            account = more.locator('[data-re1-port="%s"]' % acct)
+            basis = account.locator('[data-re1-basis]').all_inner_texts()
+            lev = ' '.join(account.locator('[data-re1-row="Momentum · Lev"]').all_inner_texts())
+            check("2 Port risk room %s: Sat %s · week %s" % (name, budget, week),
+                  len(basis) == 1 and equity in basis[0] and budget in lev and other_budget not in lev and "of " + week in lev,
+                  [basis, lev])
         js(page, "()=>{ switchTab('plan'); bdRender(); }"); page.wait_for_timeout(300)
         r1 = js(page, "(id)=>{ const it=bdById(id); const pv=posView(it); return pvRowsFor(it,pv).filter(r=>r[0]==='Budget') }", "t1")
         r2 = js(page, "(id)=>{ const it=bdById(id); const pv=posView(it); return pvRowsFor(it,pv).filter(r=>r[0]==='Budget') }", "t2")

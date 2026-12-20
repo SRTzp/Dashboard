@@ -42,7 +42,7 @@ def part_a(pw, w):
     tag = "[A %d]" % w
     b, page, ce, pe = H.start(pw, w, 900 if w > 600 else 844)
     try:
-        js(page, INSTALL); js(page, "()=>{ re2EnterAll = true; }")
+        js(page, INSTALL); js(page, "()=>{ re2EnterAll = true; v491Parking.set('plan.cardContext',true); }")
         src = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "index.html"), encoding="utf-8").read()
         if w == 1440:
             check("A: ONE constant — `const R_MARKS = { sat:[2, 3], mmt:[3, 5], comp:[5, 10] };` declared once, with the edit-here comment", src.count("const R_MARKS =") == 1 and "const R_MARKS = { sat:[2, 3], mmt:[3, 5], comp:[5, 10] };   /* SRTp 26 Nov — R levels shown in plans; edit here */" in src)
@@ -109,7 +109,7 @@ def part_form(pw, w):
     try:
         J = "RX1"
         # Satellite form: Short XAU 2643 / 2660, TP empty → hint, tap 2R → TP = 2609
-        ok = click(page, "#hdrPlanBtn", "＋ New plan", J)[0]; ok &= click(page, "#bdPop [onclick=\"bdNewPick('F')\"]", "pick Satellite", J)[0]
+        goto(page, "plan", J); ok = click(page, "#bdBoard .v491-page-pill", "＋ Plan", J)[0]; ok &= click(page, "#bdPop [onclick=\"bdNewPick('F')\"]", "pick Satellite", J)[0]
         ok &= click(page, "#bdPop [onclick=\"pb2Pick(0)\"]", "pick asset", J)[0]; js(page, "()=>{ pb2.sx1 = false; pb2.manual = false; pb2Render(true); }"); ok &= click(page, "[data-pb2-dir=\"Sell\"]", "Sell", J)[0]
         h0 = txt(page, "[data-rx-wrap=sat] [data-rx-hint]") or ""
         page.locator("[data-pb2-in=\"entry\"]").fill("2643"); page.locator("[data-pb2-in=\"sl\"]").fill("2660"); page.wait_for_timeout(200)
@@ -127,7 +127,7 @@ def part_form(pw, w):
         check(f"{tag} clearing TP brings the hint back", "2R 2,609" in h3 and "3R 2,592" in h3, h3)
         click(page, "#bdPop [data-bd-popx]", "✕", J)
         # Momentum form (Target 1)
-        ok = click(page, "#hdrPlanBtn", "＋ New plan", J)[0]; ok &= click(page, "#bdPop [onclick=\"bdNewPick('A')\"]", "Momentum", J)[0] if page.locator("#bdPop [onclick=\"bdNewPick('A')\"]").count() else False
+        goto(page, "plan", J); ok = click(page, "#bdBoard .v491-page-pill", "＋ Plan", J)[0]; ok &= click(page, "#bdPop [onclick=\"bdNewPick('A')\"]", "Momentum", J)[0] if page.locator("#bdPop [onclick=\"bdNewPick('A')\"]").count() else False
         page.wait_for_timeout(400)
         if not page.locator("#cnTp").count():
             ok = js(page, "()=>{ try{ switchTab('plan'); coreNewOpen(); }catch(e){} return !!coreEl('cnTp'); }"); page.wait_for_timeout(500)
@@ -218,7 +218,7 @@ def part_b(pw, w, asset="XAUUSD", sym="XAU", bias="Short"):
             m = mrow(page, sym)
             check(f"{tag} Done › → reminder gone, stop flagged confirmed at the broker (stopConfirmed true), Runner row stays", ok and "at your broker" not in m and "Runner" in m and js(page, "(id)=>{ const i=sat7dIdea(id), t=(getBook('main').trades||[]).find(x=>x.id===i.accts.main.trade_id); return t.stopConfirmed; }", id) is True, m)
             check(f"{tag} Risk room is back to the start (no risk left on the runner) and the queue lets a new Sat setup in", _nrm(js(page, ROOM)) == _nrm(room0) and js(page, "(id)=>{ const i=sat7dIdea(id); const c=pb2Calc(i,'main'); return hf5QueueOnly(c) ? 'busy' : 'free'; }", id) == "free", [room0, js(page, ROOM)])
-            goto(page, "journal", "RX1"); page.wait_for_timeout(700)
+            goto(page, "journal", "RX1"); js(page,"()=>{v491Parking.set('journal.tradeTable',true);lr5Render()}"); page.wait_for_timeout(700)
             jt = js(page, "()=>document.body.innerText.replace(/\\s+/g,' ')")
             check(f"{tag} Journal shows the partial exit (XAUUSD, R on the original stop, $)", re.search(r"XAUUSD.{0,90}?[+−-]?[\d.]+R.{0,14}\+\$[\d,]+", jt) is not None, jt[jt.find("XAUUSD"):][:200])
             goto(page, "today", "RX1"); page.wait_for_timeout(400)

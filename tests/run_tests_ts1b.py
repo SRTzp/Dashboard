@@ -5,6 +5,7 @@ Run: python3 tests/run_tests_ts1b.py"""
 import lib_phase39 as _P39
 if __name__ == "__main__": _P39.TD6B_LEGACY = True   # TD6b: this suite checks the pre-TD6 Daily layout (dev hook dash.td6bLegacy) — see tests/TD6_retired.md
 import json, os, re, sys
+from watch_restore import restore_watch
 from playwright.sync_api import sync_playwright
 import net_stub  # TS1: no real network in tests
 import re1d_common as K
@@ -35,6 +36,7 @@ def run(pw, w, h):
     tag = "[%s]" % w
     b, page, ce, pe = launch(pw, w, h)
     try:
+        restore_watch(page, "stockTable", "inlineToolbar")
         # ── watch list with 2 archived (Momentum) + 1 archived Compounder + 1 live
         js(page, WL, [{"t": "WLA"}, {"t": "WLB"},
                       {"t": "ARX", "x": {"archived": True, "archived_reason": "thesis broke after earnings", "archived_at": "2026-11-10T00:00:00Z"}},
@@ -101,8 +103,22 @@ def ports(pw, w, h):
         check(f"{tag} C2: Today no overflow", ovf(page) <= 0, ovf(page))
         js(page, "()=>{ switchTab('mix'); }"); page.wait_for_timeout(500)
         if w == 390:
-            hit = js(page, "()=>{ window.scrollTo(0, 0); const e=document.getElementById('hdrPlanBtn'), r=e.getBoundingClientRect(); return e.contains(document.elementFromPoint(r.left+r.width/2, r.top+r.height/2)); }  /* LR1: the button now holds label spans */")
-            check(f"{tag} Port: ＋ button is not covered by the account-compare label", hit)
+            js(page, "()=>window.scrollTo(0, 0)")
+            more = page.locator("#hdrMoreBtn")
+            hit_center = """button=>{
+              const r = button.getBoundingClientRect();
+              return r.width > 0 && r.height > 0
+                  && button.contains(document.elementFromPoint(r.left + r.width/2, r.top + r.height/2));
+            }"""
+            more_hit = more.evaluate(hit_center)
+            more.click()
+            new_plan = page.get_by_role("menuitem", name="＋ New plan", exact=True)
+            check(f"{tag} Port: the account-compare label leaves More and New plan hittable",
+                  more_hit and new_plan.is_visible() and new_plan.evaluate(hit_center))
+            new_plan.click()
+            check(f"{tag} Port: New plan opens the chooser from More",
+                  page.locator("#bdPop [data-pb2-step=type]").is_visible())
+            js(page, "()=>bdPopClose()")
             page.screenshot(path=os.path.join(SHOTS, "ts1b-port-390.png"))
         check(f"{tag} Port: no overflow", ovf(page) <= 0, ovf(page))
     finally:

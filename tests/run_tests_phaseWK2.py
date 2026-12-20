@@ -52,7 +52,9 @@ def ports_txt(page, p): return txt(page, f'[data-wk2-stop="{p}"] [data-wk2-ports
 def tests(pw, w, h):
     tag = f"[{w}]"
     b, page, ce, pe = T.launch(pw, w, h, iso=NOW, picks=(), weekly=False)
+    js(page, "()=>{v491Parking.set('today.compactLayout',true);v491Parking.set('weekend.portLayout',true);v491Parking.set('today.navBadges',true);todayRefresh(true);}")
     try:
+        js(page, "()=>{v491Parking.set('weekend.portLayout',true);v491Parking.set('weekend.todo',true);v491Parking.set('weekend.nextStep',true);v491Parking.set('today.navBadges',true)}")
         set_book(page, [])
         T.go_today(page); weekend(page)
         # ── layout ──

@@ -5,6 +5,7 @@ import sys, os, json
 from playwright.sync_api import sync_playwright
 import net_stub
 from re1d_common import js, check, results
+from watch_restore import restore_watch
 import hw1_common as H
 
 ST = "(s)=>{ const it = wlItemOf(s); return {req: wl1HwReq(it).map(x=>x.k), miss: wl1HwMissing(it).map(x=>x.k), done: wl1HwDone(it), cap: wl1CapPct(it), hw: it.hw||{}, my: it.my_thesis||{}, info: wl5HwInfo(it).txt}; }"
@@ -20,6 +21,17 @@ def run(pw, w, h):
     phone = w < 1024
     b, page, pe = H.open_hw(pw, w, h)
     try:
+        watch = page.locator('.v491-watch-reference')
+        watch.get_by_role("tab", name="Core").click()
+        watch.locator('[data-v491-watch-stock][data-sym=COST] button.row').click()
+        detail = watch.get_by_role("dialog", name="Watch") if phone else watch.locator('aside')
+        check(f"{tag} mockup Core row opens COST detail", detail.is_visible() and "COST" in detail.inner_text() and "Investment thesis" in detail.inner_text())
+        detail.get_by_role("button", name="Business · Results · AI thesis ›").click()
+        check(f"{tag} mockup Fact Sheet action opens COST Homework on Business", js(page, "()=>document.querySelector('[data-hw1-page=COST]')?.dataset.hw2Tab") == "business")
+        page.locator('[data-hw1-back]').click()
+        check(f"{tag} Homework Back restores the mockup Core list without horizontal overflow", watch.locator('[data-v491-watch-stock][data-sym=COST].choice').is_visible() and js(page, OVER))
+        restore_watch(page, 'stockTable')
+
         # ---- A · list column text
         js(page, "()=>{ wl1Trk = 'winner'; wlSetView('wl'); renderWatchlist(); }"); page.wait_for_timeout(300)
         info = lambda s: js(page, ST, s)["info"]

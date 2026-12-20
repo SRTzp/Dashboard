@@ -7,6 +7,7 @@ import re, sys
 from playwright.sync_api import sync_playwright
 import rs2a_common as C
 from re1d_common import js, check, results
+from watch_restore import restore_watch
 
 ROWS = "()=>[...document.querySelectorAll('[data-rs2-row]')].map(r=>r.dataset.sym)"
 TOAST = "()=>{ const t = document.getElementById('rs2Toast'); return t && t.classList.contains('show') ? t.innerText.replace(/\\s+/g,' ').replace(/ ?✕$/,'').trim() : null }"
@@ -40,6 +41,7 @@ def dl(page, sel):
 def desk(pw, w, h):
     tag = "[%s]" % w
     b, page, pe, ce = C.open_screen(pw, w, h, data=data(), wl=WL)
+    restore_watch(page, 'screenWorkbench', 'inlineToolbar')
     try:
         # ---- 1 undo / change after +
         page.click("[data-rs2-row][data-sym=PLTR] [data-rs2-add=new]"); page.wait_for_timeout(500)
@@ -63,9 +65,13 @@ def desk(pw, w, h):
         check(f"{tag} 1 Undo on an item that was edited since → 'Edited — remove it from Watch instead' and the item stays", js(page, TOAST) == "Edited — remove it from Watch instead" and js(page, ITEM, "HOOD") is not None, js(page, TOAST))
         # 8 s
         page.click("[data-rs2-row][data-sym=GE] [data-rs2-add=new]") if js(page, "()=>!wlItemOf('GE')") else None
-        page.click("[data-rs2-row][data-sym=RKLB] [data-rs2-add=new]"); page.wait_for_timeout(7000)
-        a = js(page, TOAST); page.wait_for_timeout(1500); c = js(page, TOAST)
-        check(f"{tag} 1 the toast stays ~8 s then goes", a is not None and c is None, [a, c])
+        times = js(page, """() => {
+            const read = """ + TOAST + """;
+            document.querySelector('[data-rs2-row][data-sym=RKLB] [data-rs2-add=new]').click();
+            return Promise.all([7000, 8500].map(ms => new Promise(resolve =>
+                setTimeout(() => resolve(read()), ms))));
+        }""")
+        check(f"{tag} 1 the toast stays ~8 s then goes", times[0] == "Added RKLB to Momentum · Stock · Undo · Move to Core" and times[1] is None, times)
         # ---- 2 ✓ menu
         page.click("[data-rs2-row][data-sym=NVDA] [data-rs2-add=done]"); page.wait_for_timeout(300)
         mi = js(page, "()=>[...document.querySelectorAll('[data-rs2-menu] .mi')].map(b=>[norm(b.innerText), b.disabled])".replace("norm(b.innerText)", "b.innerText.replace(/\\s+/g,' ').trim()"))
@@ -220,6 +226,7 @@ def hwpage(pw):
 def phone(pw, w, h):
     tag = "[%s]" % w
     b, page, pe, ce = C.open_screen(pw, w, h, data=data(), wl=WL)
+    restore_watch(page, 'screenWorkbench', 'inlineToolbar')
     try:
         check(f"{tag} 8 phone: no tick boxes", js(page, "()=>[...document.querySelectorAll('[data-rs2-tick]')].every(c=>c.offsetParent === null)") and js(page, "()=>!document.querySelector('[data-rs2-selbar]')"))
         page.click("[data-rs2-dots]"); page.wait_for_timeout(300)
@@ -289,8 +296,8 @@ def today(pw, w, h):
         page.click("[data-rs2-alert=c]"); page.wait_for_timeout(300)
         check(f"{tag} 10 a toggle is remembered", js(page, "()=>rs2AlertOn('c')") is True)
         js(page, "()=>{ document.getElementById('setOverlay').classList.remove('show'); localStorage.removeItem('dash.rs2Alerts'); todayRefresh(true); }"); page.wait_for_timeout(300)
-        page.click("[data-rs2-chg] >> nth=0"); page.wait_for_timeout(700)
-        st = js(page, "()=>({tab:activeTab, v:wlView, sel:rs2.sel, rows:[...document.querySelectorAll('[data-rs2-row]')].map(r=>r.dataset.sym).slice(0,3), on:(document.querySelector('[data-rs2-row].on')||{dataset:{}}).dataset.sym})")
+        page.click("[data-ln4-todo='scr:b:ZETA']"); page.wait_for_timeout(700)
+        st = js(page, "()=>({tab:activeTab, v:wlView, sel:rs2.sel, rows:[...document.querySelectorAll('[data-rs2-row]')].map(r=>r.dataset.sym).slice(0,3), on:document.querySelector('.v491-watch-reference [data-rs2-row].sel')?.dataset.sym})")
         check(f"{tag} 10 tap → Watch › Screen with that row selected (ZETA — even though it left Leaders)", st["tab"] == "watch" and st["v"] == "screen" and st["sel"] == "ZETA" and st["on"] == "ZETA", st)
         js(page, "()=>{ switchTab('today'); }"); page.wait_for_timeout(500)
         check(f"{tag} 10 hidden once viewed for that asOf", js(page, LINES) == [])

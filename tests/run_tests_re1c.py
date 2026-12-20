@@ -38,6 +38,19 @@ def no_overflow(page):
     return js(page, "()=>{ const w=document.documentElement.clientWidth; return document.documentElement.scrollWidth<=w+1 && document.body.scrollWidth<=w+1; }")
 
 
+def open_port_details(page, both=False):
+    js(page, """both=>{
+        v491Parking.set('port.legacyDetails');
+        switchTab('mix');
+        if (both) lrSwPick('port', 'both');
+    }""", both)
+    page.locator('[data-lr5c-more] > summary').click()
+
+
+def visible_risk_accounts(page):
+    return page.locator('[data-lr5c-more] [data-re1-port]:visible').evaluate_all("blocks=>blocks.map(block=>block.dataset.re1Port)")
+
+
 def plan_form(page, ticker, entry, stop, track="winner", acct="main"):
     js(page, "(a)=>{ switchTab('plan'); coreNewOpen(a[0], {mode:'new'}); }", [acct]); page.wait_for_timeout(500)
     if track == "ladder": js(page, "()=>coreFormPort('ladder')"); page.wait_for_timeout(200)
@@ -105,7 +118,20 @@ def run_viewport(pw, w, h):
             shot(page, "settings-%s" % tag)
             page.set_viewport_size({"width": w, "height": h}); page.wait_for_timeout(200)
         js(page, "()=>{ document.getElementById('setOverlay').classList.remove('show'); switchTab('mix'); }"); page.wait_for_timeout(500); page.add_style_tag(content=NOANIM)
-        check("[" + tag + "] Port risk: one block per account, no overflow", js(page, "()=>document.querySelectorAll('[data-re1-port]').length") == 2 and js(page, "()=>document.querySelector('[data-re1-port]').offsetParent !== null") and no_overflow(page))
+        rows = page.locator('[data-lr5c-week]:visible').evaluate_all("rows=>rows.map(row=>row.dataset.lr5cWeek)")
+        equity = page.locator('[data-lr5c-total]:visible').all_inner_texts()
+        check("[" + tag + "] Default Port shows Main risk and week equity only",
+              rows == ['main'] and equity == ['฿5,000,000'] and not page.locator('[data-lr5c-more]').is_visible() and no_overflow(page), [rows, equity])
+        open_port_details(page, both=True)
+        visible = visible_risk_accounts(page)
+        check("[" + tag + "] Port risk: one block per account, no overflow",
+              page.locator('[data-re1-port]').count() == 2 and sorted(visible) == ['fam', 'main'] and no_overflow(page), visible)
+        for acct, base, budget, other_budget in [('main', '฿5,000,000', '฿20,000', '฿30,000'), ('fam', '฿10,000,000', '฿30,000', '฿20,000')]:
+            account = page.locator('[data-re1-port="%s"]' % acct)
+            basis = ' '.join(account.locator('[data-re1-basis]').all_inner_texts())
+            lev = ' '.join(account.locator('[data-re1-row="Momentum · Lev"]').all_inner_texts())
+            check("[" + tag + "] Port Both: %s risk uses its own equity and Lev budget" % acct,
+                  base in basis and budget in lev and other_budget not in lev, [basis, lev])
         if w in (390, 1440): shot(page, "port-risk-%s" % tag)
         check(("[" + tag + "] no console / page errors (A)"), not ce and not pe, ce + pe)
     finally:
@@ -294,13 +320,20 @@ def run_logic(pw):
         check("Emergency on at a confirmed snapshot (−12% from month start) — Main only", st["em"] and not fm["em"] and st["eF"] == 0.5, [st, fm])
         plan_form(page, "AMD", 182.5, 170)
         check("form shows 'emergency 50%' in the formula", "emergency 50%" in box(page), box(page))
-        js(page, "()=>{ document.getElementById('setOverlay').classList.remove('show'); coreSheetClose(); switchTab('mix'); const m = document.querySelector('[data-lr5c-more]'); if(m) m.open = true; }"); page.wait_for_timeout(600)   # LR5c — the old Port sections live under More
+        js(page, "()=>{ document.getElementById('setOverlay').classList.remove('show'); coreSheetClose(); }")
+        open_port_details(page, both=True)
         page.add_style_tag(content=NOANIM)
-        blocks = js(page, "()=>document.querySelectorAll('[data-re1-port]').length")
-        check("Port shows one risk block per account (2, never combined)", blocks == 2, blocks)
-        t = js(page, "()=>document.querySelector('[data-re1-portrisk]').innerText")
+        visible = visible_risk_accounts(page)
+        check("Port shows one risk block per account (2, never combined)",
+              page.locator('[data-re1-port]').count() == 2 and sorted(visible) == ['fam', 'main'], visible)
+        t = ' '.join(page.locator('[data-re1-portrisk]').all_inner_texts())
         check("Port block rows: Momentum / Satellite / Compounder / Active total (summary) / Emergency", all(x in t for x in ["Momentum · Stock", "Momentum · Lev", "Core", "Active total", "summary", "Emergency", "Allocation"] [:6]), t[:400])
-        check("Port: Emergency ON for Main and the basis line", "ON" in t and "week-start" in t)
+        main = page.locator('[data-re1-port="main"]')
+        family = page.locator('[data-re1-port="fam"]')
+        check("Port: Emergency ON for Main and off for Family, with a separate basis line for each",
+              main.locator('[data-re1-row="Emergency"] .re1-chip').all_inner_texts() == ['ON']
+              and family.locator('[data-re1-row="Emergency"] .re1-chip').all_inner_texts() == ['off']
+              and all('week-start' in ' '.join(block.locator('[data-re1-basis]').all_inner_texts()) for block in (main, family)), t)
         check("Port has no horizontal overflow", no_overflow(page))
         shot(page, "port-risk-1440")
     finally:
@@ -388,11 +421,16 @@ def run_logic(pw):
     try:
         st = js(page, "()=>re1L('main').comp.streak")
         check("six consecutive losing ticker-cycles → Compounder locked", st["locked"] is True, st)
-        js(page, "()=>{ coreSheetClose && coreSheetClose(); switchTab('mix'); const m = document.querySelector('[data-lr5c-more]'); if(m) m.open = true; }"); page.wait_for_timeout(500)
-        check("Port shows the unlock flow (note + confirm)", js(page, "()=>!!document.querySelector('[data-re1-unlock]')"))
+        js(page, "()=>coreSheetClose()")
+        open_port_details(page)
+        check("Port shows the unlock flow (note + confirm)", page.locator('[data-re1-port="main"] [data-re1-unlock]').is_visible())
         js(page, "()=>{ document.getElementById('re1UnN_main').value='reviewed'; document.getElementById('re1UnC_main').checked=true; re1Unlock('main'); }"); page.wait_for_timeout(300)
         er = js(page, "()=>document.getElementById('re1UnE_main').innerText")
         check("unlock refused (before day 7 / signals / data): the reasons are shown", "7 days" in er or "green" in er, er)
+        js(page, "()=>renderPortfolioMix()")
+        refreshed = js(page, "()=>document.getElementById('re1UnE_main').innerText")
+        check("Port refresh keeps current unlock reasons without re-confirming", ("7 days" in refreshed or "green" in refreshed) and
+              js(page, "()=>!document.getElementById('re1UnC_main').checked && re1L('main').comp.streak.locked"), refreshed)
     finally:
         b.close()
 
