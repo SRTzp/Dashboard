@@ -126,6 +126,27 @@ def run(playwright, width):
         assert page.evaluate("() => window.focusTestNudges") == 0
         expect(page.locator("[data-ng1]")).to_have_count(0)
 
+        # Opening and leaving Fill / Edit must never change an existing order.
+        row = page.locator('[data-focus-do] [data-td6b-di="b:overdue"]')
+        expect(row.locator(".routeInfo")).to_have_text("Main · Momentum Stock")
+        before = page.evaluate("() => bdById('overdue').ref.plan")
+        row.locator("[data-td6c-doact]").click()
+        expect(page.locator(".core-sheet .uTitle")).to_have_text("บันทึก Fill")
+        page.locator(".core-sheet .rEdit").click()
+        drawer = page.locator("#bdDr .review")
+        expect(drawer.locator(".uTitle")).to_have_text("จัดการคำสั่ง")
+        expect(drawer.locator("[data-bd-cancel]")).to_be_visible()
+        drawer.locator("[data-bd-update]").click()
+        expect(page.locator(".core-sheet .uTitle")).to_have_text("แก้ไขคำสั่ง")
+        expect(page.locator("#cnEntry")).to_have_value("60")
+        expect(page.locator("#cnStop")).to_have_value("55")
+        page.locator("[data-lf-x]").click()
+        if drawer.is_visible():
+            drawer.locator("[data-bd-x]").click()
+        assert page.evaluate("() => bdById('overdue').status") == "ord"
+        assert page.evaluate("() => bdById('overdue').ref.plan") == before
+        assert trades_for(page, "KO") == {"main": [], "fam": []}
+
         main_id = open_plan(page, "XAUUSD", "2330–2350")
         go(page, "Today")
         main = setup(page, main_id)
