@@ -36,6 +36,32 @@ def run(pw, w, h):
     ph = w <= 560
     b, page, pe = C.open_port(pw, w, h)
     try:
+        quotes = js(page, """()=>{
+          const old = pxAuto;
+          try {
+            const feed = {close:100, closeDate:'2025-11-14', suspect:false,
+              daily:{close:110, date:'2025-11-18', suspect:false}};
+            pxAuto = {NVDA:feed};
+            const read = ()=>lr5cData().sel.map(x=>[x.held,x.cash,x.rows.get('NVDA').risk,Object.values(x.allocation).reduce((a,b)=>a+b,0)]);
+            const daily = read();
+            lr5cRender();
+            const text = document.querySelector('[data-lr5c-row="NVDA"] [data-port-quote]')?.textContent;
+            const width = document.documentElement.scrollWidth <= innerWidth;
+            const manual = portStockQuote('NVDA',{pxDate:'2025-11-18',px:111}).price;
+            const weekly = nt1bPx({type:'stock',key:'NVDA'});
+            feed.daily.suspect = true;
+            const fallback = read();
+            feed.daily.suspect = false;
+            const bad = ['2025-11-12','2099-01-01','2025-11-00'].map(date=>{
+              feed.daily.date=date; return portStockQuote('NVDA',null).price;
+            });
+            return {text,width,manual,weekly,bad,daily,fallback};
+          } finally {pxAuto=old; lr5cRender();}
+        }""")
+        check(f"{tag} daily price and date visible without overflow", quotes["text"] == "Daily 110 · 2025-11-18" and quotes["width"], quotes)
+        check(f"{tag} weekly consumers, manual override and rejected dates", quotes["weekly"] == 100 and quotes["manual"] == 111 and quotes["bad"] == [100]*3, quotes)
+        deltas = [a[3]-b[3] for a,b in zip(quotes["daily"],quotes["fallback"])]
+        check(f"{tag} daily allocation per account, unchanged cost/cash/risk", deltas == [11*10*33,5*10*33] and all(a[:3]==b[:3] for a,b in zip(quotes["daily"],quotes["fallback"])), quotes)
         restore_port(page)
         sw = js(page, "()=>[...document.querySelectorAll('[data-lr-sw=\"port\"] button')].map(b=>b.innerText.trim().replace(/\\s+/g,' '))")
         check(f"{tag} A: switch Main · Family · Both from the shared LR5b switch, default Both", sw == ["M Main", "F Family", "Both"] and js(page, "()=>lrSwCur('port')") == "both", sw)

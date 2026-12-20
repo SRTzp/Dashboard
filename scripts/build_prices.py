@@ -98,7 +98,7 @@ def check(close, prev=None):
         c = float(close)
     except (TypeError, ValueError):
         return False, False
-    if math.isnan(c) or c <= 0:
+    if not math.isfinite(c) or c <= 0:
         return False, False
     suspect = False
     if prev is not None:
@@ -123,6 +123,24 @@ def pick_tickers(cards):
     return seen
 
 
+def portfolio_daily(rows, ysym, now):
+    """Unadjusted bars, using the dashboard US cutoff or 18:00 Bangkok."""
+    if ysym.endswith('.BK'):
+        last = now.date() if now.hour >= 11 else now.date() - dt.timedelta(days=1)
+        days = [(d, v) for d, v in rows if d <= last and d.weekday() < 5]
+    else:
+        import us_sessions
+        last = us_sessions.last_completed_session(now)
+        days = [(d, v) for d, v in rows if d <= last and us_sessions.is_session(d)]
+    if not days:
+        return None
+    day, close = days[-1]
+    valid, suspect = check(close, days[-2][1] if len(days) > 1 else None)
+    if not valid or round(close, 4) <= 0:
+        return None
+    return {'date': day.isoformat(), 'close': round(close, 4), 'suspect': suspect}
+
+
 def run(cards, fetch, write, now):
     """fetch(ySym)->daily (list/Series) หรือ raise · write(docId, dict) · now = datetime UTC
     คืน exit code: 1 ถ้าล้มทุกตัว (มีอย่างน้อย 1 ตัวให้ดึง) ไม่งั้น 0"""
@@ -130,7 +148,8 @@ def run(cards, fetch, write, now):
     ok, failed = [], []
     for y, tk in syms.items():
         try:
-            wk = weekly_closes(fetch(y), now)
+            rows = _rows(fetch(y))
+            wk = weekly_closes(rows, now)
             if not wk:
                 raise ValueError('no completed week')
             last = wk[-1]
@@ -139,7 +158,8 @@ def run(cards, fetch, write, now):
             if not good:
                 raise ValueError('bad close')
             e = ema10([w['close'] for w in wk])
-            write(y, {'sym': tk, 'ySym': y, 'close': round(last['close'], 4), 'closeDate': last['closeDate'],
+            write(y, {'sym': tk, 'ySym': y, 'daily': portfolio_daily(rows, y, now),
+                      'close': round(last['close'], 4), 'closeDate': last['closeDate'],
                       'ema10w': None if e is None else round(e, 4), 'weeks': len(wk), 'suspect': suspect, 'src': 'yfinance'})
             ok.append(y)
         except Exception as ex:           # ตัวที่ดึงไม่ได้ → ไม่เขียนทับ doc เดิม · ทำตัวอื่นต่อ

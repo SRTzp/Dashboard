@@ -21835,6 +21835,25 @@ function lr5cFmt(v, sym){ const a = Math.abs(v), s = v < 0 ? '−' : ''; const n
 function lr5cPct(p){ return p == null || !isFinite(p) ? '—' : (p >= 10 ? String(Math.round(p)) : (Math.round(p * 10) / 10).toFixed(1)) + '%'; }
 function lr5cQty(q){ return '#' + (+q).toLocaleString('en-US', {maximumFractionDigits:4}); }
 function lr5cIsFut(sym){ try{ const pr = PRODUCTS[productNorm(sym)]; return !!(pr && pr.perPoint && (pr.name === 'S50' || pr.name === 'GO')) ? pr : null; }catch(e){ return null; } }
+/* Port only. Quotes are shared; manual overrides belong to this trade's own card. */
+function portStockQuote(sym, card){
+  const feed = pxAuto[pxYSym({ticker:sym, market:card?.market || coreMarketOf(sym)})];
+  const daily = feed?.daily;
+  const manual = card?._pxMan || (card?.pxSrc !== 'auto' ? card : null);
+  const today = new Date().toISOString().slice(0,10);
+  const valid = (date, px)=>typeof date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(date)
+    && date <= today && Number.isFinite(Date.parse(date)) && new Date(date).toISOString().slice(0,10) === date
+    && Number.isFinite(px) && px > 0;
+  let best = null;
+  if(feed && !feed.suspect && !(daily?.suspect && daily.date === feed.closeDate) && valid(feed.closeDate,feed.close))
+    best = {price:feed.close,date:feed.closeDate,source:'Weekly'};
+  if(daily && daily.suspect === false && valid(daily.date,daily.close)
+      && !(feed.suspect && daily.date === feed.closeDate) && (!best || daily.date >= best.date))
+    best = {price:daily.close,date:daily.date,source:'Daily'};
+  if(manual && valid(manual.pxDate,+manual.px) && (!best || manual.pxDate >= best.date))
+    best = {price:+manual.px,date:manual.pxDate,source:'Manual'};
+  return best;
+}
 /* every account (the view picks which to show) — values in ฿ · account-currency figure = ฿ ÷ that account's fx when its currency is USD */
 function lr5cData(){
   const accs = acctList.map(a=>{
@@ -21855,7 +21874,15 @@ function lr5cData(){
           let row = o.rows.get(sym); if(!row){ row = {sym, bucket:b, fut:!!pr, qty:0, thb:0, risk:0}; o.rows.set(sym, row); }
           const card = coreCardOfTrade(t, id);
           const lev = t.port === 'satB' ? (satIdeasList || []).find(item=>item.accts?.[id]?.trade_id === t.id) : null;
-          const price = t.port === 'satB' ? +lev?.lastPx?.v : nt1bPx({type:'stock', key:sym}) || +card?.px;
+          const stock = t.port === 'core' && !pr;
+          const quote = stock ? portStockQuote(sym,card) : null;
+          const price = stock ? (quote?.price ?? (card?.pxSrc !== 'auto' && !card?.pxDate ? +card?.px : NaN))
+            : t.port === 'satB' ? +lev?.lastPx?.v : nt1bPx({type:'stock', key:sym}) || +card?.px;
+          if(stock){
+            const label = quote ? quote.source + ' ' + quote.price.toLocaleString('en-US',{maximumFractionDigits:4}) + ' · ' + quote.date
+              : price > 0 && Number.isFinite(price) ? 'Manual ' + price : 'ใช้ต้นทุน';
+            (row.quotes ||= new Set()).add(label);
+          }
           const unit = pr ? pr.perPoint : cf;
           const value = Number.isFinite(price) && price > 0 ? Math.abs(q) * price * (+t.mult || 1) * unit : Math.abs(thb);
           o.allocation[b] = (o.allocation[b] || 0) + value;
@@ -21952,7 +21979,9 @@ function v491PortHoldings(D){
     <small>ต้นทุน · % ของฐาน · P&amp;L หากถึง Stop</small>
     ${D.rows.map(row=>{
       const qty = D.sel.filter(a=>row.per[a.id]).map(a=>`${D.multi ? e(lrAcctShortPlain(a.a)) + ' ' : ''}${lr5cQty(row.per[a.id].qty)}`).join(' · ');
-      return `<div class="v491-port-row" data-lr5c-row="${e(row.sym)}"><div class="v491-port-grow"><b>${e(row.sym)}</b> ${D.sel.filter(a=>row.per[a.id]).map(a=>`<span class="v491-holding-account">${e(lr2AcctWord([a.id]))}</span>`).join(' ')}<small>${qty} · ${amount(row.thb)}${row.fut ? ' notional' : base > 0 ? ' · ' + fmt2(row.thb/base*100) + '%' : ''}</small></div><b class="v491-port-stop v491-port-right">${row.risk > 0 ? '−' + amount(row.risk) : '—'}</b></div>`;
+      const quotes = D.sel.filter(a=>row.per[a.id]?.quotes).map(a=>[lrAcctShortPlain(a.a),[...row.per[a.id].quotes].join(' / ')]);
+      const label = new Set(quotes.map(x=>x[1])).size > 1 ? quotes.map(([name,q])=>name+' '+q).join(' · ') : quotes[0]?.[1];
+      return `<div class="v491-port-row" data-lr5c-row="${e(row.sym)}"><div class="v491-port-grow"><b>${e(row.sym)}</b> ${D.sel.filter(a=>row.per[a.id]).map(a=>`<span class="v491-holding-account">${e(lr2AcctWord([a.id]))}</span>`).join(' ')}<small>${qty} · ${amount(row.thb)}${row.fut ? ' notional' : base > 0 ? ' · ' + fmt2(row.thb/base*100) + '%' : ''}</small>${label ? `<small data-port-quote>${e(label)}</small>` : ''}</div><b class="v491-port-stop v491-port-right">${row.risk > 0 ? '−' + amount(row.risk) : '—'}</b></div>`;
     }).join('')}
     <div class="v491-port-row" data-lr5c-cashrow><div class="v491-port-grow"><span>Cash</span><small>เงินสด</small></div><span class="v491-port-right">${cash == null ? '—' : amount(cash)}</span></div></section>`;
 }
