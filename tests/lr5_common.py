@@ -88,11 +88,13 @@ def seed(page, with_ideas=False):
         page.wait_for_timeout(500)
     rows = items()
     px = {k: {"rs": v, "close": 100.0, "closeDate": "2026-11-18", **SECT.get(k, {})} for k, v in RS.items()}
-    js(page, WL_JS, [rows, px])
     px["PLTR"] = {"name": "watchlist-only ticker: no close, no rs"}   # a price doc without close (must not break the listener or show a 0 price)
-    for k, v in px.items():
-        page.evaluate("([k,v])=>window.firebase.__mockDb.__seedDoc(['users','testuid','prices',k], v)", [k, v])
-    page.wait_for_timeout(500)
+    # __seedDoc is silent. Seed the complete price map before the watchlist
+    # writes notify listeners, then wait for the application to consume it.
+    page.evaluate("""px=>Object.entries(px).forEach(([k,v])=>
+        window.firebase.__mockDb.__seedDoc(['users','testuid','prices',k], v))""", px)
+    js(page, WL_JS, [rows, px])
+    page.wait_for_function("keys=>keys.every(k=>Object.hasOwn(pxAuto,k))", arg=list(px), timeout=5000)
     js(page, FIX_JS, [px])
     page.wait_for_timeout(300)
 

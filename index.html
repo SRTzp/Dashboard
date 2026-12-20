@@ -37660,7 +37660,7 @@ function v491WatchScreen(host, rows, sel){
   const count = rows.filter(r=>rs2.tick[r.t]).length;
   const exportBtn = v491WatchBtn('↓ TradingView' + (count ? ' (' + count + ')' : ''),
     'rs2DlTicked(rs2ScreenSort())', 'link',
-    `data-rs2-export aria-label="Export to TradingView (${count})" title="${count ? 'ดาวน์โหลด .txt สำหรับ TradingView' : 'เลือกหุ้นข้าง Ticker ก่อนดาวน์โหลด'}"${count ? '' : ' disabled'}`);
+    `data-rs2-export aria-label="Export to TradingView (${count})" title="${count ? 'Download selected stocks for TradingView (.txt)' : 'Select stocks beside Ticker to download'}"${count ? '' : ' disabled'}`);
   const withTick = (body, sym)=>`<div class="screen-entry"><label>
     <input type="checkbox" onclick="rs2ScreenTick(this,event)" ${sym == null
       ? 'data-rs2-tick-all aria-label="Select all filtered stocks"' + (rows.length ? '' : ' disabled')
@@ -43932,7 +43932,7 @@ html body #mainWrap #tabToday .v491-today.page .today-risk-pair {
 @media(max-width:900px){
  #tabToday .today-risk-pair .risk-title {display:none}
  html body #mainWrap #tabToday .v491-today.page .today-risk-pair .v491-risk.riskline {
-  padding-block:8px;row-gap:3px;
+  padding-block:8px;row-gap:3px;overflow:visible; /* keep the full 44px Risk tap target */
   & [data-mp-week] {white-space:normal}
  }
 }
