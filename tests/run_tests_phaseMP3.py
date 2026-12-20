@@ -144,8 +144,14 @@ def run(pw, w):
         lay = js(page, "()=>({over:document.documentElement.scrollWidth > innerWidth, btn:[...document.querySelectorAll('.ex2-sheet button')].filter(b=>b.getClientRects().length).every(b=>b.getBoundingClientRect().height >= 44 - 0.5)})")
         check(f"{t} Stage 2 sheet: no overflow, buttons ≥ 44px", not lay["over"] and lay["btn"], lay)
         js(page, "()=>{ window.__w1c = wl1Check; wl1Check = ()=>({ok:true, msg:''}); }")   # the existing Watchlist homework cap is not under test here (the fixture has no thesis for ANET)
-        js(page, "()=>sx1Mark()"); page.wait_for_timeout(700)
-        js(page, "()=>{ wl1Check = window.__w1c; }")
+        # Place opens asynchronously after the plan write and redraw.
+        try:
+            js(page, "()=>sx1Mark()")
+            page.wait_for_function(
+                "id => !!pb2 && pb2.step === 'cplace' && pb2.id === id && !!document.getElementById('bdPop')",
+                arg=c["id"], timeout=5000)
+        finally:
+            js(page, "()=>{ wl1Check = window.__w1c; }")
         c3 = card(page, "ANET"); pl = c3["plan"]
         check(f"{t} Place order › writes the plan (entry 120 · stop 116 · tp 132 · tp2 136 · tp_r [3, 4] · t1 50 %) and opens the existing Place sheet", pl["entry"] == 120 and pl["stop"] == 116 and pl["tp"] == 132 and pl["tp2"] == 136 and pl["tp_r"] == [3, 4] and pl["t1"] == {"m": "pct", "v": 50} and js(page, "()=>!!pb2 && pb2.step === 'cplace' && !!document.getElementById('bdPop')"), [pl])
         close_all(page)
