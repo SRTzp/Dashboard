@@ -427,6 +427,10 @@ def run_logic(pw):
         js(page, "()=>{ document.getElementById('re1UnN_main').value='reviewed'; document.getElementById('re1UnC_main').checked=true; re1Unlock('main'); }"); page.wait_for_timeout(300)
         er = js(page, "()=>document.getElementById('re1UnE_main').innerText")
         check("unlock refused (before day 7 / signals / data): the reasons are shown", "7 days" in er or "green" in er, er)
+        js(page, "()=>renderPortfolioMix()")
+        refreshed = js(page, "()=>document.getElementById('re1UnE_main').innerText")
+        check("Port refresh keeps current unlock reasons without re-confirming", ("7 days" in refreshed or "green" in refreshed) and
+              js(page, "()=>!document.getElementById('re1UnC_main').checked && re1L('main').comp.streak.locked"), refreshed)
     finally:
         b.close()
 

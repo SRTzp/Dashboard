@@ -10520,10 +10520,30 @@ function re1PortBlock(id){
     <div class="re1-pr" data-re1-row="Emergency"><b>Emergency</b><div><small>${shown != null ? (shown > 0 ? '−' : '+') + Math.abs(shown).toFixed(1) + '% from month start' : 'no snapshot comparison yet'} · half size at −${P.emergency.triggerPct}%</small></div><span class="re1-chip ${L.emergency.active ? 'r' : ''}">${L.emergency.active ? 'ON' : 'off'}</span></div>
     ${L.comp.streak.locked ? `<div class="re1-row" data-re1-unlock><span class="re1-nm"><b>Core unlock</b><small>7 days after the sixth loss · both signals green · fresh data · review note · confirm</small></span><span class="re1-ctl"><input type="text" id="re1UnN_${e(id)}" placeholder="Review note" style="width:170px"><label style="font-size:12px"><input type="checkbox" id="re1UnC_${e(id)}"> confirm</label><button type="button" class="re1-btn" onclick="re1Unlock('${e(id)}')">Unlock</button></span><div class="re1-err" id="re1UnE_${e(id)}" style="display:none"></div></div>` : ''}</div>`;
 }
+// A background Port refresh replaces the form. Keep a refusal only for the same
+// signed-in account and loss cycle. Never replay a confirmation or an unlock.
+const re1UnlockRefusals = new WeakMap();
+function re1ShowUnlockRefusal(el, id, L, result){
+  el.style.display = '';
+  el.textContent = result.reasons.map(x=>RiskEngine.REASONS[x].text).join(' · ');
+  re1UnlockRefusals.set(el, {user:uid, id, cycle:L.comp.streak.sixthLossAt});
+}
+function re1RestoreUnlockReasons(root, previous){
+  for(const token of previous){
+    if(!token || token.user !== uid) continue;
+    const el = document.getElementById('re1UnE_' + token.id);
+    if(!el || !root.contains(el)) continue;
+    const L = re1L(token.id);
+    if(!L?.comp.streak.locked || L.comp.streak.sixthLossAt !== token.cycle) continue;
+    const r = RiskEngine.compUnlockCheck({now:Date.now(), streakState:L.comp.streak, regime:L.regime,
+      note:document.getElementById('re1UnN_' + token.id).value, confirm:false});
+    if(!r.unlocked) re1ShowUnlockRefusal(el, token.id, L, r);
+  }
+}
 function re1Unlock(id){
   const L = re1L(id), n = document.getElementById('re1UnN_' + id), c = document.getElementById('re1UnC_' + id), er = document.getElementById('re1UnE_' + id); if(!L) return;
   const r = RiskEngine.compUnlockCheck({now: Date.now(), streakState: L.comp.streak, regime: L.regime, note: n ? n.value : '', confirm: !!(c && c.checked)});
-  if(!r.unlocked){ if(er){ er.style.display = ''; er.textContent = r.reasons.map(x=>RiskEngine.REASONS[x].text).join(' · '); } return; }
+  if(!r.unlocked){ if(er) re1ShowUnlockRefusal(er, id, L, r); return; }
   re1Write(id, S=>{ const o = S.re1 && typeof S.re1 === 'object' ? S.re1 : (S.re1 = {}); o.unlocks = (o.unlocks || []).concat([{at: Date.now(), note: String(n.value).trim()}]); re1Ev(S, id, 'unlock', 'compounder', {note: String(n.value).trim()}); });
 }
 function re1PortRiskHtml(ids){
@@ -21731,7 +21751,10 @@ function ln3RenderPort(){
     html += `<div class="panel ln3-pcard" data-ln3-sat="1"><div class="ln3-ph"><b>Momentum · Lev</b></div>
       <div class="ln3-pk">${nOpen ? `${nOpen} open position${nOpen===1?'':'s'}` : 'No open positions'} · open positions / risk: see the Plan tab</div>${satPie ? `<div class="pierow">${mixPieBlock('ln3sat', ln3PieBy==='sym' ? 'Stock mix' : 'Industry mix')}</div>` : ''}</div>`;
   }
-  document.getElementById('mixBody').innerHTML = html;
+  const mixHost = document.getElementById('mixBody');
+  const refusals = [...mixHost.querySelectorAll('[data-re1-unlock] .re1-err')].map(el=>re1UnlockRefusals.get(el)).filter(Boolean);
+  mixHost.innerHTML = html;
+  re1RestoreUnlockReasons(mixHost, refusals);
   if(coreIds.length) renderPieChart('pie_ln3core', 'leg_ln3core', ln3Holdings(ln3PieBy, coreIds, 'core'), ln3PieBy==='ind', ln3PieBy==='sym');
   if(satPie) renderPieChart('pie_ln3sat', 'leg_ln3sat', satPie, ln3PieBy==='ind', ln3PieBy==='sym');
   hdrSubSync();
