@@ -18,6 +18,76 @@ ROOM = "()=>{ const e=document.querySelector('[data-lr2-room=\"main\"]'); return
 MANAGE = "()=>[...document.querySelectorAll('[data-hf5-row]')].map(r=>r.innerText.replace(/\\s+/g,' ').trim())"
 
 
+def open_new_plan(page, strategy, journey, account=None):
+    ok = True
+    if js(page, "()=>activeTab") != "plan":
+        ok = goto(page, "plan", journey)
+    ok &= click(page, "#bdBoard .v491-page-pill", "＋ Plan", journey, spa=True)[0]
+    if account:
+        ok &= click(page, f'[data-lr-nacct="{account}"]', account, journey)[0]
+    ok &= click(page, f'#bdPop [data-bd-opt="{strategy}"]', strategy, journey, spa=True)[0]
+    return ok
+
+
+def new_sat_plan(page, j, asset_idx, buy, acct, entry, sl, tp):
+    """Create the bias plan via the visible Plan chooser, then seed its Stage 2 levels."""
+    ok = open_new_plan(page, "F", j)
+    ok &= click(page, f'#bdPop [onclick="pb2Pick({asset_idx})"]', "pick asset", j, spa=True)[0]
+    ok &= click(page, f'[data-pb2-dir="{"Buy" if buy else "Sell"}"]', "Buy/Sell", j)[0]
+    ok &= click(page, f'[data-pb2-acct="{acct}"]', "account", j)[0]
+    asset = js(page, "()=>pb2?.a")
+    if not asset:
+        raise AssertionError(f"Satellite form did not open for product {asset_idx}. Click failures: {E.DEAD[-4:]}")
+    PENDING.clear()
+    PENDING.update(asset=asset, entry=float(entry), sl=float(sl), tp=float(tp))
+    ok &= click(page, '[data-pb2-tg="ema"][data-v="1"]', "EMA50", j)[0]
+    ok &= click(page, '[data-mp3-act="range"]', "Structure action", j)[0]
+    return ok
+
+
+def enter_btn(page, symbol, group="enter"):
+    action = "fill" if group == "check" else "place"
+    return page.locator(f'[data-re2-row="{symbol}"][data-re2-grp="{group}"] [data-re2-btn="{action}"]:visible').first
+
+
+def place_from_today(page, symbol, journey):
+    ok = click(page, enter_btn(page, symbol), f"{symbol} Enter row · Place", journey)[0]
+    page.wait_for_timeout(250)
+    block = sel_text(page, "[data-hf3-block]")
+    confirm = page.locator("[data-pb2-yes]")
+    if block or (confirm.count() and confirm.is_disabled()):
+        return False, block or "Confirm disabled"
+    ok &= click(page, confirm.first, f"{symbol} Confirm", journey, spa=True)[0]
+    page.wait_for_timeout(300)
+    return ok, None
+
+
+def filled_from_today(page, symbol, journey):
+    ok = click(page, enter_btn(page, symbol, "check"), f"{symbol} Check row · Filled", journey)[0]
+    page.locator("#cl2FillPx").wait_for(state="visible")
+    ok &= click(page, "[data-cl2-fillsave]", f"{symbol} Filled · Save price", journey)[0]
+    page.wait_for_timeout(300)
+    return ok
+
+
+def restore_features(page, *features):
+    js(page, "keys=>keys.forEach(key=>v491Parking.set(key,true))", list(features))
+
+
+def journal_trade_text(page, symbol):
+    restore_features(page, "journal.tradeTable")
+    js(page, "()=>lr5Render()")
+    rows = page.locator("[data-lr5-list] [data-lr5-row]:visible").filter(has_text=symbol)
+    return [" ".join(row.split()) for row in rows.all_inner_texts()]
+
+
+def thai_diagnostics(bad, label_errors):
+    first_by_text = {}
+    for location, label in bad:
+        first_by_text.setdefault(label, location)
+    return label_errors + [(location, label) for label, location in first_by_text.items()]
+
+
 def strict(page):
     return js(page, "()=>(window.__nestedWrites||[]).concat(window.__undefWrites||[]).map(x=>x.path+' :: '+x.field).concat(document.getElementById('hf6SaveBar') ? ['Not saved bar'] : [])")
 
@@ -37,7 +107,7 @@ def j1(pw, w):
     J = "J1"; b, page, ce, pe = start(pw, w)
     try:
         room0 = js(page, ROOM)
-        ok = new_sat_plan(page, w, J, 0, False, "main", 2643, 2660, 2600)
+        ok = new_sat_plan(page, J, 0, False, "main", 2643, 2660, 2600)
         ok &= save_plan(page, J)
         id = newest_idea(page, "XAUUSD")
         step(J, w, "+ New plan → fill → Save plan", ok and id, "")
@@ -69,10 +139,8 @@ def j1(pw, w):
         mr = js(page, MANAGE); tr = trade_of(page, id)
         step(J, w, "Close (win) → Manage row gone", ok and not mr and tr and tr["status"] == "closed", [mr, tr])
         ok = goto(page, "journal", J); page.wait_for_timeout(700)
-        jt = js(page, "()=>document.body.innerText.replace(/\\s+/g,' ')")
-        import re
-        m = re.search(r"XAUUSD.{0,70}?\+([\d.]+)R.{0,12}\+\$([\d,]+)", jt)
-        step(J, w, "Journal shows XAUUSD with R and $", ok and m is not None, jt[jt.find("XAUUSD"):][:200])
+        rows = journal_trade_text(page, "XAUUSD")
+        step(J, w, "Journal shows XAUUSD with R and $", ok and any(re.search(r"XAUUSD.*\+[\d.]+R\s*\+\$[\d,]+", row) for row in rows), rows)
         if SHOTS_ON and w == 1440: shot(page, "journal-xau-1440")
         goto(page, "today", J); page.wait_for_timeout(500)
         step(J, w, "Risk room back to the start (no reserved Sat risk)", _nrm(js(page, ROOM)) == _nrm(room0), [room0, js(page, ROOM)])
@@ -86,7 +154,7 @@ def save_plan(page, J):
     ok = click(page, "[data-pb2-save]", "Save plan", J)[0]; page.wait_for_timeout(450)
     if PENDING:   # SX1: write the prices the Stage 2 sheet would store (the journeys continue from a priced plan)
         js(page, "([a,e,s,t])=>{ const l=(satIdeasList||[]).filter(i=>i.asset===a && i.sx1).pop(); if(!l) return; const p={entry:e,sl:s,tp:t,tp2:null}; sat7dWrite('satIdeas',l.id,p); Object.assign(l,p); re1Cache={}; try{ bdRender(); }catch(x){} todayRefresh(true); }", [PENDING["asset"], PENDING["entry"], PENDING["sl"], PENDING["tp"]]); page.wait_for_timeout(300); PENDING.clear()
-    return ok
+    return goto(page, "today", J) and ok
 
 
 def close_sheet(page, J):
@@ -94,15 +162,18 @@ def close_sheet(page, J):
 
 
 def plan_card_text(page, id):
-    js(page, "()=>{ switchTab('plan'); bdRender(); }"); page.wait_for_timeout(350)
-    t = sel_text(page, f'[data-bd-card="{id}"]'); js(page, "()=>switchTab('today')"); page.wait_for_timeout(250); return t
+    js(page, "()=>{ switchTab('plan'); bdSetSeg('plan'); }"); page.wait_for_timeout(350)
+    reason = page.locator(f'[data-bd-col="plan"] [data-bd-card="{id}"] [data-v491-place-reason]')
+    if reason.is_visible() and reason.get_attribute("aria-expanded") == "false":
+        click(page, reason, "ดูเหตุผล ›", "J2")
+    t = sel_text(page, f'[data-bd-col="plan"] [data-bd-card="{id}"]'); js(page, "()=>switchTab('today')"); page.wait_for_timeout(250); return t
 
 
 def j2(pw, w):
     J = "J2"; b, page, ce, pe = start(pw, w); page.set_default_timeout(6000)
     try:
         STEP = "()=>{ const i=satIdeasList[satIdeasList.length-1]; const c=pb2Calc(i,'main'); return {step:c.model&&c.model.step, reasons:(c.c&&c.c.re1&&c.c.re1.reasons)||[]}; }"
-        ok = new_sat_plan(page, w, J, 1, True, "main", 90000, 88500, 94000); ok &= save_plan(page, J)
+        ok = new_sat_plan(page, J, 1, True, "main", 90000, 88500, 94000); ok &= save_plan(page, J)
         id1 = newest_idea(page, "BTCUSD"); s0 = js(page, STEP)
         step(J, w, "+ New plan BTC Long (Buy) saved · step 1", ok and s0["step"] == 1, s0)
         ok, blk = place_from_today(page, "BTC", J); step(J, w, "Place › → Confirm", ok and not blk, blk)
@@ -110,7 +181,7 @@ def j2(pw, w):
         step(J, w, "Filled → trade open", ok and tr and tr["status"] == "open", tr)
         ok = close_ui(page, "BTC", 88500, J); tr = trade_of(page, id1)
         step(J, w, "Close at the stop (loss)", ok and tr and tr["status"] == "closed", tr)
-        ok = new_sat_plan(page, w, J, 1, True, "main", 90000, 88500, 94000); ok &= save_plan(page, J)
+        ok = new_sat_plan(page, J, 1, True, "main", 90000, 88500, 94000); ok &= save_plan(page, J)
         id2 = newest_idea(page, "BTCUSD"); s1 = js(page, STEP)
         step(J, w, "loss → step advances 1 → 2, re-entry needed", ok and s1["step"] == 2 and "SAT_REENTRY_COND" in s1["reasons"], s1)
         ok = click(page, enter_btn(page, "BTC"), "BTC Enter row · Place", J)[0]; page.wait_for_timeout(250)
@@ -123,7 +194,7 @@ def j2(pw, w):
         step(J, w, "tick → Confirm enabled → re-entry order placed", ok and dis is False and not js(page, "()=>!!document.getElementById('bdPop')"), dis)
         ok = filled_from_today(page, "BTC", J); ok &= close_ui(page, "BTC", 88500, J); tr = trade_of(page, id2)
         step(J, w, "re-entry filled and closed (loss)", ok and tr and tr["status"] == "closed", tr)
-        ok = new_sat_plan(page, w, J, 1, True, "main", 90000, 88500, 94000); ok &= save_plan(page, J)
+        ok = new_sat_plan(page, J, 1, True, "main", 90000, 88500, 94000); ok &= save_plan(page, J)
         id3 = newest_idea(page, "BTCUSD"); s2 = js(page, STEP); card = plan_card_text(page, id3) or ""
         step(J, w, "second re-entry blocked (SAT_REENTRY_USED) with the reason on the plan card", ok and "SAT_REENTRY_USED" in s2["reasons"] and "Re-entry already used" in card, [s2, card[:160]])
         step(J, w, "no console errors / page errors · strict mock saw no nested-array / undefined write · no Not-saved bar", not ce and not pe and not strict(page), [(ce + pe)[:2], strict(page)])
@@ -131,9 +202,12 @@ def j2(pw, w):
         b.close()
 
 
-def card_info(page, id):
+def card_info(page, id, journey):
     """Plan board card of a plan: its ⚠ text + the fix button + whether a Place pill is enabled (the Today Enter row hides a queue-blocked plan)."""
     js(page, "()=>{ switchTab('plan'); bdSetSeg('plan'); bdRender(); }"); page.wait_for_timeout(350)
+    reason = page.locator(f'[data-bd-col="plan"] [data-bd-card="{id}"] [data-v491-place-reason]')
+    if reason.is_visible() and reason.get_attribute("aria-expanded") == "false":
+        click(page, reason, "ดูเหตุผล ›", journey)
     r = js(page, "(id)=>{ const c=document.querySelector('[data-bd-card=\"'+id+'\"]'); if(!c) return null; const w=c.querySelector('[data-pc2-warn]'); const f=c.querySelector('[data-pv-fixbtn]'); const p=[...c.querySelectorAll('button')].find(b=>/Place/.test(b.innerText)); return {warn:w&&w.innerText.replace(/\\s+/g,' ').trim(), fix:f&&f.innerText.trim(), place:p?!p.disabled:null, txt:c.innerText.replace(/\\s+/g,' ').slice(0,200)}; }", id)
     js(page, "()=>switchTab('today')"); page.wait_for_timeout(300); return r
 
@@ -141,11 +215,11 @@ def card_info(page, id):
 def j3(pw, w):
     J = "J3"; b, page, ce, pe = start(pw, w); page.set_default_timeout(6000)
     try:
-        ok = new_sat_plan(page, w, J, 0, False, "main", 2643, 2660, 2600); ok &= save_plan(page, J); xid = newest_idea(page, "XAUUSD")
-        ok &= new_sat_plan(page, w, J, 1, False, "main", 90000, 91500, 86000); ok &= save_plan(page, J); bid = newest_idea(page, "BTCUSD")
+        ok = new_sat_plan(page, J, 0, False, "main", 2643, 2660, 2600); ok &= save_plan(page, J); xid = newest_idea(page, "XAUUSD")
+        ok &= new_sat_plan(page, J, 1, False, "main", 90000, 91500, 86000); ok &= save_plan(page, J); bid = newest_idea(page, "BTCUSD")
         step(J, w, "two plans (XAU, BTC) saved", ok, "")
         ok, blk = place_from_today(page, "XAU", J); step(J, w, "XAU full risk placed", ok and not blk, blk)
-        c = card_info(page, bid)
+        c = card_info(page, bid, J)
         step(J, w, "XAU working → BTC plan blocked, ⚠ line names XAU", c and c["warn"] and "XAU order is working" in c["warn"], c)
         er = js(page, "()=>{ const r=document.querySelector('[data-re2-row=\"BTC\"][data-re2-grp=\"enter\"]'); return r ? {txt:r.innerText.replace(/\\s+/g,' '), fix:[...r.querySelectorAll('button')].map(b=>b.innerText.trim()), placeDis:[...r.querySelectorAll('[data-re2-btn=\"place\"]')].every(b=>b.disabled)} : null; }")
         step(J, w, "Today › Enter keeps the blocked BTC plan: ⚠ reason + 'Open XAU ›' link, Place disabled", er and "XAU order is working" in er["txt"] and "Open XAU ›" in er["fix"] and er["placeDis"], er)
@@ -155,23 +229,23 @@ def j3(pw, w):
         filled_from_today(page, "XAU", J)
         er = js(page, "()=>{ const r=document.querySelector('[data-re2-row=\"BTC\"][data-re2-grp=\"enter\"]'); return r ? {txt:r.innerText.replace(/\\s+/g,' '), fix:[...r.querySelectorAll('button')].map(b=>b.innerText.trim())} : null; }")
         step(J, w, "XAU open unmoved: Enter row shows 'XAU is open with full risk … (now 0%)' + Move stop ›", er and "XAU is open with full risk" in er["txt"] and "Move stop ›" in er["fix"], er)
-        c = card_info(page, bid)
+        c = card_info(page, bid, J)
         step(J, w, "XAU open, stop unmoved → 'XAU is open with full risk … (now 0%)' + Move stop ›", c and c["warn"] and "XAU is open with full risk" in c["warn"] and "now 0%" in c["warn"] and c["fix"] == "Move stop ›", c)
         js(page, "()=>{ switchTab('plan'); bdSetSeg('plan'); bdRender(); }"); page.wait_for_timeout(300)
         ok = click(page, f'[data-bd-card="{bid}"] [data-pv-fixbtn]', "card Move stop ›", J)[0]
         step(J, w, "card's Move stop › opens the stop sheet (XAU)", ok and js(page, "()=>!!document.getElementById('csStop')"), "")
         click(page, ".core-sheet button:has-text('Cancel')", "stop Cancel", J); js(page, "()=>switchTab('today')"); page.wait_for_timeout(250)
         ok, err = move_stop_ui(page, "XAU", 2650, J)
-        c = card_info(page, bid)
+        c = card_info(page, bid, J)
         step(J, w, "move XAU stop (cut ≥ 50%) → BTC unblocked", ok and c and not c["warn"], [err, c])
         ok, blk = place_from_today(page, "BTC", J); ok &= filled_from_today(page, "BTC", J)
         step(J, w, "BTC placed + filled", ok and not blk, blk)
         ok2, _ = move_stop_ui(page, "BTC", 90750, J)
-        ok = new_sat_plan(page, w, J, 2, False, "main", 800, 810, 770); ok &= save_plan(page, J)
+        ok = new_sat_plan(page, J, 2, False, "main", 800, 810, 770); ok &= save_plan(page, J)
         ok3, blk = place_from_today(page, "S50", J); ok3 &= filled_from_today(page, "S50", J)
         step(J, w, "XAU + BTC cut ≥ 50% → S50 allowed, 3 Sat open", ok and ok2 and ok3 and not blk, blk)
-        ok = new_sat_plan(page, w, J, 3, False, "main", 80, 82, 75); ok &= save_plan(page, J); rid = newest_idea(page, "BRENT")
-        c = card_info(page, rid)
+        ok = new_sat_plan(page, J, 3, False, "main", 80, 82, 75); ok &= save_plan(page, J); rid = newest_idea(page, "BRENT")
+        c = card_info(page, rid, J)
         step(J, w, "3 open → 4th blocked '3 Sat setups open (XAU, BTC, S50) · max 3'", ok and c and c["warn"] and "3 Sat setups open (XAU, BTC, S50) · max 3" in c["warn"], c)
         step(J, w, "no console errors / page errors · strict mock saw no nested-array / undefined write · no Not-saved bar", not ce and not pe and not strict(page), [(ce + pe)[:2], strict(page)])
     finally:
@@ -181,8 +255,8 @@ def j3(pw, w):
 def j6(pw, w):
     J = "J6"; b, page, ce, pe = start(pw, w); page.set_default_timeout(6000)
     try:
-        ok = new_sat_plan(page, w, J, 0, False, "main", 2643, 2660, 2600); ok &= save_plan(page, J); xid = newest_idea(page, "XAUUSD")
-        ok &= new_sat_plan(page, w, J, 1, False, "main", 90000, 91500, 86000); ok &= save_plan(page, J); bid = newest_idea(page, "BTCUSD")
+        ok = new_sat_plan(page, J, 0, False, "main", 2643, 2660, 2600); ok &= save_plan(page, J); xid = newest_idea(page, "XAUUSD")
+        ok &= new_sat_plan(page, J, 1, False, "main", 90000, 91500, 86000); ok &= save_plan(page, J); bid = newest_idea(page, "BTCUSD")
         ok, blk = place_from_today(page, "XAU", J); step(J, w, "XAU order placed", ok and not blk, blk)
         q = js(page, "(id)=>{ const i=sat7dIdea(id), c=pb2Calc(i,'main'); return (c.c&&c.c.re1&&c.c.re1.reasons||[]).filter(x=>/QUEUE/.test(x)); }", bid)
         step(J, w, "while XAU works, BTC reserved-risk queue is busy", q == ["SAT_QUEUE_BUSY"], q)
@@ -196,9 +270,9 @@ def j6(pw, w):
         chk = page.locator('[data-re2-row="XAU"][data-re2-grp="check"]').count()
         q = js(page, "(id)=>{ const i=sat7dIdea(id), c=pb2Calc(i,'main'); return (c.c&&c.c.re1&&c.c.re1.reasons||[]).filter(x=>/QUEUE/.test(x)); }", bid)
         step(J, w, "cancelled → XAU leaves Check orders, reserved risk released (BTC queue free)", ok and chk == 0 and q == [], [chk, q])
-        # cancel a plan: Plan board ✕ → reason → confirm
-        js(page, "()=>{ closeDrawerIfAny && 0; }") if False else None
-        js(page, "()=>{ try{ bdClose(); }catch(e){} switchTab('plan'); bdSetSeg('plan'); bdRender(); }"); page.wait_for_timeout(400)
+        # The board's cancel controls live in the restored Plan card context.
+        restore_features(page, "plan.cardContext")
+        js(page, "()=>{ bdClose(); switchTab('plan'); bdSetSeg('plan'); }"); page.wait_for_timeout(400)
         if page.locator(f'[data-bd-card="{bid}"] [onclick*="re4Open"]').first.is_visible():
             ok = click(page, f'[data-bd-card="{bid}"] [onclick*="re4Open"]', "plan ✕", J)[0]
         else:   # phone: ✕ lives in the ⋯ menu
@@ -251,7 +325,8 @@ def j4(pw, w):
         row = sel_text(page, '[data-re2-row="AAPL"][data-re2-grp="enter"]')
         step(J, w, "Today Enter row shows the 70% size (#42 · risk $420)", ok and row and "#42" in row and "−$420" in row, row)
         js(page, "()=>{ switchTab('plan'); bdSetSeg('plan'); bdRender(); }"); page.wait_for_timeout(400)
-        card = sel_text(page, "[data-bd-card]")
+        restore_features(page, "plan.cardContext")
+        card = sel_text(page, '[data-bd-col="plan"] [data-bd-card]')
         step(J, w, "Plan board card shows the same size (#42 · 0.28%)", card and "#42" in card and "0.28%" in card, card)
         js(page, "()=>switchTab('today')"); page.wait_for_timeout(300)
         ok = click(page, enter_btn(page, "AAPL"), "AAPL Place", J)[0]; page.wait_for_timeout(300)
@@ -265,23 +340,22 @@ def j4(pw, w):
         step(J, w, "Filled opens the buy sheet with qty = the card (42)", ok and q == "42", q)
         ok = click(page, "[onclick*=coreBuy1Save]", "Save buy", J)[0]; page.wait_for_timeout(700)
         js(page, "()=>{ switchTab('plan'); bdSetSeg('hold'); bdRender(); }"); page.wait_for_timeout(500)
-        card = sel_text(page, "[data-bd-card]")
-        step(J, w, "Holding card #42 @ 100 · SL 90", ok and card and "#42 @ 100" in card and re.search(r"\bSL\s+90\b", card) is not None, card)
-        if SHOTS_ON: pass
-        ok = click(page, "[data-bd-card] [onclick*=coreStopOpen]", "Move stop", J)[0]
+        holding = '[data-bd-col="hold"] [data-bd-card]'
+        held = [sel_text(page, holding + " " + selector) for selector in ("[data-pv-held]", "[data-pv-entry]", "[data-pv-stop]")]
+        step(J, w, "Holding card #42 @ 100 · SL 90", ok and held == ["#42", "Entry 100", "SL 90"], held)
+        ok = click(page, holding + " [data-bd-pill=stop]", "Move stop", J)[0]
         page.locator("#csStop").fill("95"); page.wait_for_timeout(400)
         ok &= click(page, "[onclick*=coreStopSave]", "Save stop", J)[0]; page.wait_for_timeout(600)
-        card = sel_text(page, "[data-bd-card]")
+        card = sel_text(page, holding)
         step(J, w, "Move stop › 90 → 95 saved on the card", ok and card and re.search(r"\bSL\s+95\b", card) is not None, card)
-        ok = click(page, "[data-bd-card] .bd-tk, [data-bd-card]", "open card", J)[0]
+        ok = click(page, '[data-bd-col="hold"] [data-bd-card] .bd-tk', "open holding card", J)[0]
         ok &= click(page, "[data-bd-close]", "Close trade", J)[0]
         page.locator("#cpExitPrice").fill("112"); page.wait_for_timeout(150)
         ok &= click(page, "#cpConfirmBtn", "Confirm close", J)[0]; page.wait_for_timeout(600)
         js(page, "()=>{ try{ bdClose(); }catch(e){} }")
         goto(page, "journal", J); page.wait_for_timeout(700)
-        jt = js(page, "()=>document.body.innerText.replace(/\\s+/g,' ')")
-        m = re.search(r"AAPL.{0,70}?\+([\d.]+)R.{0,12}\+\$([\d,]+)", jt)
-        step(J, w, "Close (win) → Journal shows AAPL with R and $", ok and m is not None, jt[jt.find("AAPL"):][:200])
+        rows = journal_trade_text(page, "AAPL")
+        step(J, w, "Close (win) → Journal shows AAPL with R and $", ok and any(re.search(r"AAPL.*\+[\d.]+R\s*\+\$[\d,]+", row) for row in rows), rows)
         step(J, w, "no console errors / page errors · strict mock saw no nested-array / undefined write · no Not-saved bar", not ce and not pe and not strict(page), [(ce + pe)[:2], strict(page)])
     finally:
         b.close()
@@ -292,9 +366,7 @@ def j5(pw, w):
     try:
         import run_tests_phase374 as P4
         roomM0 = js(page, ROOM)
-        ok = click(page, "#hdrPlanBtn", "＋ New plan", J)[0]
-        ok &= click(page, "#bdPop [onclick=\"lrNewAcct('fam')\"]", "Family", J)[0]
-        ok &= click(page, "#bdPop [onclick=\"bdNewPick('D')\"]", "Compounder", J)[0]; page.wait_for_timeout(500)
+        ok = open_new_plan(page, "D", J, account="fam"); page.wait_for_timeout(500)
         ok &= click(page, ".core-sheet button:has-text('TH · THB')", "TH market", J)[0]
         page.locator("#cnTicker").fill("CPALL"); page.locator("#cnEntry").fill("60"); page.locator("#cnStop").fill("55"); page.wait_for_timeout(500)
         acct = js(page, "()=>coreEl('cnAcct').value")
@@ -313,7 +385,8 @@ def j5(pw, w):
         ok &= click(page, "[onclick*=coreBuy1Save]", "Save buy", J)[0]; page.wait_for_timeout(700)
         where = js(page, "()=>{ const c=coreCardsList.find(x=>x.ticker==='CPALL.BK'); return {acct:c.acct, fam:(getBook('fam').trades||[]).some(t=>t.id===c.trade_id), main:(getBook('main').trades||[]).some(t=>t.id===c.trade_id)}; }")
         js(page, "()=>{ switchTab('today'); todayRefresh(true); }"); page.wait_for_timeout(500)
-        step(J, w, "Pilot Filled (qty = card 20,000): trade is in the Family book, none in Main, Main risk room unchanged", ok and q == "20000" and where["acct"] == "fam" and where["fam"] and not where["main"] and js(page, ROOM) == roomM0, [q, where])
+        room_after_fill = js(page, ROOM)
+        step(J, w, "Pilot Filled (qty = card 20,000): trade is in the Family book, none in Main, Main risk room unchanged", ok and q == "20000" and where["acct"] == "fam" and where["fam"] and not where["main"] and room_after_fill == roomM0, [q, where, roomM0, room_after_fill])
         rowF = js(page, "()=>{ const r=document.querySelector('[data-re2-row=\"CPALL.BK\"][data-re2-grp=\"manage\"]'); return r ? {txt:r.innerText.replace(/\\s+/g,' '), btns:[...r.querySelectorAll('button')].map(b=>b.innerText.trim())} : null; }")
         step(J, w, "add-on locked: Manage row offers 'Homework → unlocks adds ›', no Add-on ›", rowF and any("Homework" in x for x in rowF["btns"]) and not any("Add-on" in x for x in rowF["btns"]), rowF)
         # thesis done (seeded): Pilot was 1.0% → existing risk already at the 1.00% limit → the add-on is blocked (ADDON_TOTAL_RISK), reason on the row
@@ -323,16 +396,14 @@ def j5(pw, w):
         rowF = js(page, "()=>{ const r=document.querySelector('[data-re2-row=\"CPALL.BK\"][data-re2-grp=\"manage\"]'); return r ? {txt:r.innerText.replace(/\\s+/g,' '), btns:[...r.querySelectorAll('button')].map(b=>({t:b.innerText.trim(), dis:b.disabled}))} : null; }")
         step(J, w, "(b) thesis done, Pilot risk 1.0% + new order > 1.00% → Add-on blocked, ADDON_TOTAL_RISK reason on the row, button disabled", rowF and "Add-on blocked" in rowF["txt"] and "over the 1% limit for this stock (all lots at their current stop)" in rowF["txt"] and all(x["dis"] for x in rowF["btns"] if "Add-on" in x["t"]) and js(page, "()=>{ const c=coreCardsList.find(x=>x.ticker==='CPALL.BK'); const cx=coreCtxC(c); return coreAddRe1(c, coreView(c,cx), cx).model.reasons.includes('ADDON_TOTAL_RISK'); }"), rowF)
         js(page, "()=>{ switchTab('plan'); bdSetSeg('hold'); bdRender(); }"); page.wait_for_timeout(400)
-        ok = click(page, "[data-bd-card] .bd-tk, [data-bd-card]", "open card", J)[0]
+        ok = click(page, '[data-bd-col="hold"] [data-bd-card] .bd-tk', "open holding card", J)[0]
         ok &= click(page, "[data-bd-close]", "Close trade", J)[0]
         page.locator("#cpExitPrice").fill("70"); page.wait_for_timeout(150)
         ok &= click(page, "#cpConfirmBtn", "Confirm close", J)[0]; page.wait_for_timeout(600)
         js(page, "()=>{ try{ bdClose(); }catch(e){} }")
         goto(page, "journal", J); page.wait_for_timeout(700)
-        jt = js(page, "()=>document.body.innerText.replace(/\\s+/g,' ')")
-        import re
-        m = re.search(r"CPALL.{0,70}?\+([\d.]+)R", jt)
-        step(J, w, "Close (win) → Journal shows CPALL.BK with R", ok and m is not None, jt[jt.find("CPALL"):][:200])
+        rows = journal_trade_text(page, "CPALL.BK")
+        step(J, w, "Close (win) → Journal shows CPALL.BK with R", ok and any(re.search(r"CPALL\.BK.*\+[\d.]+R", row) for row in rows), rows)
         step(J, w, "no console errors / page errors · strict mock saw no nested-array / undefined write · no Not-saved bar", not ce and not pe and not strict(page), [(ce + pe)[:2], strict(page)])
     finally:
         b.close()
@@ -340,11 +411,11 @@ def j5(pw, w):
 
 # ───────────────────────────── Part 3 · crawl: click every enabled button once on seeded screens
 SKIP = r"delet|remov|sign ?out|log ?out|import|export|backup|restore|reset|clear|wipe|upload|download|window\.open|https?:|mailto|copy|paste|syncNow|brandSync|deleteAcct|delTrade|dropAll|purge"
-RESET = """()=>{ try{ coreSheetClose(); }catch(e){} try{ bdPopClose(); }catch(e){} try{ bdClose(); }catch(e){} try{ closeMoreMenu(); }catch(e){}
+RESET = """()=>{ td4RiskClose(); try{ coreSheetClose(); }catch(e){} try{ bdPopClose(); }catch(e){} try{ bdClose(); }catch(e){} try{ closeMoreMenu(); }catch(e){}
   const c=document.getElementById('closePosOverlay'); if(c) c.classList.remove('show'); document.querySelectorAll('.overlay.show').forEach(o=>o.classList.remove('show')); document.querySelectorAll('.ui-sheet-backdrop,.wi-sheet,.cp-sheet').forEach(o=>{ if(o.id!=='bdDrawer') o.remove(); });
   window.prompt = (m, d)=>String(d); window.confirm = ()=>true; window.alert = ()=>{}; window.open = ()=>null; }"""
-LIST = """(scope)=>{ const root=document.querySelector(scope)||document.body; return [...root.querySelectorAll('button,[role=button]')].filter(b=>b.offsetParent&&!b.disabled&&b.getAttribute('aria-disabled')!=='true'&&!b.closest('header,#tabsMain,.moreMenu,#sdToast')&&!(b.closest('details:not([open])')&&b.tagName!=='SUMMARY')&&b.getBoundingClientRect().width>0&&getComputedStyle(b).visibility!=='hidden').map((b,i)=>({i, sig:(b.innerText||b.getAttribute('aria-label')||b.title||'').replace(/\\s+/g,' ').trim().slice(0,30)+'|'+(b.getAttribute('onclick')||'').slice(0,80)+'|'+(b.dataset?Object.keys(b.dataset).slice(0,2).join(','):'')})); }"""
-NTH = """([scope,i])=>{ const root=document.querySelector(scope)||document.body; const l=[...root.querySelectorAll('button,[role=button]')].filter(b=>b.offsetParent&&!b.disabled&&b.getAttribute('aria-disabled')!=='true'&&!b.closest('header,#tabsMain,.moreMenu,#sdToast')&&!(b.closest('details:not([open])')&&b.tagName!=='SUMMARY')&&b.getBoundingClientRect().width>0&&getComputedStyle(b).visibility!=='hidden'); const b=l[i]; if(!b) return false; b.setAttribute('data-e2crawl','1'); return true; }"""
+LIST = """(scope)=>{ const root=document.querySelector('dialog:modal')||document.querySelector(scope)||document.body; return [...root.querySelectorAll('button,[role=button]')].filter(b=>b.offsetParent&&!b.disabled&&b.getAttribute('aria-disabled')!=='true'&&!b.closest('header,#tabsMain,.moreMenu,#sdToast')&&!(b.closest('details:not([open])')&&b.tagName!=='SUMMARY')&&b.getBoundingClientRect().width>0&&getComputedStyle(b).visibility!=='hidden').map((b,i)=>({i, sig:(b.innerText||b.getAttribute('aria-label')||b.title||'').replace(/\\s+/g,' ').trim().slice(0,30)+'|'+(b.getAttribute('onclick')||'').slice(0,80)+'|'+(b.dataset?Object.keys(b.dataset).slice(0,2).join(','):'')})); }"""
+NTH = """([scope,i])=>{ const root=document.querySelector('dialog:modal')||document.querySelector(scope)||document.body; const l=[...root.querySelectorAll('button,[role=button]')].filter(b=>b.offsetParent&&!b.disabled&&b.getAttribute('aria-disabled')!=='true'&&!b.closest('header,#tabsMain,.moreMenu,#sdToast')&&!(b.closest('details:not([open])')&&b.tagName!=='SUMMARY')&&b.getBoundingClientRect().width>0&&getComputedStyle(b).visibility!=='hidden'); const b=l[i]; if(!b) return false; b.setAttribute('data-e2crawl','1'); return true; }"""
 
 
 def crawl(page, name, setup, scope="body", cap=80):
@@ -380,19 +451,30 @@ def crawl_seed(pw, w):
 
 def j_crawl(pw, w):
     J = "CRAWL"; b, page, ce, pe = crawl_seed(pw, w); page.set_default_timeout(5000)
+    E.THAI_SEEN.clear()
+    first_click = len(E.DEAD)
     try:
+        import run_tests_phase374 as P4
+        watch_items = {"AAPL": P4.wl_doc("AAPL")}
         def go_today(): js(page, "()=>{ switchTab('today'); re2GrpAll={enter:true,check:true,manage:true}; todayRefresh(true); }")
         def go_plan(seg): return lambda: js(page, "(s)=>{ switchTab('plan'); bdSetSeg(s); bdRender(); }", seg)
-        def go_watch(): js(page, "()=>{ switchTab('watch'); try{ wlSetView('wl'); }catch(e){} }")
+        def go_watch():
+            js(page, "()=>{ switchTab('watch'); wl1Trk='winner'; wl5Filter='all'; wl5Q=''; wl5FullSym=''; hwSym=''; wlSetView('wl'); }")
         def go_watch_detail():
-            js(page, "()=>{ switchTab('watch'); try{ wlSetView('wl'); }catch(e){} try{ wlOpen('AAPL'); }catch(e){} }")
+            go_watch()
+            js(page, "()=>wlOpen('AAPL')")
+            detail = page.locator('#tabWatch .v491-watch-reference :is(aside.card, .v491-watch-dialog[open]):visible')
+            detail.get_by_text("Fact Sheet", exact=True).wait_for(state="visible")
         def go_manage_drawer(): js(page, "()=>{ switchTab('today'); todayRefresh(true); bdOpen('x1'); }")
         tot = 0
         for nm, fn, sc in (("Today", go_today, "body"), ("Plan · Planned", go_plan("plan"), "body"), ("Plan · Ordered", go_plan("ord"), "body"), ("Plan · Holding", go_plan("hold"), "body"), ("Watch", go_watch, "body"), ("Watch detail", go_watch_detail, "body"), ("Manage drawer", go_manage_drawer, "#bdDr")):
+            if nm in ("Watch", "Watch detail"):
+                P4.put_wl(page, watch_items)
             n, sk, seen = crawl(page, nm, fn, sc)
             tot += n
             check(f"[CRAWL {w}] {nm}: {n} buttons clicked ({sk} send/delete/external skipped, {seen} distinct)", n > 0, n)
-        step(J, w, "crawl: %d buttons clicked once, none dead" % tot, not [d for d in E.DEAD if d[0] == "crawl"], [d for d in E.DEAD if d[0] == "crawl"][:6])
+        dead = [d for d in E.DEAD[first_click:] if d[0] == "crawl"]
+        step(J, w, "crawl: %d buttons clicked once, none dead" % tot, not dead, dead[:6])
         step(J, w, "no page errors", not pe, pe[:2])
         step(J, w, "CL2: crawled screens and sheets contain only approved fixed labels (account names are data)", not [t for t in E.THAI_SEEN if t[0].split(" · ")[0] in ("Today", "Plan", "Watch", "Watch detail", "Manage drawer")], [t for t in E.THAI_SEEN][:6])
     finally:
@@ -403,7 +485,7 @@ def j_crawl(pw, w):
 THAI_SCREENS = [
   ("Today · Daily", "()=>{ switchTab('today'); td3SetMode('d'); todayRefresh(true); }"), ("Today · Weekend", "()=>{ switchTab('today'); td3SetMode('w'); todayRefresh(true); }"),
   ("Plan · Planned", "()=>{ switchTab('plan'); bdSetSeg('plan'); bdRender(); }"), ("Plan · Ordered", "()=>{ switchTab('plan'); bdSetSeg('ord'); bdRender(); }"), ("Plan · Holding", "()=>{ switchTab('plan'); bdSetSeg('hold'); bdRender(); }"),
-  ("Plan · Stocks (Momentum)", "()=>{ switchTab('plan'); setPlanScope('stock'); }"), ("Plan · Stocks (Compounder)", "()=>{ switchTab('plan'); setPlanScope('ladder'); }"), ("Plan · Future", "()=>{ switchTab('plan'); setPlanScope('future'); }"),
+  ("Plan · Stocks (Momentum)", "()=>{ switchTab('plan'); bdSetChip('MMT'); }"), ("Plan · Stocks (Compounder)", "()=>{ switchTab('plan'); bdSetChip('COMP'); }"), ("Plan · Future", "()=>{ switchTab('plan'); bdSetChip('SAT'); }"),
   ("Flow", "()=>{ switchTab('flow'); }"), ("Watch · Ideas", "()=>{ switchTab('watch'); wlSetView('idea'); }"), ("Watch · list", "()=>{ switchTab('watch'); wlSetView('wl'); }"), ("Watch · Screen", "()=>{ switchTab('watch'); wlSetView('screen'); }"),
   ("Watch · detail", "()=>{ switchTab('watch'); wlSetView('wl'); wlOpen('AAPL'); }"), ("Watch · Homework", "()=>{ switchTab('watch'); wlSetView('wl'); hwOpen('AAPL'); }"),
   ("Journal", "()=>{ switchTab('journal'); }"), ("Port", "()=>{ switchTab('mix'); }"),
@@ -424,12 +506,12 @@ THAI_OVERLAYS = ["teOverlay", "closePosOverlay", "glValOverlay", "wlAddOverlay",
 # Independent expectations transcribed from the approved mockup, excluding interpolated data.
 MOCKUP_LABELS = {
     "Today · Daily": [('[data-td3-tab="d"]', r'Daily'), ('[data-td3-tab="w"]', r'Weekend')],
-    "Today · Weekend": [('.v491-week-hero .key', r'วางแผนสัปดาห์'), ('.v491-week-list:first-child h2', r'เตรียมแผน'),
-                        ('.v491-week-list:last-child h2', r'ทบทวน')],
+    "Today · Weekend": [('.v491-week-hero .key', r'วางแผนสัปดาห์'), ('.v491-week-grid .v491-week-list:first-child h2', r'เตรียมแผน'),
+                        ('.v491-week-grid .v491-week-list:last-child h2', r'ทบทวน')],
     "Plan · Planned": [('#bdBoard [data-bd-chip="all"]', r'ทั้งหมด'), ('#bdBoard .bd-head button', r'＋ Plan')],
-    "Flow": [('[data-lr4-head] button', r'Flow tools'), ('.v491-flow-agenda h2', r'Weekly Impact')],
-    "Watch · Ideas": [('#tabWatch [data-wl1-ideas]', r'Ideas'), ('#tabWatch .v491-page-title small', r'ใช้ร่วมกันทั้งสองบัญชี')],
-    "Watch (fixture) · Ideas": [('#tabWatch [data-wl1-ideas]', r'Ideas'), ('#tabWatch .v491-page-title small', r'ใช้ร่วมกันทั้งสองบัญชี')],
+    "Flow": [('[data-lr4-head] [data-lr4-import]', r'Flow tools'), ('.v491-flow-agenda h2', r'Weekly Impact')],
+    "Watch · Ideas": [('#tabWatch [data-wl1-ideas]', r'Ideas'), ('#tabWatch [data-lr5-head] .v491-page-title small, #tabWatch .heading[data-lr5-head] small', r'ใช้ร่วมกันทั้งสองบัญชี')],
+    "Watch (fixture) · Ideas": [('#tabWatch [data-wl1-ideas]', r'Ideas'), ('#tabWatch [data-lr5-head] .v491-page-title small, #tabWatch .heading[data-lr5-head] small', r'ใช้ร่วมกันทั้งสองบัญชี')],
     "Journal": [('[data-nt1-jseg="trades"]', r'Trades'), ('[data-v491-not-taken]', r'Not taken [0-9]+')],
     "Port": [('#tabMix .v49-settings-link', r'Settings ›'), ('#tabMix .v491-port-holdings h2', r'Holdings')],
 }
@@ -448,34 +530,36 @@ def mockup_labels(page, screen):
 def j_thai(pw, w):
     J = "THAI"; b, page, ce, pe = crawl_seed(pw, w); page.set_default_timeout(5000)
     label_errors = []
+    E.THAI_SEEN.clear()
     js(page, "()=>localStorage.removeItem('dash.td6bLegacy')")
     try:
         for nm, setup in THAI_SCREENS:
-            js(page, RESET); 
+            js(page, RESET)
             try: js(page, setup)
-            except Exception: pass
+            except Exception as error: label_errors.append((nm, str(error)))
             page.wait_for_timeout(250); E.thai_scan(page, "THAI · " + nm)
             label_errors.extend(mockup_labels(page, nm))
         for oid in THAI_OVERLAYS:
             js(page, RESET); js(page, "(id)=>{ const o=document.getElementById(id); if(o) o.classList.add('show'); }", oid); page.wait_for_timeout(120); E.thai_scan(page, "THAI · overlay " + oid)
         js(page, RESET); js(page, "()=>{ const b=document.getElementById('bkBanner'); if(b) b.classList.add('show'); }"); page.wait_for_timeout(120); E.thai_scan(page, "THAI · backup banner")
         bad = [t for t in E.THAI_SEEN if t[0].startswith("THAI") and "Watch (fixture)" not in t[0]]
-        step(J, w, "CL2: approved UI copy on every tab / segment / Settings card / sheet / forced-open overlay (%d screens)" % (len(THAI_SCREENS) + len(THAI_OVERLAYS) + 1), not (bad or label_errors), (bad + label_errors)[:8])
+        step(J, w, "CL2: approved UI copy on every tab / segment / Settings card / sheet / forced-open overlay (%d screens)" % (len(THAI_SCREENS) + len(THAI_OVERLAYS) + 1), not (bad or label_errors), thai_diagnostics(bad, label_errors))
         step(J, w, "no page errors", not pe, pe[:2])
     finally:
         b.close()
     # the Watch tab needs the Watch fixture (stocks with Fact Sheets / thesis / Screen source) — the crawl seed has no watchlist
     import hw1_common as HW
     b, page, pe = HW.open_hw(pw, w, 900 if w >= 900 else 844); page.set_default_timeout(5000)
+    label_errors = []
     try:
         for nm, setup in THAI_WATCH:
             js(page, RESET)
             try: js(page, setup)
-            except Exception: pass
+            except Exception as error: label_errors.append((nm, str(error)))
             page.wait_for_timeout(300); E.thai_scan(page, "THAI · " + nm)
             label_errors.extend(mockup_labels(page, nm))
         bad = [t for t in E.THAI_SEEN if t[0].startswith("THAI") and "Watch (fixture)" in t[0]]
-        step(J, w, "CL2: approved UI copy on Watch (Ideas · lists · Screen · detail · Homework × 4 stocks · Add stocks) with the Watch fixture", not (bad or label_errors), (bad + label_errors)[:8])
+        step(J, w, "CL2: approved UI copy on Watch (Ideas · lists · Screen · detail · Homework × 4 stocks · Add stocks) with the Watch fixture", not (bad or label_errors), thai_diagnostics(bad, label_errors))
     finally:
         b.close()
 
@@ -528,9 +612,7 @@ def j5b(pw, w):
     J = "J5b"; b, page, ce, pe = start(pw, w); page.set_default_timeout(6000)
     try:
         import run_tests_phase374 as P4
-        ok = click(page, "#hdrPlanBtn", "＋ New plan", J)[0]
-        ok &= click(page, "#bdPop [onclick=\"lrNewAcct('fam')\"]", "Family", J)[0]
-        ok &= click(page, "#bdPop [onclick=\"bdNewPick('D')\"]", "Compounder", J)[0]; page.wait_for_timeout(500)
+        ok = open_new_plan(page, "D", J, account="fam"); page.wait_for_timeout(500)
         ok &= click(page, ".core-sheet button:has-text('TH · THB')", "TH market", J)[0]
         page.locator("#cnTicker").fill("CPALL"); page.locator("#cnEntry").fill("60"); page.locator("#cnStop").fill("55")
         page.select_option("#cnRiskSel", index=0); page.wait_for_timeout(500)   # Pilot risk 0.5%
@@ -572,7 +654,7 @@ def j8(pw, w):
         js(page, "()=>{ window.__dlg=[]; window.prompt=()=>{window.__dlg.push('p');return null;}; window.confirm=()=>{window.__dlg.push('c');return false;}; window.alert=()=>{window.__dlg.push('a');}; }")
         room0 = js(page, ROOM)
         for (idx, buy, asset, sym, e, sl, tp, lstep, tp2, other) in ((0, False, "XAUUSD", "XAU", 2643, 2660, 2600, 0.01, 2592, 2610), (1, True, "BTCUSD", "BTC", 90000, 88500, 94000, 0.0001, 94500, 93000)):
-            ok = new_sat_plan(page, w, J, idx, buy, "main", e, sl, tp); ok &= save_plan(page, J); id = newest_idea(page, asset)
+            ok = new_sat_plan(page, J, idx, buy, "main", e, sl, tp); ok &= save_plan(page, J); id = newest_idea(page, asset)
             js(page, "(id)=>{ sat7dWrite('satIdeas', id, {sleeve:'tactical'}); const i=sat7dIdea(id); if(i) i.sleeve='tactical'; re1Cache={}; todayRefresh(true); }", id); page.wait_for_timeout(300)
             ok2, blk = place_from_today(page, sym, J); ok3 = filled_from_today(page, sym, J)
             step(J, w, f"{sym}: plan → Place → Filled (Holding)", ok and ok2 and ok3 and not blk and "Holding" in (sel_text(page, f'[data-hf5-row="{sym}"]') or ""), blk)

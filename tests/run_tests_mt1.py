@@ -10,6 +10,7 @@ import sys, os, re, json
 from playwright.sync_api import sync_playwright
 from e2e1_common import *
 import e2e1_common as E
+import run_tests_e2e1 as R
 import hf5_common as H
 import re1c_common as C
 from re1d_common import check, results, launch
@@ -80,14 +81,15 @@ def part_a(pw, w):
         src = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "index.html"), encoding="utf-8").read()
         if w == 1440:
             check("A: ONE constant `const MMT_SCALE_OUT = { part:1/3, stopTo:['entry', '3R'] };` next to R_MARKS, commented", src.count("const MMT_SCALE_OUT =") == 1 and "const MMT_SCALE_OUT = { part:1/3, stopTo:['entry', '3R'] };" in src and src.index("const R_MARKS") < src.index("const MMT_SCALE_OUT"))
-        ok = click(page, "#hdrPlanBtn", "＋ New plan", J)[0]
-        if page.locator("#bdPop [onclick=\"bdNewPick('A')\"]").count(): ok &= click(page, "#bdPop [onclick=\"bdNewPick('A')\"]", "Momentum", J)[0]
-        page.wait_for_timeout(400)
-        if not page.locator("#cnEntry").count():
-            js(page, "()=>{ try{ switchTab('plan'); coreNewOpen(); }catch(e){} }"); page.wait_for_timeout(500)
+        opened = R.open_new_plan(page, "S", J)
+        opened &= page.locator("[data-mp3-tk]").is_visible()
+        opened &= click(page, "#bdPop [data-bd-popx]", "Close Stage 1", J)[0]
+        # Exercise the priced form that follows Stage 1 without adding a watchlist prerequisite.
+        js(page, "()=>{ setPlanScope('stock'); coreNewOpen(); }")
+        page.locator("#cnEntry").wait_for(state="visible")
         page.locator("#cnTicker").fill("BBB"); page.wait_for_timeout(200)
         l0 = txt(page, "[data-mt1-exit]") or ""
-        check(f"{tag} form with no levels: grey line 'Exit: sell 1/3 at 3R · 1/3 at 5R · rest trails your stop · + add a fixed target'", l0.startswith("Exit: sell 1/3 at 3R · 1/3 at 5R · rest trails your stop") and "+ add a fixed target" in l0, l0)
+        check(f"{tag} form with no levels: grey line 'Exit: sell 1/3 at 3R · 1/3 at 5R · rest trails your stop · + add a fixed target'", opened and l0.startswith("Exit: sell 1/3 at 3R · 1/3 at 5R · rest trails your stop") and "+ add a fixed target" in l0, l0)
         page.locator("#cnEntry").fill("60"); page.locator("#cnStop").fill("55"); page.wait_for_timeout(450)
         l1 = txt(page, "[data-mt1-exit]") or ""
         vis = js(page, "()=>({tp: !!(document.getElementById('cnTp') && document.getElementById('cnTp').getClientRects().length), t1: !!(document.getElementById('cnT1v') && document.getElementById('cnT1v').getClientRects().length), txt: document.querySelector('[data-pv-tgt]').innerText})")
@@ -120,7 +122,7 @@ def part_a_old(pw, w):
             v = js(page, "()=>({tp: coreEl('cnTp').value, shown: !!coreEl('cnTp').getClientRects().length, link: !!document.querySelector('[data-mt1-add]')})")
             check(f"{tag} an old plan with Target 1 = 90 reopens with the field shown and filled (kept) · no '+ add' link", v["tp"] == "90" and v["shown"] and not v["link"], v)
         else:
-            check(f"{tag} edit-plan form could not be opened by the helper (skipped)", True)
+            check(f"{tag} the existing plan reopens in its edit form", False)
         check(f"{tag} Target 1 of the saved plan is still stored", js(page, "()=>coreCardsList.find(x=>x.id==='cP2').plan.tp") == 90)
         check(f"{tag} no console errors", not ce and not pe, (ce + pe)[:2])
     finally:
@@ -132,13 +134,13 @@ def part_c(pw, w):
     tag = "[C %d]" % w
     b, page, ce, pe = start(pw, w); page.set_default_timeout(6000)
     try:
-        ok = click(page, "#hdrPlanBtn", "＋ New plan", J)[0]; ok &= click(page, "#bdPop [onclick=\"bdNewPick('F')\"]", "pick Satellite", J)[0]
+        ok = R.open_new_plan(page, "F", J)
         ok &= click(page, "#bdPop [onclick=\"pb2Pick(0)\"]", "pick asset", J)[0]; js(page, "()=>{ pb2.sx1 = false; pb2.manual = false; pb2Render(true); }"); ok &= click(page, "[data-pb2-dir=\"Sell\"]", "Sell", J)[0]
         tp0 = js(page, "()=>document.querySelector('[data-pb2-in=\"tp\"]').value")
         page.locator("[data-pb2-in=\"entry\"]").fill("2643"); page.locator("[data-pb2-in=\"sl\"]").fill("2660"); page.wait_for_timeout(250)
         tp1 = js(page, "()=>document.querySelector('[data-pb2-in=\"tp\"]').value"); note = txt(page, "[data-mt1-satnote]") or ""
         vis = js(page, "()=>{ const n=document.querySelector('[data-mt1-satnote]'); return !n.hidden && n.getClientRects().length>0 && n.scrollWidth <= n.clientWidth + 1; }")
-        check(f"{tag} Sat form: TP empty with no levels → stays empty; entry 2643 / SL 2660 → TP prefilled 2R = 2609 with 'prefilled = 2R · edit to your chart level' (not cut)", tp0 == "" and tp1 == "2609" and note == "prefilled = 2R · edit to your chart level" and vis is True, [tp0, tp1, note, vis])
+        check(f"{tag} Sat form: TP empty with no levels → stays empty; entry 2643 / SL 2660 → TP prefilled 2R = 2609 with 'prefilled = 2R · edit to your chart level' (not cut)", ok and tp0 == "" and tp1 == "2609" and note == "prefilled = 2R · edit to your chart level" and vis is True, [tp0, tp1, note, vis])
         check(f"{tag} the prefilled TP counts in the form state (pb2.tp = 2609)", js(page, "()=>pb2.tp") == "2609")
         if SH and w == 390: png(page, "mt1-sat-tp")
         page.locator("[data-pb2-in=\"sl\"]").fill("2655"); page.wait_for_timeout(250)

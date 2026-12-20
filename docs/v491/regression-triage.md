@@ -60,3 +60,15 @@ Verify fixes in focused suites. Retest across all 150 on one frozen commit after
 - HF6 initially reproduced 19/20. Seeding and inspecting the legacy fixture within one browser task prevents refresh between writes and reads. Verify all three complete daily/weekly arrays and retain the separate save checks. Passed 20/20. Production migration unchanged.
 
 These are isolated focused results using mock Firebase, not a full regression on one revision.
+
+### Job 8 continued
+
+- HF6 expanded to 29/29 with fresh browser loads. [Separate Flow evidence](flow-refresh-evidence.md) covers the no-key cache loss, the fix in a17446e, and successful market data replacement.
+- AW1 122, LR1 155, PH1 30, WL2 88 and PHASE375 131 passed with 59dab91 test changes. PV1 153 passed with 74284f5.
+- Watch research and Homework passed all 1,315 checks across HW1, HW1B, HW1C, FS2, MD1, RS2A, RS2A2, RS2A3 and RS2B with 6649f72. MD1 checks the approved shared gutters at 1440 and the previous narrow geometry at 1280.
+- PHASE374 260, TS1B 62 and VS1 100 passed with 3d7ada8. The Watch migration export requires the restored stock table. On phone, the list gutter accepts segment swipes while stock buttons handle taps. No default interaction redesign in this repair.
+- Watch Ideas PHASE49 96, NT1B 264, NT1C 45 and NT1D 8 passed. 95800c9 restores 44px phone chip heights only under watch.ideaSearch. Default chips remain 31px.
+- SX1 120/120 and PHASE373 448/448 passed. One 1280 reload returned defaults on the first pass. Three reload diagnostics and the complete retry passed. No reproducible reset found.
+- MT1 84/84 and CL2 56/56 passed. Kept the existing Port weekly risk footnote allowed by LR5c although it is extra copy relative to the mockup. The shared helper retains effect checks and avoids navigation waits for known in-app controls.
+- E2E1 verified in parts on one isolated snapshot (23c723f plus the four final test files). Trade journeys 197/197, THAI/BAR/RRG 25/25, desktop and phone crawls 10/10 each with empty dead-button lists (151 and 171 actions). Reset Risk and Watch archive state between examples. The split runs repeat the global check. Do not treat their sum as a single run. Logs in /tmp/j8-end.kvWADU.
+- All 53 historical failures have passing focused evidence across revisions. Final all-suite regression remains pending approval on a frozen revision. No push or merge.

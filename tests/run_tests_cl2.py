@@ -7,6 +7,7 @@ Run: python3 tests/run_tests_cl2.py   (CL2_SHOTS=1 writes docs/screenshots/cl2-*
 import lib_phase39 as _P39
 if __name__ == "__main__": _P39.TD6B_LEGACY = True   # TD6c: this suite checks the pre-TD6 Daily layout (dev hook dash.td6bLegacy) — see tests/TD6_retired.md
 import sys, os, re
+from math import isclose
 from playwright.sync_api import sync_playwright
 from e2e1_common import *
 import e2e1_common as E
@@ -33,37 +34,54 @@ def part_b(pw, w):
     try:
         js(page, SPY)
         # a full Sat loop with real clicks: plan → place → Filled (price sheet) → Move stop → partial exit → close
-        ok = new_sat_plan(page, w, "CL2", 0, False, "main", 2643, 2660, 2600); ok &= R.save_plan(page, "CL2"); id = R.newest_idea(page, "XAUUSD")
-        place_from_today(page, "XAU", "CL2")
-        ok &= click(page, enter_btn(page, "XAU", "check"), "XAU Check row · Filled", "CL2")[0]; page.wait_for_timeout(300)
+        created = R.new_sat_plan(page, "CL2", 0, False, "main", 2643, 2660, 2600)
+        created &= R.save_plan(page, "CL2")
+        idea_id = R.newest_idea(page, "XAUUSD")
+        placed, block = R.place_from_today(page, "XAU", "CL2")
+        check(f"{tag} XAU plan is saved and its working order is confirmed", created and idea_id and placed and not block, block)
+        opened = click(page, R.enter_btn(page, "XAU", "check"), "XAU Check row · Filled", "CL2")[0]
+        page.wait_for_timeout(300)
         px = js(page, "()=>(document.getElementById('cl2FillPx')||{}).value")
-        check(f"{tag} Filled opens the entry-price sheet (not a browser prompt), prefilled with the planned entry", sheet_open(page) and px == "2643", px)
+        check(f"{tag} Filled opens the entry-price sheet (not a browser prompt), prefilled with the planned entry",
+              opened and sheet_open(page) and px == "2643", px)
         if w == 390: png(page, "cl2-fill-price")
         page.keyboard.press("Escape"); page.wait_for_timeout(250)
-        st = trade_state(page, id)
+        st = trade_state(page, idea_id)
         check(f"{tag} Esc cancels: sheet closes, the order stays 'plan', nothing recorded", not sheet_open(page) and st and st["status"] == "plan", st)
-        ok = click(page, enter_btn(page, "XAU", "check"), "XAU Check row · Filled again", "CL2")[0]; page.wait_for_timeout(300)
+        reopened = click(page, R.enter_btn(page, "XAU", "check"), "XAU Check row · Filled again", "CL2")[0]
+        page.wait_for_timeout(300)
         page.locator("#cl2FillPx").fill("abc"); page.wait_for_timeout(150)
         er = js(page, "()=>{ const e=document.getElementById('csErr'); return e && e.style.display!=='none' ? e.textContent : ''; }"); dis = js(page, "()=>document.getElementById('csSave').disabled")
-        check(f"{tag} a bad price shows a ⚠ line that says the fix, Save is off", er.startswith("⚠ Type the price you got") and dis is True, [er, dis])
+        check(f"{tag} a bad price shows a ⚠ line that says the fix, Save is off", reopened and er.startswith("⚠ Type the price you got") and dis is True, [er, dis])
         page.locator("#cl2FillPx").fill("2641.5"); page.wait_for_timeout(100); page.keyboard.press("Enter"); page.wait_for_timeout(500)
-        st = trade_state(page, id)
+        st = trade_state(page, idea_id)
         check(f"{tag} Enter saves: the trade is open at the typed price 2,641.5", st and st["status"] == "open" and abs(st["entry"] - 2641.5) < 1e-9 and not sheet_open(page), st)
-        ok2, err = move_stop_ui(page, "XAU", 2650, "CL2")
-        ok3 = close_ui(page, "XAU", 2621.5, "CL2", 0.5)
-        st = trade_state(page, id)
-        check(f"{tag} Move stop and partial exit worked by clicks only", ok2 and ok3 and st and st["sl"] == 2650 and st["status"] == "open", [err, st])
-        ok4 = close_ui(page, "XAU", 2610, "CL2")
+        filled_qty = st["qty"] if st else None
+        moved, err = move_stop_ui(page, "XAU", 2650, "CL2")
+        reduced = close_ui(page, "XAU", 2621.5, "CL2", 0.5)
+        st = trade_state(page, idea_id)
+        check(f"{tag} Move stop and partial exit worked by clicks only",
+              moved and reduced and st and st["sl"] == 2650 and st["status"] == "open"
+              and filled_qty and isclose(st["qty"], filled_qty / 2), [err, st])
+        closed = close_ui(page, "XAU", 2610, "CL2")
+        st = trade_state(page, idea_id)
+        check(f"{tag} Full exit closes the XAU trade at 2,610",
+              closed and st and st["status"] == "closed" and st["exit"] == 2610, st)
         # second plan: mouse path of the Filled sheet (Save button), default price kept
-        ok = new_sat_plan(page, w, "CL2", 1, True, "main", 90000, 88500, 94000); ok &= R.save_plan(page, "CL2"); id2 = R.newest_idea(page, "BTCUSD")
-        place_from_today(page, "BTC", "CL2")
-        click(page, enter_btn(page, "BTC", "check"), "BTC Filled", "CL2"); page.wait_for_timeout(300)
-        okc = click(page, "[data-cl2-fillsave]", "Filled · Save (mouse)", "CL2")[0]; page.wait_for_timeout(400)
-        st = trade_state(page, id2)
-        check(f"{tag} mouse: Save with the prefilled planned entry opens the trade at 90,000", okc and st and st["status"] == "open" and st["entry"] == 90000, st)
+        created = R.new_sat_plan(page, "CL2", 1, True, "main", 90000, 88500, 94000)
+        created &= R.save_plan(page, "CL2")
+        btc_id = R.newest_idea(page, "BTCUSD")
+        placed, block = R.place_from_today(page, "BTC", "CL2")
+        check(f"{tag} BTC plan is saved and its working order is confirmed", created and btc_id and placed and not block, block)
+        opened = click(page, R.enter_btn(page, "BTC", "check"), "BTC Filled", "CL2")[0]
+        page.wait_for_timeout(300)
+        saved = click(page, "[data-cl2-fillsave]", "Filled · Save (mouse)", "CL2")[0]
+        page.wait_for_timeout(400)
+        st = trade_state(page, btc_id)
+        check(f"{tag} mouse: Save with the prefilled planned entry opens the trade at 90,000",
+              opened and saved and st and st["status"] == "open" and st["entry"] == 90000, st)
         # confirm sheets
-        t1 = js(page, "()=>{ const i=sat7dIdea(arguments[0]); return 0; }") if False else None
-        tid = js(page, "(id)=>{ const i=sat7dIdea(id); const s=(i.accts||{}).main; return s&&s.trade_id; }", id2)
+        tid = js(page, "(id)=>sat7dIdea(id)?.accts?.main?.trade_id", btc_id)
         js(page, "([t])=>{ const B=getBook('main'); const x=B.trades.find(a=>a.id===t); x.status='cancelled'; }", [tid])
         js(page, "([t])=>restoreCancelled(t,'main')", [tid]); page.wait_for_timeout(250)
         body = js(page, "()=>(document.querySelector('.core-sheet h3')||{innerText:''}).innerText")
@@ -111,14 +129,28 @@ def part_c(pw, w):
         b, page, ce, pe = start(pw, w); page.set_default_timeout(6000)
         try:
             import run_tests_phase374 as P4
-            click(page, "#hdrPlanBtn", "＋ New plan", "CL2"); click(page, "#bdPop [onclick=\"lrNewAcct('fam')\"]", "Family", "CL2"); click(page, "#bdPop [onclick=\"bdNewPick('D')\"]", "Compounder", "CL2"); page.wait_for_timeout(500)
-            click(page, ".core-sheet button:has-text('TH · THB')", "TH market", "CL2")
+            opened = R.open_new_plan(page, "D", "CL2", account="fam")
+            page.wait_for_timeout(500)
+            selected = click(page, ".core-sheet button:has-text('TH · THB')", "TH market", "CL2")[0]
             page.locator("#cnTicker").fill("CPALL"); page.locator("#cnEntry").fill("60"); page.locator("#cnStop").fill("55"); page.wait_for_timeout(500)
-            click(page, "[onclick*=coreNewSave]", "Save plan", "CL2"); page.wait_for_timeout(900)
+            saved = click(page, "[onclick*=coreNewSave]", "Save plan", "CL2")[0]
+            page.wait_for_timeout(900)
             js(page, "()=>{ switchTab('today'); todayRefresh(true); }"); page.wait_for_timeout(500)
-            place_from_today(page, "CPALL.BK", "CL2")
-            click(page, enter_btn(page, "CPALL.BK", "check"), "Pilot Filled", "CL2"); page.wait_for_timeout(500)
-            click(page, "[onclick*=coreBuy1Save]", "Save buy", "CL2"); page.wait_for_timeout(700)
+            placed, block = R.place_from_today(page, "CPALL.BK", "CL2")
+            filled = click(page, R.enter_btn(page, "CPALL.BK", "check"), "Pilot Filled", "CL2")[0]
+            page.wait_for_timeout(500)
+            recorded = click(page, "[onclick*=coreBuy1Save]", "Save buy", "CL2")[0]
+            page.wait_for_timeout(700)
+            result = js(page, """()=>{
+              const card = coreCardsList.find(x=>x.ticker==='CPALL.BK');
+              if (!card) return null;
+              const fam = getBook('fam').trades.find(t=>t.id===card.trade_id);
+              const main = getBook('main').trades.some(t=>t.id===card.trade_id);
+              return {account:card.acct, familyStatus:fam?.status, inMain:main};
+            }""")
+            check(f"{tag} CPALL.BK Pilot saves an open trade in Family only",
+                  opened and selected and saved and placed and filled and recorded and not block
+                  and result == {"account": "fam", "familyStatus": "open", "inMain": False}, [block, result])
             P4.put_wl(page, {"CPALL.BK": P4.wl_doc("CPALL.BK", exit_="e", why="w", trigger="t", confirmed=True)})
             js(page, "()=>{ coreWrite(coreCardsList.find(x=>x.ticker==='CPALL.BK').id, {px:60, pxDate:thaiToday()}); re1Cache={}; switchTab('today'); todayRefresh(true); }"); page.wait_for_timeout(500)
             click(page, "[onclick=\"acctSwitch('fam')\"]", "Family", "CL2"); js(page, "()=>{ switchTab('today'); re1Cache={}; todayRefresh(true); }"); page.wait_for_timeout(500)

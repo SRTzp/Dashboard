@@ -20,14 +20,53 @@ STATE = "()=>({mut:window.__e2.mut, warns:window.__e2.warns.length, ov:document.
 
 # CL2 owner decision, 19 Dec 2026: use the exact approved Trading-V4.9.html labels,
 # including its Thai and English mix. Keep scanning every visited screen and sheet.
-THAI = """()=>{ const approved = [
+THAI = r"""()=>{ const approved = [
+    [/^บัญชี$/, '#td4RiskSheet [data-td-nums] th:first-child'],
+    [/^(?:ไม้ใหม่ Sat|ชั้น 2 Core)$/, '#td4RiskSheet [data-td-nums] th .full'],
+    [/^(?:ไม้ใหม่|ชั้น 2)$/, '#td4RiskSheet [data-td-nums] th .short'],
+    [/^fundflow อัปเดต 2 Oct$/, '#td4RiskSheet [data-td-detfoot]'],
+    [/^ทบทวน Stop ทุกกลยุทธ์$/, '.v491-stop-review summary > span:first-child'],
+    [/^(?:เปิด ›|✓ เสร็จ)$/, '.v491-stop-review summary > .v491-stop-link'],
+    [/^(?:อ่านข่าวหุ้น|คัดหุ้นทำ Homework|ทบทวน Ideas|ทบทวน Stop ทุกกลยุทธ์|เช็กเงื่อนไขเปลี่ยน Thesis)$/, '.v491-week-list [data-td3-wk] > .nm'],
+    [/^✓ เสร็จ$/, '.v491-week-list .v491-week-done'],
+    [/^(?:พร้อมส่ง|ส่งแล้ว|ถืออยู่)$/, '#bdBoard [data-bd-segbtn], #bdBoard [data-pc2-ready], #bdBoard [data-bd-col="hold"] .bd-ch > b'],
+    [/^(?:Main|Family) · แผนและสถานะ$/, '#bdBoard .v49-plan-account'],
+    [/^(?:Main|Family|Both) · ผลการเทรด$/, '#tabJournal .v491-page-title small'],
+    [/^(?:Main|Family|Both) · ต้นสัปดาห์$/, '#tabMix .v491-page-title small'],
+    [/^แก้ ›$/, '#bdBoard [data-pc2-next] [data-bd-pill="edit"]'],
+    [/^ดูเหตุผล ›$/, '#bdBoard [data-v491-place-reason]'],
+    [/^ค้นหา ›$/, '#tabWatch .v491-watch-reference button[onclick^="v491WatchFind("]'],
+    [/^ค้นหา$/, '#tabWatch .v491-watch-dialog[aria-label="ค้นหา"] h2'],
+    [/^ไม่มีรายการ$/, '#tabWatch .v491-watch-dialog[aria-label^="Archive · "] > small'],
+    [/^เปิด ›$/, '#tabWatch .v491-watch-dialog[aria-label="ค้นหา"] .row .right > b'],
+    [/^เพิ่มเหตุผล หลักฐาน และสิ่งที่ทำให้เปลี่ยนใจ$/, '#tabWatch .v491-watch-reference .row small'],
+    [/^สร้างแผน · (?:Main|Family)$/, '#tabWatch .v491-watch-reference button[onclick^="wlOpenCorePlan("]'],
+    [/^เปิดแผน · (?:Main|Family)$/, '#tabWatch .v491-watch-reference button[onclick^="wl5OpenPlan("]'],
+    [/^ไม่มีรายการในตัวกรองนี้$/, '#tabWatch .v491-watch-reference .grid > .card > small, #tabWatch #wlListBody > small'],
+    [/^USD · [0-9]+ หุ้น$/, '#tabWatch .v491-watch-reference .grid > .card > small'],
+    [/^(?:ของปกติ|ข้อมูลเก่า)$/, '#tabFlow .v491-flow-size b small'],
+    [/^(?:ขยาย|ย่อ)$/, '#tabFlow [data-lr4-rrg] .v491-expand span'],
+    [/^ทุกกลุ่ม ›$/, '#tabFlow [data-lr4-allsec]'],
+    [/^มูลค่าสถานะ · ไม่รวมเงินสด$/, '#tabMix .v491-holding-alloc > small'],
+    [/^(?:฿[0-9]{1,3}(?:,[0-9]{3})*|—) เหลือ$/, '#tabMix [data-lr5c-week] .v491-port-right'],
+    [/^Stock และ Lev ใช้เพดานร่วมกันภายในบัญชีเดียว$/, '#tabMix .v491-risk-info'],
+    [/^วงเงินที่เหลือ · คำนวณจากความเสี่ยงสัปดาห์นี้$/, '#tabMix [data-lr5c-card="risk"] .lr5c-fine'],
+    [/^ใช้ร่วมกันทั้งสองบัญชี$/, '#tabWatch [data-lr5-head] .heading small, #tabWatch .heading[data-lr5-head] small'],
+    [/^ช่วงเวลา · (?:สัปดาห์นี้|เดือนนี้|ไตรมาสนี้|ทั้งหมด) ›$/, '#tabJournal [data-lr5-plabel]'],
+    [/^รอทบทวน$/, '#tabJournal .v491-journal-trade small'],
+    [/^ผลสะสม · เรียงตามไม้ที่ปิด$/, '#tabJournal .v49-journal-curve figcaption span'],
+    [/^(?:ทำตามแผน|จากการทบทวน)$/, '#tabJournal .v491-journal-execution div > span, #tabJournal .v491-journal-execution div > span > small'],
+    [/^บันทึกบทเรียนแล้ว$/, '#tabJournal .v491-journal-execution > div'],
+    [/^สถานะเปิด$|^ต้นทุน \/ notional$/, '#tabMix .v49-port-figure > small'],
+    [/^ต้นทุน · % ของฐาน · P&L หากถึง Stop$/, '#tabMix .v491-port-list > small'],
+    [/^เงินสด$/, '#tabMix [data-lr5c-cashrow] small'],
     [/^ตรวจสอบ ›$/, '[data-td6c-doact="ex2:broker"]'],
     [/^(?:ดูคำสั่ง|ดูเหตุผล|ตรวจ SL|ขาย ⅓) ›$/, '#tabToday [data-td6b-act], #tabToday [data-td6c-doact]'],
     [/^ไม่มีงานเร่งด่วน$/, '[data-td6b-do] .m'],
     [/^วางแผนสัปดาห์$/, '.v491-week-hero .key'],
     [/^ทำแล้ว [0-9]+ จาก [0-9]+ งาน$/, '.v491-week [data-td3-wkcnt]'],
     [/^(?:เตรียมแผน|ทบทวน)$/, '.v491-week-list > h2'],
-    [/^(?:อ่านข่าวหุ้น|คัดหุ้นทำ Homework|ทบทวน Ideas|ทบทวน Stop ทุกกลยุทธ์|เช็กเงื่อนไขเปลี่ยน Thesis)(?: ·(?: [0-9]+/[0-9]+ ports)?)?$/, '.v491-week-list .td3-wtx, .v491-stop-review summary'],
+    [/^(?:อ่านข่าวหุ้น|คัดหุ้นทำ Homework|ทบทวน Ideas|ทบทวน Stop ทุกกลยุทธ์|เช็กเงื่อนไขเปลี่ยน Thesis)(?: ·(?: [0-9]+\/[0-9]+ ports)?)?$/, '.v491-week-list .td3-wtx, .v491-stop-review summary'],
     [/^(?:เปิด ›|✓ เสร็จ)$/, '.v491-week-list [data-td3-wgo]'],
     [/^ทั้งหมด$/, '#bdBoard [data-bd-chip="all"]'],
     [/^· แผนและสถานะ$/, '#bdBoard .v49-plan-account'],
@@ -41,13 +80,37 @@ THAI = """()=>{ const approved = [
     [/^· ผลการเทรด$/, '#tabJournal .v491-page-title small'],
     [/^· ต้นสัปดาห์$/, '#tabMix .v491-page-title small']
   ];
-  const TH=/[\\u0E00-\\u0E3E\\u0E40-\\u0E7F]/; const user=[]; try{ (acctList||[]).forEach(a=>{ if(a && a.name && a.name!=='บัญชีหลัก'){ const n=String(a.name); user.push(n); user.push(n.trim().charAt(0).toUpperCase()); } }); }catch(e){}
+  const dataLabels = [];
+  try{
+    dataLabels.push(['#tabFlow .lr4-wkg', lr4WeekRange(Calc.wiAddDays(wiCurMon(), 7 * bdMacroWk)) + ' · เหตุการณ์สัปดาห์นี้']);
+    const asOf = rm1Eff().asOf;
+    if(asOf) dataLabels.push(['#tabFlow .v491-flow-why > small', 'SMA 20/50 · ' + lr4ThaiDay(asOf)]);
+  }catch(e){}
+  try{
+    wlItems.forEach(item=>{
+      const exit = wl5Why(item).exit;
+      if(exit) dataLabels.push(['#tabWatch .v491-watch-reference .inside > b + p + small', 'ติดตาม · ' + exit]);
+    });
+  }catch(e){}
+  const TH=/[\u0E00-\u0E3E\u0E40-\u0E7F]/; const user=[]; try{ (acctList||[]).forEach(a=>{ if(a && a.name && a.name!=='บัญชีหลัก'){ const n=String(a.name); user.push(n); user.push(n.trim().charAt(0).toUpperCase()); } }); }catch(e){}
   try{ const f=ffState(); [].concat(f.l1||[], f.l2||[]).forEach(x=>{ if(x && x.f) user.push(String(x.f)); }); if(f.ctx && f.ctx.f) user.push(String(f.ctx.f)); }catch(e){}   /* fund-flow flip dates the user typed */
   const strip=t=>{ user.forEach(u=>{ if(u) t=t.split(u).join(''); }); return t; };
   const vis=e=>{ if(!e||!e.getClientRects().length) return false; const cs=getComputedStyle(e); return cs.visibility!=='hidden'&&cs.display!=='none'&&+cs.opacity>0; };
   const out=[]; const w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT); let n;
-  while(n=w.nextNode()){ const p=n.parentElement; if(!p||/^(SCRIPT|STYLE|NOSCRIPT|TEMPLATE)$/.test(p.tagName)) continue; const t=n.nodeValue.replace(/\\s+/g,' ').trim(); if(t && TH.test(strip(t)) && vis(p) && !approved.some(([pattern, selector])=>p.matches(selector) && pattern.test(strip(t).trim()))) out.push(t); }
-  document.querySelectorAll('[placeholder],[title],[aria-label]').forEach(e=>{ if(!vis(e)) return; ['placeholder','title','aria-label'].forEach(a=>{ const v=e.getAttribute(a); if(v && TH.test(strip(v))) out.push(a+': '+v); }); });
+  while(n=w.nextNode()){ const p=n.parentElement; if(!p||/^(SCRIPT|STYLE|NOSCRIPT|TEMPLATE)$/.test(p.tagName)) continue; const t=n.nodeValue.replace(/\s+/g,' ').trim(); if(t && TH.test(strip(t)) && vis(p) && !approved.some(([pattern, selector])=>p.matches(selector) && (pattern.test(t) || pattern.test(strip(t).trim()))) && !dataLabels.some(([selector, label])=>p.matches(selector) && t === label)) out.push(t); }
+  const approvedAria = [
+    [/^(?:ขยาย|ย่อ)$/, '#tabFlow [data-lr4-rrg] .v491-expand'],
+    [/^ค้นหา$/, '#tabWatch .v491-watch-dialog']
+  ];
+  document.querySelectorAll('[placeholder],[title],[aria-label]').forEach(e=>{
+    if(!vis(e)) return;
+    for(const name of ['placeholder', 'title', 'aria-label']){
+      const value = e.getAttribute(name);
+      if(!value || !TH.test(strip(value))) continue;
+      if(name === 'aria-label' && approvedAria.some(([pattern, selector])=>e.matches(selector) && pattern.test(value))) continue;
+      out.push(name + ': ' + value);
+    }
+  });
   return out; }"""
 THAI_SEEN = []       # (where, text)
 
@@ -71,12 +134,23 @@ def start(pw, w, h=None):
     return b, page, ce, pe
 
 
-def click(page, loc, label, where="", wait=1500):
-    """Click + the guard. Returns (ok, why). A dead click is recorded in DEAD and fails the check."""
-    if isinstance(loc, str): loc = page.locator(loc).first
+SPA_CONFIRM = {
+    "[data-pb2-yes]",
+    "[data-cl2-fillsave]",
+    "[data-re4-go]",
+    "[onclick*=coreBuy1Save]",
+}
+
+
+def click(page, loc, label, where="", wait=1500, *, spa=False):
+    """Click and require a visible state change without new browser errors."""
+    if isinstance(loc, str):
+        spa = spa or loc in SPA_CONFIRM
+        loc = page.locator(loc).first
     s0 = js(page, STATE)
     try:
-        loc.click(timeout=4000)
+        # Known in-app actions have no browser navigation to wait for.
+        loc.click(timeout=4000, no_wait_after=spa)
     except Exception as e:
         DEAD.append((where, label + " · not clickable: " + " ".join(str(e).split())[-420:])); return False, "not clickable"
     ok = False; st = s0
@@ -190,4 +264,4 @@ def close_ui(page, sym, exit_px, j, frac=None):
 
 
 def goto(page, tab, j):
-    return click(page, f'#tabsMain [onclick="switchTab(\'{tab}\')"], [onclick="switchTab(\'{tab}\')"]', f"tab {tab}", j)[0]
+    return click(page, f'#tabsMain [onclick="switchTab(\'{tab}\')"], [onclick="switchTab(\'{tab}\')"]', f"tab {tab}", j, spa=True)[0]
