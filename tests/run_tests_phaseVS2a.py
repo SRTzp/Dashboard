@@ -31,6 +31,13 @@ PROBE = """([sels, iph])=>{ const all=[...document.body.querySelectorAll(iph)].m
   out.push({sel, box: box || (r.width>=43.5&&r.height>=43.5), clash, bad, txt:(e.innerText||e.getAttribute('aria-label')||'').slice(0,20)}); }); }); return out; }"""
 
 
+REVIEW_TARGETS = {
+    ".review .rActions button": 3,
+    ".review > details > summary": 1,
+    ".review details.pc2-fold > summary": 2,
+}
+
+
 def probe(pw):
     rows = []
     for (w, h) in ((390, 844), (375, 667)):
@@ -44,6 +51,26 @@ def probe(pw):
                 except Exception: continue
                 page.wait_for_timeout(450)
                 for o in js(page, PROBE, [FIXED, IPH]) or []: o.update(view=nm, w=w); rows.append(o)
+                if nm == "Manage drawer":
+                    # The Today review has its own action bar. Check it before expanding
+                    # details, then exercise the existing folded controls inside it.
+                    review = page.locator("#bdDr .review")
+                    review.wait_for(state="visible")
+                    for sel in REVIEW_TARGETS:
+                        if "pc2-fold" in sel:
+                            review.locator(":scope > details > summary").click()
+                        controls = page.locator(sel)
+                        for i in range(controls.count()):
+                            control = controls.nth(i)
+                            if not control.is_visible(): continue
+                            control.evaluate("el=>{el.scrollIntoView({block:'center',behavior:'instant'});el.dataset.vsReview='1'}")
+                            try:
+                                for item in js(page, PROBE, [["[data-vs-review]"], IPH]):
+                                    item.update(sel=sel, view=nm, w=w)
+                                    rows.append(item)
+                            finally:
+                                control.evaluate("el=>delete el.dataset.vsReview")
+
         finally:
             b.close()
         b, page, pe2 = HW.open_hw(pw, w, h); page.set_default_timeout(5000); page.add_style_tag(content=NOANIM)
@@ -99,8 +126,11 @@ if __name__ == "__main__":
         today = today_probe(pw)
         AU.VIEWPORTS = [(390, 844), (375, 667)]
         found = AU.audit(pw)
-    sels = {o["sel"] for o in rows}
+    sels = {o["sel"] for o in rows if o["sel"] in FIXED}
     check(f"[A] {len(rows)} fixed controls probed on screen ({len(sels)} of {len(FIXED)} selectors seen)", len(rows) >= 40 and len(sels) >= 8, sorted(sels)[:12])
+    for sel, minimum in REVIEW_TARGETS.items():
+        counts = {w: sum(o["sel"] == sel and o["w"] == w for o in rows) for w in (375, 390)}
+        check(f"[Focus] {sel} probed on both phones", min(counts.values()) >= minimum, counts)
     check("[A] every probed control has a >= 44 x 44 hit box (own size or ::after)", all(o["box"] for o in rows), [o for o in rows if not o["box"]][:4])
     check("[A] no other control's centre inside any enlarged box (neighbours stay tappable)", all(o["clash"] == 0 for o in rows), [o for o in rows if o["clash"]][:4])
     check("[A] the enlarged box is not clipped / covered (free points of the box hit the control)", all(o["bad"] == 0 for o in rows), [o for o in rows if o["bad"]][:4])
