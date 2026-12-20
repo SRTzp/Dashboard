@@ -16275,20 +16275,19 @@ function focusTodaySelection(items, account){
   const id = focusTodayPins().get(account);
   return id && items.find(x=>x.it?.id === id && lr2AcctOf(x.it) === account && focusTodayStage1(x.it));
 }
-function focusTodaySetupHtml(x, top = false, folded = false){
-  const it = x.it, e = td6bE, id = e(it.id), ac = lr2AcctOf(it), mine = ac === acctActive;
+function focusTodaySetupHtml(x, top = false, folded = false, shortcuts = top){
+  const it = x.it, e = td6bE, id = e(it.id), ac = lr2AcctOf(it);
   const inside = focusInZone(it.id), draft = focusOrderDraft(it.id), pinned = focusTodayPinned(it.id, ac);
   const direction = sx2Dir(it) === 'Sell' ? 'Short' : 'Long';
-  const status = `${inside ? 'In Zone' : 'รอ Zone'} · ${sx1ZoneTxt(it.ref) || '—'}${draft ? ' · Draft' : ''}${mine ? '' : ' · ' + lr2AcctWord([ac])}`;
+  const status = `${inside ? 'In Zone' : 'รอ Zone'} · ${sx1ZoneTxt(it.ref) || '—'}${draft ? ' · Draft' : ''}`;
   const rowAttrs = folded ? ` data-td6d-sr="${e(x.key)}" data-td6d-sec="plan"` : top ? ' data-focus-top' : ` data-td6b-it="${e(x.key)}" data-v491-state="plan" data-td6b-lvl="9"${td6bAttr(x)}`;
-  const pin = mine ? `<button type="button" class="pinQ" data-focus-pin aria-pressed="${pinned}" title="${pinned ? 'ยกเลิก Focus' : 'Focus ไว้บนสุดของ Do now'}" aria-label="${pinned ? 'Remove focus from' : 'Focus'} ${e(x.sym)}" onclick="focusTodayToggle(this.closest('[data-focus-setup]').dataset.focusSetup)"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="8.5" stroke="currentColor" stroke-width="1.65"/>${pinned ? '<circle cx="12" cy="12" r="3" fill="currentColor"/>' : ''}</svg></button>` : '';
-  const display = `<b>${e(x.sym)}</b> ${v491Side(direction)}${top?todayRoute(x):""}<small>${e(status)}</small>`;
-  const name = mine ? `<button type="button" class="name41" data-focus-open aria-haspopup="dialog" onclick="sx2Open(this.closest('[data-focus-setup]').dataset.focusSetup)">${display}</button>` : `<span class="name41">${display}</span>`;
-  const switchAccount = `<button type="button" data-focus-acct="${e(ac)}" onclick="acctSwitch(this.dataset.focusAcct)">${e(lr2AcctWord([ac]))} ›</button>`;
+  const pin = `<button type="button" class="pinQ" data-focus-pin aria-pressed="${pinned}" title="${pinned ? 'ยกเลิก Focus' : 'Focus ไว้บนสุดของ Do now'}" aria-label="${pinned ? 'Remove focus from' : 'Focus'} ${e(x.sym)}" onclick="focusTodayToggle(this.closest('[data-focus-setup]').dataset.focusSetup)"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="8.5" stroke="currentColor" stroke-width="1.65"/>${pinned ? '<circle cx="12" cy="12" r="3" fill="currentColor"/>' : ''}</svg></button>`;
+  const display = `<b>${e(x.sym)}</b> ${v491Side(direction)}${top ? todayRoute(x) : todayTag(it)}<small>${e(status)}</small>`;
+  const name = `<button type="button" class="name41" data-focus-open aria-haspopup="dialog" onclick="sx2Open(this.closest('[data-focus-setup]').dataset.focusSetup)">${display}</button>`;
   const zone = `<button type="button" class="qBlue" data-focus-zone onclick="focusEnterZone(this.closest('[data-focus-setup]').dataset.focusSetup)">เข้า Zone แล้ว ›</button>`;
-  const method = (m, key, kind)=>`<button type="button"${m === draft ? ' class="qBlue"' : ''} data-focus-method="${m}"${top ? ` aria-keyshortcuts="${key}"` : ''} onclick="focusOrder(this.closest('[data-focus-setup]').dataset.focusSetup,this.dataset.focusMethod)">${top ? `<kbd>${key}</kbd> ` : ''}${m}<span> · ${kind}</span></button>`;
-  const controls = !mine ? switchAccount : inside ? method('Signal', 'S', 'Limit') + method('Pivot', 'P', 'Stop') : zone;
-  return `<div class="qSetup${top ? ' qTop' : folded ? '' : ' td6b-it'}" data-focus-setup="${id}"${rowAttrs}>${pin}${name}<div class="qMethods">${controls}</div></div>`;
+  const method = (m, key, kind)=>`<button type="button"${m === draft ? ' class="qBlue"' : ''} data-focus-method="${m}"${shortcuts ? ` aria-keyshortcuts="${key}"` : ''} onclick="focusOrder(this.closest('[data-focus-setup]').dataset.focusSetup,this.dataset.focusMethod)">${shortcuts ? `<kbd>${key}</kbd> ` : ''}${m}<span> · ${kind}</span></button>`;
+  const controls = inside ? method('Signal', 'S', 'Limit') + method('Pivot', 'P', 'Stop') : zone;
+  return `<div class="qSetup${top ? ' qTop' : folded ? '' : ' td6b-it'}" data-focus-setup="${id}"${todayOwner(it)}${rowAttrs}>${pin}${name}<div class="qMethods">${controls}</div></div>`;
 }
 document.addEventListener('focusorderchange', ({detail})=>{
   if(!detail || focusLegacy()) return;
@@ -16304,13 +16303,12 @@ document.addEventListener('keydown', e=>{
       e.target.closest?.('input,select,textarea,[contenteditable]')) return;
   const method = {s:'Signal', p:'Pivot'}[e.key.toLowerCase()];
   if(!method || [...document.querySelectorAll('dialog[open],.ui-sheet-backdrop,.overlay.show,.core-sheet,#bdDrawer,.cp-sheet,#bdPop,.ex2-sheet,#moreMenu')].some(el=>el.getClientRects().length)) return;
-  const button = document.querySelector(`[data-focus-top] [data-focus-method="${method}"]`);
-  if(button?.getClientRects().length){ e.preventDefault(); button.click(); }
+  const button = document.querySelector(`[data-focus-top] [aria-keyshortcuts][data-focus-method="${method}"]`);
+  if(button?.getClientRects().length && (button.closest('[data-focus-top]').dataset.todayOwner || acctActive) === acctActive){ e.preventDefault(); button.click(); }
 });
 function focusTodayReadyAction(it, a){
-  const ac = lr2AcctOf(it), mine = ac === acctActive, id = td6cQ(it.id);
-  const fn = mine ? `focusOrder('${id}')` : `acctSwitch('${td6cQ(ac)}')`;
-  const label = mine ? (a.blocked ? 'ดูเหตุผล ›' : 'ดูคำสั่ง ›') : `${lr2AcctWord([ac])} ›`;
+  const fn = `focusOrder('${td6cQ(it.id)}')`;
+  const label = a.blocked ? 'ดูเหตุผล ›' : 'ดูคำสั่ง ›';
   return {...a, fn, label, doFn:fn, doLabel:label, k:'place', attr:' data-focus-ready'};
 }
 function td6bItemHtml(x, inDo){
@@ -16334,7 +16332,7 @@ function td6bItemHtml(x, inDo){
   const warning = v?.priceWarning || '';
   const planLine = v?.cls === 'vs2-plan' && it ? `<div class="v491-ticket-foot"><span>${{comp:'Core',mom:'Stock',sat:'Lev'}[x.port]} · ${e(lr2AcctWord([lr2AcctOf(it)]))}</span>${x._vs2Pv.plannedRisk > 0 ? `<span class="td6b-r">Stop −${e(pvMoney(x._vs2Pv, x._vs2Pv.plannedRisk, true))}</span>` : ''}</div>` : '';
   const homework = x.sec === 'ideas' && x.port === 'mom' && x.w ? (()=>{const h = td6cHw(x.w); return `homework ${h.n}/${h.t}`;})() : '';
-  return `<div class="td6b-it td6c-row${v?.cls === 'vs2-plan' ? ' tile ' + v.cls : ' row' + (v ? ' ' + v.cls : '')}" data-td6b-it="${e(x.key)}" data-v491-state="${x.sec}" data-td6b-lvl="${a.dn == null ? 9 : Math.floor(a.dn / 10)}"${td6bAttr(x)}${click}><div class="l1 between"><b class="sym">${e(x.sym)}</b>${dir}${v ? v.qty : ''}${x.sec !== 'ideas' && !a.blocked ? pill : ''}<span class="act">${td6cBtn(x, {...a, label:ready ? a.label : v491TodayActionLabel(x,a)})}${it && it.sx1b ? sx2MoreBtn(it.id, 'today') : ''}</span></div><div class="l2" data-td6c-l2>${v ? v.metrics + warning + planLine : x.sec === 'ideas' ? (homework || (x.port === 'comp' ? a.l2 : '')) : a.blocked ? '' : a.l2}${it && it.sx1b ? ` <span class="v491-zone"> · ${e(a.detail)} · Zone ${e(sx1ZoneTxt(it.ref) || '—')} · In Zone —</span>` : ''}</div>${v491RowDisclosure(x.sym, context)}</div>`;
+  return `<div class="td6b-it td6c-row${v?.cls === 'vs2-plan' ? ' tile ' + v.cls : ' row' + (v ? ' ' + v.cls : '')}" data-td6b-it="${e(x.key)}" data-v491-state="${x.sec}" data-td6b-lvl="${a.dn == null ? 9 : Math.floor(a.dn / 10)}"${td6bAttr(x)}${todayOwner(it)}${click}><div class="l1 between"><b class="sym">${e(x.sym)}</b>${todayTag(it)}${dir}${v ? v.qty : ''}${x.sec !== 'ideas' && !a.blocked ? pill : ''}<span class="act">${td6cBtn(x, {...a, label:ready ? a.label : v491TodayActionLabel(x,a)})}${it && it.sx1b ? sx2MoreBtn(it.id, 'today') : ''}</span></div><div class="l2" data-td6c-l2>${v ? v.metrics + warning + planLine : x.sec === 'ideas' ? (homework || (x.port === 'comp' ? a.l2 : '')) : a.blocked ? '' : a.l2}${it && it.sx1b ? ` <span class="v491-zone"> · ${e(a.detail)} · Zone ${e(sx1ZoneTxt(it.ref) || '—')} · In Zone —</span>` : ''}</div>${v491RowDisclosure(x.sym, context)}</div>`;
 }
 /* ── card head ── */
 const TD6B_L1 = {
@@ -16421,13 +16419,13 @@ function td6dShortRow(x){
   if(t.length > 24) t = t.slice(0, 23) + '…';
   const visible = a.k === 'stop-near' || (a.st && a.st.tone === 'a') || v?.priceWarning || it?.sx1b;
   const sxB = it && it.sx1b;
-  return `<div class="td6d-sr${v ? ' '+v.cls : ''}" data-td6d-sr="${e(x.key)}" data-td6d-sec="${x.sec}"${sxB ? ` data-re2-id="${e(it.id)}" role="button" tabindex="0" onclick="sx2Edit('${td6cQ(it.id)}')"` : ''}><i class="td6d-dot ${TD6D_DOT[x.sec]}" data-td6d-dot="${TD6D_DOT[x.sec]}" aria-hidden="true"></i><b class="sym">${e(x.sym)}</b>${side}${v ? v.qty : ''}<span class="st${a.st && a.st.tone === 'a' ? ' ex2-st a' : ''}" data-td6d-st${visible ? '' : ' hidden'}>${visible ? e(t) : ''}</span><button type="button" class="td6c-act ${a.tone === 'a' ? 'a' : 'g'}" data-td6d-sact="${e(x.key)}" data-td6d-sk="${e(a.k || '')}"${a !== orig ? ' data-focus-ready' : ''} onclick="event.stopPropagation();${td6cFn(a.fn)}">${e(a.label)}</button>${sxB ? sx2MoreBtn(it.id, 'today') : ''}${v491RowDisclosure(x.sym, context)}${v ? v.metrics : ''}${sxB ? `<span class="v491-zone">Zone ${e(sx1ZoneTxt(it.ref) || '—')} · In Zone —</span>` : ''}</div>`;
+  return `<div class="td6d-sr${v ? ' '+v.cls : ''}" data-td6d-sr="${e(x.key)}" data-td6d-sec="${x.sec}"${todayOwner(it)}${sxB ? ` data-re2-id="${e(it.id)}" role="button" tabindex="0" onclick="sx2Edit('${td6cQ(it.id)}')"` : ''}><i class="td6d-dot ${TD6D_DOT[x.sec]}" data-td6d-dot="${TD6D_DOT[x.sec]}" aria-hidden="true"></i><b class="sym">${e(x.sym)}</b>${todayTag(it)}${side}${v ? v.qty : ''}<span class="st${a.st && a.st.tone === 'a' ? ' ex2-st a' : ''}" data-td6d-st${visible ? '' : ' hidden'}>${visible ? e(t) : ''}</span><button type="button" class="td6c-act ${a.tone === 'a' ? 'a' : 'g'}" data-td6d-sact="${e(x.key)}" data-td6d-sk="${e(a.k || '')}"${a !== orig ? ' data-focus-ready' : ''} onclick="event.stopPropagation();${td6cFn(a.fn)}">${e(a.label)}</button>${sxB ? sx2MoreBtn(it.id, 'today') : ''}${v491RowDisclosure(x.sym, context)}${v ? v.metrics : ''}${sxB ? `<span class="v491-zone">Zone ${e(sx1ZoneTxt(it.ref) || '—')} · In Zone —</span>` : ''}</div>`;
 }
 function td6bCardHtml(port, items, doKeys, P, accts, warnTitle, focus){
   const e = td6bE, mine = items.filter(x=>x.port === port);
   const secs = TD6C_SEC.map(s=>{   /* SRTp priority: Planned → Holding → Ordered → Ideas · empty sections are hidden */
     const L = td6cSort(port, s, mine.filter(x=>x.sec === s)); if(!L.length) return '';
-    const all = td6bSecAll[port + s], shown = all ? L : L.slice(0, TD6B_MAX), more = L.length - shown.length;
+    const all = td6bSecAll[port + s] || (!focusLegacy() && accts.length > 1 && s !== 'ideas'), shown = all ? L : L.slice(0, TD6B_MAX), more = L.length - shown.length;
     return `<div class="td6b-sec" data-td6b-sec="${s}"><span class="lab" data-td6d-lab><i class="td6d-dot ${TD6D_DOT[s]}" data-td6d-dot="${TD6D_DOT[s]}" aria-hidden="true"></i>${TD6B_SEC_LBL[s]} <span class="m">· ${L.length}</span></span>${shown.map(x=>td6bItemHtml(x, doKeys.has(x.key))).join('')}${more > 0 ? `<button type="button" class="td6b-lk td6b-more" data-td6b-more="${port}${s}" onclick="td6bMore('${port}${s}')">+${more} ›</button>` : ''}</div>`;
   }).join('');
   const room = port === 'comp' ? td6bRoom(port, accts) : '', open = td6dOpenGet(port);
@@ -16485,14 +16483,48 @@ function td6bMarketHtml(M){
   return `<section class="td6b-bar td6b-mk" data-td6b-market>${ph}<div class="row td6d-mrow"><span class="lab">Market</span><span class="td6b-mkl" data-td6b-mkl>${line}<button type="button" class="td6b-lk" data-td6b-mkt aria-expanded="${td6bMkt}" aria-label="Market details" onclick="td6bMktToggle()">${td6bMkt ? '▾' : '▸'}</button><button type="button" class="td6b-lk" data-td6b-playbook onclick="td4MacroGo()">Playbook ›</button></span></div>${det}</section>`;
 }
 const td6cWords = (t, n)=>String(t == null ? '' : t).replace(/<[^>]*>/g, '').split(/\s+/).filter(w=>w && w !== '·').slice(0, n).join(' ');
+function todayTag(it){
+  if(!it || focusLegacy() || acctList.length < 2) return '';
+  const id = lr2AcctOf(it);
+  const label = lr2AcctWord([id]);
+  return `<span class="today-account${label === 'Family' ? ' family' : ''}">${td6bE(label)}</span>`;
+}
+function todayOwner(it){
+  return !it || focusLegacy() || acctList.length < 2 ? '' :
+    ` data-today-owner="${td6bE(lr2AcctOf(it))}" data-today-id="${td6bE(it.id)}"`;
+}
+// Switch through the normal sync guard only on explicit action. Re-resolve
+// the exact row after render, never match by ticker or replay a changed action.
+document.addEventListener('click', event=>{
+  const row = event.target.closest?.('#tabToday [data-today-owner]');
+  const action = event.target.closest?.('[onclick]');
+  if(!row || !action || !row.contains(action) || event.target.closest('details')) return;
+  const {todayOwner:owner, todayId:id} = row.dataset;
+  const valid = ()=>{
+    const it = bdById(id);
+    return it && lr2AcctOf(it) === owner;
+  };
+  if(owner === acctActive && valid()) return;
+  event.preventDefault();
+  event.stopImmediatePropagation();
+  if(!valid()){ todayRefresh(true); return; }
+  const hook = ['data-focus-top','data-td6b-di','data-td6d-sr','data-td6b-it'].find(k=>row.hasAttribute(k));
+  if(!hook) return;
+  acctSwitch(owner);
+  if(acctActive !== owner || !valid()) return;
+  const fresh = document.querySelector(`#tabToday [${hook}][data-today-id="${CSS.escape(id)}"][data-today-owner="${CSS.escape(owner)}"]`);
+  const button = fresh && (action === row ? fresh : Array.from(fresh.querySelectorAll('[onclick]')).find(el=>
+    el.getAttribute('onclick') === action.getAttribute('onclick') && el.dataset.focusMethod === action.dataset.focusMethod));
+  if(button && button.getAttribute('onclick') === action.getAttribute('onclick') && button.getClientRects().length) button.click();
+  else re1Toast('รายการเปลี่ยนแล้ว กรุณาตรวจอีกครั้ง');
+}, true);
 function todayRoute(x){
  const it=x.it;
  if(!it)return '';
- const key=x.port||td6bPortOf(it), ref=it.ref||{};
- const ac=it.acct||ref.pb_acct||ref.acct||(it.fam?acctList.find(a=>lrAcctTag(a)==='F')?.id:null);
- const account=ac?lr2AcctWord([ac]):'ไม่ระบุบัญชี';
+ const key=x.port||td6bPortOf(it);
+ const account=todayTag(it) || td6bE(lr2AcctWord([lr2AcctOf(it)]));
  const [strategy,color]=({comp:['Core','#047d62'],mom:['Momentum Stock','#0869c8'],sat:['Momentum Lev','#7755bf']})[key]||['ไม่ระบุพอร์ต','#697689'];
- return '<span class="routeInfo" style="--route:'+color+'">'+td6bE(account+' · '+strategy)+'</span>';
+ return '<span class="routeInfo" style="--route:'+color+'">'+account+' · '+td6bE(strategy)+'</span>';
 }
 
 function focusTodayDoDetail(x, a){
@@ -16501,7 +16533,7 @@ function focusTodayDoDetail(x, a){
   if(a.dn < 20 && x.it?.status === 'hold') return `${a.detail}`;
   return td6cWords(a.detail, a.dtN || 6);
 }
-function td6bDoNowHtml(doNow, activeAccount, focus){
+function td6bDoNowHtml(doNow, activeAccount, pins){
   const e = td6bE, accts = activeAccount ? [activeAccount] : td6bAccts(), account = lr2AcctWord(accts);
   let ideas = 0; try{ ideas = nt1bDueAll().length; }catch(err){}
   const v2 = !focusLegacy();
@@ -16520,7 +16552,7 @@ function td6bDoNowHtml(doNow, activeAccount, focus){
       a.k === 'stop-near' ? '<path d="M12 4 3 20h18zM12 10v4m0 3h.01"/>' :
       a.k === 'place' ? '<path d="M9 7h11M9 12h11M9 17h11M4 7h1M4 12h1M4 17h1"/>' :
       '<path d="m7 17 10-10M7 7h10v10"/>';
-    return `<div class="td6b-di v491-action row ${x.port}${lead ? ' v49-do-first' : ''}${a.k === 'stop-near' ? ' v491-stop' : ''}" data-td6b-di="${e(x.key)}"${v2 ? ` onclick="if(!event.target.closest('button,details')) this.querySelector('[data-td6c-doact]').click()"` : ''}>
+    return `<div class="td6b-di v491-action row ${x.port}${lead ? ' v49-do-first' : ''}${a.k === 'stop-near' ? ' v491-stop' : ''}" data-td6b-di="${e(x.key)}"${todayOwner(x.it)}${v2 ? ` onclick="if(!event.target.closest('button,details')) this.querySelector('[data-td6c-doact]').click()"` : ''}>
       <span class="v491-action-icon circle ${tone}" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${icon}</svg></span>
       <span class="pc v491-action-text grow"><b><span class="v491-action-number idx" aria-hidden="true">${i + 1}</span>${e(x.sym)}${side ? ' ' + v491Side(side) : ''}</b>${v2&&!broker?todayRoute(x):""}<small class="m">${desc}</small></span>
       ${btn}${broker ? '' : v491RowDisclosure(x.sym, `<span class="v491-deadline">Deadline · <span class="pill pn">${e(when)}</span></span>`, 'today.orderDeadline')}
@@ -16529,8 +16561,8 @@ function td6bDoNowHtml(doNow, activeAccount, focus){
   const state = EX2.brokerStatus;
   const checked = v2 && state?.t && !state.n && state.at && ex2Day(state.at) === thaiToday();
   const brokerLine = checked ? `<div class="v491-focus-broker between"><small>✓ ${e(lr2AcctWord(td6bAccts()))} · ${e(ex2Hm(state.at))}</small><button type="button" class="td6b-lk" data-ex2-checked onclick="ex2BrokerOpen()">Check broker ›</button></div>` : '';
-  const empty = focus ? '' : '<div class="m">ไม่มีงานเร่งด่วน <button type="button" class="td6b-lk" onclick="switchTab(\'plan\')">Plan ›</button></div>';
-  return `<section class="td6b-bar td6b-do v491-card card gap" data-td6b-do${v2 ? ' data-focus-do' : ''}>${heading}${focus ? focusTodaySetupHtml(focus, true) : ''}${rows ? `<div class="td6c-dg v491-actions actions" data-td6c-dg style="--rows:${Math.max(1, doNow.length - 1)}">${rows}</div>` : empty}${brokerLine}</section>`;
+  const empty = pins.length ? '' : '<div class="m">ไม่มีงานเร่งด่วน <button type="button" class="td6b-lk" onclick="switchTab(\'plan\')">Plan ›</button></div>';
+  return `<section class="td6b-bar td6b-do v491-card card gap" data-td6b-do${v2 ? ' data-focus-do' : ''}>${heading}${pins.map(x=>focusTodaySetupHtml(x, true, false, pins.length === 1)).join('')}${rows ? `<div class="td6c-dg v491-actions actions" data-td6c-dg style="--rows:${Math.max(1, doNow.length - 1)}">${rows}</div>` : empty}${brokerLine}</section>`;
 }
 /* ═══ TD6c — To do line (one line under the cards): Comp homework 4 › · living-thesis 6 › · News 0 › + Exec 2/2 ✓ · groups open a small list under the line ═══ */
 function td6cNewsN(){ try{ const d = stkLatest(); if(d && !stkIsRead(d.id)){ const rc = stkReadCount(d); return rc[1] - rc[0]; } }catch(e){} return 0; }
@@ -16613,11 +16645,11 @@ function td6cTitleHtml(parts = false){
 function v491DailyModel(M){
   re2SameMap = null; td6cHot = null;
   const accounts = td6bAccts(), items = td6bItems(), account = acctActive;
-  // Do now is account-scoped. Shared research and homework stay in their cards and To do.
-  // The existing selector still prepends the combined broker reconciliation task.
-  const actions = td6bDoNow(items.filter(row=>row.it && lr2AcctOf(row.it) === account));
-  return {accounts, account, items, actions, actionKeys:new Set(actions.map(x=>x.key)),
-    focus:focusLegacy() ? null : focusTodaySelection(items, account),
+  const combined = !focusLegacy() && !v491Parking.has('today.compactLayout') && accounts.length > 1;
+  // Keep priority across books and add shared broker reconciliation only once.
+  const actions = td6bDoNow(items.filter(row=>row.it && (combined || lr2AcctOf(row.it) === account)));
+  const pins = focusLegacy() ? [] : (combined ? accounts : [account]).map(id=>focusTodaySelection(items, id)).filter(Boolean);
+  return {accounts, account:combined ? null : account, items, actions, actionKeys:new Set(actions.map(x=>x.key)), pins,
     strategy:td6Ports(wpWeekKey()), newsWarning:td6bNewsWarn(), today:M.today};
 }
 function v491TodayHeading(M, wk, mode, market, phone){
@@ -16722,7 +16754,7 @@ function td6bDailyHtml(M){
     port === 'sat' && model.newsWarning ? ` <span class="td6b-a td6b-w">⚠ ${td6bE(model.newsWarning)}</span>` : '',
     port === 'mom' && focus ? `<div class="v491-focus">${focus}</div>` : '')).join('');
   let todo = ''; try{ todo = td6cTodoHtml(M); }catch(e){ console.warn('Today to do:', e); }
-  return `${td6bDoNowHtml(model.actions, model.account, model.focus)}${mpHeaderHtml(undefined, true)}
+  return `${td6bDoNowHtml(model.actions, model.account, model.pins)}${model.account ? mpHeaderHtml(undefined, true) : model.accounts.map(id=>mpHeaderHtml(id, true)).join('')}
     <div class="td6b-cards v491-board board" data-td6b-cards>${cards}</div>${td6bMarketHtml(M)}${todo}`;
 }
 /* single-line head: full form when it fits, else the short one (never wraps, never cut) */
@@ -18939,7 +18971,7 @@ function mpHeaderHtml(account, compact = false, weekend = false){
       <span data-mp-entries>Entries <b${capMark(entriesLimit, 'Weekly entry limit reached. New entries reopen Monday.', !weekLimit)}>${k.entriesWeek}/${k.perWeek}</b></span>
       <span data-mp-open>Open <b>${k.open}/${k.maxOpen}</b></span>
       <small class="desktop v491-risk-breakdown">Stock ${k.stock}/${k.maxStock} · Lev ${k.lev}/${k.maxLev}</small>
-      ${weekend ? '' : streak + locked}<button type="button" class="v491-risk-link link guard" onclick="td4RiskOpen('momentum')">Risk ›</button>
+      ${weekend ? '' : streak + locked}<button type="button" class="v491-risk-link link guard" onclick="td4RiskOpen('momentum',this.closest('[data-mp-for]').dataset.mpFor)">Risk ›</button>
     </div>${weekend && (st.paused || r.levLocked) ? `<div class="v491-week-safety">${st.paused ? streak : ''}${locked}</div>` : ''}`;
   }
   return `<div class="mp-hdr" data-mp-hdr data-mp-for="${e(r.acct)}"><span class="mp-l1"><span class="v49-risk-account"><b class="mp-nm">Momentum</b> ${pill}</span><i>·</i><span data-mp-week><span class="v49-risk-label">week</span> <b${capMark(weekLimit, reason, true)}>${used}</b>/${n1(k.weekLimitPct)}%${!k.unknownRisk.length && k.weekPct != null && k.weekLimitPct>0 ? `<span class="v49-meter" aria-hidden="true"><span style="width:${Math.max(0,Math.min(100,100*k.weekPct/k.weekLimitPct))}%"></span></span>` : ''}</span><i>·</i><span data-mp-day><span class="v49-risk-label">today</span> <b${capMark(dayLimit, block === 'day' ? reason : 'Daily entry limit reached')}>${k.entriesDay}</b>/${k.perDay}</span></span><span class="mp-l2"><span data-mp-entries><span class="v49-risk-label">entries</span> <b${capMark(entriesLimit, 'Weekly entry limit reached. New entries reopen Monday.', !weekLimit)}>${k.entriesWeek}</b>/${k.perWeek}</span><i>·</i><span data-mp-open><span class="v49-risk-label">open</span> <b>${k.open}</b>/${k.maxOpen} <span class="mut">(S ${k.stock}/${k.maxStock} · L ${k.lev}/${k.maxLev})</span></span>${streak}${compact ? '' : wl}</span>${locked}</div>`;
@@ -43034,6 +43066,11 @@ html body #mainWrap #tabWatch .nt1-lb:has(.v491-idea-row) .nt1-sj {line-height:i
 }
 #tabWatch .v491-watch-reference .tabs .on {color:#7653be;border-bottom-color:currentColor}
 @media (min-width:1024px) {
+  html body #mainWrap #tabWatch .nt1 .v491-page-title small {font-size:13px!important}
+  html body #mainWrap #tabWatch .nt1 [data-lr5-head] {column-gap:clamp(28px,4vw,64px)}
+  html body #mainWrap #tabWatch .nt1 [data-lr5-head] > .lr5-sp {display:none}
+  html body #mainWrap #tabWatch .nt1 [data-wl1-segs] {order:0;flex:0 0 auto;gap:20px;border-bottom:0}
+  html body #mainWrap #tabWatch .nt1 [data-wl1-segs] button {min-height:44px;padding-block:10px 8px}
   #tabWatch .v491-watch-reference .watch-toolbar {
     display:flex;align-items:center;flex-wrap:wrap;gap:10px clamp(28px,4vw,64px);margin-bottom:14px
   }
@@ -43801,6 +43838,29 @@ body .uPanel .ccSh:has(.ps1Frm) .wl1-cap{font-size:13px!important;line-height:1.
  html body #mainWrap #tabToday .v491-today .v491-board .v491-strategy{align-self:stretch!important;height:auto!important}
 }
 html body #mainWrap #tabToday [data-focus-do] .routeInfo{display:inline-flex;align-items:center;gap:7px;font-size:13px;color:#50627a;font-weight:450;line-height:1.4;white-space:normal}
+html body #mainWrap #tabToday .today-account {
+  display:inline-block;flex:none;vertical-align:middle;white-space:nowrap;border-radius:6px;
+  font:600 11px/17px var(--v491-font-stack-1);padding:0 5px;background:#e5f1ff;color:#145699
+}
+html body #mainWrap #tabToday .today-account.family {background:#f0eaff;color:#69409e}
+@media(min-width:1101px){
+ html body #mainWrap #tabToday .v491-today.page:has([data-focus-do] + .v491-risk + .v491-risk) {
+  padding-block:10px 6px;
+  & .td6b-do {margin-bottom:8px}
+  & .v491-risk {margin-block:0 8px;padding-block:6px}
+  & .v491-risk strong {min-width:145px}
+  & .v491-risk:has(+ .v491-risk) {margin-bottom:0;border-bottom-right-radius:0;border-bottom-left-radius:0}
+  & .v491-risk + .v491-risk {border-top:1px solid #ffffff40;border-top-left-radius:0;border-top-right-radius:0}
+ }
+}
+/* The narrow lead cell is for broker reconciliation, never an order ticket. */
+@media(min-width:901px){
+ html body #mainWrap #tabToday .v491-today.page [data-focus-do] .actions:has(> [data-today-owner]:first-child) {
+  display:block;
+  & > .row[data-today-owner] {grid-template-columns:29px minmax(0,1fr) auto;gap:10px;padding:5px 0;background:none;border-radius:0}
+  & > .row[data-today-owner] > .right {grid-area:1/3;justify-self:end}
+ }
+}
 .routeInfo:before{content:"";flex:0 0 7px;width:7px;height:7px;border-radius:50%;background:var(--route)}
 @media(min-width:1101px){
  html body #mainWrap #tabToday .v491-today [data-focus-do] .v491-actions .row .grow:has(.routeInfo){display:grid!important;align-items:center;grid-template-columns:minmax(135px, .95fr) minmax(210px,1.45fr) minmax(130px,1.6fr)!important;gap:8px}
