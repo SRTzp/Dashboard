@@ -2,7 +2,7 @@
 
 ## Job 8 · 20 Dec 2026 · focused repairs complete
 
-All 53 historical failures have passing focused evidence across revisions. E2E1 passed in parts. See [Flow refresh evidence](flow-refresh-evidence.md) and [triage](regression-triage.md). The remaining release gate is owner approval for the frozen 150-suite run. Keep the existing Port risk footnote visible pending visual review. No push or merge.
+All 53 historical failures have passing focused evidence across revisions. E2E1 subsequently passed together (241/241 at 00bac0f, mock Firebase, single-process Chromium). Regression runner safeguards passed 7/7 isolated tests. See [Flow refresh evidence](flow-refresh-evidence.md) and [triage](regression-triage.md). The remaining release gate is owner approval for the frozen 150-suite run. Keep the existing Port risk footnote visible pending visual review. No push or merge.
 
 This chat coordinates focused regression repairs on v491. Use the [triage record](regression-triage.md) and current Git status before resuming. Keep concurrent workers on separate tests and isolated mock data. Stagger Chromium runs on the Mac. Review locally and retain each original behavioral check. Stop for owner decisions on changed behavior, workflow or design. Reserve full regression for an approved frozen revision. No push or merge.
 

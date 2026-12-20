@@ -72,3 +72,8 @@ These are isolated focused results using mock Firebase, not a full regression on
 - MT1 84/84 and CL2 56/56 passed. Kept the existing Port weekly risk footnote allowed by LR5c although it is extra copy relative to the mockup. The shared helper retains effect checks and avoids navigation waits for known in-app controls.
 - E2E1 verified in parts on one isolated snapshot (23c723f plus the four final test files). Trade journeys 197/197, THAI/BAR/RRG 25/25, desktop and phone crawls 10/10 each with empty dead-button lists (151 and 171 actions). Reset Risk and Watch archive state between examples. The split runs repeat the global check. Do not treat their sum as a single run. Logs in /tmp/j8-end.kvWADU.
 - All 53 historical failures have passing focused evidence across revisions. Final all-suite regression remains pending approval on a frozen revision. No push or merge.
+
+### Preflight · 20 Dec 2026
+
+- E2E1 combined on a clean archive of 00bac0f, unfiltered, 1440 and 390, mock Firebase. 241/241, exit 0 in 581s under the 900s limit. Desktop 149 and phone 185 crawl actions, none dead. Default Chromium failed to launch in this environment. A temporary launcher supplied single-process Chromium and no extra suite arguments. Log /tmp/v491-final.hnwJw5/verified.log.
+- Regression runner clears focused filters, rejects missing or mismatched worker results and worker errors, and checks the summary count. Standalone python3 tests/test_regression_runner.py passed 7/7 using miniature suites. Original 150-suite list and application unchanged. Full run still awaits approval.
