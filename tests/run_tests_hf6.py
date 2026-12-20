@@ -46,13 +46,15 @@ def part_flow(pw):
 def part_old(pw):
     b, page, pe = C.open_watch(pw, 1440, 900, plan_cards=False)
     try:
-        js(page, """()=>{ const f = ffState(); const mk = s=>({sym:s, name:s, quad:'lead', ratio:101, mom:100.5, dMom:0.1, days:3, prevDays:2, err:null, tail:[[100,100],[100.4,100.1],[100.8,100.3],[101,100.5]]});
-          f.rrg.rowsD = ['XLK','XLE'].map(mk); f.rrg.rowsW = ['XLK'].map(mk); f.rrg.model = RRG_MODEL; f.rrg.build = RRG_BUILD; window.__nestedWrites = []; }""")
-        pre = js(page, "()=>{ const w = fsSafe({a:1, rows:ffState().rrg.rowsD}, 'probe'); return JSON.stringify(w).includes('[[') }")
+        # Seed and read synchronously so a background refresh cannot replace the legacy rows.
+        pre, r = js(page, """()=>{ const f = ffState(); const mk = s=>({sym:s, name:s, quad:'lead', ratio:101, mom:100.5, dMom:0.1, days:3, prevDays:2, err:null, tail:[[100,100],[100.4,100.1],[100.8,100.3],[101,100.5]]});
+          f.rrg.rowsD = ['XLK','XLE'].map(mk); f.rrg.rowsW = ['XLK'].map(mk); f.rrg.model = RRG_MODEL; f.rrg.build = RRG_BUILD; window.__nestedWrites = [];
+          const raw = JSON.stringify(fsSafe({a:1, rows:f.rrg.rowsD}, 'probe')).includes('[[');
+          const {rowsD, rowsW} = ffState().rrg;
+          return [raw, {tail: [...rowsD, ...rowsW].some(x=>'tail' in x), F: rowsD[0].tailF,
+                        all: [...rowsD,...rowsW].map(x=>x.tailF)}]; }""")
         check("[old] fsSafe on a state still holding tail:[[…]] drops the nested field (no [[ left)", pre is False, pre)
-        js(page, "()=>{ ffState(); }")
-        r = js(page, "()=>({tail: [...ffState().rrg.rowsD, ...ffState().rrg.rowsW].some(x=>'tail' in x), F: ffState().rrg.rowsD[0].tailF})")
-        check("[old] load cleans: no tail left, converted to flat tailF (8 numbers)", not r["tail"] and r["F"] and len(r["F"]) == 8, r)
+        check("[old] load cleans: no tail left, converted to flat tailF (8 numbers)", not r["tail"] and r["F"] and len(r["F"]) == 8 and r["all"] == [[100,100,100.4,100.1,100.8,100.3,101,100.5]]*3, r)
         flush(page)
         check("[old] next save succeeds (no nested write, no bar)", js(page, NEST) == [] and js(page, "()=>document.getElementById('hf6SaveBar')") is None, js(page, NEST))
     finally:

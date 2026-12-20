@@ -51,3 +51,12 @@ Verify fixes in focused suites. Retest across all 150 on one frozen commit after
 - TD6B 79/79; TD6C 97/97 (12 new default-layout checks); TD6D 78/78; EX2 111/111; EX2B 84/84; TVA1 69/69; MP1 93/93; MP3 80/80; MP1B 56/56; WK2 54/54; WK2B 44/44.
 - Default tap-target probe: four patterns (Market, row CTA, Stop review, Weekend action) at each phone size, 30 controls, all ≥44px with no neighbour clash or uncovered edge after scroll into view. Final CSS hit-area change produced zero different pixels in four captures and six antialias pixels around the market indicator in each phone Daily capture. VS2a final rerun 9/9, including both new default-view checks. All 12 targeted suites passed (854 checks).
 - Report: V4.9.1-Today-Visual-Parity.pdf in Library. Remaining real workflow differences are separately recorded in today-workflow-mismatches.md; no workflow change attempted. Focused logs /tmp/v491-job7/{logs,rerun,third,final-suites}. Historical overnight totals stay unchanged. No full regression, push or merge.
+
+## Job 8 · focused reruns, 20 Dec 2026
+
+- HOOKS passed after restoring the native Journal selector under journal.nativePeriod (#70, 6d30ecd). Smoke-tested all four periods in the default and restored phone layouts.
+- Journal at 6d30ecd with e7fdaa2 test changes passed LR5B 128/128, JD1 42/42 and XS1 24/24.
+- Port at 0d3c638 with bd5765d test changes passed RK2 52/52 and RE1C 216/216. Covered Main and Family isolation, combined risk and unlock.
+- HF6 initially reproduced 19/20. Seeding and inspecting the legacy fixture within one browser task prevents refresh between writes and reads. Verify all three complete daily/weekly arrays and retain the separate save checks. Passed 20/20. Production migration unchanged.
+
+These are isolated focused results using mock Firebase, not a full regression on one revision.

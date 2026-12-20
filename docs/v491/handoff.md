@@ -1,5 +1,11 @@
 # V4.9.1 handoff
 
+## Job 8 · 20 Dec 2026
+
+This chat coordinates focused regression repairs on v491. Use the [triage record](regression-triage.md) and current Git status before resuming. Keep concurrent workers on separate tests and isolated mock data. Stagger Chromium runs on the Mac. Review locally and retain each original behavioral check. Stop for owner decisions on changed behavior, workflow or design. Reserve full regression for an approved frozen revision. No push or merge.
+
+The owner approved [Trading-Do-Now-Focus.html](https://chatgpt.com/library?file_id=libfile_2c45f8bfa0008191bd6a5c1ca50b21e1&account_id=personal) as the next workflow reference for phone and Mac. Keep this work separate from V4.9.1. Manual focus moves the selected item to the top of Do now. No automatic priority or duplicate ticker strip. Stage 2 offers Signal or Pivot after manual zone entry. Ready remains optional. Placed waits for manual fill before a Port position exists. Keep existing risk calculations. Defer automated zone detection and broker fills.
+
 - Branch `v491` in `/tmp/dashboard-v491`. The local page sequence builds on the all-page WIP `da16b83`.
 - [Overnight triage](regression-triage.md) covers all 53 failed suites at `ee637a9` and selected reruns at `187213c`. Verify Plan safety actions and Journal trade details. Current Today tap-target patterns verified in Job 7 (see TODAY below).
 - Job 7 Today Daily + Weekend final parity complete; see TODAY below. Remaining overnight triage and owner visual approval are pending; no full regression until approved.
