@@ -17,7 +17,7 @@ def shot(page, name):
 
 def boot(pw, w, h=None):
     b, page, pe = V.today(pw, w, h or (900 if w > 600 else 844))
-    js(page, "()=>{v491Parking.set('today.compactLayout',true);v491Parking.set('weekend.portLayout',true);v491Parking.set('today.navBadges',true);todayRefresh(true);}")
+    js(page, "()=>{v491Parking.set('today.compactLayout',true);v491Parking.set('orders.legacy',true);v491Parking.set('weekend.portLayout',true);v491Parking.set('today.navBadges',true);todayRefresh(true);}")
     js(page, "()=>{ serverConfirmed = true; stateFromServer = true; td3SetMode('d'); td6bMkt = false; todayRefresh(true); }")
     return b, page, pe
 

@@ -60,6 +60,10 @@ THAI = r"""()=>{ const approved = [
     [/^สถานะเปิด$|^ต้นทุน \/ notional$/, '#tabMix .v49-port-figure > small'],
     [/^ต้นทุน · % ของฐาน · P&L หากถึง Stop$/, '#tabMix .v491-port-list > small'],
     [/^เงินสด$/, '#tabMix [data-lr5c-cashrow] small'],
+    [/^(?:Core|Stock|Lev) · Placed · รอ Fill(?: · waiting \d+ d)?$/, '[data-focus-do] .m > span'],
+    [/^เข้า Zone แล้ว ›$/, '[data-focus-zone], [data-sx2-hit]'],
+    [/^รอเข้า Zone$/, '[data-sx2-phase]'],
+    [/^รอ Zone · (?:[0-9,.]+(?:–[0-9,.]+)?|—)(?: · (?:Main|Family))?$/, '[data-focus-setup] .name41 small'],
     [/^ตรวจสอบ ›$/, '[data-td6c-doact="ex2:broker"]'],
     [/^(?:ดูคำสั่ง|ดูเหตุผล|ตรวจ SL|ขาย ⅓) ›$/, '#tabToday [data-td6b-act], #tabToday [data-td6c-doact]'],
     [/^ไม่มีงานเร่งด่วน$/, '[data-td6b-do] .m'],
@@ -188,6 +192,7 @@ def new_sat_plan(page, w, j, asset_idx, buy, acct, entry, sl, tp, ema=True, st=T
     PENDING.clear(); PENDING.update(asset=js(page, "()=>pb2.a"), entry=float(entry), sl=float(sl), tp=float(tp))
     page.wait_for_timeout(150)
     ok &= click(page, f"[data-pb2-tg=\"ema\"][data-v=\"{1 if ema else 0}\"]", "EMA50", j)[0]
+    page.fill("[data-sx1-zone]", str(entry))
     if st: ok &= click(page, "[data-mp3-act=\"range\"]", "Structure action", j)[0]   # MP3: Stage 1 = Trend ✓ + a structure action (Save stays off without one)
     return ok
 

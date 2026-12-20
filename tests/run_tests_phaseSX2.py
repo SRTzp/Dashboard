@@ -23,6 +23,8 @@ def form(page): return js(page, "()=>{ const f = document.querySelector('[data-s
 def run(pw, w):
     t = "[%d]" % w
     b, page, ce, pe = H.start(pw, w, 900 if w > 600 else 844)
+    # Restore the original alert sheet for its full compatibility contract.
+    js(page, "()=>{ v491Parking.set('orders.legacy',true); todayRefresh(true); }")
     try:
         js(page, "()=>{ const s = document.createElement('style'); s.textContent = '#tabsMain{display:none!important}'; document.head.appendChild(s); window.prompt = (m, d)=>String(d); }")
         js(page, "()=>{ td6PortsWrite(wpWeekKey(), c=>{ c.sat.assets = [{k:'XAUUSD', dir:'up'}, {k:'BTCUSD', dir:'down'}]; c.saved = true; }); todayRefresh(true); }"); page.wait_for_timeout(500)

@@ -26,7 +26,7 @@ ELL_JS = """()=>{ const bad = []; document.querySelectorAll('.td6b-card *, .td6b
 
 def structure(pw):
     b, page, pe = T.open_today(pw, 1440)
-    js(page, "()=>{v491Parking.set('today.compactLayout',true);v491Parking.set('weekend.portLayout',true);v491Parking.set('today.navBadges',true);todayRefresh(true);}")
+    js(page, "()=>{v491Parking.set('today.compactLayout',true);v491Parking.set('orders.legacy',true);v491Parking.set('weekend.portLayout',true);v491Parking.set('today.navBadges',true);todayRefresh(true);}")
     t = "[1440]"
     try:
         T.setplan(page, comp="pullback", mom="riskoff", notes=("Add only after homework is done", "", ""))
@@ -102,7 +102,7 @@ def structure(pw):
 
 def todo_line(pw):
     b, page, pe = T.open_today(pw, 1440)
-    js(page, "()=>{v491Parking.set('today.compactLayout',true);v491Parking.set('weekend.portLayout',true);v491Parking.set('today.navBadges',true);todayRefresh(true);}")
+    js(page, "()=>{v491Parking.set('today.compactLayout',true);v491Parking.set('orders.legacy',true);v491Parking.set('weekend.portLayout',true);v491Parking.set('today.navBadges',true);todayRefresh(true);}")
     t = "[1440 to do]"
     try:
         r = js(page, "()=>{ const s = document.querySelector('[data-td6c-todo]'); const l = s.querySelector('.td6c-tl'); return {txt:l.innerText.replace(/\\s+/g, ' '), h:Math.round(l.getBoundingClientRect().height), tags:[...l.querySelectorAll('button')].map(b=>b.innerText.trim())}; }")
@@ -125,7 +125,7 @@ def todo_line(pw):
 
 def rows(pw):
     b, page, pe = T.open_today(pw, 1440, full=True)
-    js(page, "()=>{v491Parking.set('today.compactLayout',true);v491Parking.set('weekend.portLayout',true);v491Parking.set('today.navBadges',true);todayRefresh(true);}")
+    js(page, "()=>{v491Parking.set('today.compactLayout',true);v491Parking.set('orders.legacy',true);v491Parking.set('weekend.portLayout',true);v491Parking.set('today.navBadges',true);todayRefresh(true);}")
     t = "[1440 rows]"
     try:
         T.setplan(page)
@@ -173,7 +173,7 @@ def rows(pw):
 
 def focus(pw):
     b, page, pe = T.open_today(pw, 1440, watch=False)
-    js(page, "()=>{v491Parking.set('today.compactLayout',true);v491Parking.set('weekend.portLayout',true);v491Parking.set('today.navBadges',true);todayRefresh(true);}")
+    js(page, "()=>{v491Parking.set('today.compactLayout',true);v491Parking.set('orders.legacy',true);v491Parking.set('weekend.portLayout',true);v491Parking.set('today.navBadges',true);todayRefresh(true);}")
     t = "[1440 focus]"
     try:
         T.seed_watch(page, mom=[("AAA", 80, "XLK"), ("BBB", 97, "XLP"), ("CCC", 91, "XLV"), ("DDD", 91, "XLC")], comp=[("KO", "US", -0.10), ("PEP", "US", 0.01), ("SCC", "TH", -0.03)])
@@ -190,7 +190,7 @@ def focus(pw):
 
 def narrow(pw, w):
     b, page, pe = T.open_today(pw, w, 900 if w > 600 else 844, full=True)
-    js(page, "()=>{v491Parking.set('today.compactLayout',true);v491Parking.set('weekend.portLayout',true);v491Parking.set('today.navBadges',true);todayRefresh(true);}")
+    js(page, "()=>{v491Parking.set('today.compactLayout',true);v491Parking.set('orders.legacy',true);v491Parking.set('weekend.portLayout',true);v491Parking.set('today.navBadges',true);todayRefresh(true);}")
     t = "[%d]" % w
     try:
         js(page, """()=>{ const base = td6bItems(); const mk = (key, sec, label, tone, l2, dn)=>({port:'sat', sec, it:{id:key, kind:'sat', ref:{bias:'Short'}, sym:'XAUUSD', status:sec, entry:2400, sl:2412, pct:1, R:null, acct:tdHome()}, o:null, dist:1, sym:'XAUUSD', key:'b:' + key, _a:{label, tone, fn:'void 0', l2, detail:'d', dn}});
@@ -224,7 +224,7 @@ def narrow(pw, w):
 
 def phone_fixture(pw):
     b, page, pe = T.open_today(pw, 390, 844)
-    js(page, "()=>{v491Parking.set('today.compactLayout',true);v491Parking.set('weekend.portLayout',true);v491Parking.set('today.navBadges',true);todayRefresh(true);}")
+    js(page, "()=>{v491Parking.set('today.compactLayout',true);v491Parking.set('orders.legacy',true);v491Parking.set('weekend.portLayout',true);v491Parking.set('today.navBadges',true);todayRefresh(true);}")
     try:
         T.setplan(page, comp="pullback", mom="riskoff")
         js(page, "()=>{ td6bOpen = {}; todayRefresh(true); const s = document.createElement('style'); s.textContent = '@media (max-width:600px){#tabsMain{display:none!important}}'; document.head.appendChild(s); }")

@@ -38,6 +38,8 @@ def new_plan(page, asset, d=None, zone='', note='', ema=True, st=True):
 def run(pw, w):
     t = "[%d]" % w
     b, page, ce, pe = H.start(pw, w, 900 if w > 600 else 844)
+    # Restore the original alert sheet for its full compatibility contract.
+    js(page, "()=>{ v491Parking.set('orders.legacy',true); todayRefresh(true); }")
     try:
         js(page, "()=>{ const s = document.createElement('style'); s.textContent = '#tabsMain{display:none!important}'; document.head.appendChild(s); window.prompt = (m, d)=>String(d); }")
         js(page, "()=>{ td6PortsWrite(wpWeekKey(), c=>{ c.sat.assets = [{k:'XAUUSD', dir:'up'}, {k:'BTCUSD', dir:'down'}]; c.saved = true; }); todayRefresh(true); }"); page.wait_for_timeout(500)
@@ -195,7 +197,10 @@ def main():
     bad = [r for r in results if not r[1]]
     print(f"SUMMARY sx1: {len(results)} checks, {len(bad)} failing")
     for r in bad: print("FAIL", r[0])
-    sys.exit(1 if bad else 0)
+    # Exercise V2 with fresh default contexts in the same suite, alongside the restored UI.
+    import focus_v2
+    v2_status = focus_v2.main()
+    sys.exit(1 if bad or v2_status else 0)
 
 
 if __name__ == "__main__":

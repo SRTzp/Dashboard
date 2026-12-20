@@ -1,5 +1,13 @@
 # V4.9.1 handoff
 
+## Order Focus V2 · 20 Dec 2026 · codex/order-focus-v2
+
+Based on 2783432, isolated from v491. Owner approved Trading-Order-Focus-V2.html and requested one full run after integration. This supersedes the earlier approval wait for this branch only. No push or merge.
+
+- Today shows broker, protection, pending Fill and action rows without the launch/resume nudge. Focus is manually pinned in local storage by user and account. S/P operates on a pinned setup after zone confirmation. Dense portfolios can scroll.
+- Stage 1 records manual sx1_in_zone on the setup document. Missing values on older plans mean waiting. A TradingView alert never confirms the zone. Stage 2 adds sx1_method, sx1_order_type and sx1_ck on the same record. Drafts are in memory. Existing risk, homework, account and fill checks apply. Ready is optional. Placed is a broker acknowledgement, not an API submission. Only a manual fill creates an open holding.
+- Offline Focus journeys run within SX1 plus the existing compatibility checks. Restore flags documented in parked.md. Chromium focused checks include phone and desktop Signal, Pivot, Ready, Fill, Port, Skip, Undo and account isolation. WebKit could not start in the managed environment during preflight. Record final results separately against the frozen revision.
+
 ## Job 8 · 20 Dec 2026 · focused repairs complete
 
 All 53 historical failures have passing focused evidence across revisions. E2E1 subsequently passed together (241/241 at 00bac0f, mock Firebase, single-process Chromium). Regression runner safeguards passed 7/7 isolated tests. See [Flow refresh evidence](flow-refresh-evidence.md) and [triage](regression-triage.md). The remaining release gate is owner approval for the frozen 150-suite run. Keep the existing Port risk footnote visible pending visual review. No push or merge.

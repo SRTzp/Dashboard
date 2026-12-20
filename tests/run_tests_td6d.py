@@ -26,7 +26,7 @@ def add_sat_rows(page):
 def sections(pw):
     """desktop 1440 — label rows, hairlines, order"""
     b, page, pe = T.open_today(pw, 1440, full=True)
-    js(page, "()=>{v491Parking.set('today.compactLayout',true);v491Parking.set('weekend.portLayout',true);v491Parking.set('today.navBadges',true);todayRefresh(true);}")
+    js(page, "()=>{v491Parking.set('today.compactLayout',true);v491Parking.set('orders.legacy',true);v491Parking.set('weekend.portLayout',true);v491Parking.set('today.navBadges',true);todayRefresh(true);}")
     t = "[1440]"
     try:
         T.setplan(page, comp="pullback", mom="riskoff")
@@ -51,7 +51,7 @@ def sections(pw):
 
 def phone(pw, w):
     b, page, pe = T.open_today(pw, w, 844, full=True)
-    js(page, "()=>{v491Parking.set('today.compactLayout',true);v491Parking.set('weekend.portLayout',true);v491Parking.set('today.navBadges',true);todayRefresh(true);}")
+    js(page, "()=>{v491Parking.set('today.compactLayout',true);v491Parking.set('orders.legacy',true);v491Parking.set('weekend.portLayout',true);v491Parking.set('today.navBadges',true);todayRefresh(true);}")
     t = "[%d]" % w
     try:
         add_sat_rows(page)
@@ -179,7 +179,7 @@ def phone(pw, w):
 
 def tickets(pw):
     b, page, pe = T.open_today(pw, 1440, full=True)
-    js(page, "()=>{v491Parking.set('today.compactLayout',true);v491Parking.set('weekend.portLayout',true);v491Parking.set('today.navBadges',true);todayRefresh(true);}")
+    js(page, "()=>{v491Parking.set('today.compactLayout',true);v491Parking.set('orders.legacy',true);v491Parking.set('weekend.portLayout',true);v491Parking.set('today.navBadges',true);todayRefresh(true);}")
     t = "[1440 ticket]"
     try:
         T.setplan(page, comp="pullback", mom="riskoff")

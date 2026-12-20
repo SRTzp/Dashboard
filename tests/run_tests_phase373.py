@@ -295,6 +295,7 @@ def run(pw, w, h):
         tab(page, "journal")
         page.keyboard.press("n"); settle(page, 300); page.keyboard.press("s"); settle(page, 700)
         page.fill("[data-mp3-tk]", "AAPL"); settle(page, 300)   # MP3: Stage 1 = ticker + Trend ✓ + a structure action
+        page.fill("[data-sx1-zone]", "195 – 200")
         js(page, "()=>{ pb2.ema = true; pb2Act('ema50'); }"); settle(page, 300)
         if js(page, "()=>!document.querySelector('[data-pb2-save]').disabled"):
             page.locator("[data-pb2-save]").click(); settle(page, 900)

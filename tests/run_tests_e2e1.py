@@ -41,6 +41,7 @@ def new_sat_plan(page, j, asset_idx, buy, acct, entry, sl, tp):
     PENDING.clear()
     PENDING.update(asset=asset, entry=float(entry), sl=float(sl), tp=float(tp))
     ok &= click(page, '[data-pb2-tg="ema"][data-v="1"]', "EMA50", j)[0]
+    page.fill("[data-sx1-zone]", str(entry))
     ok &= click(page, '[data-mp3-act="range"]', "Structure action", j)[0]
     return ok
 

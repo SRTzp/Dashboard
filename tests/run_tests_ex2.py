@@ -113,6 +113,8 @@ def run(pw, w):
         js(page, "()=>document.querySelector('[data-ex2-mark]').click()"); page.wait_for_timeout(500)
         check(f"{t} Not placed › Mark placed → the normal place flow (sheet closes)", sheet(page) is None, sheet(page))
         js(page, "()=>{ try{ coreSheetClose(); bdPopClose(); }catch(e){} document.querySelectorAll('.ui-sheet-backdrop').forEach(n=>n.remove()); }")
+        # The original three-slot limit is retained only on the restored layout.
+        js(page, "()=>v491Parking.set('orders.legacy',true)")
         # ---------- Check broker
         js(page, "()=>{ ln4Write(o=>{ o.brokerCheck = {}; }); todayRefresh(true); }"); page.wait_for_timeout(300)
         # make some Ordered / Holding rows exist
