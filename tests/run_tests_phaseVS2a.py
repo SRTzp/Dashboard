@@ -60,12 +60,13 @@ def probe(pw):
 
 
 DO_NOW = ".v491-today .td6c-dl[data-td6c-doact]"
+RISK_LINK = ".v491-today .v491-risk-link"
 
 
 def today_probe(pw):
     # Default V4.9.1 views: scroll each target clear of fixed navigation first.
     selectors = {
-        "Today · Daily": [".v491-today .market46[data-td3-rg]", ".v491-today .td6c-act.a[data-td6b-act]", DO_NOW],
+        "Today · Daily": [".v491-today .market46[data-td3-rg]", ".v491-today .td6c-act.a[data-td6b-act]", DO_NOW, RISK_LINK],
         "Today · Weekend": [".v491-today [data-td3-wk=wk_stops] :is(summary,button[data-td3-wgo])", ".v491-today .td3-wk:not([data-td3-wk=wk_stops]) .td3-lk[data-td3-wgo]"],
     }
     rows = []
@@ -107,8 +108,9 @@ if __name__ == "__main__":
     check("[B] IPH1 check 4 finds none of the fixed controls", not [k for k in c4 if FIXED_ROWS.search(k)], [k for k in c4 if FIXED_ROWS.search(k)][:5])
     check("[B] the fixed rows are gone from tests/iph1_proposed.json", not [k for k in prop if k.startswith("4|") and FIXED_ROWS.search(k)], [k for k in prop if k.startswith("4|") and FIXED_ROWS.search(k)][:5])
     check("[C] every other check-4 finding is still listed as proposed", all(k in prop for k in c4), [k for k in c4 if k not in prop][:5])
-    check("[Job 7] all four Today target patterns seen on both phone sizes", len({(o["sel"],o["w"]) for o in today if o["sel"] != DO_NOW}) == 8, today)
+    check("[Job 7] all four Today target patterns seen on both phone sizes", len({(o["sel"],o["w"]) for o in today if o["sel"] not in (DO_NOW, RISK_LINK)}) == 8, today)
     check("[Focus] Do now targets probed on both phone sizes", {o["w"] for o in today if o["sel"] == DO_NOW} == {375, 390}, today)
+    check("[Focus] Risk link probed on both phone sizes", {o["w"] for o in today if o["sel"] == RISK_LINK} == {375, 390}, today)
     check("[Job 7] Today target boxes >=44px with no neighbouring clash or clipping after scrolling", bool(today) and all(o["box"] and not o["clash"] and not o["bad"] for o in today), [o for o in today if not o["box"] or o["clash"] or o["bad"]])
     bad = [r for r in results if not r[1]]
     print("SUMMARY phaseVS2a: %d checks, %d failing" % (len(results), len(bad)))
