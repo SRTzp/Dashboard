@@ -15,7 +15,6 @@ SHOTS_ON = bool(os.environ.get("HW2_SHOTS"))
 ON_PAGE = "()=>{ const p = document.querySelector('[data-hw1-page]'); return p ? p.dataset.hw1Page : null; }"
 FOCUS = "()=>{ const a = document.activeElement; const f = a && a.closest ? a.closest('[data-hw1-f]') : null; return f ? f.dataset.hw1F : null; }"
 HL = "()=>{ const f = document.querySelector('[data-hw1-page] .hw2-hl'); return f ? f.dataset.hw1F : null; }"
-FULLVIEW = "()=>!!(wl5FullSym && !hwSym)"
 
 
 def shot(page, name):
@@ -27,12 +26,31 @@ def shot(page, name):
     if vp["width"] >= 1024: page.set_viewport_size(vp)
 
 
-def landed(page, sym, first, narrow):
-    """On the Homework page for `sym`, the first missing required field is the one in focus / outlined; phone: My thesis active."""
-    on = js(page, ON_PAGE) == sym
-    f = js(page, HL) if narrow else (js(page, FOCUS) or js(page, HL))
-    mine = js(page, "()=>{ const p = document.querySelector('[data-hw1-page]'); return p ? p.dataset.hw1Show : null; }") == "mine" if narrow else True
-    return on and f == first and mine and not js(page, FULLVIEW), (on, f, mine)
+def click_and_check_landing(page, button, sym, first, narrow):
+    """Sample all landing checks together 500 ms after the real click.
+
+    The phone outline lasts 2.2 s. Waiting for the click to return and making
+    several browser round trips can miss it under parallel regression load.
+    """
+    button.evaluate("""button => {
+        window.__hw2Landing = null;
+        button.addEventListener('click', () => setTimeout(() => {
+            const pg = document.querySelector('[data-hw1-page]');
+            const focused = document.activeElement?.closest('[data-hw1-f]');
+            const outline = pg?.querySelector('.hw2-hl');
+            window.__hw2Landing = {
+                page: pg?.dataset.hw1Page, show: pg?.dataset.hw1Show,
+                focus: focused?.dataset.hw1F, outline: outline?.dataset.hw1F,
+                full: !!(wl5FullSym && !hwSym)
+            };
+        }, 500), {once: true, capture: true});
+    }""")
+    button.click()
+    snapshot = page.wait_for_function("() => window.__hw2Landing", timeout=5000).json_value()
+    on = snapshot.get("page") == sym
+    f = snapshot.get("outline") if narrow else (snapshot.get("focus") or snapshot.get("outline"))
+    mine = not narrow or snapshot.get("show") == "mine"
+    return on and f == first and mine and not snapshot["full"], snapshot
 
 
 def part_a(pw, w, h):
@@ -48,14 +66,12 @@ def part_a(pw, w, h):
             # detail button (Do homework ›)
             btn = page.locator('[data-lr5-main]').first
             check(f"{tag} A {sym} detail main button is the homework entry", btn.count() == 1 and "omework" in btn.inner_text(), btn.inner_text() if btn.count() else None)
-            btn.click(); page.wait_for_timeout(500)
-            ok, d = landed(page, sym, first, narrow); check(f"{tag} A {sym} Watch detail › Homework page, first missing field ({first})", ok, d)
+            ok, d = click_and_check_landing(page, btn, sym, first, narrow); check(f"{tag} A {sym} Watch detail › Homework page, first missing field ({first})", ok, d)
             js(page, "()=>hwBack()"); page.wait_for_timeout(300)
             # list row Homework › (desktop table only has it as a cell button)
             row = page.locator(f'[data-lr5-row][data-sym="{sym}"] [onclick*="wl5Hw"], [data-sym="{sym}"] [data-lr5-hw]').first
             if row.count() and row.is_visible():
-                row.click(); page.wait_for_timeout(500)
-                ok, d = landed(page, sym, first, narrow); check(f"{tag} A {sym} Watch row Homework › lands on {first}", ok, d)
+                ok, d = click_and_check_landing(page, row, sym, first, narrow); check(f"{tag} A {sym} Watch row Homework › lands on {first}", ok, d)
                 js(page, "()=>hwBack()"); page.wait_for_timeout(300)
         # no entry reaches wlOpen(sym, sub) / wl5Full: instrument and press the remaining entry functions
         js(page, "()=>{ window.__wo = []; const o = window.wlOpen; window.wlOpen = function(s, sub){ window.__wo.push([s, sub || '']); return o.apply(this, arguments); }; const f = window.wl5Full; window.wl5Full = function(){ window.__wo.push(['FULL']); return f.apply(this, arguments); }; }")

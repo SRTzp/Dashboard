@@ -30,7 +30,7 @@ def run(pw, w):
     global GRN, RED
     t = "[%d]" % w
     b, page, ce, pe = H.start(pw, w, 900 if w > 600 else 844)
-    GRN, RED = js(page, "()=>{ const f = v=>{ const d = document.createElement('i'); d.style.color = v; document.getElementById('mainWrap').appendChild(d); const c = getComputedStyle(d).color; d.remove(); return c; }; return [f('var(--v491-color-087b58)'), f('var(--v491-color-c23437)')]; }")
+    GRN, RED, side_up = js(page, "()=>{ const f = v=>{ const d = document.createElement('i'); d.style.color = v; document.getElementById('mainWrap').appendChild(d); const c = getComputedStyle(d).color; d.remove(); return c; }; return [f('var(--v491-color-087b58)'), f('var(--v491-color-c23437)'), f('var(--popup-direction-up)')]; }")
     dialogs = []
     page.on("dialog", lambda d: dialogs.append(d.message))
     try:
@@ -38,10 +38,13 @@ def run(pw, w):
         H.mk(page, "s1", "XAUUSD", "Long", created_at="2026-10-02T01:00:00Z"); page.wait_for_timeout(300)
         # ---------- 1 · arrows
         js(page, "()=>{ td6PortsWrite(wpWeekKey(), c=>{ c.sat.assets = [{k:'XAUUSD', dir:'up'}, {k:'BTCUSD', dir:'down'}]; c.sat.big = {k:'XAUUSD', dir:'up', tf:'Week'}; c.saved = true; }); todayRefresh(true); }"); page.wait_for_timeout(500)
-        ar = js(page, "()=>[...document.querySelectorAll('[data-td6b-card=\"sat\"] [data-ex2b-ar]')].filter(e=>e.getClientRects().length).map(e=>[e.textContent, getComputedStyle(e).color, getComputedStyle(e.parentElement).color, e.parentElement.innerText.replace(/\\s+/g, ' ').slice(0, 60)])")
+        # Swing / Big Move and the Long direction badge use distinct design tokens.
+        ar = js(page, "()=>[...document.querySelectorAll('[data-td6b-card=\"sat\"] .v49-strategy [data-ex2b-ar]')].filter(e=>e.getClientRects().length).map(e=>[e.textContent, getComputedStyle(e).color, getComputedStyle(e.parentElement).color, e.parentElement.innerText.replace(/\\s+/g, ' ').slice(0, 60)])")
         up = [a for a in ar if a[0] == "↑"]; dn = [a for a in ar if a[0] == "↓"]
-        check(f"{t} Sat card (Focus line + Big move): ↑ green · ↓ red", up and dn and all(a[1] == GRN for a in up) and all(a[1] == RED for a in dn), ar)
+        check(f"{t} Sat card (Focus line + Big move): ↑ green · ↓ red", len(up) == 2 and len(dn) == 1 and all(a[1] == GRN for a in up) and all(a[1] == RED for a in dn), ar)
         check(f"{t} …only the glyph is coloured (asset text keeps its own colour)", all(a[2] != a[1] for a in ar), ar)
+        badge = js(page, """()=>[...document.querySelectorAll('[data-td6b-card="sat"] [data-vs-side="Long"] [data-ex2b-ar]')].filter(e=>e.getClientRects().length).map(e=>[e.textContent,getComputedStyle(e).color,getComputedStyle(e.parentElement).color])""")
+        check(f"{t} Long badge: green ↑ distinct from text", badge and all(g == "↑" and c == side_up and c != parent for g,c,parent in badge), badge)
         asset = js(page, "()=>{ const e = [...document.querySelectorAll('[data-td6b-card=\"sat\"] *')].find(x=>x.children.length === 0 && /^XAU\\b/.test(x.textContent)); return e ? getComputedStyle(e).color : null; }")
         js(page, "()=>td3SetMode('w')"); page.wait_for_timeout(500)
         wk = js(page, "()=>[...document.querySelectorAll('[data-td6-asset] [data-ex2b-ar], [data-td6-big] [data-ex2b-ar]')].map(e=>[e.textContent, getComputedStyle(e).color])")

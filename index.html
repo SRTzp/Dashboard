@@ -10604,15 +10604,17 @@ function re1BoxHtml(m, o){
   const chip = m.chip ? `<span class="re1-chip ${m.chip.c}" data-re1-chip>${e(m.chip.t)}</span>` : '';
   const hb = (()=>{ try{ return m.acct ? hf9Budget(m.acct) : null; }catch(x){ return null; } })();   /* HF9 — show the money: effective % × week-start equity */
   const formula = m.formula && m.effPct != null ? `<div class="re1-f" data-re1-formula>${e(m.formula)}<b>${re1Pct(m.effPct, 3)}</b>${hb ? ` of ${re1Money(hb.base)} = <b data-hf9-budget>${re1Money(hb.base * m.effPct / 100)}</b>` : ''}</div>` : '';
+  const displayFormula = formula && todayPanels() && coreNew?.mode==='editw'
+    ? '<details class="rMath"><summary>วิธีคำนวณ Risk</summary>'+formula+'</details>' : formula;
   const why = (m.reasonTexts || []).map(t=>e(t)).join(' · ');
   if(m.blocked){
     const RE1_SIZE_BLOCK = ['MONEY_WEEK', 'MONEY_MONTH', 'ACTIVE_WEEK', 'ACTIVE_MONTH', 'COMP_HEAT', 'COMP_PHASE_CAP', 'ADDON_TOTAL_RISK', 'LOT_BELOW_MIN'];   /* RE-D §1.3 — 'allowed now' only when size / room is a blocking reason (not R:R, TP, queue, trend …) */
     const sizeBlocks = (m.reasons || []).some(c=>RE1_SIZE_BLOCK.indexOf(c) >= 0);
     const al = !sizeBlocks ? '' : m.allowedQty > 0 ? `allowed now ${q(m.allowedQty)}${m.qty > 0 ? ` (needs ${q(m.qty)})` : ''}` : (m.qty > 0 ? `nothing allowed now (needs ${q(m.qty)})` : '');
-    return `<div class="re1-box bad" data-re1-box data-re1-blocked="1" data-re1-strat="${e(m.strategy)}">${chip}${formula}<div class="re1-big" data-re1-block>Blocked · ${why}</div>${al ? `<div class="re1-f" data-re1-allowed>${e(al)}</div>` : ''}${m.roomLine ? `<div class="re1-f">${e(m.roomLine)}</div>` : ''}</div>`;
+    return `<div class="re1-box bad" data-re1-box data-re1-blocked="1" data-re1-strat="${e(m.strategy)}">${chip}${displayFormula}<div class="re1-big" data-re1-block>Blocked · ${why}</div>${al ? `<div class="re1-f" data-re1-allowed>${e(al)}</div>` : ''}${m.roomLine ? `<div class="re1-f">${e(m.roomLine)}</div>` : ''}</div>`;
   }
   const flags = (m.flags || []).filter(f=>f !== 'SAT_REENTRY_TAG' && f !== 'SNAPSHOT_OLD' && f !== 'BASIS_FIRST').map(f=>Re1Adapter.rtext(f)).join(' · ');
-  return `<div class="re1-box" data-re1-box data-re1-strat="${e(m.strategy)}">${chip}${formula}<div class="re1-big" data-re1-size>${m.qty > 0 ? q(m.qty) + ' · ' + mon(m.money / fxd) : '—'}${m.limit && m.qty > 0 ? ` <small data-re1-limit>· ${e(m.limit.text)}</small>` : ''}</div><div class="re1-f" data-re1-room>${e(m.roomLine || '')}</div>${flags ? `<div class="re1-w">${e(flags)}</div>` : ''}</div>`;
+  return `<div class="re1-box" data-re1-box data-re1-strat="${e(m.strategy)}">${chip}${displayFormula}<div class="re1-big" data-re1-size>${m.qty > 0 ? q(m.qty) + ' · ' + mon(m.money / fxd) : '—'}${m.limit && m.qty > 0 ? ` <small data-re1-limit>· ${e(m.limit.text)}</small>` : ''}</div><div class="re1-f" data-re1-room>${e(m.roomLine || '')}</div>${flags ? `<div class="re1-w">${e(flags)}</div>` : ''}</div>`;
 }
 </script>
 
@@ -15461,6 +15463,7 @@ function ex2Sheet(html, kind){
   ex2Close();
   document.body.insertAdjacentHTML('beforeend', UI.sheet(`<div class="ex2-in" data-ex2-sheet="${kind}">${html}</div>`).replace('ui-sheet-backdrop', 'ui-sheet-backdrop ex2-sheet'));
   const el = document.body.lastElementChild; if(el) el.addEventListener('click', ev=>{ if(ev.target === el) ex2Close(); });
+  if(todayPanels()) todayPanelMount(el);
   try{ ex2bArrows(el); }catch(e){}   /* EX2b */
 }
 function ex2Head(t){ return `<div class="ex2-h"><b>${td3E(t)}</b><button type="button" class="ex2-x" data-ex2-close aria-label="Close" onclick="ex2Close()">✕</button></div>`; }
@@ -15912,6 +15915,7 @@ function td6bDoNow(items){
 }
 /* Order Focus v2. A market alert is evidence only. The trader confirms zone entry
    on the actual account's setup. Missing markers on older plans mean waiting. */
+function todayPanels(){ return activeTab==='today' && !focusLegacy(); }
 function focusLegacy(){ return !!window.v491Parking?.has('orders.legacy'); }
 function focusInZone(id){
   const it = typeof id === 'object' ? id : bdById(id);
@@ -16276,7 +16280,7 @@ function focusTodaySetupHtml(x, top = false, folded = false){
   const status = `${inside ? 'In Zone' : 'รอ Zone'} · ${sx1ZoneTxt(it.ref) || '—'}${draft ? ' · Draft' : ''}${mine ? '' : ' · ' + lr2AcctWord([ac])}`;
   const rowAttrs = folded ? ` data-td6d-sr="${e(x.key)}" data-td6d-sec="plan"` : top ? ' data-focus-top' : ` data-td6b-it="${e(x.key)}" data-v491-state="plan" data-td6b-lvl="9"${td6bAttr(x)}`;
   const pin = mine ? `<button type="button" class="pinQ" data-focus-pin aria-pressed="${pinned}" title="${pinned ? 'ยกเลิก Focus' : 'Focus ไว้บนสุดของ Do now'}" aria-label="${pinned ? 'Remove focus from' : 'Focus'} ${e(x.sym)}" onclick="focusTodayToggle(this.closest('[data-focus-setup]').dataset.focusSetup)"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="8.5" stroke="currentColor" stroke-width="1.65"/>${pinned ? '<circle cx="12" cy="12" r="3" fill="currentColor"/>' : ''}</svg></button>` : '';
-  const display = `<b>${e(x.sym)}</b> ${v491Side(direction)}<small>${e(status)}</small>`;
+  const display = `<b>${e(x.sym)}</b> ${v491Side(direction)}${top?todayRoute(x):""}<small>${e(status)}</small>`;
   const name = mine ? `<button type="button" class="name41" data-focus-open aria-haspopup="dialog" onclick="sx2Open(this.closest('[data-focus-setup]').dataset.focusSetup)">${display}</button>` : `<span class="name41">${display}</span>`;
   const switchAccount = `<button type="button" data-focus-acct="${e(ac)}" onclick="acctSwitch(this.dataset.focusAcct)">${e(lr2AcctWord([ac]))} ›</button>`;
   const zone = `<button type="button" class="qBlue" data-focus-zone onclick="focusEnterZone(this.closest('[data-focus-setup]').dataset.focusSetup)">เข้า Zone แล้ว ›</button>`;
@@ -16479,11 +16483,20 @@ function td6bMarketHtml(M){
   return `<section class="td6b-bar td6b-mk" data-td6b-market>${ph}<div class="row td6d-mrow"><span class="lab">Market</span><span class="td6b-mkl" data-td6b-mkl>${line}<button type="button" class="td6b-lk" data-td6b-mkt aria-expanded="${td6bMkt}" aria-label="Market details" onclick="td6bMktToggle()">${td6bMkt ? '▾' : '▸'}</button><button type="button" class="td6b-lk" data-td6b-playbook onclick="td4MacroGo()">Playbook ›</button></span></div>${det}</section>`;
 }
 const td6cWords = (t, n)=>String(t == null ? '' : t).replace(/<[^>]*>/g, '').split(/\s+/).filter(w=>w && w !== '·').slice(0, n).join(' ');
+function todayRoute(x){
+ const it=x.it;
+ if(!it)return '';
+ const key=x.port||td6bPortOf(it), ref=it.ref||{};
+ const ac=it.acct||ref.pb_acct||ref.acct||(it.fam?acctList.find(a=>lrAcctTag(a)==='F')?.id:null);
+ const account=ac?lr2AcctWord([ac]):'ไม่ระบุบัญชี';
+ const [strategy,color]=({comp:['Core','#047d62'],mom:['Momentum Stock','#0869c8'],sat:['Momentum Lev','#7755bf']})[key]||['ไม่ระบุพอร์ต','#697689'];
+ return '<span class="routeInfo" style="--route:'+color+'">'+td6bE(account+' · '+strategy)+'</span>';
+}
+
 function focusTodayDoDetail(x, a){
-  const port = {comp:'Core', mom:'Stock', sat:'Lev'}[x.port];
-  if(a.k === 'fill') return `${port} · Placed · รอ Fill${a.dn === 20 ? ' · ' + a.detail : ''}`;
-  if(a.k === 'stop-near') return `${port} · ${ng1Reason(x,a)}`;
-  if(a.dn < 20 && x.it?.status === 'hold') return `${port} · ${a.detail}`;
+  if(a.k === 'fill') return `Placed · รอ Fill${a.dn === 20 ? ' · ' + a.detail : ''}`;
+  if(a.k === 'stop-near') return `${ng1Reason(x,a)}`;
+  if(a.dn < 20 && x.it?.status === 'hold') return `${a.detail}`;
   return td6cWords(a.detail, a.dtN || 6);
 }
 function td6bDoNowHtml(doNow, activeAccount, focus){
@@ -16507,7 +16520,7 @@ function td6bDoNowHtml(doNow, activeAccount, focus){
       '<path d="m7 17 10-10M7 7h10v10"/>';
     return `<div class="td6b-di v491-action row ${x.port}${lead ? ' v49-do-first' : ''}${a.k === 'stop-near' ? ' v491-stop' : ''}" data-td6b-di="${e(x.key)}"${v2 ? ` onclick="if(!event.target.closest('button,details')) this.querySelector('[data-td6c-doact]').click()"` : ''}>
       <span class="v491-action-icon circle ${tone}" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${icon}</svg></span>
-      <span class="pc v491-action-text grow"><b><span class="v491-action-number idx" aria-hidden="true">${i + 1}</span>${e(x.sym)}${side ? ' ' + v491Side(side) : ''}</b><small class="m">${desc}</small></span>
+      <span class="pc v491-action-text grow"><b><span class="v491-action-number idx" aria-hidden="true">${i + 1}</span>${e(x.sym)}${side ? ' ' + v491Side(side) : ''}</b>${v2&&!broker?todayRoute(x):""}<small class="m">${desc}</small></span>
       ${btn}${broker ? '' : v491RowDisclosure(x.sym, `<span class="v491-deadline">Deadline · <span class="pill pn">${e(when)}</span></span>`, 'today.orderDeadline')}
     </div>`;
   }).join('');
@@ -19464,6 +19477,11 @@ function coreGoto(id){
 /* ── sheets ── */
 function lfMac(){ try{ return window.matchMedia('(min-width:1000px)').matches; }catch(e){ return false; } }
 function coreSheet(kind, html){
+  if(todayPanels()){
+    if(kind==='new' && coreNew?.id && bdById(coreNew.id)?.status==='ord')html=html.replace('Edit plan ·','Edit order ·');
+    if(kind==='buy1' && coreDlg?.id && bdById(coreDlg.id)?.status==='ord')
+      html+='<button type="button" class="rEdit" onclick="reviewOrder()">Edit / Cancel order ›</button>';
+  }
   if(kind === 'stop') setTimeout(()=>{ try{ re1StopRefresh(0); }catch(e){} }, 0);   /* RE-C1 — stop-confirm panel */
   document.querySelectorAll('.core-sheet').forEach(el=>el.remove());
   if(kind==='new' && lfMac() && document.getElementById('lfCoreSide') && bdEditMode){   /* LN3fix — Mac: ฟอร์มแผน Core อยู่คอลัมน์ขวา ไม่เด้งทับ */
@@ -19477,6 +19495,14 @@ function coreSheet(kind, html){
   const el = document.body.lastElementChild;
   el.addEventListener('click', e=>{ if(e.target===el) coreSheetClose(); });
   lfWords(el); lfWordsWatch(el);
+  if(todayPanels()){
+    todayPanelMount(el);
+    const panel=el.querySelector('[data-pc2-exit]');
+    if(kind==='new' && coreNew?.mode==='editw' && panel && panel.style.display!=='none' && !coreNew?.t1m && !bdById(coreNew.id)?.ref?.plan?.tp){
+      const d=document.createElement('details');d.className='rMath';d.style.gridColumn='1/-1';
+      d.innerHTML='<summary>Exit plan · Targets</summary>';panel.before(d);d.append(panel);
+    }
+  }
   return el;
 }
 function coreSheetClose(){ document.querySelectorAll('.core-sheet').forEach(el=>el.remove()); const sd = document.getElementById('lfCoreSide'); if(sd){ sd.classList.remove('on'); sd.innerHTML = ''; try{ lfSideHint(); }catch(e){} } coreNew = null; coreDlg = null; coreTi = null; }
@@ -25843,6 +25869,7 @@ function openClosePos(id,A){
   cpRefresh();
   re1CloseCostsMount(t, A);
   document.getElementById('closePosOverlay').classList.add('show');
+  if(todayPanels()) todayPanelMount(document.getElementById('closePosOverlay'));
 }
 function cpSetFraction(f){
   const t = cpTrade(); if(!t) return;
@@ -33189,10 +33216,10 @@ function bdLogHtml(it){
   return `<div class="bd-sec"><div class="bd-k">UPDATE LOG</div>${rs}<div class="bd-log" data-bd-log>${rows.length ? rows.map(x=>`<div class="bd-lr" data-bd-lr="${e(x.k)}"><span class="bd-ld">${e(bdLogDate(x.t))}</span> · ${e(x.txt)}</div>`).join('') : '<div class="bd-m">No updates yet</div>'}</div></div>`;
 }
 /* PV1 — numbers block in the drawer (same posView as the Today row / Plan card). Satellite also carries the optional manual Last price (display only). */
-function pvPriceTxt(pv){
+function pvPriceTxt(pv, metadataOnly=false){
   if(pv.price == null) return pv.why.price || 'no live price';
   const when = pv.priceAt ? (/^\d{4}-\d{2}-\d{2}T/.test(pv.priceAt) ? new Date(pv.priceAt).toLocaleString('en-GB', {day:'numeric', month:'short', hour:'2-digit', minute:'2-digit', timeZone:'Asia/Bangkok'}) : re1DayTxt(pv.priceAt)) : '';
-  return td3Num(pv.price) + (pv.priceSrc === 'manual' && pv.cur === '$' ? ' · manual' : '') + (when ? ' · ' + when : '');
+  return [metadataOnly?'':td3Num(pv.price),pv.priceSrc==='manual'&&pv.cur==='$'?'manual':'',when].filter(Boolean).join(' · ');
 }
 function pvRowsFor(it, pv){
   const na = k=>pv.why[k] || 'n/a', m = v=>pvMoney(pv, v, true), sat = it.kind === 'sat';
@@ -33318,6 +33345,53 @@ function bdDrawerBody(it){
   const gate = it.kind === 'core' && (it.status === 'plan' || it.status === 'hold') ? pc2Gate(it) : null;
   return `${pc2BlockedBox(it, gate, pv)}${pc2RiskHtml(it, pv, gate)}${pc2EntriesHtml(it, pv, gate)}${pc2PositionHtml(it, pv)}${pc2HomeworkHtml(it)}${pc2SetupHtml(it)}${pc2FoldedHtml(it, pv)}`;
 }
+function todayPanelHead(node,title,meta,btn,close){
+ if(!node||node.classList.contains('uHead'))return;
+ const panel=node.closest('.ui-sheet,#bdDr,#sx1Ticket,.modal');
+ if(!panel)return;
+ panel.classList.add('uPanel');
+ const h=document.createElement('div');
+ h.className='uHead';
+ const copy=document.createElement('div');copy.className='uCopy';
+ const t=document.createElement('div');t.className='uTitle';t.setAttribute('role','heading');t.setAttribute('aria-level','2');t.textContent=title;
+ const info=document.createElement('div');info.className='uMeta';info.textContent=meta;
+ copy.append(t);if(meta)copy.append(info);
+ if(!btn){btn=document.createElement('button');btn.type='button';btn.addEventListener('click',close)}
+ btn.classList.add('uX');btn.textContent='×';btn.setAttribute('aria-label','ปิด');
+ h.append(copy,btn);
+ if(node.matches('.sx1-ticket-head,.ps1Hh,.lrf-h,.ex2-h')){
+  node.replaceChildren(...h.childNodes);node.classList.add('uHead');
+ }else node.replaceWith(h);
+ panel.setAttribute('aria-label',title+' '+meta);
+ panel.querySelectorAll('.ccFoot,.lf-btnrow,.rActions,.pb2-ft,.btns').forEach(b=>b.classList.add('uBar'));
+ panel.querySelectorAll('.sx1-ticket-primary').forEach(b=>b.classList.add('uPrimary'));
+}
+function todayPanelMount(root){
+ if(!root)return;
+ for(const n of root.querySelectorAll('.review>header:not(.uHead)')){
+ const title=n.closest('.review').dataset.reviewStatus==='ord'?'จัดการคำสั่ง':'ตรวจ SL';
+ todayPanelHead(n,title,[n.querySelector('strong').textContent,n.querySelector('small').textContent].join(' · '),n.querySelector('button'));
+ }
+ for(const n of root.querySelectorAll('.core-sheet .ccSh>h3,.core-sheet .ps1Hh:not(.uHead)')){
+ const title=n.querySelector('h3')||n;
+ const [job,sym]=title.textContent.trim().split(' · ');
+ const kind=n.closest('.ccSh').dataset.coreSheet;
+ const name=({stop:'เลื่อน SL',buy1:'บันทึก Fill',buyadd:'บันทึก Fill เพิ่ม',cxplan:job==='Cancel order'?'ยกเลิกคำสั่ง':'ยกเลิกแผน',mt1:job.startsWith('Raise')?'เลื่อน SL':'บันทึกขายบางส่วน',new:job==='Edit order'?'แก้ไขคำสั่ง':job.startsWith('Edit')?'แก้ไขแผน':'สร้างแผน'})[kind];
+ if(!name||kind==='new'&&!job.startsWith('Edit'))continue;
+ const item=kind!=='new'&&coreDlg?.id?bdById(coreDlg.id):null;
+ const meta=[sym,item?lr2AcctWord([lr2AcctOf(item)]):'',kind==='mt1'||kind==='buyadd'||kind==='buy1'?job:''].filter(Boolean).join(' · ');
+ todayPanelHead(n,name,meta,n.querySelector('[data-lf-x]'),()=>coreSheetClose());
+ }
+ const c=root.querySelector('#closePosOverlay.show .modal>h3');
+ if(c)todayPanelHead(c,'ปิดสถานะ','เลือกจำนวนที่ขายจริง',null,()=>root.querySelector('#closePosOverlay .btns button').click());
+ const p=root.querySelector('#bdPop [data-pb2-step=place] .lrf-h:not(.uHead)');
+ if(p)todayPanelHead(p,'ทบทวนคำสั่ง',[p.querySelector('.lrf-sym')?.textContent,p.querySelector('.lrf-t')?.textContent].filter(Boolean).join(' · '),p.querySelector('[data-bd-popx]'),bdPopClose);
+ const ex=root.querySelector('.ex2-sheet .ex2-h:not(.uHead)');
+ if(ex&&ex.children.length===2&&ex.querySelector('b')&&ex.querySelector('[data-ex2-close]')){const txt=ex.querySelector('b').textContent;todayPanelHead(ex,txt==='Check broker'?'ตรวจคำสั่งกับโบรกเกอร์':txt,txt==='Check broker'?'Check broker':'',ex.querySelector('button'),ex2Close)}
+}
+function reviewMove(){const id=bdOpenId;bdClose();coreStopOpen(id)}
+function reviewOrder(){const id=coreDlg.id;coreSheetClose();bdOpen(id)}
+
 function bdDrawerHtml(it){
   const e = bdE, p = bdPill(it), id = e(it.id);
   const hot = it.kind === 'core' ? bdHotTag(it.sym) : '';
@@ -33344,13 +33418,46 @@ function bdOpen(id){
   }
   bdDrawerRender();
 }
+function todayPositionReview(it,old){
+ let pv; try{pv=posView(it)}catch(e){return old} if(!pv)return old;
+ const box=document.createElement('div');box.innerHTML=old;
+ const take=sel=>{const n=box.querySelector(sel);if(!n)return '';n.remove();return n.outerHTML};
+ const holding=it.status==='hold',e=bdE,N=x=>x!=null?td3Num(x):'—';
+ const close=take('[data-bd-x]'),exit=take('[data-bd-close]'),cancel=take('[data-bd-cancel]');
+ const edit=box.querySelector('[data-bd-update]');edit.textContent=holding?'Edit plan':'Edit order';
+ if(take('[data-pc2-editplan-foot]'))edit.setAttribute('data-pc2-editplan-foot','');
+ const update=take('[data-bd-update]');
+ let move=take('[data-bd-satstop]');
+ if(holding&&it.kind==='core')move='<button class="main" type="button" data-r-move onclick="reviewMove()">Move SL</button>';
+ const gate=take('[data-pc2-blocked]');
+ const who=e(lr2AcctWord([lr2AcctOf(it)])), qty=holding?pv.heldQty:pv.plannedQty;
+ const px=holding?pv.price:it.entry, r=holding&&pv.rUnit>0&&pv.price>0&&pv.stop>0?(pv.dir==='short'? -1:1)*(pv.price-pv.stop)/pv.rUnit:null;
+ const info=holding?e(pvPriceTxt(pv,true)+(pv.stale?' · OLD PRICE':'')):'Placed · รอ Fill';
+ const fill=box.querySelector('[data-bd-dprimary="fill"]');
+ if(fill){fill.classList.add('main');fill.textContent='Record fill'}
+ const action=take('[data-bd-dprimary]');
+ return `<section class="review bd-db" data-review-status="${it.status}"><header><strong>${e(it.sym)}</strong><small>${who} · ${e(it.tag==='MMT'?'Stock':it.tag||'')} · ${holding?'Holding':'Placed'}</small>${close}</header>
+ <div class="subtitle">${qty!=null?'#'+e(pvQtyTxt(qty,pv)):''} ${holding?' @ '+N(pv.avgEntry):''} · ${pv.dir==='short'?'Short':'Long'}</div>
+ <div class="rStats"><div><small>${holding?'Last':'Entry'}</small><b>${N(px)}</b></div><div><small>Stop loss</small><b>${N(pv.stop)}</b></div></div>
+ <div class="rRow"><span class="subtitle">${info}</span><strong>${r==null?'':(r<0?'เลย SL ':'ห่าง SL ')+Math.abs(r).toFixed(1)+'R'}</strong></div>
+ ${holding&&pv.stopPnl!=null?'<div class="rRow">P&amp;L ที่ SL <b>'+(pv.stopPnl<0?'−':pv.stopPnl>0?'+':'')+e(pvMoney(pv,pv.stopPnl,true))+'</b></div>':''}
+ ${gate}<details><summary>รายละเอียด · Risk, Entries, Homework</summary>${box.querySelector('.bd-db').innerHTML}</details>
+ <div class="rActions">${update}${move}${action}${box.querySelector('.bd-df').innerHTML}${exit}${cancel}</div></section>`;
+}
 function bdDrawerRender(){
   const dr = document.getElementById('bdDr'); if(!dr) return;
   const it = bdById(bdOpenId); if(!it){ bdClose(); return; }
-  const h = bdDrawerHtml(it);
+  let h = bdDrawerHtml(it);
+  if(todayPanels() && ['ord','hold'].includes(it.status)) h=todayPositionReview(it,h);
   if(dr.dataset.h !== h){
     const ae = document.activeElement, typing = ae && ae.id === 'bdReasonIn', val = typing ? ae.value : null, st = dr.querySelector('.bd-db') ? dr.querySelector('.bd-db').scrollTop : 0;
-    dr.innerHTML = h; dr.dataset.h = h;
+    const expanded=dr.querySelector('.review>details')?.open && dr.dataset.reviewId===it.id;
+    dr.innerHTML = h; dr.dataset.h = h; dr.dataset.reviewId=it.id;
+    dr.classList.remove('uPanel');
+    if(dr.querySelector('.review')){
+      todayPanelMount(dr);
+      if(expanded)dr.querySelector('.review>details').open=true;
+    }
     const db = dr.querySelector('.bd-db'); if(db) db.scrollTop = st;
     if(typing){ const n = document.getElementById('bdReasonIn'); if(n){ n.value = val; n.focus(); } }
   }
@@ -34715,7 +34822,7 @@ function pb2Pick(n){
 }
 /* ── rendering ── */
 function lrfPlaceHd(it, title){   /* LR-F B — drag handle · 'Place order' + symbol + port tag · bordered ✕ (Back stays in the DOM, hidden) */
-  return `<div class="lrf-grab" aria-hidden="true"></div><div class="bd-ph pb2-h lrf-h"><span class="pb2-hl"><button type="button" class="pb2-bk" data-pb2-back aria-label="Back" onclick="pb2Back()">‹</button><h2 class="lrf-t">${bdE(title)}</h2><b class="lrf-sym">${bdE(it.sym)}</b>${bdTagHtml(it)}</span><button type="button" class="bd-x" data-bd-popx aria-label="Close" onclick="bdPopClose()">✕</button></div>${lrfTicketLine(it, title)}`;
+  return `<div class="lrf-grab" aria-hidden="true"></div><div class="bd-ph pb2-h lrf-h"><span class="pb2-hl"><button type="button" class="pb2-bk" data-pb2-back aria-label="Back" onclick="pb2Back()">‹</button><h2 class="lrf-t">${bdE(title)}</h2><b class="lrf-sym">${bdE(it.sym)}</b>${bdTagHtml(it)}</span><button type="button" class="bd-x" data-bd-popx aria-label="Close" onclick="bdPopClose()">✕</button></div>${todayPanels()&&title==="Place order"&&it.kind==="core"?"":lrfTicketLine(it,title)}`;
 }
 function lrfTicketLine(it, title){   /* TD6d — the same order ticket as the Today row (all from the saved plan) */
   try{
@@ -34745,6 +34852,7 @@ function pb2Render(focusFirst){
   if(!pb2){ if(ov) ov.remove(); return; }
   if(!ov){ document.body.insertAdjacentHTML('beforeend', `<div id="bdPop" class="ui-sheet-backdrop bd-pop ln4" role="dialog" aria-modal="true" aria-label="New plan" onclick="if(event.target===this)bdPopClose()"><div class="ui-sheet bd-popb pb2" id="pb2Body"></div></div>`); ov = document.getElementById('bdPop'); }
   const box = document.getElementById('pb2Body'); box.innerHTML = pb2StepHtml();
+  box.classList.remove('uPanel'); if(todayPanels())todayPanelMount(box);
   box.classList.toggle('pb2-wide', pb2.step === 2 || pb2.step === 'place' || pb2.step === 'cplace');
   try{ ex2bArrows(ov); }catch(e){}   /* EX2b */
   if(pb2.step === 2){ pb2Refresh(); const f = pb2.focus; pb2.focus = ''; const el = f ? box.querySelector(f === 'SL' ? '[data-pb2-in="sl"]' : f === 'TP' ? '[data-pb2-in="tp"]' : f === 'Entry' ? '[data-pb2-in="entry"]' : f === 'Trend' ? '[data-pb2-tg="ema"]' : null) : null; if(el){ try{ el.focus(); if(el.select) el.select(); }catch(e){} } else if(focusFirst){ const en = box.querySelector('[data-pb2-in="entry"]'); if(en && !pb2.entry){ try{ en.focus(); }catch(e){} } } }
@@ -35025,7 +35133,7 @@ function efCorePlaceHtml(){
   const setupOn = pb2.lv == null ? `<label class="pb2-q" data-ef-setup hidden style="display:none!important"><input type="checkbox" id="efSetupCk" checked> Setup ready today</label>` : '';
   const money = pv ? pvMoneyLine(it, pv) : '';
   if(pb2.t1) return pc2T1SheetHtml(it, pv);
-  return `<div data-pb2-step="place" data-ef-core-place${pb2.dec ? ' data-ex2-sheet="decide"' : ''}>${pb2.dec ? ex2bHead(it, pb2.dec) : lrfPlaceHd(it, 'Place order' + (pb2.lv != null ? ' ' + ('①②③④'[pb2.lv] || '#' + (pb2.lv + 1)) : ''))}${lrBandCore(it)}${S.orders}${pc2PlaceExtras(it, pv)}${S.tiles}${lvRisk}${setupOn}<details class="pb2-more" data-ef-more><summary>More · size working, FX, limits</summary><div class="bd-m"><div class="pv-r2" data-pv-money>${money}</div>Size = risk ÷ (entry − stop) × FX${f ? '<br>' + e(f) : ''}${pv && pv.plannedRiskDiff ? `<br><span data-ef-risk-diff class="ef-amber">Stored plan risk ${e(pvMoney(pv, pv.plannedRiskStored))} differs from the legs (${e(pvMoney(pv, pv.plannedRisk))}) — the legs are shown</span>` : ''}</div></details><div class="lr3-foot">${hf3BlockHtml()}${pb2.dec ? ex2bFoot(it.id, !!(pb2 && pb2.blk), 'efCorePlaceYes()') : `<div class="pb2-ft"><button type="button" class="go" data-pb2-no onclick="pb2PlaceNo()">Not yet</button><button data-enter-primary type="button" class="go p" data-pb2-yes ${pb2 && pb2.blk ? 'disabled' : ''} onclick="efCorePlaceYes()">Confirm</button></div><div class="bd-m pb2-note">Records only · place the order at your broker</div>`}</div></div>`;
+  return `<div data-pb2-step="place" data-ef-core-place${pb2.dec ? ' data-ex2-sheet="decide"' : ''}>${pb2.dec ? ex2bHead(it, pb2.dec) : lrfPlaceHd(it, 'Place order' + (pb2.lv != null ? ' ' + ('①②③④'[pb2.lv] || '#' + (pb2.lv + 1)) : ''))}${lrBandCore(it)}${S.orders}${pc2PlaceExtras(it, pv)}${S.tiles}${lvRisk}${setupOn}<details class="pb2-more" data-ef-more><summary>More · size working, FX, limits</summary>${todayPanels()&&pb2.lv==null?lrfTicketLine(it,"Place order"):""}<div class="bd-m"><div class="pv-r2" data-pv-money>${money}</div>Size = risk ÷ (entry − stop) × FX${f ? '<br>' + e(f) : ''}${pv && pv.plannedRiskDiff ? `<br><span data-ef-risk-diff class="ef-amber">Stored plan risk ${e(pvMoney(pv, pv.plannedRiskStored))} differs from the legs (${e(pvMoney(pv, pv.plannedRisk))}) — the legs are shown</span>` : ''}</div></details><div class="lr3-foot">${hf3BlockHtml()}${pb2.dec ? ex2bFoot(it.id, !!(pb2 && pb2.blk), 'efCorePlaceYes()') : `<div class="pb2-ft"><button type="button" class="go" data-pb2-no onclick="pb2PlaceNo()">Not yet</button><button data-enter-primary type="button" class="go p" data-pb2-yes ${pb2 && pb2.blk ? 'disabled' : ''} onclick="efCorePlaceYes()">Confirm</button></div><div class="bd-m pb2-note">Records only · place the order at your broker</div>`}</div></div>`;
 }
 function efCorePlaceYes(){ const s = pb2; if(!s || s.step !== 'cplace') return; return hf3Guard(s, 'efCorePlaceYes', ()=>efCorePlaceYes0(s)); }
 function efCorePlaceYes0(s){
@@ -35541,6 +35649,12 @@ function sx1TicketRender(){
     s.d.reentry = ev.target.checked;
     sx1TicketChanged(s);
   });
+  const heading=box.querySelector('.sx1-ticket-head');
+  const originalMeta=heading.firstElementChild;
+  todayPanelHead(heading,s.editing?'แก้ไขคำสั่ง':'เตรียมคำสั่ง',' ',heading.querySelector('button'),sx1Close);
+  heading.querySelector('.uMeta').replaceChildren(...originalMeta.childNodes);
+  heading.querySelector('.uTitle').id='sx1OrderPurpose';
+  box.setAttribute('aria-labelledby','sx1OrderPurpose sx1TicketTitle');
   if(!box.open) box.showModal();
   box.querySelector('.sx1-ticket-body').scrollTop = 0;
   sx1TicketViewport();
@@ -43285,8 +43399,8 @@ html body #mainWrap #tabToday .v491-today .v491-risk [data-mp-week] .bar {displa
  html body #mainWrap #tabToday .v491-today .v491-risk [data-mp-week] .bar {display:block;width:100%;height:var(--v491-space-3px);margin:var(--v491-space-2px) 0 0}
  html body #mainWrap #tabToday .v491-today .v491-week-list .td3-wk {min-height:var(--v491-space-48px)}
  html body #mainWrap #tabToday .v491-today .v491-week-actions select {min-width:0;font-size:var(--v491-type-13px)}
- html body #mainWrap #tabToday .v491-today :is(.market46[data-td3-rg],.td6c-act[data-td6b-act],.td3-lk[data-td3-wgo]) {position:relative;z-index:2;overflow:visible}
- html body #mainWrap #tabToday .v491-today :is(.market46[data-td3-rg],.td6c-act[data-td6b-act],.td3-lk[data-td3-wgo])::after {
+ html body #mainWrap #tabToday .v491-today :is(.market46[data-td3-rg],.td6c-act[data-td6b-act],.td3-lk[data-td3-wgo],.td6c-dl[data-td6c-doact]) {position:relative;z-index:2;overflow:visible}
+ html body #mainWrap #tabToday .v491-today :is(.market46[data-td3-rg],.td6c-act[data-td6b-act],.td3-lk[data-td3-wgo],.td6c-dl[data-td6c-doact])::after {
  content:"";position:absolute;left:50%;top:50%;width:max(100%,44px);height:max(100%,44px);transform:translate(-50%,-50%);background:transparent
  }
 }
@@ -43336,5 +43450,158 @@ html body #mainWrap #tabToday .v491-today [data-focus-do] .qSetup.qTop[data-focu
   #mainWrap #tabToday .v491-today .qSetup .name41 small {font-size:11px}
 }
 </style>
+<!-- Today Focus · consistent action sheets and responsive account labels -->
+<style id="today-order-panels">
+#bdDrawer:has(.review){align-items:center;justify-content:center;padding:12px}
+#bdDr:has(.review){height:auto;max-height:90dvh;width:456px;max-width:100%;border-radius:22px;overflow:hidden;box-shadow:0 18px 72px #17264129}
+.review{padding:22px;color:#172338;overflow:auto;font-size:15px;font-variant-numeric:tabular-nums}
+.review header,.rActions,.rRow{display:flex;align-items:center;gap:12px}
+.review header strong{font-size:22px;letter-spacing:-.5px}
+.review header small,.review .subtitle,.rStats small{color:#566780;font-size:13px}
+.review header button{margin-left:auto;width:36px;height:36px;font-size:19px;background:#f3f6fa;color:#344862;border:0;border-radius:50%}
+.rStats{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px;background:#f3f6fb;padding:16px;border-radius:15px;margin:18px 0 12px}
+.rStats b{font-size:24px;display:block;line-height:1.5}
+.rStats div+div{border-left:1px solid #dce3ed;padding-left:16px;color:#b13236}
+.rRow{justify-content:space-between;margin:12px 0;flex-wrap:wrap}
+.review details>summary,.rMath summary{cursor:pointer;color:#1562ae;padding:12px 0;font-size:14px;font-weight:550}
+.review>details{border-top:1px solid #e6ebf2;margin-top:14px}
+.rActions{gap:8px;flex-wrap:wrap;padding-top:6px}
+.review .rActions button,.rEdit{min-height:44px;border:1px solid #dce3ec;background:white;color:#225383;flex:1;border-radius:12px;font-size:14px;font-weight:600;padding:8px 10px}
+.review .rActions .main{background:#152f51;border-color:#152f51;color:white}
+.review .rActions [data-bd-close],.review .rActions [data-bd-cancel]{color:#ab343c;flex-basis:100%;background:transparent;border:0}
+.review .rActions button:disabled{opacity:.55}
+.rEdit{width:100%;margin-top:10px}
+.core-sheet .ui-sheet:has(.ccSh),#closePosOverlay .modal,#bdPop .ui-sheet:has([data-ef-core-place]){border-radius:20px;max-height:92dvh;overflow:auto}
+.core-sheet .ccSh :is(.ccF,.ccPair),#closePosOverlay .f{margin-block:10px}
+.core-sheet .ccSh h3,#closePosOverlay h3{font-size:19px;line-height:1.35;color:#172338}
+.core-sheet .ccSh :is(.ccFoot,.lf-btnrow),#closePosOverlay .btns{gap:8px;padding-top:12px}
+.core-sheet .ccSh :is(.ccFoot,.lf-btnrow) button,#closePosOverlay .btns button{min-height:42px;border-radius:12px}
+.core-sheet .ps1Frm:has(#cnTicker[readonly]) .ps1Note0{font-size:12px;display:block;font-weight:400}
+.core-sheet .ps1Frm:has(#cnTicker[readonly]) .lfq:has(#cnTicker){display:block}
+.core-sheet .ps1Frm:has(#cnTicker[readonly]) .ccF:has(#cnTicker){display:none}
+.core-sheet .ps1Frm #cnGrid{row-gap:12px}
+.core-sheet #cnRe1 .re1-box{padding:12px;line-height:1.5}
+.rMath summary{font-size:13px;padding:5px 0}
+#bdPop [data-ef-core-place] .lr3-leg{padding-block:10px}
+#bdPop [data-ef-core-place] .lr3-foot{padding-top:12px}
+@media(max-width:600px){#bdDrawer:has(.review){align-items:flex-end;padding:0}#bdDr:has(.review){border-radius:22px 22px 0 0;width:100%}.review{padding:18px 18px calc(12px + env(safe-area-inset-bottom))}}
+@media(prefers-reduced-motion:no-preference){.review button:active{scale:.98}}
+
+
+body .uPanel.uPanel{box-sizing:border-box!important;width:min(480px,calc(100vw - 32px))!important;max-width:100%!important;max-height:90dvh!important;border-radius:22px!important;background:white!important;box-shadow:0 18px 70px #132c4e30!important;color:#182942;overflow:auto!important;padding:0!important;font-variant-numeric:tabular-nums;overscroll-behavior:contain}
+body :is(.core-sheet,.ex2-sheet,#bdPop,#bdDrawer,#closePosOverlay):has(.uPanel){align-items:center!important;justify-content:center!important;background:rgba(20,38,62,.32)!important;padding:0!important}
+#bdDrawer:has(.uPanel) .bd-dim{background:transparent}
+#sx1Ticket.uPanel{overflow:hidden!important}
+#sx1Ticket.uPanel::backdrop{background:rgba(20,38,62,.32)}
+body .uPanel :is(.ccSh,.review,.ex2-in,[data-pb2-step=place],.ps1Frm){box-sizing:border-box!important;max-width:100%!important;width:100%!important;padding:0 20px 16px!important;margin:0!important;max-height:none!important;overflow:visible!important}
+body .uPanel .ccSh:has(.ps1Frm){padding:0!important}
+body #closePosOverlay .modal.uPanel{padding:0 20px 16px!important}
+body .uPanel .uHead.uHead{display:flex!important;align-items:center!important;gap:10px!important;justify-content:space-between!important;background:white!important;padding:17px 0 14px!important;margin:0 0 14px!important;border:0!important;border-bottom:1px solid #e3eaf1!important;border-radius:0!important;position:relative!important;top:auto!important;line-height:1.3!important;min-height:0!important;box-shadow:none!important}
+.uPanel .uHead .uCopy{display:grid;gap:4px;min-width:0}
+.uPanel .uHead .uTitle{font-size:20px!important;letter-spacing:-.4px!important;line-height:1.35!important;font-weight:700!important;color:#142842!important;margin:0!important}
+.uPanel .uHead .uMeta{font-size:14px!important;line-height:1.45!important;color:#526981!important;font-weight:500!important;overflow-wrap:anywhere}
+body .uPanel .uHead .uX{flex:0 0 36px!important;display:grid!important;place-items:center!important;background:#f1f5f9!important;border-radius:50%!important;color:#47607b!important;font-size:18px!important;width:36px!important;height:36px!important;min-height:36px!important;min-width:36px!important;border:none!important;padding:0!important;margin:0!important;position:static!important}
+body .uPanel .uBar.uBar{display:flex!important;flex-wrap:wrap!important;align-items:center;gap:8px!important;margin:16px 0 0!important;padding:14px 0 0!important;background:white!important;border-top:1px solid #e3eaf1!important;box-shadow:none!important;position:static!important}
+body .uPanel .uBar>button,body .uPanel .uPrimary{flex:1 1 auto!important;border:1px solid #d7e1ec!important;background:white!important;color:#215080!important;font-size:14px!important;font-weight:600!important;min-height:44px!important;padding:9px 12px!important;border-radius:12px!important;margin:0!important;box-shadow:none!important}
+body .uPanel .uBar>button:is(.pri,.main,.primary,[data-pb2-yes]),body .uPanel .uPrimary.uPrimary{background:#142f51!important;color:white!important;border-color:#142f51!important}
+body .uPanel .uBar>button:is([data-bd-cancel],[data-bd-close]){flex-basis:100%!important;color:#ae3c42!important;border:0!important}
+body .uPanel .uBar>button:disabled,body .uPanel .uPrimary:disabled{opacity:.42!important}
+body .uPanel input:not([type=checkbox],[type=radio],[type=hidden]),body .uPanel select{min-width:0;max-width:100%;min-height:44px!important;border-radius:11px!important;background-color:#f5f8fb;border-color:#dbe4ef;font-size:16px!important}
+body .uPanel :is(.ccF,.f,.sx1-ticket-grid)>label{font-size:14px!important;color:#435871;font-weight:550}
+body .uPanel .rEdit{border:0;font-weight:500;min-height:38px;margin-top:6px}
+body .uPanel .lrf-grab{display:none}
+body #sx1Ticket.uPanel .uHead{margin:0 20px!important}
+body #sx1Ticket.uPanel :is(.sx1-ticket-body,.sx1-ticket-foot){padding-inline:20px!important}
+body .uPanel :focus-visible{outline:2px solid #246fb9;outline-offset:2px}
+@media(max-width:600px){
+ body .uPanel.uPanel{width:100%!important;border-radius:22px 22px 0 0!important;max-height:92dvh!important;padding-bottom:env(safe-area-inset-bottom)!important}
+ body :is(.core-sheet,.ex2-sheet,#bdPop,#bdDrawer,#closePosOverlay):has(.uPanel){align-items:flex-end!important}
+ body #sx1Ticket.uPanel{max-height:calc(var(--sx1-vh,100dvh) - 12px)!important}
+}
+@media(prefers-reduced-motion:no-preference){.uPanel:not(#sx1Ticket){animation:ticketAppear .16s ease-out}.uPanel button:enabled:active{scale:.985}}
+
+
+body .core-sheet>.ui-sheet.uPanel .ccSh .ps1Frm{display:block!important;padding:0 20px 18px!important;box-sizing:border-box!important}
+body .core-sheet>.ui-sheet.uPanel .ccSh:has(.ps1Frm){display:block!important;overflow:visible!important}
+body .uPanel .ps1Frm .ps1Hh{padding-inline:0!important;margin-inline:0!important}
+body .uPanel .ps1Frm .lf-btnrow{padding-bottom:2px!important}
+body .uPanel .lr-band.lr-band-m{background:#f1f6fc!important;color:#152f51!important;border:1px solid #d7e5f5}
+body .uPanel .lr-band.lr-band-m :is(.lr-band-n,.lr-band-d){color:#234464!important}
+body .uPanel .lr-band.lr-band-f{background:#f4f0ff!important;color:#503c80!important;border:1px solid #e0d7f8}
+body .uPanel .lr-band.lr-band-f :is(.lr-band-n,.lr-band-d){color:#503c80!important}
+body .uPanel .uHead .uCopy{flex:1}
+.uPanel .uHead .uMeta [data-sx1-grey]{display:block}
+.uPanel .uHead .uMeta .lrf-t{font-size:inherit;font-weight:inherit}
+body .uPanel .uHead .uCopy .uMeta{white-space:normal!important}
+body .uPanel .sx1-ticket-foot{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+body .uPanel [data-sx1-status]{grid-column:1/-1}
+body .uPanel .sx1-ticket-primary{grid-column:2;grid-row:2;width:100%}
+body .uPanel .sx1-ticket-links{grid-column:1;grid-row:2;display:flex!important;align-items:center;flex-wrap:wrap;margin:0!important}
+body .uPanel .sx1-ticket-links button{flex:auto;border:1px solid #d7e1ec!important;border-radius:12px!important;color:#215080!important;font-size:14px!important;min-height:44px;padding:6px!important}
+body :is(.core-sheet,.ex2-sheet,#bdPop,#bdDrawer,#closePosOverlay):has(.uPanel){backdrop-filter:none!important}
+
+
+body .core-sheet>.ui-sheet.uPanel .ccSh:has(.ps1Frm){padding:0 20px 18px!important}
+body .core-sheet>.ui-sheet.uPanel .ccSh .ps1Frm{padding:0!important}
+body #sx1Ticket.uPanel .sx1-ticket-foot{padding-bottom:calc(14px + env(safe-area-inset-bottom))!important}
+#sx1Ticket.uPanel::backdrop{backdrop-filter:none!important}
+body #sx1Ticket.uPanel .uHead .uMeta{font-size:13px!important}
+body .core-sheet .uPanel .ps1Frm .lfq{margin-bottom:10px!important}
+body .uPanel .ccSh .lf-btnrow{padding-bottom:4px!important}
+
+
+body .uPanel .ccSh:has(.ps1Frm) :is(.ccF,.ccPair){margin-block:4px!important}
+body .uPanel .ccSh:has(.ps1Frm) :is(.wl1-cap,#cnGrid,#cnWBox,#cnRe1,.ps1Bk,.ps1Det){margin-block:5px!important}
+body .uPanel .ccSh:has(.ps1Frm) .ps1G2{row-gap:5px!important}
+body .uPanel .ccSh:has(.ps1Frm) .lf-btnrow{margin-top:6px!important;padding-top:10px!important}
+body .uPanel .ccSh:has(.ps1Frm) .wl1-cap{font-size:13px!important;line-height:1.35!important}
+
+
+@media(min-width:901px){
+ html body #mainWrap #tabToday .v491-today .v491-board{align-items:stretch!important}
+ html body #mainWrap #tabToday .v491-today .v491-board .v491-strategy{align-self:stretch!important;height:auto!important}
+}
+html body #mainWrap #tabToday [data-focus-do] .routeInfo{display:inline-flex;align-items:center;gap:7px;font-size:13px;color:#50627a;font-weight:450;line-height:1.4;white-space:normal}
+.routeInfo:before{content:"";flex:0 0 7px;width:7px;height:7px;border-radius:50%;background:var(--route)}
+@media(min-width:1101px){
+ html body #mainWrap #tabToday .v491-today [data-focus-do] .v491-actions .row .grow:has(.routeInfo){display:grid!important;align-items:center;grid-template-columns:minmax(135px, .95fr) minmax(210px,1.45fr) minmax(130px,1.6fr)!important;gap:8px}
+}
+@media(max-width:1100px){
+ html body #mainWrap #tabToday .v491-today [data-focus-do] .v491-actions .row .grow:has(.routeInfo){display:flex!important;flex-direction:column;align-items:flex-start;gap:2px}
+ html body #mainWrap #tabToday [data-focus-do] .routeInfo{font-size:12px;gap:5px}
+ html body #mainWrap #tabToday .v491-today [data-focus-do] .v491-actions .grow:has(.routeInfo) small{margin:0!important;white-space:normal!important;line-height:1.4}
+}
+#tabToday .qTop .routeInfo{display:flex!important;margin-top:3px}
+</style>
+<style>
+@media(prefers-reduced-motion:no-preference){
+:is([data-focus-pin],[data-focus-zone],[data-focus-method],#sx1Ticket button,.qTop button):enabled{transition:scale 100ms ease-out,opacity 100ms ease-out}
+:is([data-focus-pin],[data-focus-zone],[data-focus-method],#sx1Ticket button,.qTop button):enabled:active{scale:.98;opacity:.78}
+@keyframes ticketAppear{from{translate:0 6px;opacity:.84}to{translate:0 0;opacity:1}}
+#sx1Ticket[open]{animation:ticketAppear 180ms cubic-bezier(.2,0,0,1)}
+@keyframes confirmTick{from{scale:.82;opacity:.62}to{scale:1;opacity:1}}
+#sx1Ticket input[data-sx1-ck]:checked{animation:confirmTick 140ms ease-out}
+}
+@media(prefers-reduced-motion:reduce){:is(.uPanel,.uPanel *,[data-focus-do] *,[data-focus-setup] *){animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+</style>
+<script>
+(()=>{
+const reduce=matchMedia('(prefers-reduced-motion: reduce)');
+document.addEventListener('click',ev=>{
+ const el=ev.target.closest('[data-focus-pin],[data-focus-zone],[data-sx1-method]');
+ if(!el||reduce.matches||el.disabled)return;
+ const sel=el.hasAttribute('data-focus-pin')?'[data-focus-top]':el.hasAttribute('data-focus-zone')?'[data-focus-top] [data-focus-method]':'#sx1Ticket [data-sx1-method][aria-pressed=true]';
+ const start=performance.now();
+ function reveal(){
+ if(reduce.matches)return;
+ const targets=[...document.querySelectorAll(sel)].filter(n=>n.getClientRects().length);
+ if(!targets.length&&performance.now()-start<400)return requestAnimationFrame(reveal);
+ for(const n of targets)n.animate([{opacity:.55,translate:'0 3px'},{opacity:1,translate:'0 0'}],{duration:160,easing:'cubic-bezier(.2,0,0,1)'});
+ }
+ requestAnimationFrame(reveal);
+},true);
+})();
+</script>
+
 </body>
 </html>

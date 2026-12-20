@@ -149,6 +149,12 @@ def run(playwright, width):
         focus = setup(page, main_id, top=True)
         expect(focus).to_be_visible()
         expect(focus).to_contain_text(re.compile(r"XAU", re.I))
+        expect(focus.locator(".routeInfo")).to_have_text("Main · Momentum Lev")
+        if width == 1440:
+            heights = page.locator("#tabToday .v491-board .v491-strategy:visible").evaluate_all(
+                "nodes => nodes.map(n => n.offsetHeight)"
+            )
+            assert len(heights) == 3 and len(set(heights)) == 1, heights
         assert no_overflow(page), "Today Focus overflows horizontally"
         account(page, "fam")
         expect(focus).to_have_count(0)
@@ -162,6 +168,7 @@ def run(playwright, width):
         assert trades_for(page, "XAUUSD") == {"main": [], "fam": []}
 
         ticket = order_dialog(focus, "Signal")
+        expect(ticket.locator(".uTitle")).to_have_text("เตรียมคำสั่ง")
         mark = ticket.locator("[data-sx1-mark]")
         ready = ticket.locator("[data-sx1-ready]")
         expect(mark).to_have_text(re.compile(r"place", re.I))
