@@ -16754,7 +16754,12 @@ function td6bDailyHtml(M){
     port === 'sat' && model.newsWarning ? ` <span class="td6b-a td6b-w">⚠ ${td6bE(model.newsWarning)}</span>` : '',
     port === 'mom' && focus ? `<div class="v491-focus">${focus}</div>` : '')).join('');
   let todo = ''; try{ todo = td6cTodoHtml(M); }catch(e){ console.warn('Today to do:', e); }
-  return `${td6bDoNowHtml(model.actions, model.account, model.pins)}${model.account ? mpHeaderHtml(undefined, true) : model.accounts.map(id=>mpHeaderHtml(id, true)).join('')}
+  const risk = model.account ? mpHeaderHtml(undefined, true) : `
+    <section class="today-risk-pair" aria-label="Momentum Risk">
+      <strong class="risk-title">Momentum</strong>
+      <div class="risk-accounts">${model.accounts.map(id=>mpHeaderHtml(id, true)).join('')}</div>
+    </section>`;
+  return `${td6bDoNowHtml(model.actions, model.account, model.pins)}${risk}
     <div class="td6b-cards v491-board board" data-td6b-cards>${cards}</div>${td6bMarketHtml(M)}${todo}`;
 }
 /* single-line head: full form when it fits, else the short one (never wraps, never cut) */
@@ -18965,13 +18970,13 @@ function mpHeaderHtml(account, compact = false, weekend = false){
     const meter = !k.unknownRisk.length && k.weekPct != null && k.weekLimitPct > 0
       ? `<span class="bar" aria-hidden="true"><i style="width:${Math.max(0,Math.min(100,100*k.weekPct/k.weekLimitPct))}%"></i></span>` : '';
     return `<div class="v491-risk riskline"${weekend ? ' data-v491-park="weekend.risk"' : ''} data-mp-mom data-mp-hdr data-mp-for="${e(r.acct)}">
-      <strong><span class="mp-nm">Momentum</span>${pill ? ' · '+pill : ''}</strong>
+      <strong><span class="mp-nm">Momentum${pill ? ' · ' : ''}</span>${pill}</strong>
       <span class="flex" data-mp-week>Week ${week}${meter}</span>
       <span data-mp-day>Today <b${capMark(dayLimit, block === 'day' ? reason : 'Daily entry limit reached')}>${k.entriesDay}/${k.perDay}</b></span>
       <span data-mp-entries>Entries <b${capMark(entriesLimit, 'Weekly entry limit reached. New entries reopen Monday.', !weekLimit)}>${k.entriesWeek}/${k.perWeek}</b></span>
       <span data-mp-open>Open <b>${k.open}/${k.maxOpen}</b></span>
       <small class="desktop v491-risk-breakdown">Stock ${k.stock}/${k.maxStock} · Lev ${k.lev}/${k.maxLev}</small>
-      ${weekend ? '' : streak + locked}<button type="button" class="v491-risk-link link guard" onclick="td4RiskOpen('momentum',this.closest('[data-mp-for]').dataset.mpFor)">Risk ›</button>
+      ${weekend ? '' : streak + locked}<button type="button" class="v491-risk-link link guard" aria-label="Risk · ${e(re1Name(r.acct))}" onclick="td4RiskOpen('momentum',this.closest('[data-mp-for]').dataset.mpFor)">Risk ›</button>
     </div>${weekend && (st.paused || r.levLocked) ? `<div class="v491-week-safety">${st.paused ? streak : ''}${locked}</div>` : ''}`;
   }
   return `<div class="mp-hdr" data-mp-hdr data-mp-for="${e(r.acct)}"><span class="mp-l1"><span class="v49-risk-account"><b class="mp-nm">Momentum</b> ${pill}</span><i>·</i><span data-mp-week><span class="v49-risk-label">week</span> <b${capMark(weekLimit, reason, true)}>${used}</b>/${n1(k.weekLimitPct)}%${!k.unknownRisk.length && k.weekPct != null && k.weekLimitPct>0 ? `<span class="v49-meter" aria-hidden="true"><span style="width:${Math.max(0,Math.min(100,100*k.weekPct/k.weekLimitPct))}%"></span></span>` : ''}</span><i>·</i><span data-mp-day><span class="v49-risk-label">today</span> <b${capMark(dayLimit, block === 'day' ? reason : 'Daily entry limit reached')}>${k.entriesDay}</b>/${k.perDay}</span></span><span class="mp-l2"><span data-mp-entries><span class="v49-risk-label">entries</span> <b${capMark(entriesLimit, 'Weekly entry limit reached. New entries reopen Monday.', !weekLimit)}>${k.entriesWeek}</b>/${k.perWeek}</span><i>·</i><span data-mp-open><span class="v49-risk-label">open</span> <b>${k.open}</b>/${k.maxOpen} <span class="mut">(S ${k.stock}/${k.maxStock} · L ${k.lev}/${k.maxLev})</span></span>${streak}${compact ? '' : wl}</span>${locked}</div>`;
@@ -43843,14 +43848,44 @@ html body #mainWrap #tabToday .today-account {
   font:600 11px/17px var(--v491-font-stack-1);padding:0 5px;background:#e5f1ff;color:#145699
 }
 html body #mainWrap #tabToday .today-account.family {background:#f0eaff;color:#69409e}
-@media(min-width:1101px){
- html body #mainWrap #tabToday .v491-today.page:has([data-focus-do] + .v491-risk + .v491-risk) {
-  padding-block:10px 6px;
-  & .td6b-do {margin-bottom:8px}
-  & .v491-risk {margin-block:0 8px;padding-block:6px}
+/* Reuse the single-account strip, with one background around both rows. */
+html body #mainWrap #tabToday .v491-today.page .today-risk-pair {
+  background:var(--v491-background-5);border-radius:16px;margin-bottom:10px;
+  & .v491-risk.riskline {margin:0;background:none;padding-block:6px}
+  & .v491-risk + .v491-risk {border-top:1px solid #ffffff24;border-radius:0}
   & .v491-risk strong {min-width:145px}
-  & .v491-risk:has(+ .v491-risk) {margin-bottom:0;border-bottom-right-radius:0;border-bottom-left-radius:0}
-  & .v491-risk + .v491-risk {border-top:1px solid #ffffff40;border-top-left-radius:0;border-top-right-radius:0}
+}
+@media(min-width:1101px){
+ html body #mainWrap #tabToday .v491-today.page:has([data-focus-do] + .today-risk-pair) {
+  padding-block:10px 6px;
+  & .td6b-do, & .today-risk-pair {margin-bottom:8px}
+ }
+}
+@media(min-width:901px){
+ html body #mainWrap #tabToday .v491-today.page .today-risk-pair {
+  display:flex;align-items:center;
+  & .risk-title {padding:0 8px 0 20px;color:white;font-size:14px;font-weight:600}
+  & .risk-accounts {flex:1;min-width:0}
+  & .v491-risk strong {min-width:54px}
+  & .v491-risk .mp-nm {display:none}
+  & .v491-risk [data-mp-week] {min-width:255px}
+  & .v491-risk [data-mp-week] .bar {margin-left:6px}
+  & .v491-risk-link {white-space:nowrap}
+ }
+}
+@media(min-width:901px) and (max-width:1023px){
+ #tabWatch .v491-watch-reference .watch-toolbar .heading {min-height:44px}
+ html body #mainWrap #tabToday .v491-today.page .today-risk-pair .v491-risk.riskline {
+  padding-inline:10px;gap:10px;font-size:13px;
+  & [data-mp-week] {min-width:188px}
+  & [data-mp-week] .bar {width:58px}
+ }
+}
+@media(max-width:900px){
+ #tabToday .today-risk-pair .risk-title {display:none}
+ html body #mainWrap #tabToday .v491-today.page .today-risk-pair .v491-risk.riskline {
+  padding-block:8px;row-gap:3px;
+  & [data-mp-week] {white-space:normal}
  }
 }
 /* The narrow lead cell is for broker reconciliation, never an order ticket. */

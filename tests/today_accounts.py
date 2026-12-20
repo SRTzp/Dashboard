@@ -17,6 +17,12 @@ def check(pw, width):
         expect(today).to_be_visible()
         actions = today.locator("[data-focus-do] [data-today-owner]")
         expect(actions).to_have_count(2)
+        risk = today.locator(".today-risk-pair")
+        expect(risk).to_have_count(1)
+        expect(risk.locator("[data-mp-for]")).to_have_count(2)
+        assert risk.evaluate("""el=>el.scrollWidth <= el.clientWidth + 1 &&
+            [...el.querySelectorAll('[data-mp-for]')].every(row=>
+              row.scrollWidth <= row.clientWidth + 1)""")
         before = actions.all_inner_texts()
         assert actions.evaluate_all("""rows=>rows.every(row=>{
             const box = row.getBoundingClientRect();
