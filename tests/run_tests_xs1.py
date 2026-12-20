@@ -2,8 +2,7 @@
 """XS1 — Journal › Execution stats (folded line + open block with This week / This month / 3 months), from existing data only.
 Clock Wed 19 Nov 2025 (JC.CLK25). Fixture counted by hand, see EXPECT below.
 Run: python3 tests/run_tests_xs1.py"""
-import lib_phase39 as _P39
-import sys, json
+import sys
 from playwright.sync_api import sync_playwright
 from re1d_common import js, check, results
 import lr5b_common as JC
@@ -50,7 +49,6 @@ EXPECT = {
 }
 
 def put(page):
-    js(page, "(d)=>{ coreCardsList = d.core; satIdeasList = d.sat; tdSettings().ln4 = d.ln4; renderJournal(); }", {"core": CORE, "sat": SAT, "ln4": LN4}) if False else None
     page.evaluate("(d)=>{ coreCardsList = d.core; satIdeasList = d.sat; tdSettings().ln4 = d.ln4; renderJournal(); }", {"core": CORE, "sat": SAT, "ln4": LN4})
     page.wait_for_timeout(300)
 
@@ -60,19 +58,24 @@ def run(pw, w, h):
     tag = "[%s]" % w
     b, page, pe = JC.open_journal(pw, w, h)
     try:
-        js(page, "()=>lrSwPick('journal','both')"); page.wait_for_timeout(300)
+        check(f"{tag} default Journal shows the execution card with legacy stats parked",
+              page.locator(".v491-journal-execution").is_visible()
+              and not page.locator("[data-xs1]").is_visible())
+        accounts = page.locator('[data-lr-sw="journal"]')
+        accounts.get_by_role("button", name="Both", exact=True).click()
+        page.evaluate("()=>{ v491Parking.set('journal.kpis'); lr5Render(); }")
         put(page)
         line = js(page, "()=>{ const s = document.querySelector('[data-xs1-line]'); return s ? {t: s.innerText.trim(), tone: s.dataset.xs1Tone, open: s.parentNode.open} : null; }")
         check(f"{tag} folded line 'Execution · placed 3/6 plans · alerts 4 → entered 1 · skips 2' (this month), amber below 80 %, folded by default",
               line and line["t"] == "Execution · placed 3/6 plans · alerts 4 → entered 1 · skips 2" and line["tone"] == "a" and not line["open"], line)
-        check(f"{tag} the existing AU2 'Execution · goal' line is still there", js(page, "()=>!!document.querySelector('[data-au2-hist]') || true"))
-        js(page, "()=>{ XS1.open = true; xs1Refresh(); }"); page.wait_for_timeout(150)
+        check(f"{tag} the existing AU2 'Execution · goal' line is still there", page.locator("[data-au2-hist] summary").is_visible()
+              and page.locator("[data-au2-hist] summary").inner_text().startswith("Execution · goal "))
+        page.locator("[data-xs1-line]").click()
         for (per, scope), e in EXPECT.items():
-            if scope == "main": js(page, "()=>lrSwPick('journal','main')")
-            else: js(page, "()=>lrSwPick('journal','both')")
-            page.wait_for_timeout(250); put(page); js(page, "()=>{ XS1.open = true; xs1Refresh(); }")
+            accounts.get_by_role("button", name={"main": "Main", "both": "Both"}[scope], exact=True).click()
+            page.wait_for_timeout(250); put(page)
             page.click(f"[data-xs1-per-v='{per}']"); page.wait_for_timeout(200)
-            g = js(page, GET); t = lambda k: g[k][0] + " | " + g[k][1]
+            g = js(page, GET)
             made, placed, dropped, un, med, fired, entered, skips, na, sh, sf, oavg, ocx = e
             ok = (f"made {made} · placed {placed} · dropped {dropped}" in g["plans"][0] and (f"not answered {un}" in g["plans"][0] if un else "not answered" not in g["plans"][0])
                   and g["days"][1] == ("—" if med is None else str(int(med) if med == int(med) else med))
@@ -81,14 +84,15 @@ def run(pw, w, h):
                   and g["orders"][1] == ("—" if oavg is None else str(oavg)) and g["cancelled"][1] == str(ocx))
             check(f"{tag} {per}/{scope}: every number matches the hand count {e}", ok, g)
         # reasons + bars + colour
-        js(page, "()=>lrSwPick('journal','both')"); page.wait_for_timeout(250); put(page); js(page, "()=>{ XS1.open = true; xs1Refresh(); }")
+        accounts.get_by_role("button", name="Both", exact=True).click()
+        page.wait_for_timeout(250); put(page)
         page.click("[data-xs1-per-v='month']"); page.wait_for_timeout(200)
         g = js(page, GET)
         check(f"{tag} dropped reasons listed (Hesitated 1, Invalidated 1)", "(" in g["plans"][0] and g["plans"][0].count(" 1") >= 2, g["plans"][0])
         bars = js(page, "()=>[...document.querySelectorAll('[data-xs1-bar]')].map(b=>[b.parentNode.dataset.xs1Row, b.className, +b.dataset.xs1Bar])")
         check(f"{tag} one small bar per ratio row · plans 50 % is amber (below goal), no chart library", any(x[0] == "plans" and x[2] == 50 and "a" in x[1].split() for x in bars) and not js(page, "()=>!!document.querySelector('[data-xs1] canvas, [data-xs1] svg')"), bars)
         check(f"{tag} Holdings row hidden (Near stop / Exit 50% actions are not logged)", js(page, "()=>!document.querySelector('[data-xs1-row=\"holdings\"]')"))
-        lay = js(page, "()=>{ const x = document.querySelector('[data-xs1]'), all = [...x.querySelectorAll('*')]; const cut = all.filter(n=>{ const s = getComputedStyle(n); return s.textOverflow === 'ellipsis' || (n.scrollWidth > n.clientWidth + 1 && n.clientWidth > 0 && s.overflow !== 'visible'); }); const bad = all.filter(n=>/…/.test(n.textContent) && n.children.length === 0); return {ow: document.documentElement.scrollWidth <= innerWidth + 1, right: x.getBoundingClientRect().right <= innerWidth + 1, cut: cut.length, dots: bad.length, tap: Math.min(...[...x.querySelectorAll('.xs1-per button')].map(b=>b.getBoundingClientRect().height)), list: !!document.querySelector('[data-lr5-list]'), kpi: !!document.querySelector('.lr5-kpis')}; }")
+        lay = js(page, "()=>{ const x = document.querySelector('[data-xs1]'), all = [...x.querySelectorAll('*')]; const cut = all.filter(n=>{ const s = getComputedStyle(n); return s.textOverflow === 'ellipsis' || (n.scrollWidth > n.clientWidth + 1 && n.clientWidth > 0 && s.overflow !== 'visible'); }); const bad = all.filter(n=>/…/.test(n.textContent) && n.children.length === 0); return {ow: document.documentElement.scrollWidth <= innerWidth + 1, right: x.getBoundingClientRect().right <= innerWidth + 1, cut: cut.length, dots: bad.length, tap: Math.min(...[...x.querySelectorAll('.xs1-per button')].map(b=>b.getBoundingClientRect().height)), list: !!document.querySelector('[data-lr5-list]')?.getBoundingClientRect().height, kpi: !!document.querySelector('.lr5-kpis')?.getBoundingClientRect().height}; }")
         check(f"{tag} fits: no horizontal overflow, no ellipsis/“…”, period chips ≥ 44px; Journal list + KPIs unchanged", lay and lay["ow"] and lay["right"] and lay["cut"] == 0 and lay["dots"] == 0 and lay["tap"] >= 44 and lay["list"] and lay["kpi"], lay)
         check(f"{tag} no page errors", not pe, pe)
     finally:

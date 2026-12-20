@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """LR5b — Journal tab: stats match the fixture by hand · R on the ORIGINAL stop (moved-stop case · no stop → "—") · Both = both accounts, THB total + trade currency rows ·
-review save round-trip (persisted, additive `review`) · period / port filters · Not taken · no Thai in #tabJournal · one line per row at 360/390/1440 · no overflow.
+review save round-trip (persisted, additive `review`) · period / port filters · Not taken · Thai mockup labels · one line per row at 360/390/1440 · no overflow.
 Fixture: tests/lr5_common.py (Nov 2025, main + fam). Run: python3 tests/run_tests_lr5b.py"""
-import re, sys, json
+import sys, json
 from playwright.sync_api import sync_playwright
 import net_stub
 from re1d_common import js, check, results
@@ -11,14 +11,20 @@ import lib_phase38 as P38
 
 THAI = """()=>{ const out = []; const w = document.createTreeWalker(document.getElementById('tabJournal'), NodeFilter.SHOW_TEXT); let n; while(n = w.nextNode()){ if(/[\\u0E00-\\u0E3E\\u0E40-\\u0E7F]/.test(n.nodeValue)) out.push(n.nodeValue.trim().slice(0, 60)); }
   document.querySelectorAll('#tabJournal [title],#tabJournal [aria-label],#tabJournal [placeholder]').forEach(e=>['title', 'aria-label', 'placeholder'].forEach(a=>{ const v = e.getAttribute(a); if(v && /[\\u0E00-\\u0E3E\\u0E40-\\u0E7F]/.test(v)) out.push('@' + a + ' ' + v.slice(0, 60)); })); return out; }"""
-KPI = """()=>{ const o = {}; document.querySelectorAll('[data-lr5-k]').forEach(k=>o[k.dataset.lr5K] = {big:k.querySelector('b').innerText.trim(), sub:k.querySelector('.lr5-ksub').innerText.trim()}); return o; }"""
+KPI = """()=>{ const o = {}; document.querySelectorAll('#lr5Host [data-lr5-k]').forEach(k=>o[k.dataset.lr5K] = {big:k.querySelector('b').innerText.trim(), sub:k.querySelector('.lr5-ksub').innerText.trim()}); return o; }"""
 ROWS = """()=>[...document.querySelectorAll('[data-lr5-row]')].map(r=>({k:r.dataset.lr5Row, t:r.innerText.replace(/\\s+/g,' ').trim(), h:Math.round(r.getBoundingClientRect().height)}))"""
 
 
 def kpis(page): return js(page, KPI)
 def rows(page): return js(page, ROWS)
-def pick(page, tab, v): js(page, "([t,v])=>lrSwPick(t,v)", [tab, v]); page.wait_for_timeout(250)
-def setp(page, k, v): js(page, "([k,v])=>lr5Set(k,v)", [k, v]); page.wait_for_timeout(250)
+def pick(page, tab, v):
+    page.locator(f'[data-lr-sw="{tab}"] [data-lr-sw-v="{v}"]').click()
+
+
+def setp(page, k, v):
+    if k == "per":
+        page.locator("[data-lr5-plabel]").click()
+    page.locator(f'[data-lr5-{k}-v="{v}"]').click()
 
 
 def run(pw, w, h):
@@ -26,8 +32,35 @@ def run(pw, w, h):
     b, page, pe = C.open_journal(pw, w, h)
     ph = w <= 560
     try:
-        # --- default = active account (main) · Month
-        check(f"{tag} A: default = active account (Main) and Month; switch shows Main · Family · Both", js(page, "()=>lrSwCur('journal')") == "main" and js(page, "()=>LR5.per") == "month" and js(page, "()=>[...document.querySelectorAll('[data-lr-sw=\"journal\"] button')].map(b=>b.innerText.trim().replace(/\\s+/g,' '))") == ["M Main", "F Family", "Both"])
+        # Exercise the default layout before restoring the original controls.
+        account = page.locator('[data-lr-sw="journal"] button:visible')
+        check(f"{tag} A: default selects Main and Month, with visible Main and Both controls",
+              account.all_inner_texts() == ["Main", "Both"]
+              and page.locator('[data-lr-sw="journal"] [data-lr-sw-v="main"]').get_attribute("aria-pressed") == "true"
+              and page.locator("[data-lr5-plabel]").inner_text() == "ช่วงเวลา · เดือนนี้ ›"
+              and js(page, "()=>acctActive") == "main", account.all_inner_texts())
+        check(f"{tag} A: default shows Main's five closed trades and the cumulative R chart",
+              [r["k"] for r in rows(page)] == ["main:x1", "main:a1", "main:p1", "main:n1", "main:b1"]
+              and page.locator('.v49-journal-curve figcaption b').inner_text() == "-2.10R")
+        result = page.locator(".v491-journal-result")
+        check(f"{tag} A: default shows −$468.69 net, −0.52R average and 40% win rate",
+              result.locator(":scope > b").inner_text() == "−$468.69"
+              and result.locator("strong").all_inner_texts() == ["-0.52R", "40%"], result.inner_text())
+        result.get_by_label("P&L in baht").click()
+        check(f"{tag} A: default baht disclosure shows −฿15.5k",
+              result.locator("details[open] span").inner_text() == "−฿15.5k")
+        page.locator('[data-lr5-row="main:x1"]').click()
+        check(f"{tag} A: a default row opens the selected trade's visible review",
+              page.locator('.lr5-sheet [data-lr5-review="main:x1"]').is_visible())
+        page.locator('.lr5-sheet [data-lr5-close]').click()
+        page.evaluate("""()=> {
+            ['nav.extraScope', 'journal.kpis', 'journal.tradeTable', 'journal.inlineReview',
+             'journal.inlineNotTaken', 'journal.legacyDetails'].forEach(key => v491Parking.set(key));
+            lr5Render();
+        }""")
+        restored_accounts = [" ".join(text.split()) for text in account.all_inner_texts()]
+        check(f"{tag} A: restored switch shows Main · Family · Both",
+              restored_accounts == ["Main", "Family", "Both"], restored_accounts)
         k = kpis(page)
         # main Nov by hand: x1 −381.99 USD + n1 +200 USD + b1 −297 USD + a1 −20 USD (×33) + p1 +1,000 THB = −15,466.67 THB · R −1.29929+0.4−1.0−0.2 = −2.1 · 5 trades
         check(f"{tag} B: Main · Result = −฿15.5k · −2.1R · 5 trades", k["result"]["big"] == "−฿15.5k" and k["result"]["sub"] == "−2.1R · 5 trades", k["result"])
@@ -77,6 +110,7 @@ def run(pw, w, h):
         setp(page, "per", "month")
         # --- port filters
         pick(page, "journal", "both")
+        page.get_by_role("button", name="Filter ›").click()
         pc = {}
         for p_ in ("MMT", "COMP", "SAT", "all"):
             setp(page, "port", p_); pc[p_] = len(rows(page))
@@ -88,23 +122,25 @@ def run(pw, w, h):
         setp(page, "port", "all"); pick(page, "journal", "main")
         # --- Not taken list
         if ph:
-            js(page, "()=>document.querySelector('[data-lr5-ntl]').click()"); page.wait_for_timeout(250)
+            page.locator("[data-lr5-ntl]").click()
             nt = js(page, "()=>[...document.querySelectorAll('[data-lr5-nt-row]')].map(r=>r.innerText.replace(/\\s+/g,' ').trim())")
-            js(page, "()=>lr5SheetClose()")
+            page.locator("[data-lr5-ntsheet] [data-lr5-close]").click()
         else:
-            js(page, "()=>{ document.querySelector('[data-lr5-nt]').open = true; }"); page.wait_for_timeout(150)
+            page.locator("[data-lr5-nt] summary").click()
             nt = js(page, "()=>[...document.querySelectorAll('[data-lr5-nt-row]')].map(r=>r.innerText.replace(/\\s+/g,' ').trim())")
         check(f"{tag} B: Not taken (4) opens the RE4 list: GE Hesitated · CAT Hesitated · TSLA Missed · LLY Thesis or news changed", len(nt) == 4 and any("GE" in x and "Hesitated" in x for x in nt) and any("TSLA" in x and "Missed" in x for x in nt), nt)
         # --- review round trip
         before = json.dumps(C.js(page, "()=>getBook('fam').trades.map(t=>t.review||null)"))
-        js(page, "()=>lr5Pick('main:x1')"); page.wait_for_timeout(250)
-        rv = js(page, "()=>(document.querySelector('[data-lr5-review]')||{innerText:''}).innerText.replace(/\\s+/g,' ')")
+        page.locator('[data-lr5-row="main:x1"]').click()
+        review = page.locator('[data-lr5-review="main:x1"]:visible')
+        rv = " ".join(review.inner_text().split())
         check(f"{tag} C: Planned entry has size too (#0.21 @ 2,642 twice)", rv.count("#0.21 @ 2,642") == 2, rv[:200])
         check(f"{tag} C: review shows Planned vs Actual (stop 2,628 → 2,623.81 gap · −1.3R) and the planned-stop note (1R = 14)", "2,628" in rv and "(gap)" in rv and "−1.3R" in rv and "1R = 14" in rv and "never the moved one" in rv, rv[:300])
-        check(f"{tag} C: review has the four reason chips + optional lesson + Save review", js(page, "()=>[...document.querySelectorAll('[data-lr5-why-btn]')].map(b=>b.innerText).join('|')") == "Planned exit|Stop|Gap / slippage|Discretionary" and js(page, "()=>!!document.querySelector('[data-lr5-lesson]') && !!document.querySelector('[data-lr5-save]')"))
-        js(page, "()=>document.querySelector('[data-lr5-why-btn=\"gap\"]').click()"); page.wait_for_timeout(100)
-        js(page, "()=>{ const t = document.querySelector('[data-lr5-lesson]'); t.value = 'Do not hold through the NFP gap'; t.dispatchEvent(new Event('input', {bubbles:true})); }")
-        js(page, "()=>document.querySelector('[data-lr5-save]').click()"); page.wait_for_timeout(500)
+        check(f"{tag} C: review has the four reason chips + optional lesson + Save review", review.locator("[data-lr5-why-btn]").all_inner_texts() == ["Planned exit", "Stop", "Gap / slippage", "Discretionary"] and review.locator("[data-lr5-lesson]").is_visible() and review.get_by_role("button", name="Save review").is_visible())
+        review.get_by_role("button", name="Gap / slippage").click()
+        review.locator("[data-lr5-lesson]").fill("Do not hold through the NFP gap")
+        review.get_by_role("button", name="Save review").click()
+        page.wait_for_timeout(500)
         st = js(page, "()=>getBook('main').trades.find(t=>t.id==='x1').review")
         check(f"{tag} C: save writes review {{why, lesson, at}} on the trade", st and st["why"] == "gap" and st["lesson"] == "Do not hold through the NFP gap" and st["at"], st)
         db = P38.dump(page)["users/testuid"]["books"]["main"]["trades"]
@@ -114,15 +150,20 @@ def run(pw, w, h):
         k = kpis(page); rm = {x["k"].split(":")[1]: x["t"] for x in rows(page)}
         check(f"{tag} C: after saving, To review = 0 and the row shows 'Gap / slippage'", k["toreview"]["big"] == "0" and "Gap / slippage" in rm["x1"], [k["toreview"], rm["x1"]])
         # Both: save goes to the trade's own account
-        pick(page, "journal", "both"); js(page, "()=>lr5Pick('fam:f1')"); page.wait_for_timeout(200)
-        js(page, "()=>document.querySelector('[data-lr5-why-btn=\"planned\"]').click()"); js(page, "()=>document.querySelector('[data-lr5-save]').click()"); page.wait_for_timeout(400)
+        pick(page, "journal", "both")
+        page.locator('[data-lr5-row="fam:f1"]').click()
+        review = page.locator('[data-lr5-review="fam:f1"]:visible')
+        review.get_by_role("button", name="Planned exit").click()
+        review.get_by_role("button", name="Save review").click()
+        page.wait_for_timeout(400)
         check(f"{tag} C: in Both, saving a Family row writes to the Family book only", js(page, "()=>getBook('fam').trades.find(t=>t.id==='f1').review.why") == "planned" and js(page, "()=>getBook('main').trades.filter(t=>t.review).length") == 2)
         pick(page, "journal", "main")
         # --- Thai · overflow · one line per row
-        js(page, "()=>{ document.getElementById('lr5Det').open = true; }"); page.wait_for_timeout(250)
+        page.locator("#lr5Det > summary").click()
         th = js(page, THAI)
-        check(f"{tag} D: no Thai characters in #tabJournal (Details open)", not th, th[:8])
-        js(page, "()=>{ document.getElementById('lr5Det').open = false; }")
+        check(f"{tag} D: Details open with only the approved Thai Journal labels",
+              th == ["Main · ผลการเทรด", "ช่วงเวลา · เดือนนี้ ›", "ผลสะสม · เรียงตามไม้ที่ปิด"], th)
+        page.locator("#lr5Det > summary").click()
         ov = js(page, "()=>document.documentElement.scrollWidth - innerWidth")
         if ph:
             g = js(page, "()=>{ const h = document.querySelector('#lr5Host .lr5-hd').getBoundingClientRect(), w = document.querySelector('#lr5Host [data-lr-sw]').getBoundingClientRect(); return Math.round(w.top - h.bottom); }")
@@ -131,10 +172,19 @@ def run(pw, w, h):
         if ph:
             ls = js(page, "()=>[...document.querySelectorAll('.lr5-pr .lr5-l1,.lr5-pr .lr5-l2')].map(e=>Math.round(e.getBoundingClientRect().height))")
             hs = [x["h"] for x in rows(page)]
-            check(f"{tag} D: phone rows are two single lines (each line ≤ 26px · row ≤ 72px)", ls and max(ls) <= 26 and max(hs) <= 72, [max(ls), max(hs)])
+            check(f"{tag} D: phone rows are two single lines (each line ≤ 26px · row ≤ 72px)", len(ls) == 2 * len(hs) and hs and min(ls) > 0 and max(ls) <= 26 and 0 < min(hs) <= max(hs) <= 72, [ls, hs])
         else:
             hs = [x["h"] for x in rows(page)]
-            check(f"{tag} D: desktop rows are one line (≤ 56px)", hs and max(hs) <= 56, hs)
+            check(f"{tag} D: desktop rows are one line (≤ 56px)", hs and 0 < min(hs) <= max(hs) <= 56, hs)
+        if ph:
+            page.evaluate("()=>{ v491Parking.set('journal.nativePeriod'); lr5Render(); }")
+            period = page.get_by_role("combobox", name="Period", exact=True)
+            period.select_option("week")
+            week_rows = [r["k"] for r in rows(page)]
+            period.select_option("month")
+            check(f"{tag} D: restored native period picker switches Week → Month",
+                  week_rows == ["main:x1"] and len(rows(page)) == 5
+                  and period.input_value() == "month", week_rows)
         check(f"{tag} no page errors", not pe, pe[:3])
     finally:
         b.close()
