@@ -511,6 +511,8 @@ def main():
             partial_tests(pw, w, h, tag)
             deny_tests(pw, w, h, tag)
             restore_tests(pw, w, h, tag)
+        import backup_v4
+        backup_v4.exercise(pw, launch, flagged_doc, check)
         grep_tests()
     n_pass = sum(1 for _, ok, _ in results if ok); n_fail = len(results) - n_pass
     print("\n==== SUMMARY (Phase 19 / CL2-a) ====")

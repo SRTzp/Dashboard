@@ -31984,7 +31984,17 @@ function bkFilename(){
 /* ★ BK1 — schema 3: เพิ่ม satIdeas / satWeek / satConfig / macroPlaybook (collection ย่อยของ users/{uid})
    ดึงสดจาก Firestore ตอนกด export (get() ครั้งเดียวต่อ collection · ไม่ใช้ตัวแปรในหน่วยความจำที่อาจยังไม่โหลด)
    collection ไหนดึงไม่สำเร็จ → ยังได้ไฟล์ แต่ _meta.partial = [ชื่อ...] และไม่ใส่ key นั้น (restore จะเห็นว่า "ไม่มีในไฟล์") + แจ้งเตือน ไม่เงียบ */
-const BK_COLS = ['satIdeas','satWeek','satConfig','macroPlaybook','weeklyImpact','stockNews'];   /* WM1 — weeklyImpact เข้า backup */
+// Backup format only. Live Firestore documents keep their existing shape.
+const BK_EXTRA = ['coreCards','watchlist','ideas','ideas_my','stockNotes','prices'];
+const BK_COLS = ['satIdeas','satWeek','satConfig','macroPlaybook','weeklyImpact','stockNews',...BK_EXTRA];
+async function bkChecksum(obj){
+  // Detect accidental edits/truncation. This is not an authenticity signature.
+  const {_meta, ...content} = obj;
+  const {sha256, ...meta} = _meta;
+  const bytes = new TextEncoder().encode(JSON.stringify({_meta:meta,...content}));
+  const digest = await crypto.subtle.digest('SHA-256',bytes);
+  return Array.from(new Uint8Array(digest),v=>v.toString(16).padStart(2,'0')).join('');
+}
 const BK_GET_TIMEOUT_MS = 10000;
 /* Timestamp ของ Firestore → {__ts:true,seconds,nanoseconds} (JSON.stringify ตรง ๆ จะเสียชนิด) · bkDec แปลงกลับตอน restore */
 function bkEnc(v){
@@ -32008,7 +32018,7 @@ async function bkFetchCol(name){
   let timer;
   try{
     const snap = await Promise.race([c.get({source:'server'}), new Promise((_,rej)=>{ timer = setTimeout(()=>rej(new Error('timeout')), BK_GET_TIMEOUT_MS); })]);
-    return snap.docs.map(d=>({...bkEnc(d.data()||{}), id:d.id}));
+    return snap.docs.map(d=>({id:d.id, data:bkEnc(d.data()||{})}));
   } finally { clearTimeout(timer); }
 }
 /* → {data:{name:[docs]}, partial:[name...]} — ไม่ throw */
@@ -32029,26 +32039,31 @@ function bkBookCounts(b){
 }
 /* → {json, obj, partial:[...]} */
 async function bkBuild(){
+  const owner=uid;
   /* ★ 1 ก.ย. 2026 — ต้องสำรอง "ทุกบัญชี" ไม่ใช่เฉพาะบัญชีที่เปิดอยู่
      ไม่งั้นไฟล์สำรองจะดูเหมือนสมบูรณ์ แต่ขาดข้อมูลของบัญชีอื่นไปเงียบ ๆ
      คง field `state` (บัญชีที่เปิดอยู่) ไว้ด้วย เพื่อให้ไฟล์ยังอ่านแบบเดิมได้ */
   const f = await bkFetchAll();
+  if(!owner || owner!==uid)throw Error('Account changed during backup');
   const doc = acctWrapDoc(state);
   const counts = {books:{}};
   acctList.forEach(a=>{ counts.books[a.id] = bkBookCounts(doc.books[a.id]); });
   BK_COLS.forEach(k=>{ counts[k] = f.data[k] ? f.data[k].length : null; });
-  const meta = { app:'trading-dashboard', schema:3, exportedAt:new Date().toISOString(), uid: uid||null,
+  const meta = { app:'trading-dashboard', schema:4, exportedAt:new Date().toISOString(), uid: uid||null,
                  accounts: acctList.map(a=>({id:a.id, name:a.name, ports:a.ports})), activeAccount: acctActive, counts };
   if(f.partial.length) meta.partial = f.partial;
   const obj = {
     _meta: meta,
     doc: doc,
-    state: state,
-    /* 7W — Watchlist ใหม่ (users/{uid}/watchlist) · ไฟล์กู้คืนเดิมไม่อ่าน key นี้ จึงไม่กระทบปุ่มกู้คืน/นำเข้า */
-    watchlistV2: wlItems.map(w=>({ticker:w.ticker, market:w.market, port:w.port, note:w.note, added_at:w.added_at}))
+    state: state
   };
   BK_COLS.forEach(k=>{ if(f.data[k]) obj[k] = f.data[k]; });
-  return {json: JSON.stringify(obj, null, 2), obj, partial: f.partial};
+  // Detach live state before awaiting the digest so a later edit cannot change the file.
+  const snapshot = JSON.parse(JSON.stringify(obj));
+  snapshot._meta.sha256 = await bkChecksum(snapshot);
+  const json = JSON.stringify(snapshot, null, 2);
+  if(owner!==uid || (!f.partial.length && !bkRestoreParse(json).ok)) throw Error('Backup verification failed');
+  return {json, obj:snapshot, partial:f.partial};
 }
 function bkTriggerDownload(json, filename){
   const blob = new Blob([json], {type:'application/json'});
@@ -32087,14 +32102,17 @@ async function exportBackupNow(manual){
     const b = await bkBuild();
     if(!stateFromServer) return false;   /* ระหว่างรอ get() สถานะซิงก์หลุด — ไม่ปล่อยไฟล์จาก state ที่ไม่ยืนยัน */
     bkTriggerDownload(b.json, bkFilename());
+    if(b.partial.length){
+      bkShowBanner('Backup incomplete: '+b.partial.join(', '), 'This file cannot be used for migration. Retry after sync.');
+      return false;
+    }
     localStorage.setItem(BK_LAST_KEY, String(Date.now()));
     localStorage.removeItem(BK_SNOOZE_KEY);
     bkHideBanner();
     bkRenderLastHint();
     bkRenderSummary(b);
-    if(b.partial.length) bkShowBanner('Backup incomplete: '+b.partial.join(', '), 'This data could not be fetched — the file is missing that part. Try the backup again.');
     return true;
-  }catch(e){ console.warn('backup download failed:', e); return false; }
+  }catch(e){ console.warn('backup download failed:', e); if(manual) bkShowBanner('Backup failed', 'Check sync and retry.'); return false; }
   finally{ bkBusy = false; }
 }
 /* สรุป 1 บรรทัดใต้ปุ่ม Export (หน้าตั้งค่า) */
@@ -32105,13 +32123,14 @@ function bkSummaryText(b){
 }
 function bkRenderSummary(b){ const el = document.getElementById('bkSummary'); if(el) el.textContent = bkSummaryText(b); }
 
-/* ================= B) กู้คืนจากไฟล์ dashboard-backup (BK1 · schema 2 และ 3) =================
+/* ================= B) กู้คืนจากไฟล์ dashboard-backup (BK1 · schema 2–4) =================
    (ปุ่มกู้แบบเดี่ยวเดิมถูกลบใน CL2-a) · ไม่ติ๊กอะไร = ไม่เขียนอะไร
    ลำดับ: เลือกไฟล์ → ตรวจ → พรีวิวเทียบ "ในไฟล์ vs ตอนนี้" → ติ๊กหมวด + พิมพ์ กู้คืน → ดาวน์โหลด backup ของตอนนี้ (ล้ม = หยุด) → เขียน → สรุปผล
    บัญชี: เขียนทับทั้งก้อน books.<id> ผ่าน saveBook · satIdeas/satWeek/satConfig: set ทับตาม id (ไม่ลบเอกสารที่เกิน)
    macroPlaybook: create เฉพาะ id ที่ยังไม่มี (rules ห้าม update/delete) */
 const BK_RS_WORD = 'กู้คืน';
-const BK_RS_LABEL = {satIdeas:'แผน Sat (satIdeas)', satWeek:'สัปดาห์ Sat (satWeek)', satConfig:'ตั้งค่า Sat (satConfig)', macroPlaybook:'Playbook (macroPlaybook)', weeklyImpact:'Weekly Impact (weeklyImpact)', stockNews:'Weekly Stock Summary (stockNews)'};
+const BK_RS_LABEL = {satIdeas:'แผน Sat (satIdeas)', satWeek:'สัปดาห์ Sat (satWeek)', satConfig:'ตั้งค่า Sat (satConfig)', macroPlaybook:'Playbook (macroPlaybook)', weeklyImpact:'Weekly Impact (weeklyImpact)', stockNews:'Weekly Stock Summary (stockNews)',
+  coreCards:'Core / Momentum',watchlist:'Watchlist',ideas:'Ideas',ideas_my:'My ideas',stockNotes:'Stock notes',prices:'Prices'};
 let bkRs = null, bkRestoreLast = null;
 
 function bkRestoreOpen(){
@@ -32133,21 +32152,57 @@ function bkRestoreParse(text){
   try{ obj = JSON.parse(text); }catch(e){ return {ok:false, err:'ไฟล์นี้ไม่ใช่ JSON ที่ถูกต้อง: '+e.message}; }
   const m = obj && obj._meta;
   if(!m || m.app !== 'trading-dashboard') return {ok:false, err:'ไม่ใช่ไฟล์ backup ของ Trading Dashboard (_meta.app ต้องเป็น trading-dashboard)'};
-  if(m.schema !== 2 && m.schema !== 3) return {ok:false, err:'ไม่รองรับ schema '+m.schema+' (รับเฉพาะ 2 และ 3)'};
+  if(![2,3,4].includes(m.schema)) return {ok:false, err:'ไม่รองรับ schema '+m.schema+' (รับเฉพาะ 2, 3 และ 4)'};
   /* BUGHUNT — null = ไม่มีค่า (ข้าม) · ชนิดผิดอื่น ๆ = ปฏิเสธไฟล์ก่อนแตะข้อมูลใด ๆ */
   for(const k of ['uid','activeAccount']){ if(m[k]===null) delete m[k]; else if(m[k]!==undefined && typeof m[k]!=='string') return {ok:false, err:'_meta.'+k+' ต้องเป็นข้อความ'}; }
   if(m.accounts===null) delete m.accounts;
   if(m.accounts!==undefined && (!Array.isArray(m.accounts) || m.accounts.some(a=>!a || typeof a!=='object' || typeof a.id!=='string'))) return {ok:false, err:'_meta.accounts ต้องเป็นรายการของ {id, name}'};
   let books = obj.doc && obj.doc.books && typeof obj.doc.books==='object' ? obj.doc.books : null;
-  if(!books && obj.state && m.activeAccount) books = {[m.activeAccount]: obj.state};
+  if(m.schema!==4 && !books && obj.state && m.activeAccount) books = {[m.activeAccount]: obj.state};
   if(!books || !Object.keys(books).length) return {ok:false, err:'ไม่พบข้อมูลบัญชีในไฟล์'};
+  const invalid = part=>({ok:false,err:'ไฟล์สำรองไม่ครบหรือข้อมูลผิดรูปแบบ · '+part});
+  const record = v=>v!==null && typeof v==='object' && !Array.isArray(v);
+  const validId = id=>typeof id==='string' && !!id.trim() && !id.includes('/') && !['.','..','__proto__','constructor','prototype'].includes(id);
+  if(!record(books) || Object.entries(books).some(([id,b])=>!validId(id)||!record(b)||!Array.isArray(b.trades))) return invalid('books');
+  if(m.partial!=null && (!Array.isArray(m.partial)||m.partial.some(x=>typeof x!=='string'))) return invalid('partial');
+  if(m.schema===4){
+    if(m.partial?.length || !record(m.counts?.books) || !Array.isArray(m.accounts) || !Array.isArray(obj.doc.accounts) ||
+       typeof m.sha256!=='string' || !/^[a-f0-9]{64}$/.test(m.sha256)) return invalid('manifest');
+    const ids=Object.keys(books);
+    const match=arr=>arr.length===ids.length && ids.every(id=>arr.includes(id));
+    if(!match(m.accounts.map(a=>a.id)) || !match(obj.doc.accounts.map(a=>a?.id)) || !match(Object.keys(m.counts.books)) ||
+       !ids.includes(m.activeAccount) || obj.doc.activeAccount!==m.activeAccount) return invalid('accounts');
+    for(const id of ids){
+      const book=books[id], c=bkBookCounts(book);
+      if(!Array.isArray(book.trades) || !record(book.settings) || book.trades.some(t=>!record(t)) ||
+         Object.keys(c).some(k=>c[k]!==m.counts.books[id]?.[k])) return invalid('book '+id);
+    }
+  }else if(Array.isArray(obj.watchlistV2)){
+    // Old exports only carried a short projection. Never replace richer existing rows.
+    obj.watchlist=obj.watchlistV2.map(data=>({id:data?.ticker,data}));
+  }
+  for(const k of BK_COLS){
+    if(m.schema!==4 && obj[k]==null) continue;
+    if(!Array.isArray(obj[k]) || (m.schema===4 && m.counts[k]!==obj[k].length)) return invalid(k);
+    const seen=new Set();
+    for(const row of obj[k]){
+      if(!validId(row?.id)||seen.has(row.id)||((m.schema===4||k==='watchlist')&&!record(row.data)))return invalid(k);
+      seen.add(row.id);
+    }
+    if(m.schema!==4 && k!=='watchlist')obj[k]=obj[k].map(({id,...data})=>({id,data}));
+  }
   return {ok:true, obj, books, warnUid: !!(m.uid && uid && m.uid !== uid)};
 }
 async function bkRestoreLoad(text, fname){
+  const owner=uid;
   const P = bkRestoreParse(text);
   if(!P.ok){ alert(P.err); return false; }
+  if(P.obj._meta.schema===4 && P.obj._meta.sha256!==await bkChecksum(P.obj)){
+    alert('ข้อมูลเปลี่ยนจากไฟล์สำรองเดิม กรุณาเลือกไฟล์ที่สมบูรณ์'); return false;
+  }
   const live = await bkFetchAll();   /* "ตอนนี้" = ค่าสดจาก Firestore (ดึงไม่ได้ → แสดงว่าอ่านไม่ได้) */
-  bkRs = {obj:P.obj, books:P.books, warnUid:P.warnUid, fname:fname||'', live, busy:false, el:null};
+  if(!owner || owner!==uid)return false;
+  bkRs = {owner,obj:P.obj, books:P.books, warnUid:P.warnUid, fname:fname||'', live, busy:false, el:null};
   bkRsRender();
   return true;
 }
@@ -32175,7 +32230,7 @@ function bkRsRender(){
     const inFile = Array.isArray(R.obj[k]);
     const nowTxt = R.live.data[k] ? R.live.data[k].length+' รายการ' : 'อ่านไม่ได้';
     rows += bkRsRow(k, BK_RS_LABEL[k], inFile ? R.obj[k].length+' รายการ' : 'ไม่มีในไฟล์', nowTxt,
-      {off: !inFile, note: k==='macroPlaybook' ? 'สร้างเฉพาะเวอร์ชันที่ยังไม่มี · ที่มีแล้วข้าม (ห้ามแก้/ลบ)' : (inFile ? 'ทับตาม id · ที่เกินในตอนนี้ไม่ลบ' : '')});
+      {off: !inFile, note: BK_EXTRA.includes(k) && inFile ? 'เพิ่มเฉพาะรายการที่ขาด · ไม่ทับข้อมูลเดิม' : k==='macroPlaybook' ? 'สร้างเฉพาะเวอร์ชันที่ยังไม่มี · ที่มีแล้วข้าม (ห้ามแก้/ลบ)' : (inFile ? 'ทับตาม id · ที่เกินในตอนนี้ไม่ลบ' : '')});
   });
   const warn = (R.warnUid ? `<div class="bkRsWarn bad">⚠ ไฟล์นี้เป็นของ uid อื่น (${escHtml(m.uid)}) ไม่ตรงกับบัญชีที่ล็อกอินอยู่ — ไปต่อได้ แต่ตรวจให้แน่ใจว่าเป็นไฟล์ของคุณ</div>` : '')
     + (m.partial && m.partial.length ? `<div class="bkRsWarn">ไฟล์นี้ backup ไม่ครบ: ${escHtml(m.partial.join(', '))}</div>` : '');
@@ -32197,7 +32252,7 @@ function bkRsMount(html){
 }
 function bkRsClose(){ if(bkRs && bkRs.busy) return; if(bkRs && bkRs.el) bkRs.el.remove(); bkRs = null; }
 async function bkRestoreRun(){
-  const R = bkRs; if(!R || R.busy) return;
+  const R = bkRs; if(!R || R.busy || R.owner!==uid) return;
   const msg = t=>{ const e = R.el && R.el.querySelector('#bkRsMsg'); if(e) e.textContent = t; };
   const picked = [...R.el.querySelectorAll('input[data-bk]:checked')].map(i=>i.dataset.bk);
   if(!picked.length){ msg('ยังไม่ได้ติ๊กหมวดที่จะกู้ — ไม่มีอะไรถูกเขียน'); return; }
@@ -32208,12 +32263,13 @@ async function bkRestoreRun(){
   const abort = t=>{ msg(t); R.busy = false; if(go) go.disabled = false; return false; };
   /* 1) backup ของสภาพปัจจุบัน — ดาวน์โหลดไม่สำเร็จ (หรือดึงหมวดที่จะเขียนทับไม่ได้) = หยุด ไม่กู้ */
   msg('กำลังสำรองสภาพปัจจุบันก่อนกู้…');
-  const cats = picked.filter(k=>k.indexOf('acct:')!==0);
+  if(picked.some(k=>k.startsWith('acct:')&&!acctList.some(a=>a.id===k.slice(5))))return abort('บัญชีไม่ตรงกับไฟล์ กรุณาตรวจสอบก่อนกู้คืน');
   try{
+    if(R.obj._meta.schema===4 && await bkChecksum(R.obj)!==R.obj._meta.sha256)return abort('ไฟล์สำรองเปลี่ยนไป');
     const pre = await bkBuild();
-    const miss = pre.partial.filter(k=>cats.indexOf(k)>=0);
+    const miss = pre.partial;
     if(miss.length) return abort('หยุด ไม่กู้: สำรองสภาพปัจจุบันของ '+miss.join(', ')+' ไม่ได้ (ดึงจาก Firestore ไม่สำเร็จ) — ลองใหม่อีกครั้ง');
-    if(!stateFromServer) return abort('หยุด ไม่กู้: สถานะซิงก์หลุดระหว่างเตรียม backup');
+    if(!stateFromServer || R.owner!==uid) return abort('หยุด ไม่กู้: สถานะซิงก์หลุดระหว่างเตรียม backup');
     bkTriggerDownload(pre.json, bkFilename().replace('dashboard-backup-', 'dashboard-backup-before-restore-'));
   }catch(e){ console.warn('restore: pre-backup failed', e); return abort('หยุด ไม่กู้: ดาวน์โหลด backup ของสภาพปัจจุบันไม่สำเร็จ ('+sat7dErrText(e)+') — ยังไม่มีอะไรถูกเขียน'); }
   /* 2) เขียน */
@@ -32240,28 +32296,28 @@ async function bkRestoreRun(){
       else r.ok = 1;
     });
   }
-  for(const k of ['satIdeas','satWeek','satConfig','weeklyImpact','stockNews']){
-    if(picked.indexOf(k)<0) continue;
-    const r = mk(k, BK_RS_LABEL[k]), col = sat7dCol(k), docs = R.obj[k] || [];
-    for(const d of docs){
-      const {id, ...data} = d;
-      if(!id || !col){ r.fail++; continue; }
-      try{ await col.doc(String(id)).set(bkDec(data)); r.ok++; }
-      catch(e){ r.fail++; if(r.notes.length<2) r.notes.push(sat7dErrText(e)); }
+  for(const k of BK_COLS){
+    if(!picked.includes(k)) continue;
+    const r=mk(k,BK_RS_LABEL[k]), col=sat7dCol(k), createOnly=k==='macroPlaybook'||BK_EXTRA.includes(k);
+    if(R.owner!==uid || Object.keys(res).some(key=>key.startsWith('acct:') && res[key].fail)){
+      r.fail=1;r.notes.push('หยุดก่อนเขียนหมวดนี้ เนื่องจากบัญชีเปลี่ยนหรือกู้บัญชีไม่สำเร็จ');continue;
     }
-  }
-  if(picked.indexOf('macroPlaybook')>=0){
-    const r = mk('macroPlaybook', BK_RS_LABEL.macroPlaybook), col = sat7dCol('macroPlaybook');
-    for(const d of (R.obj.macroPlaybook || [])){
-      const {id, ...data} = d;
-      if(!id || !col){ r.fail++; continue; }
+    for(const {id,data} of R.obj[k]){
       try{
-        const ref = col.doc(String(id)), ex = await ref.get();
-        if(ex && ex.exists){ r.skip++; continue; }   /* rules ห้าม update — id ที่มีแล้วข้าม */
-        await ref.set(bkDec(data)); r.ok++;          /* create */
-      }catch(e){ r.fail++; if(r.notes.length<2) r.notes.push(sat7dErrText(e)); }
+        if(R.owner!==uid)throw Error('Account changed');
+        const ref=col.doc(id), value=bkDec(data);
+        if(createOnly){
+          const created=await db.runTransaction(async tx=>{
+            if((await tx.get(ref)).exists)return false;
+            tx.set(ref,value);
+            return true;
+          });
+          if(!created){r.skip++;continue;}
+        }else await ref.set(value);
+        r.ok++;
+      }catch(e){r.fail++;if(r.notes.length<2)r.notes.push(sat7dErrText(e));}
     }
-    if(r.skip) r.notes.push('ข้าม '+r.skip+' เวอร์ชันที่มีอยู่แล้ว (ไม่แก้ของเดิม)');
+    if(r.skip)r.notes.push('ข้ามรายการที่มีอยู่แล้ว · ไม่เขียนทับ');
   }
   bkRestoreLast = res;
   R.busy = false;
@@ -32271,11 +32327,12 @@ async function bkRestoreRun(){
 function bkRsResult(res){
   const keys = Object.keys(res);
   const nFail = keys.reduce((s,k)=>s+res[k].fail, 0);
+  const skipped=keys.some(k=>res[k].skip);
   const rows = keys.map(k=>{
     const r = res[k];
     return `<div class="bkRsRes${r.fail?' bad':''}" data-bk-res="${escHtml(k)}"><b>${escHtml(r.label)}</b><span>สำเร็จ ${r.ok} · ข้าม ${r.skip} · ล้มเหลว ${r.fail}</span>${r.notes.map(n=>`<small>${escHtml(n)}</small>`).join('')}</div>`;
   }).join('');
-  bkRsMount(`<div class="bkRs"><h3>${nFail ? 'กู้คืนเสร็จ — มีบางส่วนล้มเหลว' : 'กู้คืนเสร็จ'}</h3>
+  bkRsMount(`<div class="bkRs"><h3>${nFail ? 'กู้คืนเสร็จ — มีบางส่วนล้มเหลว' : skipped ? 'กู้คืนเสร็จ — มีรายการที่ข้าม' : 'กู้คืนเสร็จ'}</h3>
     ${nFail ? '<div class="bkRsWarn bad">มีรายการที่เขียนไม่สำเร็จ ดูรายละเอียดด้านล่าง — ข้อมูลส่วนที่สำเร็จถูกเขียนแล้ว</div>' : ''}
     <div class="bkRsRows">${rows}</div>
     <div class="bkRsHint">backup ของสภาพก่อนกู้ดาวน์โหลดไว้แล้ว (dashboard-backup-before-restore-*.json)</div>
