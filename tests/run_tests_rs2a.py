@@ -6,6 +6,7 @@ import sys
 from playwright.sync_api import sync_playwright
 import rs2a_common as C
 from re1d_common import js, check, results
+from watch_restore import restore_watch
 
 ROWS = "()=>[...document.querySelectorAll('[data-rs2-row]')].map(r=>r.dataset.sym)"
 TXT = "(s)=>{ const r = document.querySelector('[data-rs2-row][data-sym=\"'+s+'\"]'); return r ? r.innerText.replace(/\\s+/g,' ').trim() : null }"
@@ -20,9 +21,25 @@ def run(pw, w, h):
     desk = w >= 1024
     b, page, pe, ce = C.open_screen(pw, w, h)
     try:
+        screen = page.locator('.v491-watch-reference[data-rs2]')
+        screen.locator('[data-rs2-row][data-sym=NVDA]').wait_for()
+        tabs = screen.get_by_role("tab").all_inner_texts()
+        check(f"{tag} mockup Watch tab order", tabs == ["Ideas", "Momentum Stock", "Core", "Screen"], tabs)
+        sorts = screen.get_by_role("group", name="Screen sort").get_by_role("button").all_inner_texts()
+        check(f"{tag} mockup Screen has three sorts and 86 matching rows", sorts == ["RS", "Near high", "Avg $vol"] and len(js(page, ROWS)) == 86, sorts)
+        screen.locator('[data-rs2-row][data-sym=PLTR]').click()
+        detail = screen.locator('aside') if desk else screen.get_by_role("dialog", name="Screen")
+        detail_text = detail.inner_text()
+        check(f"{tag} mockup Screen row opens live PLTR detail", detail.is_visible() and all(text in detail_text for text in ("PLTR", "RS 97", "$390.0B / $5.2B")), detail_text)
+        if not desk:
+            detail.get_by_role("button", name="Close").click()
+        check(f"{tag} mockup Screen has no horizontal overflow", js(page, "()=>document.documentElement.scrollWidth <= innerWidth"))
+        restore_watch(page, 'screenWorkbench', 'inlineToolbar')
+
         # ---- segment + header
         segs = js(page, "()=>[...document.querySelectorAll('[data-wl1-segs] [role=tab]')].map(t=>({on:t.getAttribute('aria-selected'), t:t.innerText.replace(/\\s+/g,' ').trim()}))")
-        check(f"{tag} A: 4 segments — Momentum · Compounder · Ideas · Screen, Screen selected", len(segs) == 4 and segs[3]["t"] == "Screen" and segs[3]["on"] == "true" and all(s["on"] == "false" for s in segs[:3]), segs)
+        check(f"{tag} A: 4 segments — Ideas · Momentum Stock · Core · Screen, Screen selected", [s["t"] for s in segs] == ["Ideas", "Momentum Stock", "Core", "Screen"] and segs[3]["on"] == "true" and all(s["on"] == "false" for s in segs[:3]), segs)
+        js(page, "()=>{ rs2Pick('NVDA'); if(rs2Phone())rs2Sheet(false); }")
         sm = js(page, "()=>document.querySelector('[data-rs2-sum]').innerText.replace(/\\s+/g,' ').trim()")
         check(f"{tag} A: header line — {'1,943 liquid US stocks · 86 match · as of 18 Nov close' if desk else '86 of 1,943 · 18 Nov'}", sm == ("1,943 liquid US stocks · 86 match · as of 18 Nov close" if desk else "86 of 1,943 · 18 Nov"), sm)
         # ---- default view
@@ -174,6 +191,7 @@ def run(pw, w, h):
 def states(pw):
     tag = "[states]"
     b, page, pe, ce = C.open_screen(pw, 1440, 900, data=[], meta_={"asOf": "", "n": 0, "error": "SPY benchmark too short"})
+    restore_watch(page, 'screenWorkbench', 'inlineToolbar')
     try:
         s = js(page, "()=>document.querySelector('[data-rs2-state]') && document.querySelector('[data-rs2-state]').dataset.rs2State")
         txt = js(page, "()=>document.querySelector('.lr5-list').innerText")
@@ -182,6 +200,7 @@ def states(pw):
     finally:
         b.close()
     b, page, pe, ce = C.open_screen(pw, 1440, 900, seed=False)
+    restore_watch(page, 'screenWorkbench', 'inlineToolbar')
     try:
         s = js(page, "()=>document.querySelector('[data-rs2-state]') && document.querySelector('[data-rs2-state]').dataset.rs2State")
         check(f"{tag} L: nothing in Firestore at all → empty state", s == "empty", s)
@@ -193,6 +212,7 @@ def states(pw):
         r["o"] = None; r["p"] = None; r["l"] = ""; r["a3"] = None; r["m3"] = None; r["m1"] = None
     rows[6].pop("s"); rows[6].pop("i"); rows[7]["n"] = ""
     b, page, pe, ce = C.open_screen(pw, 1440, 900, data=rows)
+    restore_watch(page, 'screenWorkbench', 'inlineToolbar')
     try:
         html = js(page, "()=>rs2.rows.filter(r=>r.t==='APP' || r.t==='CRDO').map(r=>rs2RowHtml(r)).join('') + rs2DetHtml(rs2.rows.find(r=>r.t==='APP'))")
         check(f"{tag} M: missing offHigh / line / 3M / 1M → no 'NaN' / 'undefined' in rows or detail", "NaN" not in html and "undefined" not in html and "null" not in html.replace("onclick", ""), html[:200])
@@ -207,6 +227,7 @@ def states(pw):
     allrows = C.rows()
     parts = [allrows[i:i + 50] for i in range(0, len(allrows), 50)]
     b, page, pe, ce = C.open_screen(pw, 1440, 900, data=allrows, parts=parts)
+    restore_watch(page, 'screenWorkbench', 'inlineToolbar')
     try:
         page.wait_for_selector('[data-rs2-row]', timeout=8000); page.wait_for_timeout(500)
         n = js(page, "()=>rs2.rows.length")
@@ -216,6 +237,7 @@ def states(pw):
         b.close()
     # + Watch for a stock that is Compounder / archived
     b, page, pe, ce = C.open_screen(pw, 1440, 900, wl=C.WL + [{"t": "APP", "x": {"exch": "NASDAQ", "archived": True, "archived_reason": "x", "archived_at": "2026-11-01T00:00:00Z"}}])
+    restore_watch(page, 'screenWorkbench', 'inlineToolbar')
     try:
         page.wait_for_selector('[data-rs2-row][data-sym=APP]', timeout=8000)
         t = js(page, "()=>document.querySelector('[data-rs2-row][data-sym=APP] [data-rs2-add]').dataset.rs2Add")

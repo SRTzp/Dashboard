@@ -8,6 +8,7 @@ from playwright.sync_api import sync_playwright
 import build_rs2 as J
 import rs2a_common as C
 from re1d_common import js, check, results
+from watch_restore import restore_watch
 
 PRESETS = {"leaders": lambda r: r["r"] >= 80 and r["o"] >= -0.15,
            "emerging": lambda r: r["m3"] >= 90 and r["m1"] >= 90 and r["r"] < 85 and True,
@@ -85,6 +86,7 @@ def meta_for(R, **kw):
 
 def opened(pw, w, h, R, view="ind", preset=None):
     b, page, pe, ce = C.open_screen(pw, w, h, data=R, meta_=meta_for(R), wl=C.WL)
+    restore_watch(page, 'screenWorkbench', 'inlineToolbar')
     if preset: js(page, "(p)=>rs2Set('preset', p)", preset)
     if view == "ind": page.click("[data-rs2-view=ind]")
     page.wait_for_timeout(400)

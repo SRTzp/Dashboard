@@ -5,6 +5,7 @@ import sys
 from playwright.sync_api import sync_playwright
 import net_stub
 from re1d_common import js, check, results
+from watch_restore import restore_watch
 import hw1_common as H
 
 ON = "()=>!!document.querySelector('[data-hw1-page]')"
@@ -22,6 +23,7 @@ def blur(page): js(page, "()=>{ document.activeElement && document.activeElement
 def run(pw, w, h):
     tag = "[%s]" % w
     b, page, pe = H.open_hw(pw, w, h)
+    restore_watch(page, 'stockTable')
     try:
         js(page, "()=>{ cl2Ask = (o)=>{ if(o.onOk) o.onOk(); }; }")
         # ---- Backspace / Esc go back, stock stays selected

@@ -5,6 +5,7 @@ import sys, json, copy
 from playwright.sync_api import sync_playwright
 import net_stub
 from re1d_common import js, check, results
+from watch_restore import restore_watch
 import hw1_common as H
 
 TXT = "(s)=>{ const e = document.querySelector(s); return e ? e.innerText.replace(/\\s+/g,' ').trim() : null; }"
@@ -66,6 +67,7 @@ def run(pw, w, h):
         check(f"{tag} WHSE: Homework shows the Fact Sheet (full), no 'No sections'", js(page, "()=>document.querySelector('[data-hw1-facts]').dataset.hw1Facts") == "full" and "No sections" not in body)
         js(page, "()=>{ wlMtIn('WHSE','why','I believe this', null); }")
         check(f"{tag} WHSE: Compare with thesis hidden", not js(page, VIS, "[data-hw1-cmp-btn]"))
+        restore_watch(page, 'stockTable')
         js(page, "()=>{ hwBack(true); wlOpen('WHSE'); wlMenu = 'WHSE'; renderWatchlist(); }"); page.wait_for_timeout(250)
         menu = js(page, TXT, ".ltMenu") or ""
         check(f"{tag} WHSE: ⋯ menu has no 'Full thesis', keeps Import/Edit/Archive", "Full thesis" not in menu and "Import JSON" in menu and "Import thesis" not in menu and "Edit" in menu, menu)
