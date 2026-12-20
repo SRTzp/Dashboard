@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""PH1 — iPhone pass (390): Watch swipe rules · Plan card header (⋯ only) + 'AT BROKER · NONE' · Flow catalyst 2 lines + ▾ after the date · Journal Details wraps · Today Act header has no stray '· —'. Desktop unchanged.
+"""PH1 — iPhone pass (390): Watch swipe rules · Plan card header (⋯ only) + 'AT BROKER · NONE' · Flow catalyst 2 lines + week picker aligned to the date · Journal Details wraps · Today Act header has no stray '· —'. Desktop unchanged.
 Run: python3 tests/run_tests_ph1.py   (PH1_SHOTS=1 writes docs/screenshots/ph1-{plan,flow,journal,today-act}.png)"""
 import lib_phase39 as _P39
 if __name__ == "__main__": _P39.TD6B_LEGACY = True   # TD6c: this suite checks the pre-TD6 Daily layout (dev hook dash.td6bLegacy) — see tests/TD6_retired.md
@@ -26,9 +26,11 @@ def shot(page, name, sel=None, full=True):
 
 
 SW = """([x,y,dx,dy,ms,sel])=>new Promise(res=>{
-  const tgt = sel ? document.querySelector(sel) : document.elementFromPoint(x,y);
-  if(!tgt) return res('notarget');
-  if(sel){ const r = tgt.getBoundingClientRect(); x = r.left + r.width/2; y = r.top + r.height/2; }
+  const area = sel && document.querySelector(sel);
+  if(sel && !area) return res(null);
+  if(area){ const r = area.getBoundingClientRect(); x = r.left + r.width/2; y = r.top + r.height/2; }
+  const tgt = document.elementFromPoint(x,y);
+  if(!tgt || (area && !area.contains(tgt))) return res(null);
   const mk = (px,py)=>new Touch({identifier:1, target:tgt, clientX:px, clientY:py});
   const fire = (type, px, py)=>tgt.dispatchEvent(new TouchEvent(type, {bubbles:true, cancelable:true, touches:type==='touchend'?[]:[mk(px,py)], changedTouches:[mk(px,py)]}));
   fire('touchstart', x, y); fire('touchmove', x+dx/2, y+dy/2);
@@ -52,19 +54,25 @@ def watch(pw):
         page.wait_for_timeout(200)
         check(f"{tag} fixture row really scrolls sideways", js(page, "()=>{ const r = document.getElementById('ph1chips'); return r.scrollWidth > r.clientWidth + 1 }"))
         s0 = seg()
-        y = js(page, "()=>{ const r = document.getElementById('ph1chips').getBoundingClientRect(); return Math.round(r.top + r.height / 2) }")
-        swipe(page, 120, 5, y=y); swipe(page, -120, 5, y=y)
-        check(f"{tag} swipe that STARTS on the chip row → no segment change", seg() == s0, [s0, seg()])
+        chips = "#ph1chips"
+        right = swipe(page, 120, 5, sel=chips)
+        after_right = seg()
+        left = swipe(page, -120, 5, sel=chips)
+        check(f"{tag} swipe that starts on the chip row → no segment change",
+              right == left == "ok" and after_right == seg() == s0, [s0, after_right, seg()])
         js(page, "()=>document.getElementById('ph1chips').remove()"); page.wait_for_timeout(150)
-        swipe(page, 120, 120, y=450)
-        check(f"{tag} diagonal (|dx| = |dy|) → none", seg() == s0, [s0, seg()])
-        swipe(page, 120, 5, y=450, ms=700)
-        check(f"{tag} slower than 600 ms → none", seg() == s0, [s0, seg()])
-        swipe(page, 59, 0, y=450)
-        check(f"{tag} under 60 px → none", seg() == s0, [s0, seg()])
-        swipe(page, 120, 50, y=450)
+        # Screen's stock rows are buttons. Start in the visible, non-interactive list header.
+        list_header = "#tabWatch .screenrow.smallcap"
+        diagonal = swipe(page, 120, 120, sel=list_header)
+        check(f"{tag} diagonal (|dx| = |dy|) → none", diagonal == "ok" and seg() == s0, [s0, seg()])
+        slow = swipe(page, 120, 5, sel=list_header, ms=700)
+        check(f"{tag} slower than 600 ms → none", slow == "ok" and seg() == s0, [s0, seg()])
+        short = swipe(page, 59, 0, sel=list_header)
+        check(f"{tag} under 60 px → none", short == "ok" and seg() == s0, [s0, seg()])
+        valid = swipe(page, 120, 50, sel=list_header)
         s1 = seg()
-        check(f"{tag} |dx| = 2.4 × |dy| and ≥ 60px within 600ms on the list → segment changes", s1 != s0, [s0, s1])
+        check(f"{tag} |dx| = 2.4 × |dy| and ≥ 60px within 600ms on the list → previous segment",
+              valid == "ok" and s0 == "screen" and s1 == "ladder", [valid, s0, s1])
         check(f"{tag} no page errors", not pe, pe[:2])
     finally:
         b.close()
@@ -76,16 +84,19 @@ def plan(pw):
     b, page, ce, pe = launch(pw, 390, 844, d=d, c=cs)
     try:
         S.go(page, "plan"); page.add_style_tag(content=HIDE_NAV)
+        menus = page.locator('.pc2-card[data-bd-status=plan]:visible .pv-r1 [data-pc2-menu]')
+        check(f"{tag} default Plan keeps the legacy menu parked", menus.count() >= 3 and not menus.first.is_visible())
+        js(page, "()=>v491Parking.set('plan.cardContext')")
         h = js(page, """()=>[...document.querySelectorAll('.pc2-card[data-bd-status=plan]')].filter(c=>c.getClientRects().length).map(c=>{ const r = c.querySelector('.pv-r1'); const vis = [...r.children].filter(e=>e.getClientRects().length && e.getBoundingClientRect().width > 0);
           return {id:c.dataset.bdCard, cx:vis.some(e=>e.matches('[data-re4-card]')), dash:vis.some(e=>e.matches('[data-bd-pct=na]')), menu:vis.some(e=>e.querySelector('[data-pc2-menu]'))}; })""")
         check(f"{tag} plan card header: ⋯ present, no ✕, no stray —", len(h) >= 3 and all(x["menu"] and not x["cx"] and not x["dash"] for x in h), h)
-        first = h[0]["id"]
-        js(page, "(id)=>pc2Menu(id)", first); page.wait_for_timeout(250)
+        menus.first.click()
         m = js(page, "()=>[...document.querySelectorAll('[data-pc2-menupop] button')].filter(b=>b.getClientRects().length).map(b=>b.innerText.trim())")
         check(f"{tag} ⋯ menu: Edit plan + Cancel plan (the ✕ action, same label as its title)", m == ["Edit plan", "Cancel plan"], m)
-        page.click("[data-pc2-cancel]"); page.wait_for_timeout(400)
-        check(f"{tag} Cancel plan opens the same cancel-with-reason sheet as ✕ did", js(page, "()=>!!document.querySelector('[data-re4-sheet], [data-re4-reasons], .re4-sheet, [data-re4-open], #re4Pop') || /cancel/i.test((document.querySelector('.ui-sheet-backdrop, .overlay.show')||{innerText:''}).innerText)"))
-        js(page, "()=>{ try{ document.querySelectorAll('.ui-sheet-backdrop, .overlay.show').forEach(e=>e.remove()); document.querySelectorAll('.overlay').forEach(e=>e.classList.remove('show')); }catch(e){} }")
+        page.get_by_role("menuitem", name="Cancel plan", exact=True).click()
+        check(f"{tag} Cancel plan opens the same cancel-with-reason sheet as ✕ did",
+              page.locator('[data-core-sheet=cxplan] #cxReason').is_visible())
+        page.locator('[data-re4-keep]').click()
         js(page, "()=>{ pc2MenuId = null; bdSeg = 'ord'; bdSetSeg && 0; bdRender(); }")
         js(page, "()=>{ for(const c of document.querySelectorAll('.pc2-card[data-bd-status=ord]')) c.remove(); }"); page.wait_for_timeout(200)
         js(page, "()=>{ const col = document.querySelector('[data-bd-col=ord]'); const n = col.querySelector('[data-bd-n]'); }")
@@ -120,13 +131,14 @@ def empty_orders(page, tag, desktop=False):
       const notes = [...root.querySelectorAll('.bd-none')].filter(n=>n.getClientRects().length);
       const note = notes[0], range = document.createRange();
       if(note) range.selectNodeContents(note);
-      const head = root.querySelector(desktop ? ':scope > .bd-ch' : '.bd-ch');
-      return {text:note?.innerText.trim(), count:head.querySelector('.bd-n').innerText,
+      const count = desktop ? root.querySelector(':scope > .bd-ch .bd-n')
+          : document.querySelector('[data-bd-segbtn=ord][aria-selected=true] b');
+      return {text:note?.innerText.trim(), count:count?.innerText,
               notes:notes.length, lines:range.getClientRects().length,
               fits:!!note && note.scrollWidth <= note.clientWidth + 1,
               cards:root.querySelectorAll('[data-bd-card]').length};
     }""", desktop)
-    expected = "Nothing here" if desktop else "Nothing waiting at the broker."
+    expected = "ไม่มีรายการ" if desktop else "Nothing waiting at the broker."
     check(f"{tag} {('Orders' if desktop else 'Ordered')} shows zero and a single visible empty-state line",
           e == {"text": expected, "count": "0", "notes": 1, "lines": 1, "fits": True, "cards": 0}, e)
 
@@ -136,13 +148,33 @@ def flow(pw):
     b, page, pe = F4.open_flow(pw, 390, 844)
     try:
         page.add_style_tag(content=HIDE_NAV)
+        check(f"{tag} default Flow keeps catalyst tiles and inline tools parked",
+              not page.locator('[data-lr4-tile]').first.is_visible() and not page.locator('#lr4Det > summary').is_visible())
+        js(page, "()=>{ v491Parking.set('flow.assetTiles'); v491Parking.set('flow.inlineTools'); }")
         r = js(page, """()=>[...document.querySelectorAll('[data-lr4-tile] .r2')].map(e=>{ const cs = getComputedStyle(e), lh = parseFloat(cs.lineHeight) || 16; return {t:e.innerText, ws:cs.whiteSpace, to:cs.textOverflow, lines:Math.round(e.scrollHeight / lh), clipped:e.scrollHeight > e.clientHeight + 1}; })""")
         check(f"{tag} catalyst text wraps (normal white-space, no ellipsis), ≤ 2 lines, nothing cut", r and all(x["ws"] == "normal" and x["to"] != "ellipsis" and x["lines"] <= 2 and not x["clipped"] for x in r) and any(x["lines"] == 2 for x in r), r)
         js(page, "()=>document.querySelector('[data-lr4-tile]').click()"); page.wait_for_timeout(250)
         check(f"{tag} tapping the card opens the full text panel", js(page, "()=>!!document.querySelector('[data-lr4-tile].open') && !!document.querySelector('.pv-flowpanel, [data-pv-flow], [data-bd-mc-panel]') || document.querySelector('[data-lr4-tile]').getAttribute('aria-expanded') === 'true'"))
         js(page, "()=>document.querySelector('[data-lr4-tile]').click()"); page.wait_for_timeout(200)
-        g = js(page, "()=>{ const s = document.querySelector('.lr4-wksel').getBoundingClientRect(), i = document.querySelector('.lr4-wk i').getBoundingClientRect(), g = document.querySelector('.lr4-wkg').getBoundingClientRect(); return {gap:Math.round(i.left - s.right), ghost:Math.round(s.width - g.width), txt:document.querySelector('.lr4-wkg').innerText}; }")
-        check(f"{tag} ▾ sits right after the date (gap ≤ 4px, select as wide as the date text)", abs(g["gap"]) <= 4 and abs(g["ghost"]) <= 2, g)
+        week = page.get_by_role("combobox", name="Week", exact=True)
+        g = week.evaluate("""s=>{
+          const label = s.parentElement.querySelector('.lr4-wkg');
+          label.scrollIntoView({block:'nearest'});
+          const r = s.getBoundingClientRect(), t = label.getBoundingClientRect();
+          const hit = (x,y) => document.elementFromPoint(x,y) === s;
+          return { gap:Math.abs(r.left-t.left), width:Math.abs(r.width-t.width),
+                   text:label.innerText, option:s.selectedOptions[0].text,
+                   full:label.scrollWidth <= label.clientWidth+1,
+                   hit:hit(t.left+1, r.top+r.height/2) && hit(t.right-1, r.top+r.height/2) };
+        }""")
+        check(f"{tag} the week picker spans the full visible date label",
+              g["gap"] <= 4 and g["width"] <= 2 and g["full"] and g["hit"]
+              and g["text"] == g["option"] + " · เหตุการณ์สัปดาห์นี้", g)
+        week.select_option("-1")
+        check(f"{tag} the week picker changes the selected date window",
+              js(page, "()=>bdMacroWk") == -1
+              and page.locator('.lr4-wkg').inner_text() != g["text"])
+        week.select_option("0")
         d = js(page, """()=>{ const s = document.querySelector('#lr4Det > summary small'); if(!s) return null; const cs = getComputedStyle(s); return {ws:cs.whiteSpace, to:cs.textOverflow, full:s.scrollWidth <= s.clientWidth + 1, sw:document.documentElement.scrollWidth - innerWidth}; }""")
         check(f"{tag} Flow Details summary line wraps (no ellipsis, fully visible)", d and d["ws"] == "normal" and d["to"] != "ellipsis" and d["full"] and d["sw"] <= 0, d)
         shot(page, "flow")
@@ -151,6 +183,7 @@ def flow(pw):
         b.close()
     b, page, pe = F4.open_flow(pw, 1440, 900)
     try:
+        js(page, "()=>{ v491Parking.set('flow.assetTiles'); v491Parking.set('flow.inlineTools'); }")
         r = js(page, "()=>[...document.querySelectorAll('[data-lr4-tile] .r2')].every(e=>getComputedStyle(e).whiteSpace === 'nowrap' && getComputedStyle(e).textOverflow === 'ellipsis')")
         check("[flow 1440] desktop unchanged: catalyst stays one line with ellipsis", r)
         r = js(page, "()=>getComputedStyle(document.querySelector('#lr4Det > summary small')).textOverflow")
@@ -164,7 +197,9 @@ def journal(pw):
     b, page, pe = JC.open_journal(pw, 390, 844)
     try:
         page.add_style_tag(content=HIDE_NAV)
-        js(page, "()=>lrSwPick('journal','both')"); page.wait_for_timeout(300)
+        check(f"{tag} default Journal keeps legacy Details parked", not page.locator('#lr5Det').is_visible())
+        js(page, "()=>{ v491Parking.set('journal.legacyDetails'); lrSwPick('journal','both'); }")
+        page.wait_for_timeout(300)
         d = js(page, """()=>{ const s = document.querySelector('#lr5Det > summary small'); if(!s) return null; const cs = getComputedStyle(s), lh = parseFloat(cs.lineHeight) || 16; return {ws:cs.whiteSpace, to:cs.textOverflow, ov:cs.overflow, lines:Math.round(s.getBoundingClientRect().height / lh), full:s.scrollWidth <= s.clientWidth + 1, sw:document.documentElement.scrollWidth - innerWidth}; }""")
         check(f"{tag} Details summary line wraps (no ellipsis, fully visible, no sideways scroll)", d and d["ws"] == "normal" and d["to"] != "ellipsis" and d["full"] and d["sw"] <= 0, d)
         page.evaluate("()=>document.getElementById('lr5Det').scrollIntoView()"); page.wait_for_timeout(200)
