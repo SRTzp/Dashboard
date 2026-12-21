@@ -10,12 +10,13 @@ def check(pw, width, engine):
     quarters=[dict(end='2026-'+month+'-30',salesYoY=n,epsYoY=n+5,margin=60)
               for month,n in [('03',10),('06',20),('09',30)]]
     data=dict(symbol='NVDA',version=1,market=dict(asOf='2026-10-01',relativeVolume=1.3),
-              financial=dict(quarters=quarters),news=dict(items=[]),
+              financial=dict(quarters=quarters,years=[dict(end='2025-12-31',fyLabel=2025)],
+              mix=dict(fy=2025,basis='Segments',parts=[dict(name='Cloud',pct=60),dict(name='Tools',pct=40)])),news=dict(items=[]),
               profile=dict(description='<img src=x> literal'))
     wl=[dict(t='NVDA', x=dict(archived=True,note='keep',watchResearch=data,ladder_watch=False,
                               hw=dict(trigger='keep'),watchOpinions=dict(momentum=dict(level='สูง',at='2025-01-01'))))]
     research=dict(data,symbol='COST',analysis=dict(core=dict(thesis='Core draft',moat='<img src=x> test',
-                  breaker='Review condition')),financial=dict(quarters=quarters,years=[dict(end='2025-12-31',sales=12000000)]))
+                  breaker='Review condition')),financial=dict(quarters=quarters,years=[dict(end='2024-12-31',sales=10000000),dict(end='2025-12-31',sales=12000000,fyLabel=2025)]))
     wl.append(dict(t='COST',x=dict(ladder_watch=True,ladder_watch_set=True,watchResearch=research)))
     device=make_pw(pw,engine,width,844) if engine=='webkit' else pw
     browser,page,errors,_=C.open_screen(device,width,844,wl=wl)
@@ -30,6 +31,10 @@ def check(pw, width, engine):
         card=watch.locator('.wr:visible')
         expect(card).to_have_count(1)
         expect(card).to_contain_text('35%')
+        expect(card).to_contain_text('+35%')
+        expect(card).to_contain_text('Q3 FY26')
+        expect(card.locator('.wr-mix')).to_contain_text('60%')
+        expect(card.locator('.wr-spark')).to_have_count(3)
         assert not card.locator('img,[data-level][aria-pressed=true]').count()
         assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
         if os.getenv('WATCH_SHOTS'):
@@ -44,6 +49,9 @@ def check(pw, width, engine):
         core=watch.locator('.wr-core:visible')
         expect(core).to_contain_text('Core draft')
         expect(core.locator('[data-series="0"]')).to_be_visible()
+        expect(core).to_contain_text('+20% YoY')
+        core.locator('[data-series="0"] .wr-trend button').first.click()
+        expect(core.locator('.wr-values:visible')).to_contain_text('2024-12-31')
         core.locator('[data-period="1"]').click()
         expect(core.locator('[data-series="1"]')).to_be_visible()
         core.locator('summary').first.click()

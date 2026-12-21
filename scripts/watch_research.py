@@ -95,7 +95,75 @@ def sec_rows(payload):
     return q,y
 
 
-def sec_get(url):
+def filing_mix(xml, annual):
+    """Accept one annual USD breakdown only. Never combine axes or nested subtotals."""
+    import xml.etree.ElementTree as ET
+    if len(xml)>25_000_000 or b'<!DOCTYPE' in xml.upper():
+        raise ValueError('Unsupported XML')
+    root=ET.fromstring(xml)
+    end=root.findtext('{*}DocumentPeriodEndDate')
+    fy=root.findtext('{*}DocumentFiscalYearFocus')
+    if end!=annual['end'] or not re.fullmatch(r'20\d\d',fy or ''):
+        raise ValueError('Unmatched fiscal year')
+    units={u.get('id') for u in root.findall('{*}unit') if (u.findtext('{*}measure') or '').split(':')[-1]=='USD'}
+    contexts={}
+    for c in root.findall('{*}context'):
+        if c.findtext('.//{*}endDate')!=end or c.find('.//{*}typedMember') is not None:
+            continue
+        start=c.findtext('.//{*}startDate')
+        if not start or not 350<=(dt.date.fromisoformat(end)-dt.date.fromisoformat(start)).days+1<=380:
+            continue
+        axes={m.get('dimension').split(':')[-1]:m.text.split(':')[-1] for m in c.findall('.//{*}explicitMember')}
+        contexts[c.get('id')]=axes
+    groups={}
+    total=annual.get('sales')
+    if not total or total<=0:
+        return int(fy),None
+    for x in root:
+        tag=x.tag.split('}')[-1]
+        if tag not in ('Revenues','SalesRevenueNet','RevenueFromContractWithCustomerExcludingAssessedTax'):
+            continue
+        axes=contexts.get(x.get('contextRef'))
+        if not axes or x.get('unitRef') not in units or number(x.text) is None:
+            continue
+        for axis in ('StatementBusinessSegmentsAxis','ProductOrServiceAxis'):
+            if axis not in axes or not (len(axes)==1 or (len(axes)==2 and axes.get('ConsolidationItemsAxis')=='OperatingSegmentsMember')):
+                continue
+            key=axis,tag,len(axes)
+            groups.setdefault(key,{}).setdefault(axes[axis],set()).add(float(x.text))
+    for (axis,_,_),rows in sorted(groups.items(),key=lambda r:r[0][0]!='StatementBusinessSegmentsAxis'):
+        if len(rows)<2 or any(len(v)!=1 or min(v)<0 for v in rows.values()):
+            continue
+        values={k:min(v) for k,v in rows.items()}
+        delta=total-sum(values.values())
+        if abs(delta)>total*.001:
+            continue
+        def label(k):
+            return re.sub(r'(?<=[a-z])(?=[A-Z])',' ',k.removesuffix('Member'))[:90]
+        parts=[dict(name=label(k),pct=round(v*100/total,2)) for k,v in sorted(values.items(),key=lambda p:-p[1])]
+        if delta:
+            parts.append(dict(name='ส่วนต่างจากยอดรวม',pct=round(delta*100/total,2)))
+        return int(fy),dict(parts=parts,basis='Segments' if axis.startswith('Statement') else 'Products & services',end=end)
+    return int(fy),None
+
+
+def enrich_filing(cik, rows):
+    last=rows[-1]
+    docs=sec_get(f'https://data.sec.gov/submissions/CIK{cik:010d}.json')['filings']['recent']
+    i=next(i for i,form in enumerate(docs['form']) if form=='10-K' and docs['reportDate'][i]==last['end'])
+    name=docs['primaryDocument'][i]
+    acc=docs['accessionNumber'][i].replace('-','')
+    if not re.fullmatch(r'[\w-]+\.htm',name) or not acc.isdigit():
+        return None
+    base=f'https://www.sec.gov/Archives/edgar/data/{cik}/{acc}/'
+    fy,mix=filing_mix(sec_get(base+name[:-4]+'_htm.xml',binary=True),last)
+    last['fyLabel']=fy
+    if mix:
+        mix.update(url=base+name,fy=fy)
+    return mix
+
+
+def sec_get(url,binary=False):
     import requests
     ua = os.environ['SEC_USER_AGENT'].strip()
     if '@' not in ua or '\n' in ua:
@@ -103,7 +171,7 @@ def sec_get(url):
     time.sleep(.3)
     r = requests.get(url, headers={'User-Agent':ua},timeout=18)
     r.raise_for_status()
-    return r.json()
+    return r.content if binary else r.json()
 
 
 @lru_cache(maxsize=1)
@@ -221,7 +289,13 @@ class Sources:
         qs,ys=periods(q),periods(y,True)
         if not qs and not ys:
             raise ValueError('financial')
-        return dict(quarters=qs,years=ys,cik=cik,sec=sec_status)
+        out=dict(quarters=qs,years=ys,cik=cik,sec=sec_status,formatVersion=2)
+        if ys and sec_status=='ok':
+            try:
+                out['mix']=enrich_filing(cik,ys)
+            except Exception:
+                out['mixStatus']='unavailable'
+        return out
 
     def news(self):
         rows=self.y.news
@@ -305,7 +379,7 @@ CORE_FIELDS = ('thesis','model','moat','runway','monitor','capital','valuation',
 def summarize(db, kind, public):
     business = kind == 'business'
     fields = {'business':{'type':'string'}} if business else {'impact':{'type':'string'},'source':{'type':'integer'}}
-    task = ('business: one short sentence describing the business and potential growth driver, empty when unknown.'
+    task = ('business: one short sentence describing the products or services, paying customers and how the company earns revenue. No percentages or forecasts. Empty when unknown.'
             if business else
             'source: zero-based index of one directly relevant reported company event with potential impact '
             'over 1-6 months. Ignore commentary, stock price moves and unrelated headlines. impact: one short '
@@ -390,7 +464,7 @@ def due(item,now):
         if key in ('financial','news') and (recent_event or (event and event<=now.date().isoformat())):
             interval=DAY
         if stamp-last>=interval or (key=='financial' and os.getenv('SEC_USER_AGENT')
-            and old.get(key,{}).get('sec')=='off' and not symbol(item).endswith('.BK')):
+            and (old.get(key,{}).get('sec')=='off' or old.get(key,{}).get('formatVersion')!=2) and not symbol(item).endswith('.BK')):
             keys.append(key)
     return keys
 
@@ -410,6 +484,9 @@ def refresh(item,now,provider=Sources,ai=None,core=None):
         try:
             block=getattr(src,k)()
             if k=='financial':
+                prior_mix=old.get(k,{}).get('mix')
+                if prior_mix and block.get('mixStatus')=='unavailable' and block['years'] and prior_mix['end']==block['years'][-1]['end']:
+                    block['mix']=prior_mix
                 for group in ('quarters','years'):
                     prev=old.get(k,{}).get(group,[])
                     if prev and (not block[group] or block[group][-1]['end']<prev[-1]['end']):
