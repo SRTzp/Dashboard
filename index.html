@@ -38178,6 +38178,42 @@ function wrTable(rows,annual=false){
   return '<div class="wr-scroll"><table><thead><tr><th>งวดสิ้นสุด</th>'+rows.map(r=>'<th>'+esc(String(r.end).slice(0,7))+'</th>').join('')+'</tr></thead><tbody>'+
     metrics.map(([label,k])=>'<tr><th>'+label+'</th>'+rows.map(r=>'<td>'+val(label.includes('(M)')?(r[k]??NaN)/1e6:r[k],!annual||k==='margin')+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
 }
+function wrCoreResearch(it,d,ys,qs,date){
+  const e=escHtml, ai=d.analysis?.core||{}, mine=it.my_thesis||{}, profile=d.profile||{};
+  const pe=Number.isFinite(profile.forwardPE)&&profile.forwardPE>0 ? ' · Forward P/E '+profile.forwardPE.toFixed(1)+'×' : '';
+  const line=(k,question)=>ai[k]?'<p><small>ร่าง AI</small> '+e(ai[k])+'</p>':'<p>'+question+'</p>';
+  const group=(label,content)=>'<details><summary>'+e(label)+'</summary>'+content+'</details>';
+  return '<div class="wr-core"><div class="wr-brief"><b>Investment thesis</b>'+
+    (ai.thesis?'<small> · ร่าง AI · '+date('core')+'</small><p>'+e(ai.thesis)+'</p>':'<p>'+e(mine.why||'ธุรกิจนี้จะเติบโตต่อได้เพราะอะไร?')+'</p>')+
+    '<b>ต้องติดตาม</b> '+e(mine.evidence||ai.monitor||'เลือกตัวเลขที่พิสูจน์สมมติฐานได้')+
+    (ai.monitor&&!mine.evidence?' <small>· AI</small>':'')+'</div>'+
+    '<div class="wr-chips"><b>Financial trend</b>'+['5 ปี','8 ไตรมาส'].map((label,i)=>'<button type="button" data-period="'+i+'" aria-pressed="'+(i===Number(!ys.length))+'" onclick="wrPeriod(this)">'+label+'</button>').join('')+'</div>'+
+    '<div data-series="0" '+(!ys.length?'hidden':'')+'><small>'+e(profile.currency||'ไม่ระบุสกุลเงิน')+' · M = ล้าน · '+ys.length+' ปี</small>'+wrTable(ys,true)+'</div>'+
+    '<div data-series="1" '+(ys.length?'hidden':'')+'><small>'+qs.length+' ไตรมาส</small>'+wrTable(qs)+'</div>'+
+    group('Business & Moat',(ai.model?line('model',''):'<p>'+e(profile.description||'ลูกค้าคือใคร รายได้มาจากไหน?')+'</p>')+line('moat','อะไรทำให้ลูกค้าเปลี่ยนไปหาคู่แข่งได้ยาก และมีหลักฐานอะไร?'))+
+    group('Growth & Monitoring',line('runway','ยังขยายฐานลูกค้าหรือเพิ่มรายได้ต่อลูกค้าได้แค่ไหน?')+line('monitor','ตัวเลขไหนควรดีขึ้นในงบถัดไป?'))+
+    group('Management & Capital allocation',line('capital','ตรวจ FCF เทียบการลงทุน การซื้อหุ้นคืน และหนี้')+'<small>ตรวจผลจริงเทียบสิ่งที่ผู้บริหารเคยให้ไว้</small>')+
+    group('Valuation'+pe,'<small>Yahoo Finance · '+date('profile')+'</small>'+line('valuation','การเติบโตที่คาดไว้รองรับราคาปัจจุบันหรือไม่?'))+
+    group('Bear case · เงื่อนไขทบทวน',line('breaker','ถ้าอะไรเปลี่ยนไป เหตุผลที่ถือจะไม่จริงอีกต่อไป?')+(mine.exit?'<p><b>ของคุณ</b> '+e(mine.exit)+'</p>':''))+'</div>';
+}
+function wrPeriod(btn){
+  const root=btn.closest('.wr-core');
+  root.querySelectorAll('[data-period]').forEach(b=>b.setAttribute('aria-pressed',String(b===btn)));
+  root.querySelectorAll('[data-series]').forEach(el=>el.hidden=el.dataset.series!==btn.dataset.period);
+}
+function wrApply(btn){
+  const field=btn.closest('[data-hw1-f]'), ta=field.querySelector('textarea');
+  if(!ta.value.trim()){
+    ta.value=field.querySelector('.wr-draft').textContent;
+    ta.dispatchEvent(new Event('input',{bubbles:true}));
+  }
+  ta.focus();
+}
+function wrSuggest(it,k){
+  if(wl1TrkOf(it)!=='ladder'||!it.watchResearch) return '';
+  const text=wrData(it)?.analysis?.core?.[({why:'thesis',exit:'breaker'})[k]];
+  return text?'<details><summary>ดูร่าง AI</summary><p class="wr-draft">'+escHtml(text)+'</p><button type="button" class="hw1-lnk" onclick="wrApply(this)">ใช้ร่างเมื่อช่องว่าง · บันทึกอัตโนมัติ</button></details>':'';
+}
 function wrCard(it,readOnly=false){
   const d=wrData(it); if(!d) return '';
   const e=escHtml, core=wl1TrkOf(it)==='ladder', o=wrView(it), f=d.financial||{}, market=d.market||{};
@@ -38204,9 +38240,8 @@ function wrCard(it,readOnly=false){
   return `<section class="wr" ${v491WatchKey(it.ticker)} data-track="${wl1TrkOf(it)}">
     <div class="wr-stats">${stats.map(([k,v])=>'<div><small>'+e(k)+'</small><b>'+e(String(v))+'</b></div>').join('')}</div>
     <small>Volume · ${e(market.asOf||'—')} ${stale?' · ข้อมูลบางส่วนเก่าหรือไม่ครบ':''}</small>
-    ${wrTable(qs.slice(-3))}
-    ${core?'<details><summary>งบย้อนหลัง · '+ys.length+' ปี / '+qs.length+' ไตรมาส</summary><small>'+e(d.profile?.currency||'สกุลเงินไม่ระบุ')+' · M = ล้าน</small>'+wrTable(ys,true)+wrTable(qs)+'</details>':''}
-    ${biz?'<details '+(ai.business?'open':'')+'><summary>Business snapshot'+(ai.business?' · AI':'')+'</summary><p>'+e(biz)+'</p></details>':''}
+    ${core?wrCoreResearch(it,d,ys,qs,date):wrTable(qs.slice(-3))}
+    ${!core&&biz?'<details '+(ai.business?'open':'')+'><summary>Business snapshot'+(ai.business?' · AI':'')+'</summary><p>'+e(biz)+'</p></details>':''}
     ${!fresh && news.length?'<p><b>ข่าวล่าสุด · '+e(news[0].date)+'</b> '+link(news[0].url,news[0].title)+'</p>':''}
     ${fresh?'<b>Catalyst · '+e(hit.date)+'</b><p>'+link(hit.url,hit.title)+'</p>'+(ai.impact?'<p><b>Business impact · AI</b> '+e(ai.impact)+'</p>':''):''}
     <details><summary>ข่าวที่เกี่ยวข้อง · ${news.length} / แหล่งข้อมูล</summary>
@@ -41379,7 +41414,7 @@ function hw2Fld(it, k, n){
   const chip = req ? `<span class="hw1-c ${ok ? 'ok' : 'req'}" data-hw1-chip="${k}">${ok ? 'done' : 'required'}</span>` : `<span class="hw1-c ${ok ? 'ok' : 'add'}" data-hw1-chip="${k}" data-hw2-add>${ok ? 'done' : 'add'}</span>`;
   const cmp = (k === 'why' || k === 'exit' || k === 'trigger') ? `<button type="button" class="hw1-cmp" data-hw1-cmp-btn="${k}" ${ok && !ltFactsOnly(wlThesisRaw(it)) ? '' : 'hidden'} onclick="hw1CmpToggle('${e(t)}','${k}')">Compare with thesis ›</button><div class="hw1-cmpb" data-hw1-cmp="${k}" hidden></div>` : '';
   const at = k === 'why' ? 'data-wl-mt-why ' : k === 'exit' ? 'data-wl-mt-exit ' : k === 'trigger' ? 'data-wl1-trigger ' : '';
-  return `<div class="hw1-fld hw2-f ${ok ? 'ok' : 'no'}${legacy ? ' legacy' : ''}" data-hw1-f="${k}"${req ? ` data-wl1-hwi="${k}"` : ''}><label class="hw1-fl" for="hw1-${k}"><span class="hw2-n">${n} ·</span> ${e(lbl)} ${chip}</label>${L.hint ? `<div class="hw1-hint">${e(L.hint)}</div>` : ''}<div class="hw2-chips" data-hw2-chips="${k}">${hw2ChipsHtml(it, k, v)}</div><textarea id="hw1-${k}" ${at}data-wl-mt-ta data-hw1-ta="${k}" rows="2" maxlength="${k === 'trigger' ? 1000 : k === 'catalyst' ? 400 : 2000}" spellcheck="false" placeholder="${e(L.ph)}" oninput="wlMtIn('${e(t)}','${k}',this.value,this)">${e(v)}</textarea>${cmp}</div>`;
+  return `<div class="hw1-fld hw2-f ${ok ? 'ok' : 'no'}${legacy ? ' legacy' : ''}" data-hw1-f="${k}"${req ? ` data-wl1-hwi="${k}"` : ''}><label class="hw1-fl" for="hw1-${k}"><span class="hw2-n">${n} ·</span> ${e(lbl)} ${chip}</label>${L.hint ? `<div class="hw1-hint">${e(L.hint)}</div>` : ''}<div class="hw2-chips" data-hw2-chips="${k}">${hw2ChipsHtml(it, k, v)}</div>${wrSuggest(it,k)}<textarea id="hw1-${k}" ${at}data-wl-mt-ta data-hw1-ta="${k}" rows="2" maxlength="${k === 'trigger' ? 1000 : k === 'catalyst' ? 400 : 2000}" spellcheck="false" placeholder="${e(L.ph)}" oninput="wlMtIn('${e(t)}','${k}',this.value,this)">${e(v)}</textarea>${cmp}</div>`;
 }
 /* ── HW2 C · Edit chips — per type · stored once in settings.hwChips = {mmt:{chart,news,trigger,exit}, comp:{why,exit}} (all devices) ── */
 const HW2_EDIT = {
@@ -45174,6 +45209,11 @@ html body #mainWrap #tabFlow .v491-agenda-row.upcoming{background:#edf5ff;border
 .wr .wr-chips button{background:#eff3fa;color:#315076;border-radius:14px;border:none;padding:8px 12px;min-height:36px;font:inherit;cursor:pointer}
 .wr .wr-chips button[aria-pressed=true]{background:#dff6ee;color:#006751;font-weight:600}
 .wr .wr-chips .wr-save{background:#152e51;color:#fff;margin-left:auto}
+.wr-core [hidden]{display:none!important}
+.wr-core .wr-brief{background:#edf6f5;padding:12px 14px;border-radius:12px;margin:10px 0;overflow-wrap:anywhere}
+.wr-core details{border-top:1px solid #8492ad30;margin:0;padding:4px 0}
+.wr-core .wr-scroll th:first-child{position:sticky;left:0;background:var(--surface,#fff)}
+.wr-core .wr-chips b{margin-right:auto}
 .wr textarea{width:100%;font-size:16px}
 @media(max-width:540px){.wr .wr-stats{grid-template-columns:1fr 1fr}.wr .wr-chips button{min-height:44px}.wr table{font-size:12px}}
 </style>

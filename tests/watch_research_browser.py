@@ -14,6 +14,9 @@ def check(pw, width, engine):
               profile=dict(description='<img src=x> literal'))
     wl=[dict(t='NVDA', x=dict(archived=True,note='keep',watchResearch=data,ladder_watch=False,
                               hw=dict(trigger='keep'),watchOpinions=dict(momentum=dict(level='สูง',at='2025-01-01'))))]
+    research=dict(data,symbol='COST',analysis=dict(core=dict(thesis='Core draft',moat='<img src=x> test',
+                  breaker='Review condition')),financial=dict(quarters=quarters,years=[dict(end='2025-12-31',sales=12000000)]))
+    wl.append(dict(t='COST',x=dict(ladder_watch=True,ladder_watch_set=True,watchResearch=research)))
     device=make_pw(pw,engine,width,844) if engine=='webkit' else pw
     browser,page,errors,_=C.open_screen(device,width,844,wl=wl)
     try:
@@ -37,6 +40,28 @@ def check(pw, width, engine):
         page.wait_for_function("()=>wlItemOf('NVDA').watchOpinions?.momentum?.level==='ต่ำ'")
         assert page.evaluate("""()=>{const x=wlItemOf('NVDA');return x.watchOpinions.momentum.tags.includes('Guidance Up')
             && x.watchOpinions.previousMomentum.level==='สูง' && x.hw.trigger==='keep' && !wl1HwDone(x)}""")
+        page.evaluate("()=>{wl1TrkSet('ladder');v491WatchStockOpen('COST')}")
+        core=watch.locator('.wr-core:visible')
+        expect(core).to_contain_text('Core draft')
+        expect(core.locator('[data-series="0"]')).to_be_visible()
+        core.locator('[data-period="1"]').click()
+        expect(core.locator('[data-series="1"]')).to_be_visible()
+        core.locator('summary').first.click()
+        assert not core.locator('img').count()
+        assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
+        if os.getenv('WATCH_SHOTS'):
+            page.screenshot(path=str(Path(os.environ['WATCH_SHOTS'])/f'core-{engine}-{width}.png'))
+        page.evaluate("()=>hwGo('COST')")
+        field=page.locator('[data-hw1-f="why"]:visible').first
+        field.locator('summary').first.click()
+        ta=field.locator('textarea')
+        field.locator('details button').first.click()
+        expect(ta).to_have_value('Core draft')
+        ta.fill('My own view')
+        field.locator('details button').first.click()
+        expect(ta).to_have_value('My own view')
+        assert page.evaluate("!wl1HwDone(wlItemOf('COST'))")
+        print('PASS',engine,width,'Core financial periods, AI draft, personal edits and mandatory review')
         assert not errors, errors
         print('PASS',engine,width,'Restore, Watch data, tags, conviction, previous opinion and homework isolation')
     finally:

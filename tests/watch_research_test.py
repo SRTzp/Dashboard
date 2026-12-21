@@ -159,6 +159,34 @@ class TestWatch(unittest.TestCase):
         snap.reference.update.assert_called_once_with({'watchResearch':self.first},option=db.write_option.return_value)
         snap.reference.set.assert_not_called()
 
+    def test_core(self):
+        item=dict(ticker='ABC',ladder_watch_set=True,ladder_watch=True,my_thesis={'why':'PRIVATE'})
+        def generate(kind,data):
+            if kind=='core':
+                self.assertNotIn('PRIVATE',str(data))
+                self.assertNotIn('headlines',data)
+                return {'core':dict(thesis='Review')}
+            return dict(source=0,impact='impact',business='business')
+        ai=Mock(side_effect=generate)
+        first=w.refresh(item,NOW,Fake,ai)
+        self.assertEqual(first['analysis']['core']['thesis'],'Review')
+        self.assertNotIn('core',self.first['analysis'])
+        self.assertTrue(w.needs_ai(self.first,NOW,True))
+        self.assertFalse(w.needs_ai(first,NOW,True))
+        item['watchResearch']=first
+        self.assertIsNone(w.refresh(item,NOW,Fake,ai))
+        self.assertEqual(ai.call_count,3)
+        self.assertTrue(w.core_track({'ticker':'abc'},{'ABC'}))
+        self.assertFalse(w.core_track(dict(item,ladder_watch=False),{'ABC'}))
+
+    def test_core_request(self):
+        import json
+        data={k:'test' for k in w.CORE_FIELDS}
+        result={'status':'completed','output':[{'content':[{'type':'output_text','text':json.dumps(data)}]}]}
+        with patch.object(w,'paid_response',return_value=result) as call:
+            self.assertEqual(w.summarize(None,'core',{'symbol':'ABC'}),{'core':data})
+            self.assertEqual(call.call_args.args[1]['model'],w.MODEL)
+
     def test_inputs(self):
         self.assertEqual(w.symbol({'ticker':'PTT','market':'TH'}),'PTT.BK')
         self.assertEqual(w.symbol({'ticker':'BRK.B'}),'BRK-B')

@@ -24,3 +24,9 @@ Market refresh is daily, volume uses the latest completed session divided by the
 References
 - https://www.sec.gov/search-filings/edgar-application-programming-interfaces
 - https://developers.openai.com/api/docs/guides/structured-outputs
+
+## Core review
+
+Core follows the explicit Watch track and otherwise uses active ladder cards. The job reads ticker, track, strategy and status for this fallback. A separately cached Core draft uses only the public symbol, business profile, currency and up to five annual and eight quarterly periods. It shares the same monthly AI budget. The draft is a hypothesis. Empty sections use research questions. Forward P/E is dated to the profile refresh. Verify assumptions and management claims independently.
+
+The author can insert a draft into an empty thesis or breaker field in Homework. Inserting uses the existing autosave. Evidence and explicit confirmation remain the author's responsibility. The worker cannot mark Homework complete or change position sizing.
