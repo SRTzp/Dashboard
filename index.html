@@ -6945,7 +6945,7 @@ dialog.entrySheet{box-sizing:border-box;max-height:90dvh;overflow:auto;overscrol
   <div class="topMid" id="topMid">
   <div class="tabs" id="tabsMain">
     <button type="button" class="tabbtn on" id="tabBtnToday" title="Today · 1" data-t="Today" onclick="switchTab('today')">Today<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6a2 2 0 012-2h14a2 2 0 012 2v13a2 2 0 01-2 2H5a2 2 0 01-2-2ZM3 9h18M8 2v4m8-4v4M8 15l3 3 5-6"></path></svg><span class="tdBadge" id="tabBadgeToday" style="display:none"></span> <span class="kbdhint">1</span></button>
-    <button type="button" class="tabbtn" id="tabBtnPlan" title="Plan · 2" data-t="แผน" onclick="switchTab('plan')">Plan <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h4v4H4zM12 7h8M4 15h4v4H4zM12 17h8"></path></svg><span class="kbdhint">2</span></button>
+    <button type="button" class="tabbtn" id="tabBtnPlan" title="Plan · 2" aria-description="ปัดจากปุ่ม Plan เข้าหากลางจอเพื่อสร้างแผนใหม่" data-t="แผน" onclick="switchTab('plan')">Plan <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h4v4H4zM12 7h8M4 15h4v4H4zM12 17h8"></path></svg><span class="kbdhint">2</span></button>
     <button type="button" class="tabbtn" id="tabBtnFlow" title="Flow · 3" data-t="Flow" onclick="switchTab('flow')">Flow <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 13h5l3-9 4 16 3-10 2 3h3"></path></svg><span class="kbdhint">3</span></button>
     <button type="button" class="tabbtn" id="tabBtnWatch" title="Watch · 4" data-t="Watch" onclick="switchTab('watch')">Watch<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l2.8 5.9 6.6.9-4.8 4.6 1.2 6.6-5.8-3.2L6.2 21l1.2-6.6-4.8-4.6 6.6-.9z"></path></svg><span class="nt1b-wc" id="tabBadgeWatch" data-nt1b-wc style="display:none"></span> <span class="kbdhint">4</span></button>
     <button type="button" class="tabbtn" id="tabBtnJournal" title="Journal · 5" data-t="Journal" onclick="switchTab('journal')">Journal <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h14v18H5a2 2 0 01-2-2V5a2 2 0 012-2ZM7 3v18m4-13h5m-5 4h4"></path></svg><span class="kbdhint">5</span></button>
@@ -18203,50 +18203,42 @@ const suppressSwipeClick=(()=>{
 })();
 (function(){
   let sx=0, sy=0, tracking=false;
-  // Share the navigation gesture so a hold and a swipe cannot both fire.
-  let timer, held=false, suppressUntil=0;
-  const stopHold=()=>{ clearTimeout(timer); timer=0; };
-  const cancel=()=>{ stopHold(); tracking=false; held=false; };
-  const blocked=()=>!kbAppReady() || bdPopOpen() || bdSheetsOpen() || document.querySelector('dialog[open]');
-  document.addEventListener('touchmove', e=>{
-    const t=e.touches[0];
-    if(timer && (e.touches.length!==1 || Math.hypot(t.clientX-sx,t.clientY-sy)>10)) stopHold();
-  }, {passive:true});
+  // Pull the Plan tab towards the content. Leave taps and horizontal navigation alone.
+  let pull=null;
+  const cancel=()=>{tracking=false;pull=null;};
+  const blocked=()=>!kbAppReady() || bdPopOpen() || bdSheetsOpen() || document.querySelector('dialog[open]') || document.querySelector('.overlay.show');
+  document.addEventListener('touchmove',e=>{
+    if(!tracking) return;
+    if(e.touches.length!==1){cancel();return;}
+    if(!pull) return;
+    const t=e.touches[0], dy=(t.clientY-sy)*pull.sign, dx=Math.abs(t.clientX-sx);
+    if(dy < -12 || (dx>18 && dx>dy)) pull=null;
+  },{passive:true});
   document.addEventListener('touchcancel',cancel);
   window.addEventListener('blur',cancel);
   window.addEventListener('orientationchange',cancel);
   document.addEventListener('visibilitychange',cancel);
-  document.addEventListener('click',e=>{
-    if((held || Date.now()<suppressUntil) && e.target.closest?.('#tabBtnPlan')){
-      e.preventDefault(); e.stopImmediatePropagation();
-    }
-  },true);
-  document.addEventListener('touchstart', (e)=>{
-    cancel(); suppressUntil=0;
-    const t = e.touches[0];
-    if(!t || e.touches.length > 1 || !swipeStartOk(e, t)) { tracking=false; return; }
-    sx = t.clientX; sy = t.clientY; tracking = true;
+  document.addEventListener('touchstart',e=>{
+    cancel();
+    const t=e.touches[0];
+    if(!t || e.touches.length!==1 || !swipeStartOk(e,t)) return;
+    sx=t.clientX;sy=t.clientY;tracking=true;
     if(e.target.closest('#tabBtnPlan') && !blocked()){
-      const tab=activeTab, acct=acctActive;
-      timer=setTimeout(()=>{
-        timer=0;
-        if(!tracking || activeTab!==tab || acctActive!==acct || blocked()) return;
-        tracking=false; held=true;
-        pb2OpenType();
-      },450);
+      pull={tab:activeTab,acct:acctActive,sign:window.matchMedia('(orientation: portrait)').matches?-1:1};
     }
-  }, {passive:true});
-  document.addEventListener('touchend', (e)=>{
-    stopHold();
-    if(held){
-      held=false; suppressUntil=Date.now()+500;
+  },{passive:true});
+  document.addEventListener('touchend',e=>{
+    if(!tracking) return;
+    const gesture=pull,t=e.changedTouches[0];
+    cancel();
+    if(!t || e.touches.length) return;
+    const dx=t.clientX-sx,dy=t.clientY-sy;
+    if(gesture && dy*gesture.sign>=44 && Math.abs(dy)>=Math.abs(dx)*1.5){
       if(e.cancelable) e.preventDefault();
+      suppressSwipeClick();
+      if(activeTab===gesture.tab && acctActive===gesture.acct && !blocked()) pb2OpenType();
       return;
     }
-    if(!tracking) return;
-    tracking = false;
-    const t = e.changedTouches[0];
-    const dx = t.clientX - sx, dy = t.clientY - sy;
     if(Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy)*1.5) return; // ต้องปัดแนวนอนชัดเจน
     const ord = visibleTabs();
     const i = ord.indexOf(activeTab);
@@ -35597,8 +35589,9 @@ function pb2Label(a){ return sat7dLabel(a); }
 function pb2OpenType(){
   if(bdPopOpen() || bdSheetsOpen()) return;
   closeMoreMenu(); bdPopSel = 0;
-  if(activeTab === 'plan' && bdChip !== 'all'){ const i = lrBdNew().findIndex(x=>x[2] === bdChip); if(i >= 0) bdPopSel = i; }
-  pb2 = {step:0, nacct:acctActive}; pb2Render();
+  const nacct=acctList.some(a=>a.id==='main')?'main':acctActive;
+  if(activeTab === 'plan' && bdChip !== 'all'){ const i = lrBdNew(nacct).findIndex(x=>x[2] === bdChip); if(i >= 0) bdPopSel = i; }
+  pb2 = {step:0, nacct}; pb2Render();
 }
 function pb2OpenAsset(key, opt){   /* create (or edit when a plan exists) for one asset — straight to the form */
   const acct = !focusLegacy() && sat7dAccts().some(x=>x.id === acctActive) ? acctActive : pb2AcctOf(null);
@@ -42490,7 +42483,7 @@ html body #bdBoard [data-bd-status="plan"] .pc2-nx button.go.pc2-b.p {
 /* Shared mockup values are declared in the v491 token block. */
 #mainWrap header.topbar #hdrPlanBtn {display:none}
 @media (pointer:coarse){
-  #tabBtnPlan{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+  #tabBtnPlan{touch-action:pan-x pinch-zoom;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 }
 #mainWrap #moreMenu .v491-new-plan {display:flex}
 #mainWrap :is(#tabPlan,#tabFlow,#tabWatch,#tabJournal,#tabMix) {
