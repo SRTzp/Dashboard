@@ -16,13 +16,14 @@ import hf5_common as H
 HIDE = "()=>{ const s = document.createElement('style'); s.textContent = '#tabsMain{display:none!important}'; document.head.appendChild(s); }"
 Q = """()=>{ const r = s=>{ const e = document.querySelector(s); if(!e) return null; const b = e.getBoundingClientRect(); return {t:Math.round(b.top), h:Math.round(b.height), w:Math.round(b.width), txt:e.innerText.replace(/\\s+/g, ' ').trim()}; };
  const vis = e=>e.getClientRects().length > 0;
+ const action = e=>e.querySelector('[data-td6d-sact], [data-focus-zone], [data-focus-method]');
  return {frame:r('[data-mp-mom]'), hdr:r('[data-mp-hdr]'), core:r('[data-td6b-card=comp]'), lh:parseFloat(getComputedStyle(document.querySelector('[data-mp-hdr]')).lineHeight) || 18,
   nop:[...document.querySelectorAll('[data-td6b-noplan]')].filter(vis).length,
   names:[...document.querySelectorAll('.td6b-nm,.td6d-nm')].filter(vis).map(e=>e.innerText.trim()),
   roomsMom:[...document.querySelectorAll('[data-td6b-card=mom] [data-td6b-room],[data-td6b-card=sat] [data-td6b-room],[data-td6b-card=mom] [data-td6d-room],[data-td6b-card=sat] [data-td6d-room]')].filter(e=>vis(e) && e.innerText.trim()).length,
   roomCore:[...document.querySelectorAll('[data-td6b-card=comp] [data-td6b-room],[data-td6b-card=comp] [data-td6d-room]')].filter(e=>vis(e) && e.innerText.trim()).length,
   open:[...document.querySelectorAll('.td6b-card.open')].length,
-  shorts:[...document.querySelectorAll('[data-td6d-sr]')].filter(vis).map(e=>({st:(e.querySelector('[data-td6d-st]')||{innerText:''}).innerText, h:Math.round(e.getBoundingClientRect().height), bh:e.querySelector('button') ? Math.round(e.querySelector('button').getBoundingClientRect().height) : 0})),
+  shorts:[...document.querySelectorAll('[data-td6d-sr]')].filter(vis).map(e=>({st:(e.querySelector('[data-td6d-st]')||{innerText:''}).innerText, h:Math.round(e.getBoundingClientRect().height), bh:action(e) ? Math.round(action(e).getBoundingClientRect().height) : 0})),
   empties:[...document.querySelectorAll('[data-td6d-empty]')].filter(vis).map(e=>e.innerText.replace(/\\s+/g, ' ')),
   hdrTxt:(document.querySelector('[data-mp-hdr]')||{innerText:''}).innerText, over:document.documentElement.scrollWidth > innerWidth}; }"""
 
@@ -57,7 +58,7 @@ def run(pw, w):
         else:
             check(f"{t} Core, Stock, Lev folded by default", q["open"] == 0)
             check(f"{t} short rows: state ≤ 24 chars, row ≥ 44px, action ≥ 44px", len(q["shorts"]) > 0 and all(len(s["st"]) <= 24 and s["h"] >= 44 and s["bh"] >= 44 for s in q["shorts"]), str(q["shorts"][:3]))
-            check(f"{t} each short row has the SAME action as its full row (rows past '+n more' have no twin)", js(page, "()=>[...document.querySelectorAll('[data-td6d-sr]')].filter(r=>r.dataset.td6dSr).every(r=>{ const f = document.querySelector('[data-td6b-act=\\\"' + r.dataset.td6dSr + '\\\"]'); const b = r.querySelector('button'); return b && (!f || f.innerText.trim() === b.innerText.trim() && f.getAttribute('onclick').replace(/^event.stopPropagation\\(\\);/, '') === b.getAttribute('onclick').replace(/^event.stopPropagation\\(\\);/, '')); })"))
+            check(f"{t} each short row has the SAME action as its full row (rows past '+n more' have no twin)", js(page, "()=>[...document.querySelectorAll('[data-td6d-sr]')].filter(r=>r.dataset.td6dSr).every(r=>{ const f = document.querySelector('[data-td6b-act=\\\"' + r.dataset.td6dSr + '\\\"]'); const b = r.querySelector('[data-td6d-sact], [data-focus-zone], [data-focus-method]'); return b && (!f || f.innerText.trim() === b.innerText.trim() && f.getAttribute('onclick').replace(/^event.stopPropagation\\(\\);/, '') === b.getAttribute('onclick').replace(/^event.stopPropagation\\(\\);/, '')); })"))
             check(f"{t} empty card says 'nothing planned or open'", any("nothing planned or open" in x for x in q["empties"]), str(q["empties"]))
             js(page, "()=>td6bFold('mom')"); page.wait_for_timeout(300)
             check(f"{t} ▾ opens Stock; remembered after a refresh", js(page, "()=>{ const o = !!document.querySelector('[data-td6b-card=mom].open'); todayRefresh(true); return o && !!document.querySelector('[data-td6b-card=mom].open') && !document.querySelector('[data-td6b-card=sat].open'); }"))

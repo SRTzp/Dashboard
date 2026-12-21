@@ -6871,6 +6871,24 @@ html body:has(#mainWrap:not([style*="none"])){padding-top:env(safe-area-inset-to
 }
 
 </style>
+<style>
+#tabToday button.entryDots{background:none;box-shadow:none;border:0;display:inline-flex;flex:none;gap:4px;align-items:center;justify-content:center;min-width:25px;min-height:26px;padding:0 4px;margin:-3px 0;border-radius:10px;vertical-align:middle;cursor:pointer;color:#1268af;font-size:12px;white-space:nowrap}
+#tabToday button.entryDots:hover{background:#0d907d0d}
+#tabToday .entryDots i,.entrySheet .entryLine i{display:inline-block;flex:none;width:7px;height:7px;border-radius:50%;box-sizing:border-box;background:#dce4ea;vertical-align:middle}
+#tabToday .entryDots i.filled,.entrySheet i.filled{background:#0d907d}
+#tabToday .entryDots i.pending,.entrySheet i.pending{background:transparent;border:1.5px solid #0d907d}
+#tabToday .entryDots i.partial,.entrySheet i.partial{background:linear-gradient(90deg,#0d907d 50%,transparent 50%);border:1px solid #0d907d}
+.entrySheet .entryPreview{white-space:pre-line;background:#f1f6fa;border-radius:12px;padding:10px 12px;color:#254665;line-height:1.65}
+.entrySheet .entryWarning{color:#a23528}
+.entrySheet .entryLine b{text-align:right;overflow-wrap:anywhere}
+dialog.entrySheet{box-sizing:border-box;max-height:90dvh;overflow:auto;overscroll-behavior:contain;border:none;border-radius:22px;background:#fff;color:#19273d;width:min(390px,94vw);padding:20px;box-shadow:0 20px 80px #0c264329;font-size:15px;font-variant-numeric:tabular-nums;margin:auto}
+.entrySheet::backdrop{background:#10263e4a;backdrop-filter:blur(3px)}
+.entrySheet header,.entrySheet .entryLine{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 0;border-bottom:1px solid #e9eef3}
+.entrySheet header{padding-top:0}.entrySheet strong{font-size:20px}.entrySheet small,.entrySheet label{display:block;color:#58677b;margin-top:10px;line-height:1.5}.entrySheet .entryLine i{margin-right:9px}
+.entrySheet button{color:#116ab2;cursor:pointer;border:0;padding:10px;background:none;font:inherit}.entrySheet header button{font-size:22px}.entrySheet .entryView,.entrySheet .entrySecondary{display:block;margin:12px auto 0}
+.entrySheet .entryPrimary{width:100%;background:#122945;color:white;margin-top:14px;border-radius:12px}.entrySheet button:disabled{opacity:.5;cursor:default}.entrySheet input{width:100%;font:inherit;font-size:16px;border:1px solid #dbe2eb;border-radius:10px;padding:10px;box-sizing:border-box}
+@media(prefers-reduced-motion:no-preference){.entrySheet[open]{animation:entryReveal .16s ease-out}@keyframes entryReveal{from{opacity:.2;transform:translateY(5px)}}}
+</style>
 </head>
 <body>
 
@@ -9240,7 +9258,7 @@ html body:has(#mainWrap:not([style*="none"])){padding-top:env(safe-area-inset-to
             (!snap.acct || snap.acct === acc.id)) {
           var second = snap.orders[1];
           wo.push({id:'w:' + t.id + ':1', qty:n(second.qty), entry:n(second.entry), stop:n(second.stop),
-            mult:n(second.mult), fx:efx, currency:cur, at:dateMs(snap.t)});
+            mult:n(second.mult), fx:efx, currency:cur, at:dateMs(second.at || snap.t)});
         }
       });
       var idea = { id: key, account: acc.id, strategy: strategy, side: side, status: status, product: symKey(t0.sym), sym: t0.sym, tranches: tranches, exits: exits, entryFees: 0, workingOrders: wo, rowIds: rows.map(function (t) { return t.id; }) };
@@ -10313,6 +10331,9 @@ function re1CardModel(c, qty, px, stop, lv, mode){
   const m = bucket === 'ladder'
     ? Re1Adapter.sizeComp(L, Object.assign(f, {kind: planned ? 'plan' : 'addon', riskPct: pc2PlanRisk(c), thesisDone: thesis, starterOn: !!(c.plan && c.plan.starter)}))
     : Re1Adapter.sizeMomentum(L, Object.assign(f, {homeworkDone: mode === 'full' ? true : thesis, isFirstEntry: !held, replaceOrderId, newOrder: !replaceOrderId, isAddition: !replaceOrderId && held && !planned && mode !== 'topup', planned: !replaceOrderId && held && planned && mode !== 'topup', topUp: !replaceOrderId && mode === 'topup', starterOn: !!(c.plan && c.plan.starter)}));
+  if(c.entrySplit && !held && !lvx && mode!=='full'){
+    entryFirstLimit(m,c.entrySplit,c.acct,bucket==='ladder'?'comp':'mom',e,sl,spec.fx,spec.lotStep,spec.minLot);
+  }
   return {L, m, spec, e, sl};
 }
 function re1PlanGate(c, lv){
@@ -10333,6 +10354,7 @@ function mpStockTerms(c, plan, level){
     qty:row ? +row.qty : (level === 0 ? wl1LevelQty(c, 0) : 0)};
 }
 function mpStockEdit(c, plan, stage2Qty){
+  if(c.entrySplit && (plan.entry!==c.plan.entry||plan.stop!==c.plan.stop||JSON.stringify(plan.ps1?.rows)!==JSON.stringify(c.plan.ps1?.rows)))return {ok:false,msg:'ตรวจแผนแบ่งไม้ก่อนแก้ราคาและจำนวน'};
   if(coreTrackOfCard(c) === 'ladder') return {ok:true};
   const levels = Array.from(wl1PlacedSet(c));
   if(!levels.length) return {ok:true};
@@ -10363,11 +10385,11 @@ function mpStockEdit(c, plan, stage2Qty){
   return gate ? {ok:false, msg:gate.text} : {ok:true, lane:{stockOrders}};
 }
 function mpStockPlacement(c, level){
-  if(coreTrackOfCard(c) === 'ladder') return {};
+  if(coreTrackOfCard(c) === 'ladder' && !c.entrySplit) return {};
   return {stockOrders:{[level]:mpStockTerms(c, c.plan, level)}};
 }
 function mpStockWorking(c, level){
-  if(coreTrackOfCard(c) === 'ladder') return null;
+  if(coreTrackOfCard(c) === 'ladder' && !c.entrySplit) return null;
   const lane = c.ln4 || {}, at = (lane.placedLv || {})[level] || (level === (c.lots || []).length ? lane.placedAt : null);
   if(!at || level < (c.lots || []).length) return null;
   const saved = (lane.stockOrders || {})[level];
@@ -16283,7 +16305,8 @@ function focusTodaySetupHtml(x, top = false, folded = false, shortcuts = top){
   const status = `${inside ? 'In Zone' : 'รอ Zone'} · ${sx1ZoneTxt(it.ref) || '—'}${draft ? ' · Draft' : ''}`;
   const rowAttrs = folded ? ` data-td6d-sr="${e(x.key)}" data-td6d-sec="plan"` : top ? ' data-focus-top' : ` data-td6b-it="${e(x.key)}" data-v491-state="plan" data-td6b-lvl="9"${td6bAttr(x)}`;
   const pin = `<button type="button" class="pinQ" data-focus-pin aria-pressed="${pinned}" title="${pinned ? 'ยกเลิก Focus' : 'Focus ไว้บนสุดของ Do now'}" aria-label="${pinned ? 'Remove focus from' : 'Focus'} ${e(x.sym)}" onclick="focusTodayToggle(this.closest('[data-focus-setup]').dataset.focusSetup)"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="8.5" stroke="currentColor" stroke-width="1.65"/>${pinned ? '<circle cx="12" cy="12" r="3" fill="currentColor"/>' : ''}</svg></button>`;
-  const display = `<b>${e(x.sym)}</b> ${v491Side(direction)}${top ? todayRoute(x) : todayTag(it)}<small>${e(status)}</small>`;
+  const ticker = `<b>${e(x.sym)}</b> ${v491Side(direction)}`;
+  const display = (top ? `<span class="focusSymbol">${ticker}</span>${todayRoute(x)}` : ticker + todayTag(it)) + `<small>${e(status)}</small>`;
   const name = `<button type="button" class="name41" data-focus-open aria-haspopup="dialog" onclick="sx2Open(this.closest('[data-focus-setup]').dataset.focusSetup)">${display}</button>`;
   const zone = `<button type="button" class="qBlue" data-focus-zone onclick="focusEnterZone(this.closest('[data-focus-setup]').dataset.focusSetup)">เข้า Zone แล้ว ›</button>`;
   const method = (m, key, kind)=>`<button type="button"${m === draft ? ' class="qBlue"' : ''} data-focus-method="${m}"${shortcuts ? ` aria-keyshortcuts="${key}"` : ''} onclick="focusOrder(this.closest('[data-focus-setup]').dataset.focusSetup,this.dataset.focusMethod)">${shortcuts ? `<kbd>${key}</kbd> ` : ''}${m}<span> · ${kind}</span></button>`;
@@ -16312,10 +16335,369 @@ function focusTodayReadyAction(it, a){
   const label = a.blocked ? 'ดูเหตุผล ›' : 'ดูคำสั่ง ›';
   return {...a, fn, label, doFn:fn, doLabel:label, k:'place', attr:' data-focus-ready'};
 }
+/* Today · one marker per entry, never per execution or target. */
+function entryAllocation(port){
+  return port==='comp'?[25,50,25]:port==='mom'||port==='sat'?[50,50]:[];
+}
+function entryQuote({port,locked,spent,openRisk,room,price,stop,short=false,unit,step,min,allowed,minDistance=0,stages}){
+  const schedule=entryAllocation(port),n=stages.length;
+  const fail=reason=>({ok:false,reason});
+  if(!schedule.length||n>=schedule.length)return fail('ครบจำนวนไม้แล้ว');
+  if(stages.some(r=>r.state!=='filled'))return fail('ตรวจไม้ที่ยังไม่ครบก่อน');
+  if(![locked,price,stop,unit,step,min,allowed].every(v=>Number.isFinite(v)&&v>0)||
+     ![spent,openRisk,room,minDistance].every(v=>Number.isFinite(v)&&v>=0))return fail('ตรวจงบความเสี่ยงและขนาดสัญญา');
+  const distance=(price-stop)*(short?-1:1);
+  if(distance<=0)return fail('ตรวจราคาเข้าและ Stop');
+  const cap=Math.min(locked*schedule[n]/100,locked-spent,locked-openRisk,room);
+  if(!(cap>0))return fail('งบที่ใช้ได้ไม่เพียงพอ');
+  const per=Math.max(distance,minDistance)*unit;
+  let qty=Number((Math.floor(Math.min(cap/per,allowed)/step+1e-10)*step).toFixed(10));
+  if(qty*per>cap+1e-8 || qty>allowed+1e-10)qty=Number((qty-step).toFixed(10));
+  if(!Number.isFinite(qty)||qty<min||!(qty>0))return fail('งบไม่พอสำหรับขนาดขั้นต่ำ');
+  return {ok:true,pct:schedule[n],qty,risk:qty*distance*unit,after:openRisk+qty*distance*unit,cap};
+}
+function entryStages(it,account,port,trade){
+  if(!it || !account || !['comp','mom','sat'].includes(port) || !['ord','hold','plan'].includes(it.status))return [];
+  const c=it.ref, held=it.status==='hold', lev=port==='sat';
+  if(!c || (lev ? it.kind!=='sat' : it.kind!=='core'||c.acct!==account))return [];
+  const stage=(state,t)=>({state,price:+(t?.px??t?.entry)||null,qty:+(t?.qty??t?.lot)||null});
+  const split=c.entrySplit;
+  if(split && (split.account!==account||split.port!==port))return [];
+  const pad=rows=>{
+    if(split)while(rows.length<entryAllocation(port).length)rows.push(stage('empty'));
+    return rows;
+  };
+  if(lev){
+    if(held && (!trade || trade.status!=='open'||trade.id!==c.accts?.[account]?.trade_id))return [];
+    const snap=held?trade.orderSnap:c.ln4?.snap?.[0];
+    if(snap?.acct && snap.acct!==account)return [];
+    const orders=snap?.orders||[];
+    const first=held?(trade.entryFills?.[0]||trade):it.status==='ord'?orders[0]||c:c;
+    if(!held && it.status==='plan' && !c.e2on && !split)return [];
+    const rows=[stage(held?'filled':it.status==='ord'?'pending':'empty',first)];
+    if(held && trade.entryPartial && trade.entry2Plan)rows.push(stage('partial',trade.entryPartial));
+    else if(held && trade.entryFills?.[1])rows.push(stage('filled',trade.entryFills[1]));
+    else if(held && trade.entry2Plan)rows.push(stage(orders[1]?'pending':'empty',trade.entry2Plan));
+    else if(!held && orders[1] && it.status==='ord')rows.push(stage('pending',orders[1]));
+    else if(!held && c.e2on && +c.entry2>0)rows.push(stage('empty',{px:c.entry2}));
+    return pad(rows);
+  }
+  const lots=held && Array.isArray(c.lots)?c.lots:[], levels=it.levels||[],part=c.ln4?.stockPartial||{};
+  const count=Math.max(lots.length,levels.length,held?1:0);
+  if(it.status==='plan' && count<2 && !split)return [];
+  return pad(Array.from({length:count},(_,j)=>{
+    if(lots[j])return stage('filled',lots[j]);
+    if(part[j]?.qty>0)return {...stage('partial',part[j]),remaining:levels[j]?.qty};
+    if(it.placed?.has(j))return stage('pending',levels[j]);
+    if(held && !j && !lots.length)return stage('filled',{px:it.entry});
+    return stage('empty',levels[j]);
+  }));
+}
+function entryTrade(it){
+  const account=lr2AcctOf(it);
+  const id=it.kind==='sat'?it.ref.accts?.[account]?.trade_id:it.ref.trade_id;
+  return id?getBookSafe(account)?.trades?.find(t=>t.id===id && t.status==='open'):null;
+}
+function todaySteps(it){
+  if(!it || it.sx1b || focusLegacy())return [];
+  return entryStages(it,lr2AcctOf(it),td6bPortOf(it),it.kind==='sat'&&it.status==='hold'?entryTrade(it):null);
+}
+function entryLabel(rows){
+  const done=rows.filter(r=>r.state==='filled').length,waiting=rows.filter(r=>r.state==='pending').length;
+  return [done+' / '+rows.length+' ไม้',waiting?'รอ Fill '+waiting+' ไม้':'',rows.some(r=>r.state==='partial')?'Fill บางส่วน':''].filter(Boolean).join(' · ');
+}
+function entryCanSplit(it){
+  if(!it || it.status!=='plan'||it.sx1b||it.ref.entrySplit||it.lvOrdered||!(it.entry>0&&it.sl>0)||!it.acct)return false;
+  const c=it.ref;
+  return it.kind==='sat'?!!c.v2&&!c.e2on&&!c.ln4?.placedAt&&!c.accts?.[it.acct]?.trade_id:
+    it.nl===1&&!c.lots?.length&&!c.trade_id&&!c.plan?.starter&&!(c.plan?.ps1?.stops?.length>1);
+}
+function todayDots(it){
+  if(!it||focusLegacy())return '';
+  const rows=todaySteps(it),offer=!rows.length&&entryCanSplit(it);
+  if(!rows.length&&!offer)return '';
+  const label=td6bE(it.sym+' · '+(offer?'แบ่งไม้':entryLabel(rows)));
+  return `<button type="button" class="entryDots" title="${label}" aria-label="${label}" data-entry-id="${td6bE(it.id)}" data-account="${td6bE(lr2AcctOf(it))}" onclick="event.stopPropagation();entryOpen(this)">${offer?'แบ่งไม้':rows.map(r=>'<i aria-hidden="true" class="'+r.state+'"></i>').join('')}</button>`;
+}
+function entryAction(it,a){
+  if(!it?.ref?.entrySplit || a.blocked || it.status!=='hold' || focusLegacy() || !['manage','addon'].includes(a.k) || a.dn!=null&&a.k!=='addon')return a;
+  const stages=todaySteps(it),index=stages.findIndex(r=>r.state!=='filled');
+  if(!stages.length)return a;
+  if(index<0)return a.k==='addon'?{...a,label:'Manage ›',fn:"bdOpen('"+td6cQ(it.id)+"')",k:'manage'}:a;
+  const pct=entryAllocation(td6bPortOf(it))[index];
+  if(!pct)return a;
+  const pending=stages[index].state!=='empty';
+  return {...a,label:pending?'ตรวจ Fill ›':'＋ Add '+pct+'% ›',fn:"entryOpen(this.closest('[data-td6b-it],[data-td6d-sr]').querySelector('.entryDots'))"};
+}
+function entryOpen(btn){
+  if(!btn)return;
+  const {entryId:id,account}=btn.dataset;
+  const current=()=>{const it=bdById(id);return it && acctActive===account && lr2AcctOf(it)===account ? it:null;};
+  const it=current(),rows=todaySteps(it);
+  if(!rows.length&&!entryCanSplit(it)){todayRefresh(true);return;}
+  const port=td6bPortOf(it),lev=port==='sat',e=td6bE;
+  const names={empty:'ยังไม่เข้า',pending:'รอ Fill',partial:'Fill บางส่วน',filled:'Filled'};
+  const fmt=x=>Number.isFinite(x)&&x>0?td3Num(x):'—';
+  const sheet=document.createElement('dialog');
+  sheet.className='entrySheet';sheet.setAttribute('aria-label',it.sym+' · แบ่งไม้');
+  sheet.innerHTML=`<header><div><strong>${e(it.sym)}</strong> · ${e(lr2AcctWord([account]))}<small>${{comp:'Core',mom:'Momentum Stock',sat:'Momentum Lev'}[port]} · ${rows.length?entryLabel(rows):'แบ่งไม้'}</small></div><button type="button" aria-label="ปิด">×</button></header>
+  ${rows.map((r,j)=>`<div class="entryLine"><span><i class="${r.state}"></i>ไม้ ${j+1} · ${names[r.state]}</span><b>${r.qty?(lev?fmt(r.qty)+' lot':'#'+fmt(r.qty))+' @ ':''}${fmt(r.price)}</b></div>`).join('')}
+  <div class="entryLine"><span>Stop</span><b>${fmt(lev&&it.status==='hold'?+entryTrade(it)?.sl:it.sl)}</b></div><div class="entryExtra"></div>
+  <button type="button" class="entryView">ดูรายละเอียดแผน ›</button>`;
+  document.body.append(sheet);
+  sheet.querySelector('header button').onclick=()=>sheet.close();
+  sheet.addEventListener('close',()=>sheet.remove(),{once:true});
+  sheet.onclick=ev=>{if(ev.target===sheet){const b=sheet.getBoundingClientRect();if(ev.clientX<b.left||ev.clientX>b.right||ev.clientY<b.top||ev.clientY>b.bottom)sheet.close();}};
+  sheet.querySelector('.entryView').onclick=()=>{sheet.close();if(current())bdOpen(id);else todayRefresh(true);};
+  sheet.showModal();
+  entryOptions(sheet.querySelector('.entryExtra'),it,rows,current,sheet);
+}
+// Lock in THB. Recheck the current engine and lot rules independently at each add.
+function entrySizing(it,price){
+  const c=it.ref,account=it.acct,port=td6bPortOf(it),lev=port==='sat',lock=c.entrySplit;
+  const fail=reason=>({ok:false,reason});
+  const adding=it.status==='hold',t=adding?entryTrade(it):null;
+  if(!(price>0&&Number.isFinite(price)))return fail('กรอกราคาเข้า');
+  if(!account||account!==acctActive || (adding&&(!lock||!t||!Array.isArray(lock.units))) || (lock&&(lock.account!==account||lock.port!==port||lock.symbol!==it.sym)))return fail('ตรวจบัญชีและแผนอีกครั้ง');
+  if(adding&&(!tdCanWrite()||t.re1Flags?.includes('FILL_OVER_LIMIT')||it.lvOrdered||t.entry2Plan||(lev&&t.entryFills?.[1])||c.tp1x||c.ln4?.stockPartial&&Object.values(c.ln4.stockPartial).some(Boolean)))return fail('ตรวจสถานะบัญชีและคำสั่งเดิมก่อน');
+  const L=re1L(account),stop=adding?+t.sl:+it.sl;
+  if(!L?.basis?.ok||!(stop>0)||!(L.basis.weekEquity>0))return fail('ตรวจ Equity และ Stop');
+  const short=lev&&c.bias==='Short',dir=short?-1:1;
+  if((price-stop)*dir<=0)return fail('ราคาเข้าอยู่ผิดด้านของ Stop');
+  const idea=L.ideas.find(i=>i.id===(lev?'s:':'c:')+it.id);
+  if(adding&&(!idea||idea.status!=='holding'||idea.workingOrders?.length||idea.exits?.length||!(t.qty>0&&t.entry>0)))return fail('ตรวจสถานะ Position และคำสั่งที่ยังเปิดอยู่');
+  if(port!=='comp'&&!L.mp?.ok)return fail('ตรวจวงเงิน Momentum');
+  let m,spec,limit;
+  if(lev){
+    const calc=satV2PlanCalc({...c,entry:price,sl:stop},account,undefined,adding);
+    const cfg=calc.chosen?.cfg;
+    m=calc.re1;
+    if(!cfg||!m||calc.noTrend||calc.newsBlock||calc.rrBlock||calc.blocks?.length||m.blocked||!(calc.lot>0))return fail(calc.blocks?.[0]||m?.reasonTexts?.[0]||calc.lotMsg||'ตรวจแผน Lev');
+    spec={mult:cfg.contract,fx:cfg.cur==='USD'?L.fx:1,lotStep:cfg.lotStep,minLot:cfg.minLot};
+    if(adding){
+      const rr=satRrCheck({...c,entry:price,sl:stop});
+      if(!rr?.ok)return fail(rr?.msg||'ตรวจเป้าหมายและ Stop');
+    }
+    if(adding&&(t.bias!==c.bias||+t.mult!==+spec.mult||t.cur!==cfg.cur||!t.orderSnap||t.orderSnap.acct!==account))return fail('ตรวจข้อมูลสัญญาเดิม');
+    limit=calc.lot;
+  }else{
+    const model=re1CardModel(c,null,price,stop,(c.lots||[]).length);
+    if(!model)return fail('ตรวจข้อมูลแผน');
+    spec=model.spec;m=model.m;
+    if(adding){
+      const cx=coreCtxC(c),out={blocked:[],warns:[],why:[],r:null};
+      ps1AddCalc(c,{px:price,sl:stop,acc:false},cx,coreView(c,cx),out);
+      if(!out.r||out.blocked.length||out.model?.blocked||!ftHwDone(c.ticker))return fail(out.blocked[0]||out.model?.reasonTexts?.[0]||'ทำ Homework ก่อนเติม');
+      limit=out.r.qty;
+    }else limit=+c.plan?.ps1?.rows?.[0]?.qty||m.qty;
+    if(m.blocked)return fail(m.reasonTexts?.[0]||'ตรวจวงเงินก่อน');
+    limit=Math.min(limit,m.qty);
+  }
+  const unit=spec.mult*spec.fx,step=+spec.lotStep;
+  if(!(unit>0&&step>0&&m.effPct>0&&limit>0))return fail('ตรวจขนาดและอัตราแลกเปลี่ยน');
+  const current=L.basis.weekEquity*m.effPct/100;
+  const locked=lock?lock.budget:Math.min(current,limit*unit*Math.max(Math.abs(price-stop),m.sizing?.sizingDistance||0));
+  const fills=adding?(lev?[{qty:t.qty,px:t.entry,stop:t.sl0||lock.stop}]:c.lots||[]):[];
+  if(adding&&(!fills.length||Math.abs(fills.reduce((s,f)=>s+ +f.qty,0)-t.qty)>1e-7||fills.some(f=>!(f.qty>0&&f.px>0))))return fail('ตรวจประวัติ Fill ก่อน');
+  const spent=fills.reduce((s,f,j)=>s+Math.max(0,(f.px-(f.stop||lock.stop))*dir)*f.qty*Math.max(unit,lock.units?.[j]||lock.unit),0);
+  const openRisk=adding?Math.max(0,(t.entry-stop)*dir)*t.qty*unit:0;
+  if(adding&&!lev){
+    const cap=wl1Check(c.ticker,coreTrackOfCard(c),limit,{account});
+    if(!cap.ok&&!(cap.allowed>0))return fail(cap.msg);
+    if(cap.allowed!=null)limit=Math.min(limit,cap.allowed);
+  }
+  const quote=entryQuote({port,locked,spent,openRisk,room:current-openRisk,price,stop,short,unit,step,min:+spec.minLot,allowed:limit,
+    minDistance:+m.sizing?.sizingDistance||0,stages:fills.map(()=>({state:'filled'}))});
+  if(!quote.ok)return quote;
+  if(port!=='comp'){
+    const gate=RiskEngine.mpCheck(L.mp,{kind:lev?'lev':'stock',adding,riskMoney:quote.risk});
+    if(gate)return fail(gate.text);
+    if(!adding&&c.sx1_method&&quote.qty<2*step-1e-9)return fail('ขนาดไม้แรกไม่พอแบ่งขายสองเป้า');
+  }
+  return {...quote,locked,stop,price,unit,step,mult:spec.mult,index:fills.length,account,port,symbol:it.sym,
+    avg:adding?(t.entry*t.qty+price*quote.qty)/(+t.qty+quote.qty):price};
+}
+function entryStockPlan(c,q){
+  const old=c.plan,ps=old.ps1||{},at=new Date().toISOString();
+  const rows=(c.lots||[]).map(l=>({px:+l.px,qty:+l.qty,createdAt:l.date||at}));
+  rows.push({px:q.price,qty:q.qty,createdAt:at});
+  const qty=rows.reduce((n,r)=>n+r.qty,0);
+  return {...old,entry:rows[0].px,stop:q.stop,ps1:{...ps,v:2,re1:true,qtyFull:ps.qtyFull||wl1FullQty(c),rows,
+    qty,avgEntry:q.avg,avgStop:q.stop,stops:[{px:q.stop,pct:100}],riskMoney:q.after,lot:q.step}};
+}
+function entryFirstLimit(m,lock,account,port,price,stop,unit,step,min){
+  if(!m||m.blocked||!(m.qty>0))return;
+  if(lock.account!==account||lock.port!==port||lock.price!==price||lock.stop!==stop||
+     !(lock.qty>=min&&lock.qty<=m.qty&&unit>0&&Math.abs(RiskEngine.floorLot(lock.qty,step)-lock.qty)<1e-8&&
+       lock.qty*unit*Math.abs(price-stop)<=lock.budget*entryAllocation(port)[0]/100+1e-8)){
+    m.qty=0;m.allowedQty=0;m.blocked=true;m.ok=false;
+    m.reasons=['SPLIT_REVIEW'];m.reasonTexts=['ตรวจแผนแบ่งไม้ ราคา Stop หรือวงเงินเปลี่ยน'];return;
+  }
+  const ratio=lock.qty/m.qty;
+  m.qty=lock.qty;m.allowedQty=lock.qty;m.money*=ratio;m.moneyPct*=ratio;
+  if(m.sizing)m.sizing={...m.sizing,qty:lock.qty,actualRisk:m.money,actualRiskPct:m.moneyPct};
+}
+function entryLock(q){
+  return {account:q.account,port:q.port,symbol:q.symbol,budget:q.locked,stop:q.stop,price:q.price,qty:q.qty,unit:q.unit,units:[q.unit]};
+}
+function entryRevision(it){
+  const c=it.ref,t=it.status==='hold'?entryTrade(it):null;
+  return JSON.stringify([it.id,it.acct,it.status,it.sym,it.entry,it.sl,c.updated_at,c.entrySplit,c.plan,c.ln4,c.lots,c.bias,c.tp,c.tp1x,t?.id,t?.qty,t?.entry,t?.sl,t?.entry2Plan,t?.entryFills,t?.entryPartial,t?.orderSnap,t?.mult,t?.cur,t?.bias]);
+}
+// Rebuild the holding summary from executions only. Keep the original setup budget.
+function entryCancelStock(c,level,partial){
+  const lots=partial?(c.lots||[]).concat(partial):(c.lots||[]);
+  if(!lots.length||lots.length!==level+(partial?1:0)||!Array.isArray(c.entrySplit?.units)||
+     !c.plan?.ps1?.rows?.[level]||lots.some(l=>!(l.qty>0&&l.px>0)))return null;
+  const rows=lots.map((l,j)=>({px:+l.px,qty:+l.qty,createdAt:l.date||c.plan.ps1.rows[j].createdAt||null}));
+  const qty=rows.reduce((n,r)=>n+r.qty,0);
+  const avgEntry=rows.reduce((n,r)=>n+r.px*r.qty,0)/qty;
+  const stop=+(c.stop||c.plan.stop),lock=c.entrySplit;
+  const units=lock.units.slice(0,lots.length);
+  const unit=lock.units[level]||lock.unit;
+  return {entrySplit:{...lock,units},plan:{stop,ps1:{rows,qty,avgEntry,avgStop:stop,stops:[{px:stop,pct:100}],
+    riskMoney:Math.max(0,avgEntry-stop)*qty*unit}}};
+}
+function entryCancelLev(t){
+  if(t?.status!=='open'||!t.entry2Plan?.split||!t.orderSnap?.orders?.[1]||t.entryFills?.[1])return false;
+  if(t.entryPartial)t.entryFills=[t.entryFills[0],t.entryPartial];
+  t.orderSnap={...t.orderSnap,orders:t.orderSnap.orders.slice(0,1)};
+  t.entry2Plan=null;t.entryPartial=null;
+  return true;
+}
+function entryLevFill(t,price,qty,date){
+  const p=t.entry2Plan;
+  if(!p||!p.split||t.status!=='open'||!(qty>0&&price>0&&qty<=p.lot+1e-9)||!Number.isFinite(price))return false;
+  if(t.entryFills?.[1]||!t.orderSnap?.orders?.[1]||!Number.isFinite(qty)||!(t.qty>0&&t.entry>0))return false;
+  if(p.step!=null&&(!(p.step>0)||Math.abs(qty/p.step-Math.round(qty/p.step))>1e-7))return false;
+  const total=+t.qty+qty,prev=t.entryPartial||{qty:0,px:0};
+  const fill={qty:+(prev.qty+qty).toFixed(8),px:(prev.px*prev.qty+price*qty)/(prev.qty+qty),date};
+  const first=t.entryFills?.[0]||{px:+t.entry,qty:+t.qty,date:t.date||date};
+  const direction=t.bias==='Short'?-1:1;
+  if(p.unit>0 && (Math.max(0,(fill.px-p.stop)*direction)*fill.qty*p.unit>p.cap+1e-8 ||
+      Math.max(0,(t.entry*t.qty+price*qty-t.sl*total)*direction)*p.unit>p.budget+1e-8)){
+    t.re1Flags=[...new Set([...(t.re1Flags||[]),'FILL_OVER_LIMIT'])];
+  }
+  t.entry=(t.entry*t.qty+price*qty)/total;t.qty=+total.toFixed(8);
+  const left=+(p.lot-qty).toFixed(8);
+  t.entryFills=left>0?[first]:[first,fill];
+  t.entryPartial=left>0?fill:null;
+  t.entry2Plan=left>0?{...p,lot:left}:null;
+  t.orderSnap={...t.orderSnap,orders:[t.orderSnap.orders[0],{...t.orderSnap.orders[1],qty:left}]};
+  return true;
+}
+function entryOptions(host,it,rows,current,sheet){
+  const c=it.ref,split=c.entrySplit,lev=it.kind==='sat',adding=it.status==='hold',account=it.acct;
+  const rev=entryRevision(it),schedule=entryAllocation(td6bPortOf(it)),trade=adding?entryTrade(it):null;
+  const message=text=>{const el=document.createElement('small');el.textContent=text;host.append(el);return el;};
+  const money=n=>'฿'+Number(n).toLocaleString('en-US',{maximumFractionDigits:2});
+  const field=(title,value)=>{
+    const label=document.createElement('label');label.textContent=title;
+    const input=document.createElement('input');input.type='number';input.step='any';input.min='0';input.value=value;label.append(input);host.append(label);return input;
+  };
+  let busy=false;
+  function action(label,fn,secondary=false){
+    const btn=document.createElement('button');btn.type='button';btn.textContent=label;
+    btn.className=secondary?'entrySecondary':'entryPrimary';host.append(btn);
+    btn.onclick=async()=>{
+      if(busy)return;
+      const fresh=current();
+      if(!fresh||entryRevision(fresh)!==rev||!tdCanWrite()){message('ข้อมูลเปลี่ยนหรือยังไม่ซิงก์ กรุณาเปิดใหม่');return;}
+      busy=true;btn.disabled=true;re1Cache={};
+      try{
+        const ok=await fn(fresh);
+        if(ok){sheet.close();re1Cache={};render();}
+        else if(ok===false)message('บันทึกไม่สำเร็จ กรุณาตรวจสอบการซิงก์');
+      }catch(err){console.warn('entry action',err);message('ตรวจสอบข้อมูลและสถานะการซิงก์ก่อนลองอีกครั้ง');}
+      finally{busy=false;btn.disabled=false;}
+    };
+    return btn;
+  }
+  if(split&&trade?.re1Flags?.includes('FILL_OVER_LIMIT'))message('Fill เกินวงเงิน · ตรวจ Risk ก่อนดำเนินการต่อ').className='entryWarning';
+  if(split)message('งบเริ่มต้น '+money(split.budget)+' · '+schedule.join(' / ')+'%');
+  if(!split&&!entryCanSplit(it))return;
+  if(split&&!adding){
+    if(it.status==='plan'){
+      message('ไม้แรก '+schedule[0]+'% · '+split.qty+(lev?' lot':' หุ้น'));
+      action('กลับเป็นไม้เดียว',fresh=>{
+        if(fresh.status!=='plan'||fresh.lvOrdered)return;
+        return lev?sat7dWrite('satIdeas',fresh.id,{entrySplit:null},true):
+          coreWrite(fresh.id,{entrySplit:null,plan:{...fresh.ref.plan,ps1:split.original||null}});
+      },true);
+    }
+    return;
+  }
+  if(adding){
+    if(!trade||!split||split.account!==account)return;
+    const pending=rows.findIndex(r=>r.state==='partial'||r.state==='pending');
+    if(pending>=0){
+      if(!lev){
+        action('ตรวจ Fill ไม้ '+(pending+1),fresh=>{sheet.close();bdFill(fresh.id,pending);});
+        action('ยกเลิกคำสั่งไม้ที่รอ',fresh=>{sheet.close();bdCancelLv(fresh.id,pending);},true);
+      }else if(trade.entry2Plan?.split){
+        const p=trade.entry2Plan,px=field('ราคาที่ Fill จริง',p.px),qty=field('จำนวน lot ที่ Fill',p.lot);
+        action('บันทึก Fill จริง',fresh=>{
+          const t=entryTrade(fresh);
+          if(t.orderSnap?.acct!==account||!entryLevFill(t,+px.value,+qty.value,thaiToday())){message('ตรวจราคาและจำนวนที่ Fill');return;}
+          saveBook(account);return true;
+        });
+        action('บันทึกว่ายกเลิกส่วนที่เหลือแล้ว',fresh=>{
+          const t=entryTrade(fresh);
+          if(t.orderSnap?.acct!==account||!entryCancelLev(t))return false;
+          saveBook(account);return true;
+        },true);
+      }
+      return;
+    }
+    if(rows.every(r=>r.state==='filled'))return;
+  }
+  if(!adding)message('แบ่งงบความเสี่ยง '+schedule.join(' / ')+'% · ระบุราคาไม้ถัดไปเมื่อพร้อม');
+  const price=adding?field('ราคาเข้าไม้ถัดไป',''):null;
+  const summary=message('');summary.setAttribute('role','status');
+  const getPrice=()=>price?Number(price.value):+it.entry;
+  let shown;
+  const refresh=()=>{
+    try{shown=entrySizing(it,getPrice());}
+    catch(err){console.warn('entry quote',err);shown={ok:false,reason:'ตรวจงบไม่ได้'};}
+    submit.disabled=!shown.ok;
+    summary.className=shown.ok?'entryPreview':'';
+    summary.textContent=shown.ok?
+      (lev?shown.qty+' lot':'#'+fmt0(shown.qty))+' @ '+td3Num(shown.price)+(adding?' · Avg '+td3Num(shown.avg):'')+
+      '\nRisk ไม้นี้ '+money(shown.risk)+' · เพดาน '+money(shown.cap)+
+      '\nRisk รวม '+money(shown.after)+' / '+money(shown.locked):shown.reason;
+  };
+  const submit=action(adding?'บันทึกว่าวางคำสั่งเพิ่มแล้ว':'บันทึกแผนแบ่งไม้',async fresh=>{
+    const q=entrySizing(fresh,getPrice());
+    if(!q.ok||JSON.stringify(q)!==JSON.stringify(shown)){refresh();message('ตรวจข้อมูลล่าสุดอีกครั้ง');return;}
+    const lock=adding?{...split,units:split.units.slice(0,q.index).concat(q.unit)}:entryLock(q);
+    if(!adding){
+      if(!entryCanSplit(fresh))return;
+      if(lev)return sat7dWrite('satIdeas',fresh.id,{entrySplit:lock},true);
+      lock.original=fresh.ref.plan.ps1||null;
+      return coreWrite(fresh.id,{entrySplit:lock,plan:entryStockPlan(fresh.ref,q)});
+    }
+    const at=new Date().toISOString();
+    if(lev){
+      const t=entryTrade(fresh),snap=t.orderSnap;
+      if(t.entry2Plan||t.entryFills?.[1]||!snap?.orders?.[0])return;
+      t.orderSnap={...snap,orders:[snap.orders[0],{entry:q.price,stop:q.stop,qty:q.qty,mult:q.mult,at}]};
+      t.entry2Plan={px:q.price,lot:q.qty,step:q.step,unit:q.unit,cap:q.cap,budget:q.locked,stop:q.stop,split:true,at};saveBook(account);return true;
+    }
+    const plan=entryStockPlan(fresh.ref,q),lv=q.index;
+    const next={...fresh.ref,plan};
+    const issue=wl1PlaceFailure(next,lv,true);
+    if(issue){message(issue);return;}
+    return sx1Write(fresh,{entrySplit:lock,plan,ln4:{placedLv:{[lv]:at},...mpStockPlacement(next,lv)}},'order','Add #'+(lv+1)+' · '+q.qty+' @ '+q.price);
+  });
+  if(price)price.oninput=refresh;
+  if(adding)message('บันทึกใน Dashboard เท่านั้น · ไม่ส่งคำสั่งไปโบรกเกอร์');
+  re1Cache={};refresh();
+}
+
 function td6bItemHtml(x, inDo){
   const it = x.it, v2 = !focusLegacy();
   if(v2 && focusTodayStage1(it)) return focusTodaySetupHtml(x);
-  const e = td6bE, ready = v2 && focusTodayReady(it), orig = td6cAct(x), a = ready ? focusTodayReadyAction(it, orig) : orig;
+  const e = td6bE, ready = v2 && focusTodayReady(it), orig = td6cAct(x), a = ready ? focusTodayReadyAction(it, orig) : entryAction(it,orig);
   const acc = it ? acctList.find(y=>y.id === it.acct) : null;
   const dot = acc && acctList.length > 1 ? `<span class="dot${bdFam(it.acct) ? ' f' : ''}">${bdFam(it.acct) ? 'F' : 'M'}</span>` : '';
   const key = (x.sec === 'plan' || x.sec === 'ideas') && !(it && it.sx1b) ? td6cKey(x).txt : '';   /* SX1 — a bias plan's row already carries ↑ / ↓ */
@@ -16333,7 +16715,7 @@ function td6bItemHtml(x, inDo){
   const warning = v?.priceWarning || '';
   const planLine = v?.cls === 'vs2-plan' && it ? `<div class="v491-ticket-foot"><span>${{comp:'Core',mom:'Stock',sat:'Lev'}[x.port]} · ${e(lr2AcctWord([lr2AcctOf(it)]))}</span>${x._vs2Pv.plannedRisk > 0 ? `<span class="td6b-r">Stop −${e(pvMoney(x._vs2Pv, x._vs2Pv.plannedRisk, true))}</span>` : ''}</div>` : '';
   const homework = x.sec === 'ideas' && x.port === 'mom' && x.w ? (()=>{const h = td6cHw(x.w); return `homework ${h.n}/${h.t}`;})() : '';
-  return `<div class="td6b-it td6c-row${v?.cls === 'vs2-plan' ? ' tile ' + v.cls : ' row' + (v ? ' ' + v.cls : '')}" data-td6b-it="${e(x.key)}" data-v491-state="${x.sec}" data-td6b-lvl="${a.dn == null ? 9 : Math.floor(a.dn / 10)}"${td6bAttr(x)}${todayOwner(it)}${click}><div class="l1 between"><b class="sym">${e(x.sym)}</b>${todayTag(it)}${dir}${v ? v.qty : ''}${x.sec !== 'ideas' && !a.blocked ? pill : ''}<span class="act">${td6cBtn(x, {...a, label:ready ? a.label : v491TodayActionLabel(x,a)})}${it && it.sx1b ? sx2MoreBtn(it.id, 'today') : ''}</span></div><div class="l2" data-td6c-l2>${v ? v.metrics + warning + planLine : x.sec === 'ideas' ? (homework || (x.port === 'comp' ? a.l2 : '')) : a.blocked ? '' : a.l2}${it && it.sx1b ? ` <span class="v491-zone"> · ${e(a.detail)} · Zone ${e(sx1ZoneTxt(it.ref) || '—')} · In Zone —</span>` : ''}</div>${v491RowDisclosure(x.sym, context)}</div>`;
+  return `<div class="td6b-it td6c-row${v?.cls === 'vs2-plan' ? ' tile ' + v.cls : ' row' + (v ? ' ' + v.cls : '')}" data-td6b-it="${e(x.key)}" data-v491-state="${x.sec}" data-td6b-lvl="${a.dn == null ? 9 : Math.floor(a.dn / 10)}"${td6bAttr(x)}${todayOwner(it)}${click}><div class="l1 between"><b class="sym">${e(x.sym)}</b>${todayTag(it)}${dir}${todayDots(it)}${v ? v.qty : ''}${x.sec !== 'ideas' && !a.blocked ? pill : ''}<span class="act">${td6cBtn(x, {...a, label:ready ? a.label : v491TodayActionLabel(x,a)})}${it && it.sx1b ? sx2MoreBtn(it.id, 'today') : ''}</span></div><div class="l2" data-td6c-l2>${v ? v.metrics + warning + planLine : x.sec === 'ideas' ? (homework || (x.port === 'comp' ? a.l2 : '')) : a.blocked ? '' : a.l2}${it && it.sx1b ? ` <span class="v491-zone"> · ${e(a.detail)} · Zone ${e(sx1ZoneTxt(it.ref) || '—')} · In Zone —</span>` : ''}</div>${v491RowDisclosure(x.sym, context)}</div>`;
 }
 /* ── card head ── */
 const TD6B_L1 = {
@@ -16398,10 +16780,10 @@ function td6bRoom(port, accts){
 }
 function td6cStr(h){ return String(h).replace(/<[^>]*>/g, ''); }
 /* MP1b — iPhone folded card = one short row per Planned / Holding / Ordered item: dot · symbol · short state (≤ 24 chars) · the SAME action as the full row (same fn). Ideas = a count line. Hidden on desktop / when the card is open. */
-function td6dShortRow(x){
-  if(!focusLegacy() && focusTodayStage1(x.it)) return focusTodaySetupHtml(x, false, true);
+function td6dShortRow(x, compact=false){
+  if(!compact && !focusLegacy() && focusTodayStage1(x.it)) return focusTodaySetupHtml(x, false, true);
   const e = td6bE, it = x.it, orig = td6cAct(x);
-  const a = !focusLegacy() && focusTodayReady(it) ? focusTodayReadyAction(it, orig) : orig;
+  const a = compact ? orig : !focusLegacy() && focusTodayReady(it) ? focusTodayReadyAction(it, orig) : entryAction(it,orig);
   let t = '';
   try{ t = td6cStr(a.st && a.st.txt ? a.st.txt : (a.detail || a.l2 || '')).replace(/\s+/g, ' ').trim(); }catch(er){}
   try{ const m = /([\d.]+)\s*R\s*(?:away|from stop)/i.exec(td6cStr(a.detail || '') + ' ' + t); if(m && /stop/i.test(td6cStr(a.detail || '') + ' ' + t)) t = m[1] + 'R from stop'; }catch(er){}
@@ -16420,7 +16802,7 @@ function td6dShortRow(x){
   if(t.length > 24) t = t.slice(0, 23) + '…';
   const visible = a.k === 'stop-near' || (a.st && a.st.tone === 'a') || v?.priceWarning || it?.sx1b;
   const sxB = it && it.sx1b;
-  return `<div class="td6d-sr${v ? ' '+v.cls : ''}" data-td6d-sr="${e(x.key)}" data-td6d-sec="${x.sec}"${todayOwner(it)}${sxB ? ` data-re2-id="${e(it.id)}" role="button" tabindex="0" onclick="sx2Edit('${td6cQ(it.id)}')"` : ''}><i class="td6d-dot ${TD6D_DOT[x.sec]}" data-td6d-dot="${TD6D_DOT[x.sec]}" aria-hidden="true"></i><b class="sym">${e(x.sym)}</b>${todayTag(it)}${side}${v ? v.qty : ''}<span class="st${a.st && a.st.tone === 'a' ? ' ex2-st a' : ''}" data-td6d-st${visible ? '' : ' hidden'}>${visible ? e(t) : ''}</span><button type="button" class="td6c-act ${a.tone === 'a' ? 'a' : 'g'}" data-td6d-sact="${e(x.key)}" data-td6d-sk="${e(a.k || '')}"${a !== orig ? ' data-focus-ready' : ''} onclick="event.stopPropagation();${td6cFn(a.fn)}">${e(a.label)}</button>${sxB ? sx2MoreBtn(it.id, 'today') : ''}${v491RowDisclosure(x.sym, context)}${v ? v.metrics : ''}${sxB ? `<span class="v491-zone">Zone ${e(sx1ZoneTxt(it.ref) || '—')} · In Zone —</span>` : ''}</div>`;
+  return `<div class="td6d-sr${v ? ' '+v.cls : ''}" data-td6d-sr="${e(x.key)}" data-td6d-sec="${x.sec}"${todayOwner(it)}${sxB ? ` data-re2-id="${e(it.id)}" role="button" tabindex="0" onclick="sx2Edit('${td6cQ(it.id)}')"` : ''}><i class="td6d-dot ${TD6D_DOT[x.sec]}" data-td6d-dot="${TD6D_DOT[x.sec]}" aria-hidden="true"></i><b class="sym">${e(x.sym)}</b>${todayTag(it)}${side}${todayDots(it)}${v ? v.qty : ''}<span class="st${a.st && a.st.tone === 'a' ? ' ex2-st a' : ''}" data-td6d-st${visible ? '' : ' hidden'}>${visible ? e(t) : ''}</span><button type="button" class="td6c-act ${a.tone === 'a' ? 'a' : 'g'}" data-td6d-sact="${e(x.key)}" data-td6d-sk="${e(a.k || '')}"${a !== orig ? ' data-focus-ready' : ''} onclick="event.stopPropagation();${td6cFn(a.fn)}">${e(compact ? a.label : v491TodayActionLabel(x,a))}</button>${sxB ? sx2MoreBtn(it.id, 'today') : ''}${v491RowDisclosure(x.sym, context)}${v ? v.metrics : ''}${sxB ? `<span class="v491-zone">Zone ${e(sx1ZoneTxt(it.ref) || '—')} · In Zone —</span>` : ''}</div>`;
 }
 function td6bCardHtml(port, items, doKeys, P, accts, warnTitle, focus){
   const e = td6bE, mine = items.filter(x=>x.port === port);
@@ -16437,7 +16819,7 @@ function td6bCardHtml(port, items, doKeys, P, accts, warnTitle, focus){
   const ph = `<div class="td6d-ph" data-td6d-head="${port}" role="button" tabindex="0" aria-expanded="${open}" aria-label="${TD6B_NAME[port]}" onclick="td6bFold('${port}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();td6bFold('${port}')}"><span class="td6d-p1"><b class="td6d-nm">${title}</b><span class="td6d-chev" data-td6d-chev aria-hidden="true">${open ? '▴' : '▾'}</span></span><span class="td6d-p2" data-td6d-sum>${sum}</span>${warnTitle ? `<span class="td6d-p3">${warnTitle}</span>` : ''}</div>${room.includes('class="td6b-a"') ? `<div class="td6d-room" data-td6d-room>${room}</div>` : ''}`;
   const sr = TD6C_SEC.filter(s=>s !== 'ideas').map(s=>td6cSort(port, s, mine.filter(x=>x.sec === s))).reduce((a, b)=>a.concat(b), []), nId = mine.filter(x=>x.sec === 'ideas').length;
   const idl = nId ? `<button type="button" class="td6b-lk td6d-idn" data-td6d-ideas="${port}" onclick="event.stopPropagation();td6bFold('${port}')">Ideas ${nId} ›</button>` : '';
-  const short = `<div class="td6d-short" data-td6d-short="${port}">${sr.length ? sr.map(td6dShortRow).join('') + (idl ? `<div class="td6d-sr td6d-sri">${idl}</div>` : '') : `<div class="td6d-sr td6d-sre" data-td6d-empty><span class="st">nothing planned or open</span>${idl ? ' · ' + idl : ''}</div>`}</div>`;
+  const short = `<div class="td6d-short" data-td6d-short="${port}">${sr.length ? sr.map(x=>td6dShortRow(x)).join('') + (idl ? `<div class="td6d-sr td6d-sri">${idl}</div>` : '') : `<div class="td6d-sr td6d-sre" data-td6d-empty><span class="st">nothing planned or open</span>${idl ? ' · ' + idl : ''}</div>`}</div>`;
   return `<section class="td6b-card v491-card v491-strategy card ${port}${open ? ' open' : ''}" data-td6b-card="${port}">
     ${ph}${td6dHeadWarn ? `<div class="v491-mobile-alert">${td6dHeadWarn}</div>` : ''}${short}
     <header class="td6b-ch v491-card-heading"><b class="td6b-nm tlabel"><i class="dot ${tone}"></i>${title}${warnTitle || ''}</b><span class="sp"></span><button type="button" class="td6b-fold" data-td6b-fold="${port}" aria-expanded="${open}" aria-label="Fold ${TD6B_NAME[port]}" onclick="td6bFold('${port}')">${open ? 'Less' : 'More'}</button></header>
@@ -16691,7 +17073,7 @@ function v491CompactTd6bCardHtml(port, items, doKeys, P, accts, warnTitle){
   const ph = `<div class="td6d-ph" data-td6d-head="${port}" role="button" tabindex="0" aria-expanded="${open}" aria-label="${TD6B_NAME[port]}" onclick="td6bFold('${port}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();td6bFold('${port}')}"><span class="td6d-p1"><b class="td6d-nm">${TD6B_SHORT[port]}</b>${pillH}${dueLbl ? `<span class="td6d-badge" data-td6d-badge>${dueLbl}</span>` : ''}<span class="td6d-chev" data-td6d-chev aria-hidden="true">${open ? '▴' : '▾'}</span></span><span class="td6d-p2" data-td6d-sum>${sum}</span>${warnTitle ? `<span class="td6d-p3">${warnTitle}</span>` : ''}</div>${room ? `<div class="td6d-room" data-td6d-room>${room}</div>` : ''}`;
   const sr = TD6C_SEC.filter(s=>s !== 'ideas').map(s=>td6cSort(port, s, mine.filter(x=>x.sec === s))).reduce((a, b)=>a.concat(b), []), nId = mine.filter(x=>x.sec === 'ideas').length;
   const idl = nId ? `<button type="button" class="td6b-lk td6d-idn" data-td6d-ideas="${port}" onclick="event.stopPropagation();td6bFold('${port}')">Ideas ${nId} ›</button>` : '';
-  const short = `<div class="td6d-short" data-td6d-short="${port}">${sr.length ? sr.map(td6dShortRow).join('') + (idl ? `<div class="td6d-sr td6d-sri">${idl}</div>` : '') : `<div class="td6d-sr td6d-sre" data-td6d-empty><span class="st">nothing planned or open</span>${idl ? ' · ' + idl : ''}</div>`}</div>`;
+  const short = `<div class="td6d-short" data-td6d-short="${port}">${sr.length ? sr.map(x=>td6dShortRow(x,true)).join('') + (idl ? `<div class="td6d-sr td6d-sri">${idl}</div>` : '') : `<div class="td6d-sr td6d-sre" data-td6d-empty><span class="st">nothing planned or open</span>${idl ? ' · ' + idl : ''}</div>`}</div>`;
   return `<section class="td6b-card ${port}${open ? ' open' : ''}" data-td6b-card="${port}">${ph}${short}<div class="td6b-ch"><b class="td6b-nm">${TD6B_SHORT[port]}${warnTitle || ''}</b><span class="sp"></span><span class="td6b-room" data-td6b-room>${room}</span><button type="button" class="td6b-fold" data-td6b-fold="${port}" aria-expanded="${open}" aria-label="Fold ${TD6B_NAME[port]}" onclick="td6bFold('${port}')">▾</button></div>${head}<div class="td6b-body" data-td6b-body>${secs || '<div class="m td6b-empty">Nothing here</div>'}</div></section>`;
 }
 
@@ -17727,6 +18109,7 @@ function visibleTabs(){
 }
 function switchTab(t){
   if(!TAB_MAP[t]) return;
+  if(t!=='watch' && activeTab==='watch') rs2.flowEtf='';
   if(t!=='watch' && wlResearchExpanded){
     wlResearchExpanded=false;
     requestAnimationFrame(()=>window.scrollTo(0,wlResearchScroll));
@@ -17889,7 +18272,7 @@ function swipeStartOk(e, t){
 })();
 document.addEventListener('keydown', (e)=>{
   if(e.key==='Escape' || e.key==='Esc') return;   /* ESC1 — Esc ทั้งหมด (รวม Watch กลับรายการ) อยู่ที่ escCloseTop() */
-  if(todayFocus.open() || kbEditableTarget(e.target)) return;
+  if(todayFocus.open() || kbEditableTarget(e.target) || document.querySelector('[data-nt1-zm],.snapshotDialog[open]')) return;
   if(e.isComposing || e.keyCode===229) return;
   if(e.defaultPrevented) return;
   if(e.metaKey || e.ctrlKey || e.altKey) return;
@@ -17937,6 +18320,32 @@ function kbOpenWatchView(view){
 function hw1BackOn(){ return activeTab==='watch' && wlView==='wl' && !wlNarrow() && !!wl5FullSym && wl5FullSym===wlSel; }   /* HW1b — Homework page or Full thesis view on desktop */
 function hw1PopsOpen(){ return Array.from(document.querySelectorAll('[data-hw1-page] [data-hw1-row][aria-expanded="true"]')); }
 function hw1BackGo(){ if(hwSym && hwSym===wlSel) hwBack(); else wl5FullOff(); }   /* Homework → list · Full thesis → summary */
+// The compact Watch list owns left/right only while its filter group is visible.
+// Detail, Homework and the restored workbench keep their existing shortcuts.
+function watchListKeys(e){
+  const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+  const tick = e.code === 'Space' && wlView === 'screen';
+  if(!step && !tick) return false;
+  if(e.defaultPrevented || e.isComposing || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey ||
+     kbEditableTarget(e.target) || e.target?.closest?.('[role=tab],summary') ||
+     wl1Blocked() || wlFull || hw1On() || hw1BackOn() || document.querySelector('[data-nt1-zm],dialog[open]')) return false;
+  if(wlView === 'wl'){
+    if(!document.querySelector('#tabWatch .v491-watch-reference [aria-label="Watch filters"]')) return false;
+    const filters = ['all','focus','need'], index = filters.indexOf(wl5Filter);
+    const next = index < 0 ? 'all' : filters[index + step];
+    e.preventDefault();
+    if(next) wl5FilterSet(next);
+    return true;
+  }
+  if(wlView !== 'screen' || !document.querySelector('#tabWatch .v491-watch-reference[data-rs2]')) return false;
+  if(step){ e.preventDefault(); rs2StepPreset(step); return true; }
+  if(e.target?.closest?.('button,a') || !rs2.sel) return false;
+  const active = document.querySelector('#tabWatch [data-rs2-row][aria-current="true"]');
+  if(!active || active.dataset.sym !== rs2.sel) return false;
+  e.preventDefault();
+  if(!e.repeat) rs2Tk(rs2.sel);
+  return true;
+}
 function kbHandle(e){
   if(!kbAppReady()) return;
   if(e.key==='Backspace' && hw1BackOn() && !wl1Blocked() && !hw1PopsOpen().length){ e.preventDefault(); hw1BackGo(); return; }   /* HW1b */
@@ -17959,6 +18368,8 @@ function kbHandle(e){
     if(wlFull || (wlFullOk() && !wlFullBlocked())){ e.preventDefault(); wlFullSet(!wlFull); }
     return;
   }
+  if(activeTab==='watch' && (e.key==='ArrowLeft' || e.key==='ArrowRight') &&
+      (wl1Blocked() || e.target?.closest?.('[role=tab],summary') || document.querySelector('dialog[open]'))) return;
   if(activeTab==='watch' && (e.key==='ArrowLeft' || e.key==='ArrowRight') && hw1On() && !wlNarrow() && !e.ctrlKey && !e.metaKey && !e.altKey){   /* FS2 — Homework: ←/→ move between Business | Results | AI thesis (stop at the ends · not while typing / with a popup) */
     if(wl1Blocked() || kbEditableTarget(e.target) || (e.target && e.target.closest && e.target.closest('select, [role=tab], summary'))) return;
     e.preventDefault(); hw2TabStep(e.key==='ArrowRight' ? 1 : -1); return;
@@ -17966,6 +18377,7 @@ function kbHandle(e){
   if(activeTab==='watch' && (e.key==='ArrowDown' || e.key==='ArrowUp') && hw1On()){ e.preventDefault(); hw1Scroll(e.key==='ArrowDown' ? 1 : -1); return; }   /* RS2a3 — Homework page: ↑/↓ scroll the page (like the Full thesis view), never change the stock or close it */
   if(wlFull && activeTab==='watch' && (e.key==='ArrowDown' || e.key==='ArrowUp')){ e.preventDefault(); wlFullScroll(e.key==='ArrowDown' ? 1 : -1); return; }
   if(sk1Key(e)) return;   /* SK1 — Today: ←/→ = Daily/Weekend */
+  if(activeTab==='watch' && watchListKeys(e)) return;
   /* RS2a3 — Screen: ←/→ switch the preset (stop at the ends) · Space ticks the selected row (desktop) · same guards as the other keys */
   if(activeTab==='watch' && wlView==='screen'){
     if((e.key==='ArrowLeft' || e.key==='ArrowRight') && v491Parking.has('watch.screenWorkbench')){
@@ -18619,14 +19031,22 @@ function pxYSym(c){
   return (String(c.market||'').toUpperCase()==='TH' || /\.BK$/.test(t)) ? t.replace(/\.BK$/,'') + '.BK' : t;
 }
 /* ใส่ราคา effective ลงการ์ด: auto ใช้เมื่อ ไม่ suspect + ใหม่กว่าที่กรอกเอง (หรือการ์ดยังไม่มี pxDate) · วันเท่ากัน/กรอกเองใหม่กว่า = กรอกเอง · L ไม่ใช้ EMA */
+function pxValidClose(date, price, today){
+  return Calc.wiIsDate(date) && date <= today && Number.isFinite(price) && price > 0;
+}
+function pxWeeklyUsable(feed, today){
+  return !!feed && !feed.suspect && !(feed.daily?.suspect && feed.daily.date === feed.closeDate)
+    && pxValidClose(feed.closeDate, feed.close, today);
+}
 function coreApplyPx(){
+  const today = new Date().toISOString().slice(0,10);
   coreCancelledList = coreCardsRaw.filter(c=>c.status === 'cancelled');   /* RE-D §6 — cancelled plans leave every live list (kept in the data, shown in Journal › Not taken) */
   coreCardsList = coreCardsRaw.filter(c=>c.status !== 'cancelled').map(c=>{
     const a = pxAuto[pxYSym(c)];
-    const ok = a && !a.suspect && +a.close>0 && a.closeDate && (!c.pxDate || String(a.closeDate) > String(c.pxDate));
+    const ok = pxWeeklyUsable(a, today) && (!c.pxDate || String(a.closeDate) > String(c.pxDate));
     if(!ok){
       /* PX2 — กรอกเอง + W + EMA ว่าง + auto วันเดียวกัน (ไม่ suspect · ema10w>0) → เติม EMA จาก auto (แสดงผลเท่านั้น · px ยังเป็นค่าที่กรอกเอง) */
-      const fill = c.pxDate && coreTrackOfCard(c)==='winner' && !(+c.emaW>0) && a && !a.suspect && +a.ema10w>0 && a.closeDate && String(a.closeDate)===String(c.pxDate);
+      const fill = c.pxDate && coreTrackOfCard(c)==='winner' && !(+c.emaW>0) && pxWeeklyUsable(a, today) && +a.ema10w>0 && String(a.closeDate)===String(c.pxDate);
       return Object.assign({}, c, {pxSrc: c.pxDate ? 'manual' : null, _pxSuspect: !!(a && a.suspect)}, fill ? {_pxMan:{px:c.px, pxDate:c.pxDate, emaW:c.emaW}, emaW:+a.ema10w, emaSrc:'auto'} : {});
     }
     return Object.assign({}, c, {_pxMan:{px:c.px, pxDate:c.pxDate, emaW:c.emaW}, px:+a.close, pxDate:String(a.closeDate), emaW: coreTrackOfCard(c)!=='winner' ? c.emaW : (+a.ema10w>0 ? +a.ema10w : null), pxSrc:'auto', _pxSuspect:false});
@@ -20279,6 +20699,7 @@ function coreBuyAddOpen(id, level){
   const c = coreCardsList.find(x=>x.id===id); if(!c) return;
   const cx = coreCtxC(c), v = coreView(c, cx); if(v.kind!=='open') return;
   const order = level != null ? mpStockWorking(c, level) : null;
+  if(c.entrySplit && !order){ln4Toast('ตรวจไม้ที่เหลือจาก Today');return;}
   const s = order ? {ok:true, blocked:[], r:{qty:order.qty || ''}, px:order.entry, stop:order.stop} : coreAddRe1(c, v, cx);   /* AU1 — the add-on is sized by the engine (RE1), not the old addLot calculator */
   if(!s.ok || s.blocked.length){ try{ if(s.blocked.length) showGuideToast([s.blocked[0]]); }catch(e){} return; }
   coreDlg = {kind:'buyadd', id, stop:s.stop, rec:s.r.qty, fillLevel:order ? level : null};
@@ -20321,6 +20742,9 @@ function coreBuyAddSave(){
   if(level != null && !order){ coreSheetClose(); return; }
   if(order){
     const flags = re1FillFlags(c, d.qty, d.px, d.stop);
+    const lock=c.entrySplit, unit=lock?.units?.[level];
+    if(lock && (d.qty>order.qty || !(unit>0) ||
+        Math.max(0,(t.entry-d.stop)*t.qty+(d.px-d.stop)*d.qty)*unit>lock.budget+1e-8))flags.push('FILL_OVER_LIMIT');
     if(flags.length) t.re1Flags = [...new Set([...(t.re1Flags || []), ...flags])];
   }else{
     re1Cache = {};
@@ -21879,11 +22303,9 @@ function portStockQuote(sym, card){
   const daily = feed?.daily;
   const manual = card?._pxMan || (card?.pxSrc !== 'auto' ? card : null);
   const today = new Date().toISOString().slice(0,10);
-  const valid = (date, px)=>typeof date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(date)
-    && date <= today && Number.isFinite(Date.parse(date)) && new Date(date).toISOString().slice(0,10) === date
-    && Number.isFinite(px) && px > 0;
+  const valid = (date, px)=>pxValidClose(date, px, today);
   let best = null;
-  if(feed && !feed.suspect && !(daily?.suspect && daily.date === feed.closeDate) && valid(feed.closeDate,feed.close))
+  if(pxWeeklyUsable(feed, today))
     best = {price:feed.close,date:feed.closeDate,source:'Weekly'};
   if(daily && daily.suspect === false && valid(daily.date,daily.close)
       && !(feed.suspect && daily.date === feed.closeDate) && (!best || daily.date >= best.date))
@@ -26423,6 +26845,7 @@ document.addEventListener('keydown', (e)=>{
   if(e.key !== 'Escape' && e.key !== 'Esc') return;
   if(e.isComposing || e.keyCode === 229) return;   // กำลังพิมพ์ผ่าน IME — ปล่อยให้ IME จัดการ
   if(e.defaultPrevented) return;
+  if(document.querySelector('.snapshotDialog[open]'))return;
   let did = false;
   try{ did = escCloseTop(); }catch(err){ console.warn('escCloseTop', err); }
   if(did) e.preventDefault();
@@ -28682,7 +29105,7 @@ function satVerifySaved(idea){ return !!idea && (typeof idea.ema50_ok === 'boole
 function satClsKey(idea){ if(!idea) return ''; if(satVerifySaved(idea)) return (idea.ema50_ok === true && idea.structure_ok === true) ? 'clear' : 'unclear'; return pfClsKey(idea.classify); }
 function satClsLegacy(idea){ return !!idea && !satVerifySaved(idea) && pfClsKey(idea.classify) !== ''; }
 let re1ReTap = null;   /* idea id whose Place-order re-entry confirm was tapped (screen state only) */
-function satV2PlanCalc(idea, accId, f2c){
+function satV2PlanCalc(idea, accId, f2c, entryAdding=false){
   /* RE-C1 — Satellite sizing, queue, daily slot / re-entry, budgets and condition table all come from risk-engine.js (Step × Condition × Emergency). Same result shape as before for the callers. */
   const base = sat7dAcctBase(accId), cfg = satV2Cfg(accId), sv = 'main', tac = false;
   const F = f2c || satV3F2c(idea);
@@ -28712,8 +29135,11 @@ function satV2PlanCalc(idea, accId, f2c){
       }
       const working = L.ideas.find(x=>x.id === 's:' + idea.id);
       const replaceOrderId = working && working.status === 'ordered' && working.workingOrders.length === 1 ? working.workingOrders[0].id : undefined;
-      m = Re1Adapter.sizeSat(L, {replaceOrderId, entry:e, stop:s, tp:+idea.tp, side: idea.bias==='Short' ? 'short' : 'long', cond:{ema50: idea.ema50_ok, structure: idea.structure_ok, mss: idea.mss, legacy: mp3Placed(idea)}, product: re1DryKey(idea.asset), newsPct: newsSizePctNow(),
+      m = Re1Adapter.sizeSat(L, {isAddition:entryAdding,replaceOrderId, entry:e, stop:s, tp:+idea.tp, side: idea.bias==='Short' ? 'short' : 'long', cond:{ema50: idea.ema50_ok, structure: idea.structure_ok, mss: idea.mss, legacy: mp3Placed(idea)}, product: re1DryKey(idea.asset), newsPct: newsSizePctNow(),
         ideaId: (idea.id && idea.id !== '__pb2') ? ('s:' + idea.id) : undefined, reentry: rc, mult: cc.contract, fx, lotStep: cc.lotStep, minLot: cc.minLot, minStopDist: mi1 ? mi1.minDist : undefined, levels});
+      if(idea.entrySplit && !entryAdding && !slotEx){
+        entryFirstLimit(m,idea.entrySplit,accId,'sat',e,s,fx*cc.contract,cc.lotStep,cc.minLot);
+      }
       if(m.qty > 0){
         if(levels && m.levels){ lot = m.levels[0].qty; lotDeal = m.qty; e2o.ok = m.levels.every(x=>x.qty > 0); if(e2o.ok) Object.assign(e2o, {lot1:m.levels[0].qty, lot2:m.levels[1].qty, d1:dist, d2:Math.abs(+idea.entry2 - s), avg:m.avgEntry}); else { e2o.err = 'Too small to split — use 1 entry'; lot = null; lotDeal = null; } }
         else { lot = m.qty; lotDeal = m.qty; }
@@ -32506,7 +32932,7 @@ function bdItems(){
         const init = (+pl.entry > +pl.stop && +pl.stop > 0) ? +pl.entry - +pl.stop : (+v.avg - +v.stop);
         if(px && init > 0) it.R = (px - +v.avg) / init;
         it.flags.below = +v.stop < +v.avg - 1e-9; it.flags.zero = !it.flags.below && +v.stop > 0;
-        it.flags.addon = !!(r.btn && /Add-on/.test(r.btn.t));
+        it.flags.addon = !c.entrySplit && !!(r.btn && /Add-on/.test(r.btn.t));
         const nl = (c.lots || []).length;
         it.size = 'full';
       }else{
@@ -32824,6 +33250,8 @@ function pc2Rows(c){
 function pc2FirstFill(c){ const l = (c.lots || [])[0]; return l && l.date ? String(l.date).slice(0, 10) : null; }
 /* §1 — a row that was in the plan before the first fill belongs to the first build (no add-on thesis). Unknown createdAt = planned. */
 function pc2RowPlanned(c, lv){
+  // Optional split orders after the initial fill are adds, even on the same date.
+  if(c.entrySplit && lv>0 && c.lots?.length)return false;
   if(!(c.lots || []).length) return true;
   const r = pc2Rows(c)[lv], ff = pc2FirstFill(c); if(!r || !r.createdAt || !ff) return true;
   return String(r.createdAt).slice(0, 10) <= ff;
@@ -33269,7 +33697,8 @@ function bdFill(id, lv){ const it = bdById(id); if(!it) return;
     ln4Toast('Review earlier levels before recording this fill'); bdOpen(id); return;
   }
   bdWatch[id] = {k:'fill', at:Date.now(), lv:lv, n0:it.kind === 'core' ? (it.ref.lots || []).length : 0}; if(it.kind === 'core' && it.status === 'hold'){ coreBuyAddOpen(id, lv != null ? lv : it.k); return; } ln4RecordFill(id); }
-function bdAddon(id){ const it = bdById(id); if(!it) return; bdWatch[id] = {k:'addon', at:Date.now(), n0:it.kind === 'core' ? (it.ref.lots || []).length : 0}; try{ coreBuyAddOpen(id); }catch(e){ coreOpenCard(id); } }
+function bdAddon(id){ const it = bdById(id); if(!it) return;
+  if(it.ref.entrySplit){entryOpen({dataset:{entryId:id,account:lr2AcctOf(it)}});return;} bdWatch[id] = {k:'addon', at:Date.now(), n0:it.kind === 'core' ? (it.ref.lots || []).length : 0}; try{ coreBuyAddOpen(id); }catch(e){ coreOpenCard(id); } }
 function bdEditLv(id){
   const it = bdById(id); if(!it) return; bdSnap(id);
   if(it.status === 'ord' && it.ref.sx1_method){ focusOrder(id); return; }
@@ -33460,7 +33889,7 @@ function pc2EntriesHtml(it, pv, gate){
 }
 function pc2PositionHtml(it, pv){
   const e = bdE, m = v=>pvMoney(pv, v, true), N = td3Num, sat = it.kind === 'sat', R = [];
-  const row = (a, b)=>`<div class="pv-r"><span>${e(a)}</span><b>${b}</b></div>`;
+  const row = (a, b)=>`<div class="pv-r${['Price','P&L','Stop'].includes(a)?' detailMetric':''}"><span>${e(a)}</span><b>${b}</b></div>`;
   if(it.status === 'hold'){
     R.push(row('Held', `#${pvQtyTxt(pv.heldQty, pv)}${pv.avgEntry != null ? ' @ ' + N(pv.avgEntry) : ''}`));
     R.push(row('Price', e(pvPriceTxt(pv) + (pv.stale ? ' · OLD PRICE' : ''))));
@@ -33623,6 +34052,12 @@ function todayPanelMount(root){
 function reviewMove(){const id=bdOpenId;bdClose();coreStopOpen(id)}
 function reviewOrder(){const id=coreDlg.id;coreDismissSheet(()=>bdOpen(id))}
 
+function bdDetailMeta(it){
+  const account = bdE(lr2AcctWord([lr2AcctOf(it)]));
+  const label = it.kind === 'core' ? ln4SecTag(it.sym) : '';
+  const sector = label.replace('>HOT ', '><span class="detailHot">HOT</span> ');
+  return `<span class="bd-fam">${account}</span>${bdTagHtml(it)}${sector}`;
+}
 function bdDrawerHtml(it){
   const e = bdE, p = bdPill(it), id = e(it.id);
   const hot = it.kind === 'core' ? bdHotTag(it.sym) : '';
@@ -33635,7 +34070,13 @@ function bdDrawerHtml(it){
   if(!(it.kind === 'core' && p.k === 'place') && p.k !== 'edit') foot += prim;   /* PC2 — ONE Place: the Entries row owns it (Sat has no entries table, so its footer keeps it) */
   if(it.status === 'hold') foot += `<button type="button" class="go" data-pc2-editplan-foot onclick="bdEditLv('${id}')">Edit plan</button>`;
   if(it.status === 'hold' && it.kind === 'core' && it.tag !== 'COMP'){ try{ if(pc2T1Info(it)) foot += `<button type="button" class="go" data-pc2-t1place onclick="pc2T1Open('${id}')">${it.ref.ln4 && it.ref.ln4.t1PlacedAt ? 'T1 sell placed ✓' : 'Place T1 sell'}</button>`; }catch(e){} }
-  return `<div class="bd-dh"><span class="bd-grab" aria-hidden="true"></span><div class="bd-dh1"><b class="bd-tk">${e(it.sym)}</b>${bdTagHtml(it)}${hot}${it.fam ? '<span class="bd-fam">Family</span>' : ''}<span class="bd-stp" data-bd-spill>${pill}</span><span class="bd-sp"></span><button type="button" class="bd-x" data-bd-x aria-label="Close" onclick="bdClose()">✕</button></div></div>
+  const detail = !focusLegacy() && !todayPanels();
+  const meta = detail ? bdDetailMeta(it) : '';
+  const header = detail ? `<div class="bd-dh detailHead">
+    <div class="bd-dh1"><b class="bd-tk">${e(it.sym)}</b><span class="bd-stp" data-bd-spill>${pill?.split(' ').pop() || ''}</span>
+      <span class="bd-sp"></span><button type="button" class="bd-x" data-bd-x aria-label="Close" onclick="bdClose()">×</button></div>
+    <div class="detailMeta">${meta}</div></div>` : `<div class="bd-dh"><span class="bd-grab" aria-hidden="true"></span><div class="bd-dh1"><b class="bd-tk">${e(it.sym)}</b>${bdTagHtml(it)}${hot}${it.fam ? '<span class="bd-fam">Family</span>' : ''}<span class="bd-stp" data-bd-spill>${pill}</span><span class="bd-sp"></span><button type="button" class="bd-x" data-bd-x aria-label="Close" onclick="bdClose()">✕</button></div></div>`;
+  return `${header}
     <div class="bd-db">${bdDrawerBody(it)}</div>
     <div class="bd-df">${foot}</div>`;
 }
@@ -33721,14 +34162,83 @@ function bdDrawerSwipe(ov){
 }
 
 /* ── PB1 §5 — Flow top: Macro + Weekly Impact (moved from Plan · same components, same data) ── */
+// Fit the overview above the detail panels. A long calendar scrolls inside its card.
+function flowFocusLimit(height){
+  return height >= 870 ? 3 : height >= 750 ? 2 : 1;
+}
+function flowLayout(){
+  const root=document.getElementById('tabFlow'), card=root?.querySelector('[data-lr4-rrg]');
+  if(!card || !root.offsetWidth || document.fullscreenElement)return;
+  const desktop=innerWidth>900 && !['legacyGlance','rotationDetails','inlineCalendar','assetTiles'].some(k=>v491Parking.has('flow.'+k));
+  root.classList.toggle('flowAdaptive',desktop);
+  const focus=document.getElementById('v491Industry'), fig=card.querySelector('.lr4-fig');
+  const rows=Array.from(focus.querySelectorAll('.v491-industry-row'));
+  let count=Math.min(rows.length,desktop ? flowFocusLimit(innerHeight) : 2);
+  rows.forEach((row,i)=>row.hidden=i>=count);
+  if(!desktop){
+    if(fig?.dataset.fit)fig.outerHTML=lr4ChartHtml(bdRrgRows(),lr4Phone());
+    return;
+  }
+  const room=Math.floor(innerHeight-card.getBoundingClientRect().top-scrollY-16);
+  const gap=parseFloat(getComputedStyle(root).rowGap)||0;
+  const size=()=>card.style.setProperty('--flow-height',Math.max(370,room-focus.offsetHeight-gap)+'px');
+  size();
+  if(!fig)return;
+  const box=fig.querySelector('.box');
+  while(count>1 && box.clientHeight<252){
+    rows[--count].hidden=true;
+    size();
+  }
+  // Recompute the coordinates and collision boxes together, without stretching labels.
+  const w=box.clientWidth,h=box.clientHeight;
+  if(w<100 || h<100 || fig.dataset.fit===w+'x'+h)return;
+  const host=document.createElement('div');
+  host.innerHTML=lr4ChartHtml(bdRrgRows(),false,{w,h});
+  const next=host.firstElementChild;
+  next.dataset.fit=w+'x'+h;
+  const key=fig.contains(document.activeElement) ? document.activeElement.dataset.lr4Lbl : null;
+  fig.replaceWith(next);
+  if(key)Array.from(next.querySelectorAll('[data-lr4-lbl]')).find(el=>el.dataset.lr4Lbl===key)?.focus({preventScroll:true});
+  const pop=document.getElementById('rhPop');
+  if(pop)flowTraceFocus(pop.dataset.rhPop);
+}
+let flowFrame=0;
+function flowSchedule(){
+  if(!flowFrame)flowFrame=requestAnimationFrame(()=>{flowFrame=0;flowLayout();});
+}
+window.addEventListener('resize',flowSchedule);
+document.addEventListener('fullscreenchange',flowSchedule);
+if(typeof ResizeObserver==='function'){
+  const flowObserver=new ResizeObserver(flowSchedule);
+  const root=document.getElementById('tabFlow');
+  if(root)flowObserver.observe(root);
+}
+// Session-only ETF filter. Use the same mapping as the Screen ticker column.
+function flowScreen(etf){
+  rs2.flowEtf=etf;
+  rs2.sel=''; rs2.sheet=false; rs2.any=''; rs2.q=''; rs2.ind='';
+  rs2.last=''; rs2.shown=RS2_PAGE;
+  if(etf){switchTab('watch');wlSetView('screen');}
+  else renderWatchlist();
+}
+function flowTraceFocus(sym){
+  const traces = Array.from(document.querySelectorAll('#tabFlow .lr4-fig [data-lr4-sec],#tabFlow .lr4-fig [data-lr4-lbl]'));
+  if(traces.some(n=>n.dataset.lr4Sec===sym))for(const n of traces){
+    n.classList.toggle('rrgMuted',(n.dataset.lr4Sec || n.dataset.lr4Lbl)!==sym);
+  }
+}
 function v491IndustryHtml(){
-  const rows = typeof ln4HotSectors === 'function' ? ln4HotSectors().slice(0, 2) : [];
+  const rows = typeof ln4HotSectors === 'function' ? ln4HotSectors().slice(0, 3) : [];
   const quadrants = {lead:'Leading',imp:'Improving',weak:'Weakening',lag:'Lagging',flat:'Neutral'};
   const rrg = bdRrgRows();
-  return `<div class="v491-industry-head"><h2>Industry focus</h2><div class="v491-industry-links"><button type="button" onclick="lr4AllSectors()">ทุกกลุ่ม ›</button><button type="button" onclick="switchTab('watch');wlSetView('screen')">Screen ›</button></div></div>${rows.map(row=>{
+  return `<div class="v491-industry-head"><h2>Industry focus</h2><div class="v491-industry-links"><button type="button" onclick="lr4AllSectors()">ทุกกลุ่ม ›</button></div></div>${rows.length ? '' : '<small>ยังไม่มีกลุ่มเด่น</small>'}${rows.map(row=>{
     const sector = rrg.find(x=>x.sym === row.etf);
     const name = row.name || WL2_SHORT[row.etf] || row.etf;
-    return `<div class="v491-industry-row"><div><b>${bdE(name)}</b><small>${bdE(row.etf)}${sector ? ' · ' + quadrants[sector.quad] : ''}</small></div><button type="button" data-v491-industry-sector="${bdE(row.etf)}">${bdE(row.etf)} ›</button></div>`;
+    const state = sector ? quadrants[sector.quad] : '';
+    return `<div class="v491-industry-row"><button type="button" data-v491-industry-sector="${bdE(row.etf)}">
+      <span><b>${bdE(name)}</b><small>${bdE(row.etf)}</small></span>
+      <span data-rotation="${bdE(sector?.quad || 'flat')}">${bdE(state || 'ดูรายละเอียด')}</span></button>
+      <button type="button" class="flowScreen" data-etf="${bdE(row.etf)}" aria-label="Screen ${bdE(row.etf)}" onclick="flowScreen(this.dataset.etf)">Screen ›</button></div>`;
   }).join('')}`;
 }
 function bdFlowTopRender(){
@@ -33742,7 +34252,7 @@ function bdFlowTopRender(){
     }
     bdRowsInit();
   }catch(e){ console.warn('bd wi host:', e); }
-  try{ lr4CalRender(); const focus = document.getElementById('v491Industry'); if(focus) focus.innerHTML = v491IndustryHtml(); }catch(e){ console.warn('lr4 cal:', e); }
+  try{ lr4CalRender(); const focus = document.getElementById('v491Industry'); if(focus) focus.innerHTML = v491IndustryHtml(); flowSchedule(); }catch(e){ console.warn('lr4 cal:', e); }
 }
 /* PB1d §2 — More rows: closed by default · open state remembered per device · deep links open the right row */
 const BD_ROWKEY = 'dash.bdRows';
@@ -34731,6 +35241,11 @@ function bdCancelLvDo(id, i, f){
   const ln = {placedLv:{[i]:null}, stockOrders:{[i]:null}}; if(it.ref.ln4 && it.ref.ln4.placedAt && i === it.k) ln.placedAt = null;
   const partial = it.kind === 'core' && it.ref.ln4 && it.ref.ln4.stockPartial && it.ref.ln4.stockPartial[i];
   const patch = {ln4:ln};
+  if(it.ref.entrySplit && it.kind==='core' && (partial||i>0)){
+    const summary=entryCancelStock(it.ref,i,partial);
+    if(!summary){ln4Toast('ตรวจรายการ Fill ก่อนยกเลิก');return;}
+    Object.assign(patch,summary);
+  }
   if(partial){ ln.stockPartial = {[i]:null}; patch.lots = (it.ref.lots || []).concat(partial); }
   if(it.kind === 'sat'){
     const owner = pb2AcctOf(it.ref), slot = owner && it.ref.accts && it.ref.accts[owner];
@@ -35213,6 +35728,7 @@ function pb2CounterAsk(){
   document.body.insertAdjacentHTML('beforeend', `<div class="ln4-cs ui-sheet-backdrop" data-ln4-cs role="dialog" aria-modal="true"><div class="ln4-csb"><h3>Counter trend @ MSS</h3><p>EMA50 ✓ but Structure ✗ — entry is the MSS on the higher TF. Size = 60% of full.</p><div class="ln4-csr"><button type="button" data-ln4-cs-back onclick="ln4CounterBack()">Back</button><button type="button" class="p" data-ln4-cs-ok onclick="ln4CounterBack();if(pb2){pb2.cfm=true;pb2SaveDo(false);}">Save as counter trend</button></div></div></div>`);
 }
 function mpLevEdit(original, next, acct, replaceWorking){
+  if(original?.entrySplit && (acct!==original.entrySplit.account||+next.entry!==original.entrySplit.price||+next.sl!==original.entrySplit.stop||next.bias!==original.bias||next.asset!==original.asset))return {ok:false,msg:'ตรวจแผนแบ่งไม้ก่อนแก้คำสั่ง'};
   if(!original || !original.ln4 || !original.ln4.placedAt || !hf8Ordered(original)) return {ok:true};
   const owner = pb2AcctOf(original);
   if(!owner || owner !== acct || original.asset !== next.asset || original.bias !== next.bias)
@@ -35766,7 +36282,7 @@ function sx1OrderRevision(it){
   const i = it.ref;
   return JSON.stringify([it.status, i.bias, i.sx1_in_zone, i.sx1_zone, i.sx1_method, i.setup_at,
     i.setup?.trend, i.setup?.acts, i.ema50_ok, i.structure_ok, it.entry, it.sl, it.tp,
-    i.ln4?.placedAt], (key, value)=>typeof value === 'number' && !Number.isFinite(value) ? null : value);
+    i.ln4?.placedAt, i.entrySplit], (key, value)=>typeof value === 'number' && !Number.isFinite(value) ? null : value);
 }
 function focusOrderDraft(id){
   const d = sx1Drafts.get(sx1DraftKey(id, acctActive));
@@ -36324,7 +36840,7 @@ function bdMacroLine(key){   /* Sat form: Macro: Bull · ⚠️ CPI Tue 19:30 */
   const b = bdBias(key), ev = bdNextEvFor(key);
   return {bias:b.t, ev: ev ? `${ev.t}${ev.w ? ' ' + ev.w : ''}` : ''};
 }
-function bdWkDoc(){ const wk = bdMacroWkKey(); return wiDocs[bdMacroWk === 0 ? wiCurMon() : Calc.wiMondayOfStrategy(wk)] || null; }
+function bdWkDoc(){ return wiDocs[lr4SelectedMonday()] || null; }
 function bdMacroItems(doc){
   const wk = bdMacroWkKey(), picks = satWeekPickList(wk);
   return satAssets({all:true}).filter(a=>picks.includes(a.key) || wiAssetActive(a.key)).map((a, n)=>{
@@ -36442,11 +36958,15 @@ function lr4ThaiDay(key){
   const day = new Date(String(key).slice(0, 10) + 'T12:00:00+07:00');
   return Number.isFinite(day.getTime()) ? LR4_THAI_DAY.format(day) : '—';
 }
+function lr4EventsForWeekend(mon){
+  const sat = Calc.wiAddDays(mon,5);
+  return lr4Events(mon).some(event=>event.day >= sat);
+}
 function lr4WeekRange(key){
-  const mon = key || wiCurMon(), fri = Calc.wiAddDays(mon, 4);
-  return mon.slice(0, 7) === fri.slice(0, 7)
-    ? Number(mon.slice(8, 10)) + '–' + lr4ThaiDay(fri)
-    : lr4ThaiDay(mon) + ' – ' + lr4ThaiDay(fri);
+  const mon = key || wiCurMon(), end = Calc.wiAddDays(mon, lr4EventsForWeekend(mon) ? 6 : 4);
+  return mon.slice(0, 7) === end.slice(0, 7)
+    ? Number(mon.slice(8, 10)) + '–' + lr4ThaiDay(end)
+    : lr4ThaiDay(mon) + ' – ' + lr4ThaiDay(end);
 }
 /* 1 · header */
 function v491FlowTools(){
@@ -36458,7 +36978,7 @@ function v491FlowTools(){
 function lr4HeadHtml(){
   const wks = [-1, 0, 1].map(n=>{ return `<option value="${n}"${n === bdMacroWk ? ' selected' : ''}>${bdE(lr4WeekRange(Calc.wiAddDays(wiCurMon(), 7 * n)))}</option>`; }).join('');
   const wkSel = lr4WeekRange(Calc.wiAddDays(wiCurMon(), 7 * bdMacroWk));
-  return `<div class="lr4-head v491-flow-head" data-lr4-head><div class="lr4-ht"><h1>Flow</h1><label class="lr4-wk" data-lr4-week><span class="lr4-wkb"><span class="lr4-wkg" aria-hidden="true">${bdE(wkSel)} · เหตุการณ์สัปดาห์นี้</span><select class="lr4-wksel" data-bd-wk aria-label="Week" onchange="bdMacroWkSet(this.value)">${wks}</select></span></label></div><span class="sp"></span><span class="lr4-same" data-lr4-same data-v491-park="flow.sharedCaption">Same in Main and Family</span><button type="button" class="lr4-btn" data-lr4-import onclick="v491FlowTools()">Flow tools</button></div>`;
+  return `<div class="lr4-head v491-flow-head" data-lr4-head><div class="lr4-ht"><h1>Flow</h1><label class="lr4-wk" data-lr4-week><span class="lr4-wkb"><span class="lr4-wkg" aria-hidden="true">${bdE(wkSel)} · ${bdMacroWk === 0 ? 'เหตุการณ์สัปดาห์นี้' : bdMacroWk < 0 ? 'เหตุการณ์สัปดาห์ก่อน' : 'เหตุการณ์สัปดาห์หน้า'}</span><select class="lr4-wksel" data-bd-wk aria-label="Week" onchange="bdMacroWkSet(this.value)">${wks}</select></span></label></div><span class="sp"></span><span class="lr4-same" data-lr4-same data-v491-park="flow.sharedCaption">Same in Main and Family</span><button type="button" class="lr4-btn" data-lr4-import onclick="v491FlowTools()">Flow tools</button></div>`;
 }
 /* 2 · glance: Market mood (RM1 · same rule as Today) · Why (SMA state of the two ratios) · Next news (re2EvData — Weekly Impact + Settings key news) */
 function lr4Next(n){
@@ -36529,9 +37049,9 @@ function lr4Pts(x){   /* HF6 — tails are stored flat (tailF); a legacy nested 
   else if(Array.isArray(x.tail)) x.tail.forEach(p=>{ if(Array.isArray(p)) out.push([+p[0], +p[1]]); });
   return out.length >= 2 ? out : [[+x.ratio, +x.mom]];
 }
-function lr4ChartHtml(rows, ph){
-  const W = ph ? 350 : 950, H = ph ? 336 : 484, pad = ph ? 8 : 14;
-  const fontSize = ph ? 13 : 20;
+function lr4ChartHtml(rows, ph, fit){
+  const W = fit ? fit.w - 25 : ph ? 350 : 950, H = fit ? fit.h : ph ? 336 : 484, pad = ph ? 8 : 14;
+  const fontSize = fit ? Math.min(17,Math.max(13,Math.round(W/55))) : ph ? 13 : 20;
   const quadrantFont = ph ? 12 : 15;
   let dx = 2.5, dy = 2.5;
   rows.forEach(x=>lr4Pts(x).forEach(p=>{ dx = Math.max(dx, Math.abs(p[0] - 100)); dy = Math.max(dy, Math.abs(p[1] - 100)); }));
@@ -36641,13 +37161,19 @@ function lr4RrgHtml(){
   return `<section class="lr4-card lr4-rrg" data-bd-rrg data-lr4-rrg aria-label="Sectors versus SPY"><div class="lr4-rh"><h2>RRG <small>Sector &amp; Industry vs SPY</small></h2><span class="sp"></span>${seg}<button type="button" class="v491-expand" onclick="v491ExpandRrg(this)" aria-label="ขยาย"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 9V3h6m6 0h6v6M3 15v6h6m6 0h6v-6"/></svg><span>ขยาย</span></button></div>${status}${body}<div class="v491-rrg-foot"><div><b>แตะชื่อกลุ่มเพื่อดูทิศทาง</b><small>จุดเก่า → ลูกศรล่าสุด · 5 ${tf === 'W' ? 'สัปดาห์' : 'วัน'}</small></div>${all}</div></section>`;
 }
 /* RRG-HOLD — tap/click a dot or label → small popover: full name + Holdings ↗ · Esc / outside tap closes */
-function rhClose(){ const p = document.getElementById('rhPop'); if(p) p.remove(); }
+function rhClose(){
+  const p=document.getElementById('rhPop');
+  if(!p)return;
+  p.remove();
+  document.querySelectorAll('#tabFlow .rrgMuted').forEach(n=>n.classList.remove('rrgMuted'));
+}
 function rhOpen(sym, anchor){
   rhClose();
   const def = RRG_SYMS.find(r=>r.s === sym); if(!def) return;
   const p = document.createElement('div'); p.id = 'rhPop'; p.setAttribute('role', 'dialog'); p.setAttribute('data-rh-pop', sym);
   p.innerHTML = `<b>${bdE(sym)}</b> <span>${bdE(def.n)}</span> ${etfHoldingsLink(sym, 'rh-lnk')}`;
   document.body.appendChild(p);
+  flowTraceFocus(sym);
   try{ const r = anchor.getBoundingClientRect(), w = p.offsetWidth, h = p.offsetHeight;
     p.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2)) + 'px';
     p.style.top = Math.max(8, r.bottom + 6 + h > innerHeight ? r.top - h - 6 : r.bottom + 6) + 'px'; }catch(e){}
@@ -36670,10 +37196,11 @@ function lr4AllSectors(){
 }
 /* 5 · calendar: our own Mon–Fri grid from Weekly Impact events + Settings key news (CPI / NFP / FOMC) · Thai time */
 const LR4_TR = {HIGH:0, MED:1, LOW:2};
-function lr4Events(){
+function lr4SelectedMonday(){ return Calc.wiAddDays(wiCurMon(), 7 * bdMacroWk); }
+function lr4Events(mon = lr4SelectedMonday()){
   const out = [];
   try{
-    const mon = wiCurMon(), days = [0, 1, 2, 3, 4].map(i=>Calc.wiAddDays(mon, i)), doc = wiDocs[mon];
+    const days = [0, 1, 2, 3, 4, 5, 6].map(i=>Calc.wiAddDays(mon, i)), doc = wiDocs[mon];
     if(doc){
       Object.keys(doc.events || {}).forEach(id=>{
         const ev = doc.events[id]; if(!ev || ev.status === 'cancelled' || ev.kind === 'carryover') return;
@@ -36689,10 +37216,11 @@ function lr4Events(){
       if(!dup) out.push({id:'news-' + ne.kind + ne.date, day, ts:ms, hm:newsHM(ms), title:ne.kind, tier:'HIGH'});
     });
   }catch(e){ console.warn('lr4 events:', e); }
-  return out.sort((a, b)=>((a.ts == null ? 1e15 : a.ts) - (b.ts == null ? 1e15 : b.ts)) || (LR4_TR[a.tier] - LR4_TR[b.tier]));
+  return out.sort((a, b)=>a.day.localeCompare(b.day) || ((a.ts == null ? 1e15 : a.ts) - (b.ts == null ? 1e15 : b.ts)) || (LR4_TR[a.tier] - LR4_TR[b.tier]));
 }
-function lr4CalGridHtml(vertical){
-  const e = bdE, mon = wiCurMon(), evs = lr4Events(), DN = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
+function lr4CalGridHtml(vertical, mon = wiCurMon()){
+  const e = bdE, evs = lr4Events(), DN = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
+  if(evs.some(x=>x.day >= Calc.wiAddDays(mon,5))) DN.push('Sat','Sun');
   if(!evs.length) return `<div class="vs-cal-empty" data-lr4-wkgrid data-lr4-evn="0"><span>No events loaded for this week</span><button type="button" onclick="this.closest('.lr4-sheet')?.remove();wiOpenPaste()">Import Weekly Impact</button></div>`;
   const today = thaiToday();
   const col = (d, i)=>{
@@ -36706,26 +37234,47 @@ let v491AgendaFilter = '';
 function v491AgendaSet(asset){ v491AgendaFilter = asset; lr4CalRender(); }
 function v491AgendaHtml(){
   const e = bdE;
-  const keys = [['','All'],['XAUUSD','Gold'],['BTCUSD','BTC'],['GO','Brent'],['S50','S50']];
-  const assets = wiCurDoc()?.assets;
+  const assets = wiDocs[lr4SelectedMonday()]?.assets || {};
+  const labels = {XAUUSD:'Gold', BTCUSD:'BTC', BRENT:'Brent', S50:'S50'};
+  const ids = [...new Set([...Object.keys(labels), ...Object.keys(assets)])].filter(wiAssetActive);
+  const keys = [['','All'], ...ids.map(id=>[id,labels[id] || sat7dLabel(id)])];
+  if(!ids.includes(v491AgendaFilter)) v491AgendaFilter = '';
   const events = lr4Events();
   const filtered = events.filter(event=>{
     if(!v491AgendaFilter) return true;
     const raw = assets?.[v491AgendaFilter];
     return (raw?.event_refs || []).includes(event.id);
   });
-  const filters = keys.map(([key,label])=>`<button type="button" aria-pressed="${v491AgendaFilter === key}" onclick="v491AgendaSet('${key}')">${label}</button>`).join('');
+  const filters = keys.map(([key,label])=>`<button type="button" aria-pressed="${v491AgendaFilter === key}" data-asset="${e(key)}" onclick="v491AgendaSet(this.dataset.asset)">${e(label)}</button>`).join('');
+  const now=Date.now(), upcoming=filtered.find(x=>x.ts!=null && x.ts>=now)?.ts;
+  let lastDay = '';
   const rows = filtered.map(event=>{
+    const first = event.day !== lastDay;
+    lastDay = event.day;
+    const date = new Date(event.day+'T00:00:00Z');
+    const title = first ? `<div class="agendaDate">${['อา.','จ.','อ.','พ.','พฤ.','ศ.','ส.'][date.getUTCDay()]} ${date.getUTCDate()} ${['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'][date.getUTCMonth()]}${event.day===thaiToday()?'<span class="todayMark">วันนี้</span>':''}</div>` : '';
     const affected = keys.slice(1).filter(([key])=>wiAssetActive(key) && assets?.[key]?.event_refs?.includes(event.id))
       .map(([,label])=>label).join(' · ');
-    return `<div class="v491-agenda-row" data-lr4-next><div><b>${e(event.title)}</b><small>${event.day.slice(-2)}${event.hm ? ' · ' + e(event.hm) + ' ICT' : ''}</small></div><div class="v491-agenda-impact">${affected ? `<b>${e(affected)}</b>` : ''}<small>${e(event.tier)} ›</small></div></div>`;
+    const impact = LR4_TR[event.tier] == null ? 'LOW' : event.tier;
+    return `${title}<div class="v491-agenda-row${upcoming!=null && event.ts===upcoming?' upcoming':''}" data-lr4-next>
+      <b class="agendaTime">${event.hm ? e(event.hm) : 'รอเวลา'}</b>
+      <div class="agendaEvent">${e(event.title)}${affected ? `<small>${e(affected)}</small>` : ''}</div>
+      <span class="agendaLevel" data-level="${impact}" title="${impact}" aria-label="${impact} impact" role="img">${impact==='HIGH'?'●':impact==='MED'?'◐':'○'}</span>
+    </div>`;
   });
-  return `<div class="v491-agenda-filters">${filters}</div>${rows.join('') || '<small class="v491-agenda-empty">No events loaded for this week</small>'}`;
+  const empty = !v491AgendaFilter ? 'No events loaded for this week' :
+    !assets[v491AgendaFilter] ? 'No imported data for this asset' : 'No linked events this week';
+  return `<div class="v491-agenda-filters">${filters}</div><div class="agendaList" tabindex="0" aria-label="Weekly Impact">${rows.join('') || '<small class="v491-agenda-empty">' + empty + '</small>'}</div><div class="agendaKey"><span>● High</span><span>◐ Medium</span><span>○ Low</span></div>`;
 }
 function lr4CalRender(){
   const g = document.getElementById('lr4CalGrid'); if(!g) return;
-  const n = lr4Events().length, ph = lr4Phone(), h = lr4CalGridHtml(false);
-  const agenda = document.getElementById('v491Agenda'); if(agenda){ agenda.innerHTML = v491AgendaHtml(); agenda.hidden = lr4Tab === 'macro'; }
+  const n = lr4Events().length, ph = lr4Phone(), h = lr4CalGridHtml(false,lr4SelectedMonday());
+  const agenda = document.getElementById('v491Agenda');
+  if(agenda){
+    const html=v491AgendaHtml();
+    if(agenda.dataset.h!==html){agenda.innerHTML=html;agenda.dataset.h=html;}
+    agenda.hidden=lr4Tab==='macro';
+  }
   if(g.dataset.h !== h){ g.innerHTML = h; g.dataset.h = h; }
   let miss = false, q = '';
   try{ const mm = pbLoaded && !pbErr ? pbMain() : null, cq = Calc.pbQuarterOf(new Date()); q = 'Q' + cq.slice(-1); miss = pbLoaded && !pbErr && (!mm || (mm.status === 'active' && mm.quarter && mm.quarter < cq)); }catch(x){}
@@ -36746,7 +37295,7 @@ function lr4CalGo(){
 }
 function lr4CalSheet(){
   document.querySelectorAll('.lr4-sheet').forEach(n=>n.remove());
-  document.body.insertAdjacentHTML('beforeend', UI.sheet(`<div class="lr4-sh2" data-lr4-sheet><div class="hd"><b>Economic calendar</b><a class="lr4-lnk lr4-inv-s" href="https://www.investing.com/economic-calendar/" target="_blank" rel="noopener">Investing.com ↗</a><span class="sp"></span><button type="button" class="lr4-x" data-lr4-sheetx aria-label="Close" onclick="document.querySelectorAll('.lr4-sheet').forEach(n=>n.remove())">×</button></div><div class="hd2"><span class="m">Weekly Impact &amp; news · Thai time</span></div>${lr4CalGridHtml(true)}</div>`).replace('ui-sheet-backdrop', 'ui-sheet-backdrop lr4-sheet'));
+  document.body.insertAdjacentHTML('beforeend', UI.sheet(`<div class="lr4-sh2" data-lr4-sheet><div class="hd"><b>Economic calendar</b><a class="lr4-lnk lr4-inv-s" href="https://www.investing.com/economic-calendar/" target="_blank" rel="noopener">Investing.com ↗</a><span class="sp"></span><button type="button" class="lr4-x" data-lr4-sheetx aria-label="Close" onclick="document.querySelectorAll('.lr4-sheet').forEach(n=>n.remove())">×</button></div><div class="hd2"><span class="m">Weekly Impact &amp; news · Thai time</span></div>${lr4CalGridHtml(true,lr4SelectedMonday())}</div>`).replace('ui-sheet-backdrop', 'ui-sheet-backdrop lr4-sheet'));
   const el = document.body.lastElementChild; if(el) el.addEventListener('click', ev=>{ if(ev.target === el) el.remove(); });
 }
 function v491FlowTape(){
@@ -37632,6 +38181,7 @@ function v491WatchScreenCard(r){
     v491WatchTag(`RS ${r.r ?? '—'}`, 'green'))
     + (why?.why || why?.trigger ? v491WatchNote(`<b>${escHtml(why?.why || '')}</b><p>${escHtml(why?.trigger || '')}</p>`) : '')
     + v491WatchRow('RS · 12M / 3M / 1M', '', [r.r,r.m3,r.m1].map(n=>n ?? '—').join(' / '))
+    + v491WatchRow('Industry', '', escHtml(r.i || '—'))
     + v491WatchRow('Sector vs SPY', sector.etf || sector.short, escHtml(quad?.[2] || '—'))
     + v491WatchRow('จาก High', '', r.o == null ? '—' : wl2Pct(r.o))
     + v491WatchRow('Earnings', '', escHtml(earn?.txt || '—'))
@@ -37679,7 +38229,7 @@ function v491WatchScreen(host, rows, sel){
   const list = rows.map(r=>{
     const s = rs2Sec(r);
     return withTick(v491WatchBtn(`<b>${escHtml(r.t)}<small>${escHtml(s.etf || s.short || '—')}</small></b><b class="green">${r.r ?? '—'}</b><span>${r.m3 ?? '—'}</span><span>${r.m1 ?? '—'}</span>
-      <span>${r.o == null ? '—' : wl2Pct(r.o)}</span><span>${r.mc ? rs2Cap(r.mc).replace(/^\$/, '') : '—'}</span><span>${r.v ? rs2Usd(r.v).replace(/^\$/, '') : '—'}</span>`,
+      <span>${r.o == null ? '—' : wl2Pct(r.o)}</span><span>${r.mc ? rs2Cap(r.mc).replace(/^\$/, '') : '—'}</span><span>${r.v ? rs2Usd(r.v).replace(/^\$/, '') : '—'}</span><span class="screenIndustry" title="${escHtml(r.i || '')}">${escHtml(r.i || '—')}</span>`,
       'rs2Pick(this.dataset.key)', 'screenrow' + (r.t === sel?.t ? ' sel' : ''), `${v491WatchKey(r.t)} data-rs2-row aria-current="${r.t === sel?.t}" data-sym="${escHtml(r.t)}"`), r.t);
   }).join('');
   const detail = sel ? v491WatchScreenCard(sel) : '';
@@ -37696,6 +38246,7 @@ function v491WatchScreen(host, rows, sel){
   const stale = ux3Stale();
   const source = `<small>USD · ${rows.length} หุ้น${stale ? ` <span class="amber" data-rs2-stale role="status">· stale ${escHtml(lr5Day(stale.asOf))}</span>` : ''}</small>`;
   v491WatchMount(host, 'screen', v491WatchTitle('US Screen', v491WatchBetween(exportBtn, find, 'screen-tools')) + `<div class="chips">${presets}
+    ${rs2.flowEtf ? v491WatchBtn(escHtml(rs2.flowEtf)+' ×',"flowScreen('')",'mini') : ''}
     ${rs2.ind ? v491WatchBtn('All ×',"rs2Set('ind','')",'mini') : ''}</div>`
     + withTick(`<div class="screenrow smallcap" role="group" aria-label="Screen sort">${cols}</div>`)
     + (list || empty) + source, detail, dialog, 'data-rs2 data-rs2-view-on="stocks"');
@@ -38077,6 +38628,74 @@ function nt1MyDetailWithChartHtml(m){
     : `<div class="nt1-r1 one" data-nt1-r1><div class="nt1-side" data-nt1-side>${nx}${ic1Box(m)}${chart}</div></div>${notes}`;
   return `<div class="panel nt1-dp" data-nt1-detail="${e(m.id)}">${head}${ic1StocksLine(m)}${body}${foot}</div>`;
 }
+// Only snapshot IDs become image sources. Other saved links stay available in Edit.
+function watchSnapshotHtml(c){
+  const image = c?.kind === 'img';
+  const label = c ? 'เปลี่ยนลิงก์' : '＋ วางลิงก์ TradingView Snapshot';
+  return `<div class="v491-idea-snapshot watchSnapshot" data-nt1-chart="${image?'img':c?'link':'none'}">
+    ${image ? `<button type="button" class="snapshotView" data-nt1-zoom aria-label="ขยาย Chart" onclick="watchSnapshotDialog(this,true)">
+      <img src="${escHtml(c.url)}" alt="TradingView snapshot" referrerpolicy="no-referrer" onerror="this.parentElement.hidden=true;this.parentElement.nextElementSibling.hidden=false"></button>
+      <small hidden>โหลดภาพไม่ได้ · ตรวจสอบลิงก์ Snapshot</small>` : c ? '<small>ลิงก์นี้ไม่มีภาพตัวอย่าง · ใช้ลิงก์ Snapshot แบบ /x/</small>' : ''}
+    <button type="button" class="snapshotEdit" onclick="watchSnapshotDialog(this,false)">${label}</button>
+  </div>`;
+}
+function watchSnapshotDialog(button, zoom){
+  const id = button.closest('[data-nt1-detail]')?.dataset.nt1Detail;
+  const idea = myList.find(m=>m.id===id && !m.old);
+  if(!idea || document.querySelector('.snapshotDialog[open]')) return;
+  const existing = nt1Chart(idea.chart), owner=uid, previous=idea.chart;
+  if(zoom && existing?.kind !== 'img') return;
+  const d=document.createElement('dialog');
+  d.className='snapshotDialog'+(zoom?' large':'');
+  d.setAttribute('aria-label',zoom?'Chart':'TradingView Snapshot');
+  d.innerHTML=`<header><strong>${escHtml(idea.subject.key)} · ${zoom?'Chart':'TradingView Snapshot'}</strong>
+    <button type="button" aria-label="ปิด" data-close>×</button></header>
+    ${zoom ? `<img src="${escHtml(existing.url)}" referrerpolicy="no-referrer" alt="TradingView snapshot">` :
+      '<form><label>ลิงก์ Snapshot<input type="url" required maxlength="300" autofocus autocomplete="off" placeholder="https://www.tradingview.com/x/…/"></label><img hidden alt="ตัวอย่าง" referrerpolicy="no-referrer"><div role="status"></div><button type="submit" disabled>บันทึกภาพ</button></form>'}`;
+  document.body.appendChild(d);
+  d.querySelector('[data-close]').onclick=()=>d.close();
+  d.addEventListener('close',()=>d.remove(),{once:true});
+  d.addEventListener('click',ev=>{
+    if(ev.target!==d) return;
+    const b=d.getBoundingClientRect();
+    if(ev.clientX<b.left || ev.clientX>b.right || ev.clientY<b.top || ev.clientY>b.bottom)d.close();
+  });
+  d.addEventListener('keydown',ev=>ev.stopPropagation());
+  d.showModal();
+  if(zoom)return;
+  const input=d.querySelector('input'), submit=d.querySelector('[type=submit]'), note=d.querySelector('[role=status]');
+  let ready=null;
+  input.oninput=()=>{
+    ready=null;submit.disabled=true;
+    const img=document.createElement('img');
+    img.hidden=true;img.referrerPolicy='no-referrer';img.alt='ตัวอย่าง';
+    d.querySelector('img').replaceWith(img);
+    const parsed=nt1Chart(input.value.trim().split(/[?#]/)[0]);
+    if(parsed?.kind!=='img'){note.textContent=input.value?'ใช้ลิงก์ TradingView Snapshot แบบ /x/':'';return;}
+    note.textContent='กำลังโหลดภาพ…';
+    img.onload=()=>{
+      if(!img.isConnected)return;
+      img.hidden=false;ready=parsed;submit.disabled=false;note.textContent='';
+    };
+    img.onerror=()=>{if(img.isConnected)note.textContent='โหลดภาพไม่ได้ ลองตรวจสอบลิงก์';};
+    img.src=parsed.url;
+  };
+  d.querySelector('form').onsubmit=async ev=>{
+    ev.preventDefault();
+    const m=myList.find(x=>x.id===id);
+    if(!ready || submit.disabled)return;
+    if(owner!==uid || !m || m.chart!==previous || !myCol()){
+      note.textContent='ข้อมูลเปลี่ยนแล้ว กรุณาเปิดใหม่';return;
+    }
+    const patch={chart:ready.href,updated_at:new Date().toISOString()};
+    submit.disabled=input.disabled=true;note.textContent='กำลังบันทึก…';
+    try{await myCol().doc(id).update(patch);}
+    catch(err){submit.disabled=input.disabled=false;note.textContent='บันทึกไม่สำเร็จ กรุณาลองอีกครั้ง';return;}
+    if(owner===uid && myList.includes(m) && m.chart===previous)Object.assign(m,patch);
+    d.close();d.remove();
+    if(owner===uid && activeTab==='watch' && wlView==='idea')renderWatchlist();
+  };
+}
 function nt1MyDetailHtml(m, inDialog = false){
   if(v491Parking.has('watch.inlineIdeaChart')) return nt1MyDetailWithChartHtml(m);
   const e = escHtml;
@@ -38086,7 +38705,7 @@ function nt1MyDetailHtml(m, inDialog = false){
   const head = `<div class="v491-idea-head" data-sh-hd>${x ? `<div class="v491-idea-sheet-top"><h2>My ideas</h2>${x}</div>` : ''}<div class="v491-idea-label"><span class="nt1-sj" data-nt1-d-subj>${e(m.subject.key)}</span><b class="nt1-dt" data-nt1-d-title>${e(m.title)}</b>${nt1ViewChip(m.view)}${v491Parking.has('watch.ideaReviewBadge') && ic1Pending(m) ? '<span class="nt1-pl pa ic1-tp" data-ic1-title-pill>invalidate ticked · review</span>' : ''}</div><button type="button" class="btn v491-idea-mini" data-nt1-edit data-key="${e(m.id)}" onclick="v491WatchLeaveDialog(this);nt1SheetOpen({id:this.dataset.key})">Edit</button></div>`;
   if(m.old) return `<div class="panel nt1-dp${inDialog ? ' v491-idea-detail' : ''}" data-nt1-detail="${e(m.id)}">${head}<div class="nt1-old" data-nt1-oldtext>${e(m.text)}</div><div class="nmu nt1-oldn">Old note${m.when ? ' · date ' + e(nt1DateTx(m.when, true)) : ''} · read-only — Edit turns it into a real idea (the original note stays on the stock).</div></div>`;
   const c = nt1Chart(m.chart);
-  const chart = c ? `<div class="v491-idea-snapshot" data-nt1-chart="link" data-href="${e(c.href)}"><a class="nt1-clink" href="${e(c.href)}" target="_blank" rel="noopener noreferrer">TradingView snapshot ↗</a></div>` : '<div class="v491-idea-snapshot">ยังไม่ได้แนบ Chart</div>';
+  const chart = watchSnapshotHtml(c);
   const zoom = c?.kind === 'img' ? `<button type="button" class="btn" data-nt1-zoom data-url="${e(c.url)}" data-href="${e(c.href)}" onclick="v491WatchLeaveDialog(this);nt1Zoom(this)">ขยาย</button>` : '';
   const notes = `<div class="v491-idea-notes" data-nt1-notes>${NT1_ANG.filter(([key])=>m.ang[key]).map(([key,label])=>`<div data-nt1-ang="${key}"><small>${label}</small><p>${e(m.ang[key])}</p></div>`).join('')}</div>`;
   const bv = m.builtOn ? (ideaFind(m.builtOn) || trdFind(m.builtOn)) : null;
@@ -38396,12 +39015,16 @@ function nt1bTD(iso, n){   /* iso + n trading days (Mon–Fri) */
 const nt1bDays = (a, b)=>Math.round((Date.UTC(+b.slice(0, 4), +b.slice(5, 7) - 1, +b.slice(8, 10)) - Date.UTC(+a.slice(0, 4), +a.slice(5, 7) - 1, +a.slice(8, 10))) / 86400000);   /* b − a in days */
 function nt1bEffRaw(m){ return m.checkOn || nt1bTD(nt1DayOf(m) || thaiToday(), 3); }
 function nt1bEff(m){ return m.snoozeTo || nt1bEffRaw(m); }
-function nt1bPx(sub){   /* last close for a Watch / Plan stock (null when unknown) */
+function nt1bPx(sub){ return nt1bStockClose(sub)?.v ?? null; }
+function nt1bStockClose(sub){   /* last close for a Watch / Plan stock (null when unknown) */
   try{
     if(!sub || sub.type !== 'stock') return null;
     const t = wlSymKey(sub.key), a = pxAuto[pxYSym({ticker:t, market:coreMarketOf(t)})];
-    if(a && !a.suspect && +a.close > 0) return +a.close;
-    const c = coreCardsList.find(x=>coreNorm(x.ticker) === coreNorm(t) && +x.px > 0); return c ? +c.px : null;
+    const today = new Date().toISOString().slice(0,10);
+    if(pxWeeklyUsable(a,today)) return {v:a.close, at:a.closeDate};
+    const c = coreCardsList.find(x=>coreNorm(x.ticker) === coreNorm(t) && Number.isFinite(+x.px) && +x.px > 0
+      && (!x.pxDate || pxValidClose(x.pxDate,+x.px,today)));
+    return c ? {v:+c.px, at:c.pxDate || null} : null;
   }catch(e){ return null; }
 }
 const nt1bFmt = v=>{ const n = +v; return isFinite(n) ? String(+n.toFixed(n >= 100 ? 2 : 4)) : ''; };
@@ -38411,9 +39034,9 @@ const nt1bHitDone = new Set(), nt1bInvDone = new Set(), nt1bInvArm = new Set();
 function nt1bLevelPx(m){   /* stock → last close · everything else → the manual Last price (display + these alerts only — never an engine input) */
   if(!m || !m.subject) return null;
   if(m.subject.type === 'stock'){
-    const v = nt1bPx(m.subject); if(!(v > 0)) return null;
-    let at = null; try{ const a = pxAuto[pxYSym({ticker:wlSymKey(m.subject.key), market:coreMarketOf(wlSymKey(m.subject.key))})]; at = a && /^\d{4}-\d{2}-\d{2}$/.test(String(a.closeDate || '')) ? a.closeDate : null; }catch(e){}
-    return {v, src:'close', at, old:false};
+    const quote = nt1bStockClose(m.subject);
+    if(!quote) return null;
+    return {...quote, src:'close', old:!quote.at || mt1StaleDays(quote.at,thaiToday()) > 3};
   }
   const l = m.lastPx; if(!l) return null;
   return {v:l.v, src:'manual', at:l.at, old:Date.now() - Date.parse(l.at) > 86400000};
@@ -39252,6 +39875,7 @@ function rs2PresetOk(r){
   return true;
 }
 function rs2Match(r){   /* Stocks view: everything below + the Industry filter */
+  if(rs2.flowEtf && rs2Etf(r)!==rs2.flowEtf)return false;
   if(rs2.ind && !(rs2.ind === 'Unknown' ? !r.i : r.i === rs2.ind) && !(rs2.any && rs2.q && r.t === rs2.any)) return false;
   return rs2MatchBase(r);
 }
@@ -39460,7 +40084,7 @@ function rs2Set(k, v){
   else if(k === 'preset') rs2.preset = RS2_PRESET_DEFAULTS[v] ? v : 'leaders';
   rs2.shown = RS2_PAGE; rs2.any = ''; if(k !== 'sort'){ rs2.tick = {}; rs2.last = ''; } rs2Save(); renderWatchlist();   /* RS2a3 — the tick selection clears when the preset or a filter changes */
 }
-function rs2Reset(){ rs2.tick = {}; rs2.last = ''; rs2.any = ''; rs2.pmenu = false; rs2.preset = 'leaders'; rs2.rsMin = 0; rs2.near = 0; rs2.nh = false; rs2.sector = ''; rs2.vol = 10; rs2.mcMin = 0; rs2.sort = 'nearhigh'; rs2.rev = false; rs2.q = ''; rs2.shown = RS2_PAGE; rs2.view = 'stocks'; rs2.ind = ''; rs2.isort = 'm'; rs2.irev = false; rs2.isel = ''; rs2.ifold = false; rs2Save(); renderWatchlist(); }
+function rs2Reset(){ rs2.flowEtf = ""; rs2.tick = {}; rs2.last = ''; rs2.any = ''; rs2.pmenu = false; rs2.preset = 'leaders'; rs2.rsMin = 0; rs2.near = 0; rs2.nh = false; rs2.sector = ''; rs2.vol = 10; rs2.mcMin = 0; rs2.sort = 'nearhigh'; rs2.rev = false; rs2.q = ''; rs2.shown = RS2_PAGE; rs2.view = 'stocks'; rs2.ind = ''; rs2.isort = 'm'; rs2.irev = false; rs2.isel = ''; rs2.ifold = false; rs2Save(); renderWatchlist(); }
 /* RS2a2 — a header click: first click = that sort, second click flips it · the Sort ▾ dropdown follows (same rs2.sort) */
 function rs2ThBtn(k, txt){   /* header button · ▲/▼ on the active one (▼ = biggest first · Earnings: ▲ = soonest first) */
   const on = rs2.sort === k, desc = (k === 'earn' ? rs2.rev : !rs2.rev);
@@ -39551,7 +40175,7 @@ function rs2TodoItems(){   /* rows for Today's To do list · amber for 'left Lea
   return rs2ChgLines().map(x=>({c:x.k === 'b' || x.k === 'c' ? 'a' : 'g', scr:x.k, id:'scr:' + x.k + ':' + x.sym, t:rs2ChgText(x), fn:`rs2OpenFrom('${String(x.sym).replace(/[^A-Za-z0-9.\-]/g, '')}','${x.k}')`}));
 }
 function rs2OpenFrom(sym, k){   /* Today → Watch › Screen with that row selected (whatever the preset says) */
-  rs2.view = 'stocks'; rs2.ind = ''; rs2.q = String(sym); rs2.any = String(sym); rs2.sel = String(sym); rs2.sheet = false; rs2.tick = {}; rs2.last = ''; rs2.shown = RS2_PAGE; rs2.menu = null; rs2.pmenu = false;
+  rs2.flowEtf = ''; rs2.view = 'stocks'; rs2.ind = ''; rs2.q = String(sym); rs2.any = String(sym); rs2.sel = String(sym); rs2.sheet = false; rs2.tick = {}; rs2.last = ''; rs2.shown = RS2_PAGE; rs2.menu = null; rs2.pmenu = false;
   if(k === 'e') rs2.preset = 'emerging'; else if(!rs2.rows || !rs2.rows.length) rs2.preset = rs2.preset;
   try{ if(rs2Chg.doc) rs2ChgSeen(rs2Chg.doc.asOf); }catch(e){}
   switchTab('watch'); wlSetView('screen');
@@ -39646,12 +40270,16 @@ function rs2OpenWl(sym){
 /* ← / → on Screen: Leaders ↔ Emerging ↔ Pullback, stops at the ends */
 function rs2StepRow(d){   /* ↑/↓ moves the selected row through the rows shown · stops at the ends · keeps it in view */
   const compact = document.querySelector('#tabWatch .v491-watch-reference[data-rs2]');
-  const All = rs2View(compact ? rs2ScreenSort() : rs2.sort); let V = All.slice(0, rs2.shown); if(!V.length) return false;
+  const All = rs2View(compact ? rs2ScreenSort() : rs2.sort); let V = compact ? All : All.slice(0, rs2.shown); if(!V.length) return false;
   const i = V.findIndex(r=>r.t === rs2.sel);
   if(d > 0 && i === V.length - 1 && V.length < All.length){ rs2.shown += RS2_PAGE; V = All.slice(0, rs2.shown); }   /* ↓ on the last shown row = Show more, then on to the next row */
   const j = i < 0 ? (d > 0 ? 0 : V.length - 1) : i + d;
   if(j < 0 || j >= V.length || j === i) return false;
   rs2.sel = V[j].t; rs2.addTo = 'winner'; renderWatchlist();
+  if(compact){
+    document.querySelector('#tabWatch [data-rs2-row][aria-current="true"]')?.scrollIntoView({block:'nearest', inline:'nearest'});
+    return true;
+  }
   try{ const lb = document.querySelector('.lr5-screen .wlListBody'), row = lb && lb.querySelector('.rs2r.on'); if(row){ const t = row.offsetTop, b = t + row.offsetHeight; if(t < lb.scrollTop) lb.scrollTop = t; else if(b > lb.scrollTop + lb.clientHeight) lb.scrollTop = b - lb.clientHeight; } }catch(x){}
   return true;
 }
@@ -40771,7 +41399,7 @@ function wl1WorkingQty(c, skipFirst){
 }
 function wl1Agg(sym, trk, o){
   o = o || {};
-  const k = wlSymCmp(sym), it = wlItemOf(sym), cards = (coreCardsList || []).filter(c=>c && c.ticker && wlSymCmp(c.ticker) === k && c.archived !== true && coreTrackOfCard(c) === trk && !bdMissed(c.id) && coreEff(c).kind !== 'closed');
+  const k = wlSymCmp(sym), it = wlItemOf(sym), cards = (coreCardsList || []).filter(c=>c && (!o.account || c.acct===o.account) && c.ticker && wlSymCmp(c.ticker) === k && c.archived !== true && coreTrackOfCard(c) === trk && !bdMissed(c.id) && coreEff(c).kind !== 'closed');
   let full = +o.extraFull || 0, held = 0, working = 0, mk = o.market || coreMarketOf(sym);
   cards.forEach(c=>{ full = Math.max(full, wl1FullQty(c)); held += wl1HeldQty(c); working += wl1WorkingQty(c, o.fillId === c.id); mk = c.market || mk; });
   const done = !!(it && wl1HwDone(it)), lot = wl1Lot(mk);
@@ -40795,6 +41423,17 @@ function wl1PlaceFailure(c, lv, finalCheck, extraFull){
   const level = lv != null ? lv : Math.min((c.lots || []).length, (wl1PlanRows(c) || [null]).length - 1);
   if(finalCheck && wl1PlacedSet(c).has(level)) return 'This order is already working';
   const terms = mpStockTerms(c, c.plan, level);
+  if(c.entrySplit){
+    const lock=c.entrySplit;
+    if(c.acct!==lock.account||level!==(c.lots||[]).length||level>=entryAllocation(lock.port).length||
+       (!level && (terms.qty!==lock.qty || terms.entry!==lock.price || terms.stop!==lock.stop)))return 'ตรวจแผนแบ่งไม้ก่อนวางคำสั่ง';
+    if(level){
+      const it=bdById(c.id);
+      if(!it||it.status!=='hold')return 'ตรวจ Position ก่อนเติม';
+      const q=entrySizing(it,terms.entry);
+      if(!q.ok||terms.stop!==q.stop||!(terms.qty>0&&terms.qty<=q.qty))return q.reason||'ตรวจ Risk และจำนวนหุ้นก่อนเติม';
+    }
+  }
   if(finalCheck && coreTrackOfCard(c) !== 'ladder'){
     const ledger = re1L(c.acct), spec = ledger && re1StockSpec(ledger, c.market || coreMarketOf(c.ticker));
     if(!spec || !(terms.entry > terms.stop && terms.stop > 0 && terms.qty >= spec.minLot) ||
@@ -40807,7 +41446,7 @@ function wl1PlaceFailure(c, lv, finalCheck, extraFull){
   /* The homework cap is aggregate across active plans of the same stock. */
   const rows = wl1PlanRows(c), k = coreEff(c).kind === 'open' ? (c.lots || []).length : 0;
   const i = lv != null ? lv : Math.min(k, (rows ? rows.length : 1) - 1);
-  return wl1Check(c.ticker, coreTrackOfCard(c), wl1LevelQty(c, i), {extraFull}).msg;
+  return wl1Check(c.ticker, coreTrackOfCard(c), wl1LevelQty(c, i), {extraFull,account:c.entrySplit?.account}).msg;
 }
 function wl1PlaceGate(id, lv, finalCheck){
   const c = (coreCardsList || []).find(x=>x.id === id);
@@ -40955,7 +41594,7 @@ function wl1ImpApply(){
 function wl1ClampQty(inId, inFn){
   try{
     const el = document.getElementById(inId), c = coreDlg && coreCardsList.find(x=>x.id === coreDlg.id); if(!el || !c) return;
-    const r = wl1Check(c.ticker, coreTrackOfCard(c), 0, {fillId:c.id, extraFull:wl1FullQty(c)});
+    const r = wl1Check(c.ticker, coreTrackOfCard(c), 0, {fillId:c.id, extraFull:wl1FullQty(c),account:c.entrySplit?.account});
     if(r.allowed != null && +el.value > r.allowed){ el.value = String(r.allowed); inFn(); }
   }catch(e){ console.warn('wl1 clamp:', e); }
 }
@@ -41232,7 +41871,7 @@ html body #tabFlow .lr4-why .gn {color:#8cf1d4}
 html body #tabFlow .v49-brake {color:#ffd195;font-size:12px}
 @media (min-width:901px) {
   html body.lf-lean #tabFlow[style*="display: block"] {
-    display:grid!important;grid-template-columns:minmax(0,1fr) clamp(var(--v491-flow-sidebar-min),22.5vw,var(--v491-flow-sidebar-max));
+    display:grid!important;grid-template-columns:minmax(0,1fr) minmax(var(--v491-flow-sidebar-min),30%);
     align-items:start;gap:var(--v491-space-14px) var(--v491-space-15px)
   }
   html body #tabFlow .bd-flowtop {display:contents}
@@ -42686,8 +43325,8 @@ html body #mainWrap #tabFlow .v491-flow-tape .v491-flow-why {flex:1.34}
 }
 html body #mainWrap #tabFlow .v491-flow-tape .v491-flow-macro {flex:.78}
 #tabFlow .v491-flow-tape .v491-flow-macro b {font-size:var(--v491-type-15px)}
-#tabFlow .v491-agenda-filters {display:flex;gap:4px;margin:12px 0 0}
-#tabFlow .v491-agenda-filters button {flex:1;border:0;border-radius:9px;background:#f1f4f8;color:#475b70;padding:7px 0;cursor:pointer;font:550 12px/1.42 var(--v491-font-stack-1)}
+#tabFlow .v491-agenda-filters {display:flex;flex-wrap:wrap;gap:4px;margin:12px 0 0}
+#tabFlow .v491-agenda-filters button {flex:1 0 48px;max-width:100%;overflow-wrap:anywhere;border:0;border-radius:9px;background:#f1f4f8;color:#475b70;padding:7px 0;cursor:pointer;font:550 12px/1.42 var(--v491-font-stack-1)}
 html body #mainWrap #tabFlow .v491-agenda-filters button {font-size:12px!important}
 #tabFlow .v491-agenda-filters button[aria-pressed="true"] {background:#15546b;color:var(--v491-color-white)}
 #tabFlow :is(.v491-agenda-row,.v491-industry-row) {display:flex;align-items:center;justify-content:space-between;gap:7px;border-top:1px solid #e9eaef;padding:11px 0}
@@ -43229,7 +43868,7 @@ html body #mainWrap #tabWatch .v491-my-dialog .v491-idea-detail .nt1-rev .btn {h
   #tabWatch .v491-watch-reference .inside,#tabWatch .v491-watch-reference .hero {padding:12px}
   #tabWatch .v491-watch-reference .hero .key {font-size:17px}
   #tabWatch .v491-watch-reference .screenrow {grid-template-columns:1.35fr repeat(3,.85fr) 1.23fr 1.3fr;gap:4px;padding:9px 2px}
-  #tabWatch .v491-watch-reference .screenrow > :nth-last-child(2) {display:none}
+  #tabWatch .v491-watch-reference .screenrow > :nth-child(6) {display:none}
   #tabWatch .v491-watch-reference .desk45 {display:none}
 }
 
@@ -44052,6 +44691,159 @@ document.getElementById('tabWatch').addEventListener('click', event=>{
 @media(max-width:365px){
  /* The icon disappears at this breakpoint. Give its former column to the label. */
  html body #mainWrap #tabToday .v491-today.page .v491-actions .row.v491-action {grid-template-columns:minmax(0,1fr) auto!important}
+}
+</style>
+<style id="phase2-layout">
+/* Preserve Watch's separate list and screener widths. */
+#tabWatch .v491-watch-reference .screenrow .screenIndustry {
+ display:block;grid-column:1/-1;text-align:left;max-width:100%;white-space:normal;overflow-wrap:anywhere;
+ color:#566679;font-size:12px;font-weight:400;line-height:1.45;margin-top:2px
+}
+#tabWatch .v491-watch-reference .screenrow>b:first-child{min-width:0}
+#tabWatch .v491-watch-reference .screenrow[data-rs2-row]{row-gap:0}
+@media(max-width:900px){
+ #tabToday button.entryDots{min-height:44px;min-width:44px;margin-block:0}
+ html body #mainWrap #tabFlow .v491-industry .v491-industry-links > button{min-height:44px;min-width:44px}
+}
+@media(min-width:901px){
+ #tabWatch .v491-watch-reference .screenrow{grid-template-columns:minmax(0,2fr) repeat(3,minmax(0,.68fr)) repeat(3,minmax(0,1fr));padding-block:10px}
+}
+#tabWatch .watchSnapshot button{font:inherit;color:var(--v491-color-0666cf,#0666cf);background:none;border:0;cursor:pointer;min-height:40px;padding:0}
+#tabWatch .watchSnapshot .snapshotView{width:100%;cursor:zoom-in}
+#tabWatch .watchSnapshot img,.snapshotDialog img:not([hidden]){display:block;width:100%;object-fit:contain;border-radius:9px}
+#tabWatch .watchSnapshot button[hidden],#tabWatch .watchSnapshot small[hidden]{display:none!important}
+#tabWatch .watchSnapshot:not(:has(.snapshotView:not([hidden]))) .snapshotEdit{width:100%;border:1px dashed #bdcee5;border-radius:12px;min-height:112px;padding:12px}
+.snapshotDialog{background:white;color:#18243a;border:0;width:min(440px,94vw);max-width:96vw;max-height:94dvh;padding:18px;border-radius:18px;box-shadow:0 18px 72px #17264129;margin:auto;overflow:auto;font-family:inherit}
+.snapshotDialog::backdrop{background:#10223880;backdrop-filter:blur(4px)}
+.snapshotDialog.large{width:96vw;padding:10px 14px}
+.snapshotDialog.large img{max-height:calc(94dvh - 78px)}
+.snapshotDialog header{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.snapshotDialog [data-close]{background:transparent;border:none;color:#526479;width:40px;height:40px;font-size:24px;cursor:pointer}
+.snapshotDialog input{box-sizing:border-box;border-radius:10px;border:1px solid #bccde0;width:100%;min-height:44px;margin:6px 0 12px;padding:8px;font-size:16px}
+.snapshotDialog [role=status]{font-size:13px;min-height:22px;color:#92531a;margin:6px 0}
+.snapshotDialog [type=submit]{background:#162945;border:0;border-radius:12px;font:inherit;color:white;width:100%;padding:10px;cursor:pointer}
+.snapshotDialog [type=submit]:disabled{opacity:.5;cursor:default}
+@media(min-width:901px){
+ html body #mainWrap #tabToday .v491-today [data-focus-do] .qTop .name41 {
+  display:grid;grid-template-columns:minmax(130px,1fr) minmax(170px,1.2fr) minmax(140px,1.35fr);align-items:center;gap:10px
+ }
+ html body #mainWrap #tabToday [data-focus-do] .qTop .name41 :is(.routeInfo,small){margin:0;white-space:normal}
+}
+/* Use the same centered dialog footprint as Today without hiding any order gates. */
+#bdDrawer:has(.detailHead){align-items:center;justify-content:center;padding:12px}
+#bdDr:has(.detailHead){height:auto;max-height:90dvh;width:510px;max-width:100%;border-radius:22px;overflow:hidden;box-shadow:0 18px 72px #17264129}
+#bdDr:has(.detailHead) .bd-db{flex:1 1 auto;padding:14px 18px 2px;overscroll-behavior:contain}
+#bdDr .detailHead{padding:10px 18px 12px}
+#bdDr .detailHead .bd-tk{font-size:19px;overflow-wrap:anywhere}
+#bdDr .detailHead .bd-x{min-width:40px;min-height:40px;font-size:22px}
+#bdDr .detailMeta{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+#bdDr .detailMeta :is(.sc,.bd-fam,.ln4-sc){font:500 12px/1.5 var(--sans)!important;background:none;color:#58687a;white-space:normal;max-width:100%;padding:0;overflow-wrap:anywhere}
+#bdDr .detailMeta .ln4-sc{display:inline-flex;align-items:center;gap:6px}
+#bdDr .detailHot{font:650 10px/1.5 var(--sans);color:#2266a8;background:#eef5ff;padding:1px 5px;border-radius:6px;order:1}
+#bdDr:has(.detailHead) .bd-df{max-height:28dvh;overflow:auto;flex-shrink:0}
+#bdDr:has(.detailHead) .pv-r:not(.detailMetric){font-size:12px;color:#57687b}
+#bdDr:has(.detailHead) .pv-r.detailMetric{font-size:14px}
+@media(max-width:600px){
+ #bdDrawer:has(.detailHead){align-items:flex-end;padding:0}
+ #bdDr:has(.detailHead){width:100%;border-radius:22px 22px 0 0;max-height:92dvh}
+ #bdDr:has(.detailHead) .bd-db{padding-inline:12px}
+}
+/* Flow */
+#tabFlow .agendaDate{font-weight:600;color:#375878;font-size:13px;margin:13px 0 4px}
+html body #mainWrap #tabFlow .v491-agenda-row{display:grid;grid-template-columns:51px minmax(0,1fr) 14px;align-items:baseline;padding:9px 0}
+#tabFlow .agendaTime{font-variant-numeric:tabular-nums;font-size:13px}
+#tabFlow .agendaEvent{font-size:14px;font-weight:550;overflow-wrap:anywhere}
+#tabFlow .agendaEvent small{font-weight:400;margin-top:2px}
+#tabFlow .agendaLevel{color:#60758a;font-size:14px;text-align:center}
+#tabFlow .agendaLevel[data-level=HIGH]{color:#c64750}
+#tabFlow .agendaLevel[data-level=MED]{color:#ae7106}
+html body #mainWrap #tabFlow .v491-industry .v491-industry-row>button{width:100%;justify-content:space-between;text-align:left;white-space:normal;gap:10px;min-height:40px;color:inherit}
+#tabFlow .v491-industry-row button>span:first-child{font-size:14px;overflow-wrap:anywhere}
+#tabFlow .v491-industry-row small{font-weight:400}
+#tabFlow [data-rotation]{white-space:nowrap;color:#57667c}
+#tabFlow [data-rotation=lead]{color:#007b60}
+#tabFlow [data-rotation=imp]{color:#2364ad}
+#tabFlow [data-rotation=weak]{color:#956001}
+#tabFlow [data-rotation=lag]{color:#bf424a}
+#tabFlow .lr4-fig .rrgMuted{opacity:.24}
+#tabFlow #ffRegime .ffRegRow{grid-template-columns:56px minmax(0,1fr);row-gap:7px}
+#tabFlow #ffRegime .ffRegX{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:8px;text-align:left;white-space:normal}
+#tabFlow #ffRegime .ffRegRow .rsChip{max-width:100%;white-space:normal!important;overflow-wrap:anywhere;height:auto}
+#tabFlow #ffThemesPanel .rrgCtl{flex-wrap:wrap}
+#tabFlow .bd-dg:has([data-bd-row="rrg"][open]){grid-template-columns:minmax(0,1fr)}
+#tabFlow .bd-dg:has([data-bd-row="rrg"][open]) .bd-dcol:first-child{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));align-items:start}
+#tabFlow #ffThemesPanel .ffQuad{gap:12px}
+#tabFlow #ffThemesPanel .ffRow{gap:8px;padding:13px 0}
+@media(max-width:600px){
+ #tabFlow .v491-agenda-filters{margin-top:6px}
+ html body #mainWrap #tabFlow .v491-agenda-filters button[data-asset]{min-width:44px;min-height:44px}
+ #tabWatch .v491-watch-reference .screenrow .screenIndustry{font-size:11px}
+}
+/* Keep the event readable without competing with the strategy title. */
+html body #mainWrap #tabToday .v491-board .v491-card-heading .td6b-nm:has(.td6b-w){
+ min-width:0;flex-wrap:wrap;row-gap:3px
+}
+html body #mainWrap #tabToday .v491-board .td6b-w{
+ font-size:13px;font-weight:500;line-height:1.45;letter-spacing:normal;color:#915400;
+ font-variant-numeric:tabular-nums;white-space:normal;overflow-wrap:anywhere;text-wrap:pretty
+}
+html body #mainWrap #tabToday .v491-board .td6d-p3 .td6b-w{font-size:12.5px}
+#tabFlow .agendaDate + .v491-agenda-row{border-top:0;padding-top:4px}
+#tabFlow .agendaTime{color:#485b70}
+#tabFlow .v491-industry .v491-industry-row{padding-block:7px}
+#bdDr .detailHead .detailMeta{margin-top:3px;row-gap:4px}
+#tabWatch .watchSnapshot .snapshotEdit,.snapshotDialog [data-close],#bdDr .detailHead .bd-x{border-radius:10px}
+:is(#tabWatch .watchSnapshot,.snapshotDialog,#bdDr .detailHead,#tabFlow .v491-industry-row) button:focus-visible{
+ outline:2px solid #286fb5;outline-offset:2px
+}
+@media(hover:hover) and (pointer:fine){
+ #tabWatch .watchSnapshot .snapshotEdit:hover,.snapshotDialog [data-close]:hover,#bdDr .detailHead .bd-x:hover{background:#eef5fc}
+ #tabFlow .v491-industry-row button:hover>span:first-child{color:#0965ae}
+}
+@media(prefers-reduced-motion:no-preference){
+ #tabWatch .watchSnapshot .snapshotEdit,.snapshotDialog [data-close],#bdDr .detailHead .bd-x{transition:background-color 140ms ease}
+ #tabFlow .v491-industry-row button>span:first-child{transition:color 140ms ease}
+}
+/* Flow overview */
+#tabFlow #v491Industry .v491-industry-row[hidden]{display:none}
+html body #mainWrap #tabFlow #v491Industry .v491-industry-row>.flowScreen{
+ width:auto;flex:none;min-height:40px;color:#0966b6;font-size:13px
+}
+#tabFlow .agendaDate .todayMark{margin-left:8px;color:#1264a1;font-size:12px}
+html body #mainWrap #tabFlow .v491-agenda-row.upcoming{background:#edf5ff;border-radius:9px;padding-inline:6px}
+#tabFlow .upcoming .agendaTime{color:#075d9e}
+#tabFlow .agendaKey{display:flex;gap:12px;border-top:1px solid #e9eef3;padding-top:7px;font-size:12px;color:#57667a}
+@media(min-width:901px){
+ html body.lf-lean #mainWrap #tabFlow.flowAdaptive[style*="display: block"]{
+  grid-template-columns:minmax(0,68fr) minmax(324px,32fr);gap:12px 14px
+ }
+ html body #mainWrap #tabFlow.flowAdaptive [data-bd-pair]{display:contents}
+ html body #mainWrap #tabFlow.flowAdaptive #lr4Cal{
+  grid-column:2;grid-row:3/5;display:flex;flex-direction:column;align-self:stretch;
+  contain:size;min-width:0;min-height:0;box-sizing:border-box;overflow:auto
+ }
+ #tabFlow.flowAdaptive #v491Agenda:not([hidden]){display:flex;flex-direction:column;min-height:0;flex:1}
+ #tabFlow.flowAdaptive .agendaList{min-height:0;overflow-y:auto;scrollbar-width:thin;flex:1}
+ #tabFlow.flowAdaptive .v491-agenda-filters{flex:none;flex-wrap:wrap}
+ html body #mainWrap #tabFlow.flowAdaptive #v491Industry{grid-column:1;grid-row:4;padding-block:9px;min-width:0}
+ #tabFlow.flowAdaptive .v491-industry-head{margin-bottom:4px}
+ html body #mainWrap #tabFlow.flowAdaptive #v491Industry .v491-industry-row{padding:0;gap:18px}
+ #tabFlow.flowAdaptive .v491-industry-row>button:first-child{min-width:0;flex:1}
+ #tabFlow.flowAdaptive .v491-industry-row>button>span:first-child{display:flex;align-items:center;gap:10px;text-align:left}
+ #tabFlow.flowAdaptive .v491-industry-row small{order:-1;min-width:44px}
+ html body #mainWrap #tabFlow.flowAdaptive .lr4-sec{grid-row:5}
+ html body #mainWrap #tabFlow.flowAdaptive .lr4-rrg:not(:fullscreen){
+  display:flex;flex-direction:column;min-width:0;min-height:0;height:var(--flow-height,430px);padding:10px 16px
+ }
+ #tabFlow.flowAdaptive .lr4-rrg:not(:fullscreen) .lr4-rbody,
+ #tabFlow.flowAdaptive .lr4-rrg:not(:fullscreen) .lr4-fig{display:flex;flex-direction:column;flex:1;min-height:0;gap:0}
+ #tabFlow.flowAdaptive .lr4-rrg:not(:fullscreen) .lr4-fig .box{flex:1;min-height:0;position:relative;margin-top:6px}
+ html body #mainWrap #tabFlow.flowAdaptive .lr4-rrg:not(:fullscreen) .lr4-fig svg{position:absolute;inset:0;width:100%;height:100%}
+ #tabFlow.flowAdaptive .v491-rrg-foot{margin-top:2px;padding-top:4px;min-height:42px}
+ html body #mainWrap #tabFlow.flowAdaptive .v491-agenda-row{padding-block:7px}
+}
+@media(max-width:900px){
+ #tabFlow #v491Industry{order:-1}
 }
 </style>
 </body>

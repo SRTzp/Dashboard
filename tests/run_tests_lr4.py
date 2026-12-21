@@ -122,6 +122,7 @@ def run(pw, w, h):
         js(page, "()=>{ switchTab('flow'); document.querySelectorAll('#tabFlow details').forEach(d=>d.open = true); try{ ffRenderRegime(); ffRenderThemes(); }catch(e){} }"); page.wait_for_timeout(300)
         th = js(page, THAI)
         required = {
+            "พ. 19 พ.ย.", "วันนี้", "พฤ. 20 พ.ย.", "ศ. 21 พ.ย.",
             "17–21 พ.ย. · เหตุการณ์สัปดาห์นี้", "10–14 พ.ย.", "17–21 พ.ย.", "24–28 พ.ย.",
             "SMA 20/50 · 19 พ.ย.", "ขนาดไม้ใหม่", "Core · ตัวคูณ",
             "ของปกติ", "ขยาย", "@aria-label ขยาย", "ทุกกลุ่ม ›", "RS-Ratio · แข็งกว่า SPY →",

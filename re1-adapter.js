@@ -197,7 +197,7 @@
             (!snap.acct || snap.acct === acc.id)) {
           var second = snap.orders[1];
           wo.push({id:'w:' + t.id + ':1', qty:n(second.qty), entry:n(second.entry), stop:n(second.stop),
-            mult:n(second.mult), fx:efx, currency:cur, at:dateMs(snap.t)});
+            mult:n(second.mult), fx:efx, currency:cur, at:dateMs(second.at || snap.t)});
         }
       });
       var idea = { id: key, account: acc.id, strategy: strategy, side: side, status: status, product: symKey(t0.sym), sym: t0.sym, tranches: tranches, exits: exits, entryFees: 0, workingOrders: wo, rowIds: rows.map(function (t) { return t.id; }) };
