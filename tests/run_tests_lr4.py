@@ -118,6 +118,25 @@ def run(pw, w, h):
             js(page, "()=>document.querySelector('[data-lr4-sheetx]').click()"); page.wait_for_timeout(200)
             js(page, "()=>document.querySelector('[data-lr4-macrow]').click()"); page.wait_for_timeout(200)
             check(f"{tag} C: phone 'Macro quarter ›' row reveals the playbook panel", js(page, "()=>document.getElementById('pbPanel').getClientRects().length > 0"))
+        # Exercise the visible return path, including a re-render while Macro is open.
+        toggle = page.locator('#tabFlow .v491-flow-macro')
+        agenda = page.locator('#v491Agenda')
+        action = page.locator('#lr4Cal .v491-flow-agenda button')
+        if w > 600:
+            toggle.click()
+        js(page, "()=>lr4CalRender()")
+        check(f"{tag} Macro offers a visible return to Weekly Impact",
+              action.is_visible() and action.inner_text() == "‹ Weekly Impact" and agenda.is_hidden())
+        action.click()
+        def weekly_visible():
+            return (agenda.is_visible() and page.locator('#pbPanel').is_hidden()
+                    and action.inner_text() == 'ICT ›' and toggle.get_attribute('aria-expanded') == 'false')
+        check(f"{tag} return restores the weekly agenda and ICT action", weekly_visible())
+        if w > 600:
+            toggle.click()
+            check(f"{tag} Playbook reopens", page.locator('#pbPanel').is_visible())
+            toggle.click()
+            check(f"{tag} second Playbook click returns to weekly agenda", weekly_visible())
         # --- CL2 owner decision: the Flow mockup supplies the fixed Thai labels.
         js(page, "()=>{ switchTab('flow'); document.querySelectorAll('#tabFlow details').forEach(d=>d.open = true); try{ ffRenderRegime(); ffRenderThemes(); }catch(e){} }"); page.wait_for_timeout(300)
         th = js(page, THAI)

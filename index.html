@@ -7104,7 +7104,7 @@ dialog.entrySheet{box-sizing:border-box;max-height:90dvh;overflow:auto;overscrol
   <div id="nt1FlowCtx" data-nt1-flow data-v491-park="flow.contextRibbon"></div>
 
   <div class="lr4-pair" data-bd-pair>
-    <section class="lr4-cal lr4-card" id="lr4Cal" data-lr4-cal aria-label="Calendar and quarter view"><div class="v491-flow-agenda"><h2>Weekly Impact</h2><button type="button" onclick="lr4CalSheet()">ICT ›</button></div>
+    <section class="lr4-cal lr4-card" id="lr4Cal" data-lr4-cal aria-label="Calendar and quarter view"><div class="v491-flow-agenda"><h2>Weekly Impact</h2><button type="button" onclick="lr4Tab==='macro' ? lr4CalTab('cal') : lr4CalSheet()">ICT ›</button></div>
       <div class="lr4-calh" data-v491-park="flow.calendarHeader">
         <div class="lr4-seg" role="tablist" aria-label="Calendar or quarter"><button type="button" class="on" role="tab" aria-selected="true" data-lr4-tab="cal" onclick="lr4CalTab('cal')">Economic calendar</button><button type="button" role="tab" aria-selected="false" data-lr4-tab="macro" onclick="lr4CalTab('macro')">Macro quarter<span class="lr4-miss" data-lr4-qmiss hidden></span></button></div>
         <span class="sp"></span>
@@ -37250,7 +37250,7 @@ function lr4CalGridHtml(vertical, mon = wiCurMon()){
   };
   return `<div class="lr4-wkgrid${vertical ? ' v' : ''}" data-lr4-wkgrid data-lr4-evn="${evs.length}">${DN.map(col).join('')}</div>`;
 }
-let lr4Tab = 'cal', lr4MacroOpen = false;
+let lr4Tab = 'cal';
 let v491AgendaFilter = '';
 function v491AgendaSet(asset){ v491AgendaFilter = asset; lr4CalRender(); }
 function v491AgendaHtml(){
@@ -37290,11 +37290,19 @@ function v491AgendaHtml(){
 function lr4CalRender(){
   const g = document.getElementById('lr4CalGrid'); if(!g) return;
   const n = lr4Events().length, ph = lr4Phone(), h = lr4CalGridHtml(false,lr4SelectedMonday());
+  const lr4MacroOpen = lr4Tab === 'macro';
+  const header = document.querySelector('#lr4Cal .v491-flow-agenda');
+  if(header){
+    header.querySelector('h2').textContent = lr4MacroOpen ? 'Macro Playbook' : 'Weekly Impact';
+    header.querySelector('button').textContent = lr4MacroOpen ? '‹ Weekly Impact' : 'ICT ›';
+  }
+  const toggle = document.querySelector('#tabFlow .v491-flow-macro');
+  if(toggle) toggle.setAttribute('aria-expanded', String(lr4MacroOpen));
   const agenda = document.getElementById('v491Agenda');
   if(agenda){
     const html=v491AgendaHtml();
     if(agenda.dataset.h!==html){agenda.innerHTML=html;agenda.dataset.h=html;}
-    agenda.hidden=lr4Tab==='macro';
+    agenda.hidden=lr4MacroOpen;
   }
   if(g.dataset.h !== h){ g.innerHTML = h; g.dataset.h = h; }
   let miss = false, q = '';
@@ -37302,14 +37310,17 @@ function lr4CalRender(){
   document.querySelectorAll('[data-lr4-qmiss]').forEach(c=>{ c.hidden = !miss; c.textContent = miss ? ' · ' + q + ' missing' : ''; });
   document.querySelectorAll('[data-lr4-qmiss2]').forEach(c=>{ c.textContent = miss ? q + ' missing' : ''; });
   document.querySelectorAll('[data-lr4-calcount]').forEach(c=>{ c.textContent = n ? n + ' this week' : 'No events loaded'; });
-  const card = document.getElementById('lr4Cal'); if(card){ card.dataset.lr4Show = lr4Tab; card.classList.toggle('macro-open', lr4MacroOpen); }
+  const card = document.getElementById('lr4Cal'); if(card){ if(card.dataset.lr4Show !== lr4Tab) card.scrollTop = 0; card.dataset.lr4Show = lr4Tab; card.classList.toggle('macro-open', lr4MacroOpen); }
   document.querySelectorAll('[data-lr4-tab]').forEach(b=>{ const on = b.getAttribute('data-lr4-tab') === lr4Tab; b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); });
   const cb = document.getElementById('lr4CalGrid'), mb = document.querySelector('[data-lr4-macro]'), note = document.querySelector('[data-lr4-calnote]'), inv = document.querySelector('[data-lr4-inv]');
   if(cb) cb.hidden = lr4Tab !== 'cal'; if(mb) mb.hidden = lr4Tab !== 'macro'; if(note) note.hidden = lr4Tab !== 'cal'; if(inv) inv.hidden = lr4Tab !== 'cal';
   const mr = document.querySelector('[data-lr4-macrow]'); if(mr) mr.setAttribute('aria-expanded', lr4MacroOpen ? 'true' : 'false');
 }
 function lr4CalTab(t){ lr4Tab = t === 'macro' ? 'macro' : 'cal'; lr4CalRender(); }
-function lr4MacroRow(){ lr4MacroOpen = !lr4MacroOpen; lr4Tab = 'macro'; lr4CalRender(); if(lr4MacroOpen){ try{ document.getElementById('lr4Cal').scrollIntoView({block:'nearest'}); }catch(e){} } }
+function lr4MacroRow(){
+  lr4CalTab(lr4Tab === 'macro' ? 'cal' : 'macro');
+  document.getElementById('lr4Cal')?.scrollIntoView({block:'nearest'});
+}
 function lr4CalGo(){
   if(lr4Phone()){ lr4CalSheet(); return; }
   lr4Tab = 'cal'; lr4CalRender(); const el = document.getElementById('lr4Cal'); if(el){ try{ el.scrollIntoView({behavior:'auto', block:'start'}); }catch(e){} }
@@ -37328,7 +37339,7 @@ function v491FlowTape(){
     <button type="button" class="v491-flow-size" onclick="tdRegimeGo()"><small>ขนาดไม้ใหม่</small><b>${state.pc}% <small>${state.em ? 'Brake' : mood.old ? 'ข้อมูลเก่า' : 'ของปกติ'}</small></b></button>
     <button type="button" onclick="tdRegimeGo()"><small>Core · ตัวคูณ</small><b>${Math.round(RiskEngine.compFactor(state.r, state.eF) * 100)}%</b></button>
     <button type="button" class="v491-flow-why" data-lr4-card="why" onclick="tdRegimeGo()"><small>${e(state.sma)}${state.asOf ? ' · ' + e(lr4ThaiDay(state.asOf)) : ''}</small><b><span>${chip(state.r.equity)}Equity</span><span>${chip(state.r.credit)}Credit ›</span></b></button>
-    <button type="button" class="v491-flow-macro" onclick="lr4MacroRow();document.getElementById('lr4Cal')?.scrollIntoView({block:'nearest'})"><small>Macro · Q${Calc.pbQuarterOf(new Date()).slice(-1)}</small><b>Playbook ›</b></button>
+    <button type="button" class="v491-flow-macro" aria-controls="lr4Cal" aria-expanded="${lr4Tab==='macro'}" onclick="lr4MacroRow()"><small>Macro · Q${Calc.pbQuarterOf(new Date()).slice(-1)}</small><b>Playbook ›</b></button>
   </section>`;
 }
 function bdMacroHtml(){
