@@ -1,57 +1,45 @@
-// Executed inside the offline fixture. Test the current UI, not the legacy TD6 view.
-async function auditPhone(phoneInset){
+// One measurement per call. Keep screenshots and navigation in the host runner.
+({name,topInset,bottomInset,phone,stage})=>{
   const failures=[], rect=e=>e.getBoundingClientRect(), q=s=>document.querySelector(s);
-  const pause=()=>new Promise(resolve=>setTimeout(resolve,220));
-  const check=(ok,name)=>{if(!ok)failures.push(name)};
-  const dots=(sel,name)=>{
-    const list=[...document.querySelectorAll(sel)];
-    check(list.length===3,name+' count '+list.length);
+  const check=(ok,msg)=>{if(!ok) failures.push(name+' '+msg)};
+  if(stage){
+    const button='button.entryDots[data-entry-id="held"]';
+    const list=[...document.querySelectorAll(stage==='sheet'?'.entrySheet[open] .entryLine i':button+' i')];
+    check(list.length===3,stage+' count '+list.length);
+    check(list.filter(x=>x.classList.contains('empty')).length===2,stage+' unfilled dots');
     for(const el of list){
       const {width:w,height:h}=rect(el);
-      check(w===7 && h===7,name+' '+el.className+' '+w+'x'+h);
+      check(w===7 && h===7,stage+' '+el.className+' '+w+'x'+h);
     }
-  };
-  const pages=[];
-  for(const name of ['Today','Plan','Flow','Watch','Journal','Mix']){
-    q('#tabBtn'+name).click();
-    await pause();
-    window.scrollTo(0,0);
-    await pause();
-    const top=rect(q('#mainWrap > .topbar')), tab=q('#tab'+name);
-    const nav=rect(q('#tabsMain'));
-    const label=name==='Mix'?'Port':name;
-    check(tab.offsetWidth>0 && tab.offsetHeight>0,label+' content');
-    check(top.top>=phoneInset-1,label+' unsafe top');
-    check(top.top<=phoneInset+16,label+' extra top gap '+top.top);
-    check(top.bottom<=rect(tab).top+1,label+' overlap '+Math.round(top.bottom-rect(tab).top));
-    check(document.documentElement.scrollWidth<=innerWidth+1,label+' page width');
-    check(Math.abs(nav.bottom-innerHeight)<2,label+' nav');
-    check(rect(q('#tabBtn'+name)).top>=nav.top-1,label+' nav buttons');
-    const brand=rect(q('.topbar .brand')), accounts=rect(q('#acSw'));
-    check(brand.right<=accounts.left+1,label+' account overlap');
-    for(const btn of document.querySelectorAll('#tabsMain .tabbtn')){
-      const r=rect(btn);
-      check(r.left>=-1 && r.right<=innerWidth+1 && r.height>=44,label+' '+btn.id);
+    if(stage==='entries' && q(button)){
+      const box=rect(q(button)), min=phone?44:25;
+      check(box.width>=min && box.height>=min,'entry target '+box.width+'x'+box.height);
     }
-    if(window.savePhoneView) await window.savePhoneView(label);
-    if(name==='Today'){
-      const key='button.entryDots[data-entry-id="held"]';
-      if(!q(key)){q('[data-td6d-head="comp"]')?.click();await pause()}
-      const b=q(key);
-      dots(key+' i','Today');
-      if(b){
-        check(rect(b).width>=44 && rect(b).height>=44,'entry touch');
-        if(window.savePhoneView){
-          b.scrollIntoView({block:'center'});await pause();
-          await window.savePhoneView('entries');
-        }
-        b.click();await pause();
-        dots('.entrySheet[open] .entryLine i','sheet');
-        q('.entrySheet[open]')?.close();
-      }
+    if(stage==='sheet'){
+      const sheet=q('.entrySheet[open]');
+      check(sheet && sheet.scrollWidth<=sheet.clientWidth+1,'sheet width');
     }
-    pages.push(label);
+    return failures;
   }
-  q('#tabBtnToday').click();
-  return {pages,failures};
+  const top=rect(q('#mainWrap > .topbar')), tab=q('#tab'+name), nav=rect(q('#tabsMain'));
+  check(tab.offsetWidth>0 && tab.offsetHeight>0,'content');
+  check(top.top>=topInset-1,'unsafe top');
+  check(top.top<=topInset+16,'extra top gap '+top.top);
+  check(top.bottom<=rect(tab).top+1,'overlap '+Math.round(top.bottom-rect(tab).top));
+  check(document.documentElement.scrollWidth<=innerWidth+1,'page width');
+  const brand=rect(q('.topbar .brand')), accounts=rect(q('#acSw'));
+  check(brand.right<=accounts.left+1,'account overlap');
+  if(phone){
+    check(Math.abs(nav.bottom-innerHeight)<2,'nav');
+    check(rect(q('#tabBtn'+name)).top>=nav.top-1,'nav buttons');
+  }else{
+    check(nav.top>=top.top-1 && nav.bottom<=top.bottom+1,'desktop navigation');
+    check(brand.right<=nav.left+1 && nav.right<=accounts.left+1,'desktop header controls');
+  }
+  for(const btn of document.querySelectorAll('#tabsMain .tabbtn')){
+    const r=rect(btn);
+    check(r.left>=-1 && r.right<=innerWidth+1 && r.height>0,btn.id);
+    if(phone) check(r.height>=44 && r.bottom<=innerHeight-bottomInset+1,btn.id+' safe area');
+  }
+  return failures;
 }

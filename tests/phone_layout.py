@@ -1,4 +1,4 @@
-"""Current six-tab iPhone audit with simulated safe insets and mock account data."""
+"""Current six-tab iPhone and desktop audit with simulated safe insets and mock account data."""
 import os
 from pathlib import Path
 import re
@@ -6,7 +6,7 @@ import tempfile
 
 from playwright.sync_api import sync_playwright
 import lib_phase39 as fixture
-from run_tests_phase363 import make_pw
+from run_tests_phase363 import make_pw, _PW
 import re1c_common as C
 import re1d_common as D
 import rs2a_common as S
@@ -32,13 +32,15 @@ def seed():
     return doc, {'held': held, 'abc': D.plan_card('ABC', 70, 64, px=70, ready=True, track='ladder')}
 
 
-def run(pw, w, h, top, bottom):
+def run(pw, w, h, top, bottom, engine='webkit'):
+    phone = w < 900
+    print(f'Opening {engine} {w}x{h} · inset {top}/{bottom}', flush=True)
     html = (HERE.parent / 'index.html').read_text()
     # Mobile emulation otherwise returns zero for CSS env() even with an iPhone UA.
     for edge, px in [('top', top), ('bottom', bottom)]:
         html = re.sub(r'env\(safe-area-inset-' + edge + r'[^)]*\)', f'{px}px', html)
     doc, cards = seed()
-    device = make_pw(pw, 'webkit', w, h)
+    device = make_pw(pw, engine, w, h) if phone else _PW(pw, engine, {})
     with tempfile.NamedTemporaryFile('w', suffix='.html', dir=HERE.parent) as copy:
         copy.write(html)
         copy.flush()
@@ -52,13 +54,40 @@ def run(pw, w, h, top, bottom):
         try:
             assert page.evaluate('innerWidth') == w
             shots = os.environ.get('PHONE_SHOTS')
-            if shots:
-                Path(shots).mkdir(exist_ok=True, parents=True)
-                page.expose_function('savePhoneView', lambda name: page.screenshot(
-                    path=str(Path(shots) / f'{w}-{name}.png'), scale='css'))
-            result = page.evaluate('(' + (HERE / 'phone_layout.js').read_text() + ')', top)
-            print('WebKit', w, h, result)
-            return result['failures'] + errors
+            page.set_default_timeout(8000)
+            audit = (HERE / 'phone_layout.js').read_text()
+            failures = []
+            def capture(name, stage=None):
+                label = stage or ('Port' if name == 'Mix' else name)
+                result = page.evaluate(audit, dict(name=name, topInset=top, bottomInset=bottom,
+                                                   phone=phone, stage=stage))
+                failures.extend(result)
+                print(engine, w, label, result or 'OK', flush=True)
+                if shots:
+                    path = Path(shots) / f'{engine}-{w}-{label}.png'
+                    page.screenshot(path=str(path), scale='css', timeout=10000)
+            for name in ['Today', 'Plan', 'Flow', 'Watch', 'Journal', 'Mix']:
+                print('Checking', name, flush=True)
+                page.locator('#tabBtn'+name).click()
+                page.locator('#tab'+name).wait_for(state='visible')
+                page.evaluate('window.scrollTo(0,0)')
+                page.wait_for_timeout(400)
+                capture(name)
+                if name == 'Today':
+                    btn = page.locator('button.entryDots[data-entry-id="held"]:visible')
+                    more = page.locator('[data-td6d-head="comp"]:visible')
+                    if not btn.count() and more.count():
+                        more.first.click()
+                    if btn.count():
+                        btn.first.evaluate("b=>b.scrollIntoView({block:'center'})")
+                        page.wait_for_timeout(300)
+                    capture(name, 'entries')
+                    if btn.count():
+                        btn.first.click()
+                        page.wait_for_selector('.entrySheet[open]')
+                        capture(name, 'sheet')
+                        page.locator('.entrySheet[open]').evaluate('el=>el.close()')
+            return failures + errors
         finally:
             browser.close()
 
@@ -66,8 +95,11 @@ def run(pw, w, h, top, bottom):
 if __name__ == '__main__':
     failures = []
     with sync_playwright() as pw:
-        for device in [(430, 932, 59, 34), (390, 844, 47, 34), (375, 667, 0, 0)]:
+        devices = [(430, 932, 59, 34), (390, 844, 47, 34), (375, 667, 0, 0)]
+        if os.environ.get('CHECK_DESKTOP') == '1':
+            devices += [(1440, 900, 0, 0, 'webkit'), (1280, 800, 0, 0, 'chromium')]
+        for device in devices:
             failures.extend(run(pw, *device))
     if failures:
         raise AssertionError(failures)
-    print('PASS phone layout · six tabs · three viewports')
+    print('PASS six tabs across', len(devices), 'viewports')
