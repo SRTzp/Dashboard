@@ -74,7 +74,7 @@ def run(pw, w, h, top, bottom, engine='webkit'):
                 page.wait_for_timeout(400)
                 capture(name)
                 if name == 'Today':
-                    btn = page.locator('button.entryDots[data-entry-id="held"]:visible')
+                    btn = page.locator('#tabToday button.entryDots[data-entry-id="held"]:visible')
                     more = page.locator('[data-td6d-head="comp"]:visible')
                     if not btn.count() and more.count():
                         more.first.click()
@@ -85,6 +85,7 @@ def run(pw, w, h, top, bottom, engine='webkit'):
                     if btn.count():
                         btn.first.click()
                         page.wait_for_selector('.entrySheet[open]')
+                        page.locator('.entrySheet[open]').evaluate('el=>Promise.all(el.getAnimations().map(a=>a.finished))')
                         capture(name, 'sheet')
                         page.locator('.entrySheet[open]').evaluate('el=>el.close()')
             return failures + errors

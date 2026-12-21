@@ -3,17 +3,27 @@
   const failures=[], rect=e=>e.getBoundingClientRect(), q=s=>document.querySelector(s);
   const check=(ok,msg)=>{if(!ok) failures.push(name+' '+msg)};
   if(stage){
-    const button='button.entryDots[data-entry-id="held"]';
-    const list=[...document.querySelectorAll(stage==='sheet'?'.entrySheet[open] .entryLine i':button+' i')];
+    // Ignore hidden copies of the row, but always measure every dot inside the displayed button.
+    let list;
+    if(stage==='entries'){
+      const buttons=[...document.querySelectorAll('#tabToday button.entryDots[data-entry-id="held"]')].filter(el=>{
+        const box=rect(el);
+        return box.width>0 && box.height>0 && getComputedStyle(el).visibility==='visible';
+      });
+      check(buttons.length===1,'visible entry targets '+buttons.length);
+      if(!buttons.length) return failures;
+      const box=rect(buttons[0]), min=phone?44:25;
+      check(box.width>=min && box.height>=min,'entry target '+box.width+'x'+box.height);
+      list=[...buttons[0].querySelectorAll('i')];
+    }else{
+      list=[...document.querySelectorAll('.entrySheet[open] .entryLine i')];
+    }
+    check(list.filter(x=>x.classList.contains('filled')).length===1,stage+' filled dots');
     check(list.length===3,stage+' count '+list.length);
     check(list.filter(x=>x.classList.contains('empty')).length===2,stage+' unfilled dots');
     for(const el of list){
       const {width:w,height:h}=rect(el);
       check(w===7 && h===7,stage+' '+el.className+' '+w+'x'+h);
-    }
-    if(stage==='entries' && q(button)){
-      const box=rect(q(button)), min=phone?44:25;
-      check(box.width>=min && box.height>=min,'entry target '+box.width+'x'+box.height);
     }
     if(stage==='sheet'){
       const sheet=q('.entrySheet[open]');
