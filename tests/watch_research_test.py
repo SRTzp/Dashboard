@@ -36,7 +36,7 @@ class TestWatch(unittest.TestCase):
         self.item['archived']=False
         self.assertIsNone(w.refresh(self.item,NOW,None,self.ai))
         w.refresh(self.item,NOW+dt.timedelta(days=8),Fake,self.ai)
-        self.ai.assert_called_once()
+        self.assertEqual([c.args[0] for c in self.ai.call_args_list], ["business","catalyst"])
 
     def test_new_event(self):
         class Update(Fake):
@@ -44,6 +44,7 @@ class TestWatch(unittest.TestCase):
         data=w.refresh(self.item,NOW+dt.timedelta(days=8),Update,self.ai)
         self.assertEqual(2,self.ai.call_count)
         self.assertEqual(data['news']['items'],[])
+        self.assertNotIn('impact',data['analysis'])
 
     def test_failures(self):
         class Bad(Fake):
@@ -58,15 +59,72 @@ class TestWatch(unittest.TestCase):
         self.assertEqual(w.due(self.item,now+dt.timedelta(hours=7)),['financial','news'])
 
     def test_ai_rejects_unknown_source(self):
+        result={'status':'completed','output':[{'content':[{'type':'output_text',
+            'text':'{"source":9,"impact":"unlinked"}'}]}]}
+        with patch.object(w,'paid_response',return_value=result) as post:
+            self.assertRaises(ValueError,w.summarize,None,'catalyst',w.evidence(self.first))
+            body=post.call_args.args[1]
+            self.assertFalse(body['store'])
+            self.assertEqual(body['model'],'gpt-5.4-mini')
+            self.assertNotIn('PRIVATE',body['input'])
+
+    def test_ledger(self):
+        tx,month,request=Mock(),Mock(),Mock()
+        month.get.return_value.to_dict.return_value={'used':w.CAP-10000}
+        self.assertRaises(w.BudgetFull,w.book,tx,month,request,10001,'business',NOW)
+        tx.create.assert_not_called()
+        w.book(tx,month,request,10000,'business',NOW)
+        tx.set.assert_called_once_with(month,{'used':w.CAP,'cap':w.CAP})
+        month.get.return_value.to_dict.return_value={'used':w.CAP}
+        record=tx.create.call_args.args[1]
+        request.get.return_value.to_dict.return_value=record
+        usage={'input_tokens':2,'output_tokens':1}
+        w.settle(tx,month,request,usage)
+        tx.update.assert_any_call(month,{'used':w.CAP-4000})
+        record['charged']=6000
+        w.settle(tx,month,request,usage)
+        self.assertEqual(tx.update.call_count,2)
+        self.assertRaises(ValueError,w.cost,-1,2)
+
+    def test_pause(self):
+        ai=Mock(side_effect=w.BudgetFull)
+        data=w.refresh({'ticker':'ABC'},NOW,Fake,ai)
+        self.assertEqual(data['market'],self.first['market'])
+        self.assertNotIn('analysis',data)
+        midnight=dt.datetime(2026,12,31,17,tzinfo=w.UTC)
+        self.assertFalse(w.needs_ai(data,midnight-dt.timedelta(seconds=1)))
+        self.assertTrue(w.needs_ai(data,midnight))
+
+    def test_new_news_only(self):
+        class Changed(Fake):
+            def news(self):
+                result=super().news()
+                result['items'][0]['title']='Revised guidance'
+                return result
+        self.ai.reset_mock()
+        data=w.refresh(self.item,NOW+dt.timedelta(days=8),Changed,self.ai)
+        self.ai.assert_called_once()
+        self.assertEqual(self.ai.call_args.args[0],'catalyst')
+        self.assertEqual(data['analysis']['business'],'widgets')
+        self.assertFalse(w.needs_ai(data,NOW))
+
+    def test_fail_closed(self):
         import types
-        response=Mock()
-        response.json.return_value={'status':'completed','output':[{'content':[{'type':'output_text',
-            'text':'{"business":"Widgets","source":9,"impact":"unlinked"}'}]}]}
-        post=Mock(return_value=response)
-        with patch.dict(sys.modules,{'requests':types.SimpleNamespace(post=post)}),patch.dict(w.os.environ,{'WATCH_AI_MODEL':'test','OPENAI_API_KEY':'mock'}):
-            self.assertRaises(ValueError,w.summarize,w.evidence(self.first))
-            self.assertFalse(post.call_args.kwargs['json']['store'])
-            self.assertNotIn('PRIVATE',post.call_args.kwargs['json']['input'])
+        post=Mock(side_effect=TimeoutError)
+        tx=Mock()
+        db=Mock()
+        db.transaction.return_value=tx
+        month=db.collection.return_value.document.return_value
+        month.get.return_value.exists=False
+        with patch.dict(sys.modules,{'requests':types.SimpleNamespace(post=post),
+                'firebase_admin':types.SimpleNamespace(firestore=types.SimpleNamespace(transactional=lambda fn:fn))}),patch.dict(w.os.environ,{'OPENAI_API_KEY':'mock'}):
+            self.assertRaises(TimeoutError,w.summarize,db,'business',{'business':'example'})
+            tx.create.assert_called_once()
+            tx.update.assert_not_called()
+            month.get.return_value.exists=True
+            month.get.return_value.to_dict.return_value={'used':w.CAP}
+            self.assertRaises(w.BudgetFull,w.summarize,db,'business',{'business':'example'})
+            post.assert_called_once()
 
     def test_no_stale_snapshot_write(self):
         db,snap=Mock(),Mock()
