@@ -16283,7 +16283,8 @@ function focusTodaySetupHtml(x, top = false, folded = false, shortcuts = top){
   const status = `${inside ? 'In Zone' : 'รอ Zone'} · ${sx1ZoneTxt(it.ref) || '—'}${draft ? ' · Draft' : ''}`;
   const rowAttrs = folded ? ` data-td6d-sr="${e(x.key)}" data-td6d-sec="plan"` : top ? ' data-focus-top' : ` data-td6b-it="${e(x.key)}" data-v491-state="plan" data-td6b-lvl="9"${td6bAttr(x)}`;
   const pin = `<button type="button" class="pinQ" data-focus-pin aria-pressed="${pinned}" title="${pinned ? 'ยกเลิก Focus' : 'Focus ไว้บนสุดของ Do now'}" aria-label="${pinned ? 'Remove focus from' : 'Focus'} ${e(x.sym)}" onclick="focusTodayToggle(this.closest('[data-focus-setup]').dataset.focusSetup)"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="8.5" stroke="currentColor" stroke-width="1.65"/>${pinned ? '<circle cx="12" cy="12" r="3" fill="currentColor"/>' : ''}</svg></button>`;
-  const display = `<b>${e(x.sym)}</b> ${v491Side(direction)}${top ? todayRoute(x) : todayTag(it)}<small>${e(status)}</small>`;
+  const ticker = `<b>${e(x.sym)}</b> ${v491Side(direction)}`;
+  const display = (top ? `<span class="focusSymbol">${ticker}</span>${todayRoute(x)}` : ticker + todayTag(it)) + `<small>${e(status)}</small>`;
   const name = `<button type="button" class="name41" data-focus-open aria-haspopup="dialog" onclick="sx2Open(this.closest('[data-focus-setup]').dataset.focusSetup)">${display}</button>`;
   const zone = `<button type="button" class="qBlue" data-focus-zone onclick="focusEnterZone(this.closest('[data-focus-setup]').dataset.focusSetup)">เข้า Zone แล้ว ›</button>`;
   const method = (m, key, kind)=>`<button type="button"${m === draft ? ' class="qBlue"' : ''} data-focus-method="${m}"${shortcuts ? ` aria-keyshortcuts="${key}"` : ''} onclick="focusOrder(this.closest('[data-focus-setup]').dataset.focusSetup,this.dataset.focusMethod)">${shortcuts ? `<kbd>${key}</kbd> ` : ''}${m}<span> · ${kind}</span></button>`;
@@ -17889,7 +17890,7 @@ function swipeStartOk(e, t){
 })();
 document.addEventListener('keydown', (e)=>{
   if(e.key==='Escape' || e.key==='Esc') return;   /* ESC1 — Esc ทั้งหมด (รวม Watch กลับรายการ) อยู่ที่ escCloseTop() */
-  if(todayFocus.open() || kbEditableTarget(e.target) || document.querySelector('[data-nt1-zm]')) return;
+  if(todayFocus.open() || kbEditableTarget(e.target) || document.querySelector('[data-nt1-zm],.snapshotDialog[open]')) return;
   if(e.isComposing || e.keyCode===229) return;
   if(e.defaultPrevented) return;
   if(e.metaKey || e.ctrlKey || e.altKey) return;
@@ -26458,6 +26459,7 @@ document.addEventListener('keydown', (e)=>{
   if(e.key !== 'Escape' && e.key !== 'Esc') return;
   if(e.isComposing || e.keyCode === 229) return;   // กำลังพิมพ์ผ่าน IME — ปล่อยให้ IME จัดการ
   if(e.defaultPrevented) return;
+  if(document.querySelector('.snapshotDialog[open]'))return;
   let did = false;
   try{ did = escCloseTop(); }catch(err){ console.warn('escCloseTop', err); }
   if(did) e.preventDefault();
@@ -33495,7 +33497,7 @@ function pc2EntriesHtml(it, pv, gate){
 }
 function pc2PositionHtml(it, pv){
   const e = bdE, m = v=>pvMoney(pv, v, true), N = td3Num, sat = it.kind === 'sat', R = [];
-  const row = (a, b)=>`<div class="pv-r"><span>${e(a)}</span><b>${b}</b></div>`;
+  const row = (a, b)=>`<div class="pv-r${['Price','P&L','Stop'].includes(a)?' detailMetric':''}"><span>${e(a)}</span><b>${b}</b></div>`;
   if(it.status === 'hold'){
     R.push(row('Held', `#${pvQtyTxt(pv.heldQty, pv)}${pv.avgEntry != null ? ' @ ' + N(pv.avgEntry) : ''}`));
     R.push(row('Price', e(pvPriceTxt(pv) + (pv.stale ? ' · OLD PRICE' : ''))));
@@ -33658,6 +33660,12 @@ function todayPanelMount(root){
 function reviewMove(){const id=bdOpenId;bdClose();coreStopOpen(id)}
 function reviewOrder(){const id=coreDlg.id;coreDismissSheet(()=>bdOpen(id))}
 
+function bdDetailMeta(it){
+  const account = bdE(lr2AcctWord([lr2AcctOf(it)]));
+  const label = it.kind === 'core' ? ln4SecTag(it.sym) : '';
+  const sector = label.replace('>HOT ', '><span class="detailHot">HOT</span> ');
+  return `<span class="bd-fam">${account}</span>${bdTagHtml(it)}${sector}`;
+}
 function bdDrawerHtml(it){
   const e = bdE, p = bdPill(it), id = e(it.id);
   const hot = it.kind === 'core' ? bdHotTag(it.sym) : '';
@@ -33670,7 +33678,13 @@ function bdDrawerHtml(it){
   if(!(it.kind === 'core' && p.k === 'place') && p.k !== 'edit') foot += prim;   /* PC2 — ONE Place: the Entries row owns it (Sat has no entries table, so its footer keeps it) */
   if(it.status === 'hold') foot += `<button type="button" class="go" data-pc2-editplan-foot onclick="bdEditLv('${id}')">Edit plan</button>`;
   if(it.status === 'hold' && it.kind === 'core' && it.tag !== 'COMP'){ try{ if(pc2T1Info(it)) foot += `<button type="button" class="go" data-pc2-t1place onclick="pc2T1Open('${id}')">${it.ref.ln4 && it.ref.ln4.t1PlacedAt ? 'T1 sell placed ✓' : 'Place T1 sell'}</button>`; }catch(e){} }
-  return `<div class="bd-dh"><span class="bd-grab" aria-hidden="true"></span><div class="bd-dh1"><b class="bd-tk">${e(it.sym)}</b>${bdTagHtml(it)}${hot}${it.fam ? '<span class="bd-fam">Family</span>' : ''}<span class="bd-stp" data-bd-spill>${pill}</span><span class="bd-sp"></span><button type="button" class="bd-x" data-bd-x aria-label="Close" onclick="bdClose()">✕</button></div></div>
+  const detail = !focusLegacy() && !todayPanels();
+  const meta = detail ? bdDetailMeta(it) : '';
+  const header = detail ? `<div class="bd-dh detailHead">
+    <div class="bd-dh1"><b class="bd-tk">${e(it.sym)}</b><span class="bd-stp" data-bd-spill>${pill?.split(' ').pop() || ''}</span>
+      <span class="bd-sp"></span><button type="button" class="bd-x" data-bd-x aria-label="Close" onclick="bdClose()">×</button></div>
+    <div class="detailMeta">${meta}</div></div>` : `<div class="bd-dh"><span class="bd-grab" aria-hidden="true"></span><div class="bd-dh1"><b class="bd-tk">${e(it.sym)}</b>${bdTagHtml(it)}${hot}${it.fam ? '<span class="bd-fam">Family</span>' : ''}<span class="bd-stp" data-bd-spill>${pill}</span><span class="bd-sp"></span><button type="button" class="bd-x" data-bd-x aria-label="Close" onclick="bdClose()">✕</button></div></div>`;
+  return `${header}
     <div class="bd-db">${bdDrawerBody(it)}</div>
     <div class="bd-df">${foot}</div>`;
 }
@@ -33763,7 +33777,10 @@ function v491IndustryHtml(){
   return `<div class="v491-industry-head"><h2>Industry focus</h2><div class="v491-industry-links"><button type="button" onclick="lr4AllSectors()">ทุกกลุ่ม ›</button><button type="button" onclick="switchTab('watch');wlSetView('screen')">Screen ›</button></div></div>${rows.map(row=>{
     const sector = rrg.find(x=>x.sym === row.etf);
     const name = row.name || WL2_SHORT[row.etf] || row.etf;
-    return `<div class="v491-industry-row"><div><b>${bdE(name)}</b><small>${bdE(row.etf)}${sector ? ' · ' + quadrants[sector.quad] : ''}</small></div><button type="button" data-v491-industry-sector="${bdE(row.etf)}">${bdE(row.etf)} ›</button></div>`;
+    const state = sector ? quadrants[sector.quad] : '';
+    return `<div class="v491-industry-row"><button type="button" data-v491-industry-sector="${bdE(row.etf)}">
+      <span><b>${bdE(name)}</b><small>${bdE(row.etf)}</small></span>
+      <span data-rotation="${bdE(sector?.quad || 'flat')}">${bdE(state || 'ดูรายละเอียด')} ›</span></button></div>`;
   }).join('')}`;
 }
 function bdFlowTopRender(){
@@ -36680,13 +36697,22 @@ function lr4RrgHtml(){
   return `<section class="lr4-card lr4-rrg" data-bd-rrg data-lr4-rrg aria-label="Sectors versus SPY"><div class="lr4-rh"><h2>RRG <small>Sector &amp; Industry vs SPY</small></h2><span class="sp"></span>${seg}<button type="button" class="v491-expand" onclick="v491ExpandRrg(this)" aria-label="ขยาย"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 9V3h6m6 0h6v6M3 15v6h6m6 0h6v-6"/></svg><span>ขยาย</span></button></div>${status}${body}<div class="v491-rrg-foot"><div><b>แตะชื่อกลุ่มเพื่อดูทิศทาง</b><small>จุดเก่า → ลูกศรล่าสุด · 5 ${tf === 'W' ? 'สัปดาห์' : 'วัน'}</small></div>${all}</div></section>`;
 }
 /* RRG-HOLD — tap/click a dot or label → small popover: full name + Holdings ↗ · Esc / outside tap closes */
-function rhClose(){ const p = document.getElementById('rhPop'); if(p) p.remove(); }
+function rhClose(){
+  const p=document.getElementById('rhPop');
+  if(!p)return;
+  p.remove();
+  document.querySelectorAll('#tabFlow .rrgMuted').forEach(n=>n.classList.remove('rrgMuted'));
+}
 function rhOpen(sym, anchor){
   rhClose();
   const def = RRG_SYMS.find(r=>r.s === sym); if(!def) return;
   const p = document.createElement('div'); p.id = 'rhPop'; p.setAttribute('role', 'dialog'); p.setAttribute('data-rh-pop', sym);
   p.innerHTML = `<b>${bdE(sym)}</b> <span>${bdE(def.n)}</span> ${etfHoldingsLink(sym, 'rh-lnk')}`;
   document.body.appendChild(p);
+  const traces = Array.from(document.querySelectorAll('#tabFlow .lr4-fig [data-lr4-sec],#tabFlow .lr4-fig [data-lr4-lbl]'));
+  if(traces.some(n=>n.dataset.lr4Sec===sym))for(const n of traces){
+    n.classList.toggle('rrgMuted',(n.dataset.lr4Sec || n.dataset.lr4Lbl)!==sym);
+  }
   try{ const r = anchor.getBoundingClientRect(), w = p.offsetWidth, h = p.offsetHeight;
     p.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2)) + 'px';
     p.style.top = Math.max(8, r.bottom + 6 + h > innerHeight ? r.top - h - 6 : r.bottom + 6) + 'px'; }catch(e){}
@@ -36759,10 +36785,20 @@ function v491AgendaHtml(){
     return (raw?.event_refs || []).includes(event.id);
   });
   const filters = keys.map(([key,label])=>`<button type="button" aria-pressed="${v491AgendaFilter === key}" data-asset="${e(key)}" onclick="v491AgendaSet(this.dataset.asset)">${e(label)}</button>`).join('');
+  let lastDay = '';
   const rows = filtered.map(event=>{
+    const first = event.day !== lastDay;
+    lastDay = event.day;
+    const date = new Date(event.day+'T00:00:00Z');
+    const title = first ? `<div class="agendaDate">${['อา.','จ.','อ.','พ.','พฤ.','ศ.','ส.'][date.getUTCDay()]} ${date.getUTCDate()} ${['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'][date.getUTCMonth()]}</div>` : '';
     const affected = keys.slice(1).filter(([key])=>wiAssetActive(key) && assets?.[key]?.event_refs?.includes(event.id))
       .map(([,label])=>label).join(' · ');
-    return `<div class="v491-agenda-row" data-lr4-next><div><b>${e(event.title)}</b><small>${event.day.slice(-2)}${event.hm ? ' · ' + e(event.hm) + ' ICT' : ''}</small></div><div class="v491-agenda-impact">${affected ? `<b>${e(affected)}</b>` : ''}<small>${e(event.tier)} ›</small></div></div>`;
+    const impact = LR4_TR[event.tier] == null ? 'LOW' : event.tier;
+    return `${title}<div class="v491-agenda-row" data-lr4-next>
+      <b class="agendaTime">${event.hm ? e(event.hm) : 'รอเวลา'}</b>
+      <div class="agendaEvent">${e(event.title)}${affected ? `<small>${e(affected)}</small>` : ''}</div>
+      <span class="agendaLevel" data-level="${impact}" title="${impact}" aria-label="${impact} impact" role="img">${impact==='HIGH'?'●':impact==='MED'?'◐':'○'}</span>
+    </div>`;
   });
   const empty = !v491AgendaFilter ? 'No events loaded for this week' :
     !assets[v491AgendaFilter] ? 'No imported data for this asset' : 'No linked events this week';
@@ -37678,6 +37714,7 @@ function v491WatchScreenCard(r){
     v491WatchTag(`RS ${r.r ?? '—'}`, 'green'))
     + (why?.why || why?.trigger ? v491WatchNote(`<b>${escHtml(why?.why || '')}</b><p>${escHtml(why?.trigger || '')}</p>`) : '')
     + v491WatchRow('RS · 12M / 3M / 1M', '', [r.r,r.m3,r.m1].map(n=>n ?? '—').join(' / '))
+    + v491WatchRow('Industry', '', escHtml(r.i || '—'))
     + v491WatchRow('Sector vs SPY', sector.etf || sector.short, escHtml(quad?.[2] || '—'))
     + v491WatchRow('จาก High', '', r.o == null ? '—' : wl2Pct(r.o))
     + v491WatchRow('Earnings', '', escHtml(earn?.txt || '—'))
@@ -37724,7 +37761,7 @@ function v491WatchScreen(host, rows, sel){
   }).join('');
   const list = rows.map(r=>{
     const s = rs2Sec(r);
-    return withTick(v491WatchBtn(`<b>${escHtml(r.t)}<small>${escHtml(s.etf || s.short || '—')}</small></b><b class="green">${r.r ?? '—'}</b><span>${r.m3 ?? '—'}</span><span>${r.m1 ?? '—'}</span>
+    return withTick(v491WatchBtn(`<b>${escHtml(r.t)}<small>${escHtml(s.etf || s.short || '—')}</small><span class="screenIndustry" title="${escHtml(r.i || '')}">${escHtml(r.i || '—')}</span></b><b class="green">${r.r ?? '—'}</b><span>${r.m3 ?? '—'}</span><span>${r.m1 ?? '—'}</span>
       <span>${r.o == null ? '—' : wl2Pct(r.o)}</span><span>${r.mc ? rs2Cap(r.mc).replace(/^\$/, '') : '—'}</span><span>${r.v ? rs2Usd(r.v).replace(/^\$/, '') : '—'}</span>`,
       'rs2Pick(this.dataset.key)', 'screenrow' + (r.t === sel?.t ? ' sel' : ''), `${v491WatchKey(r.t)} data-rs2-row aria-current="${r.t === sel?.t}" data-sym="${escHtml(r.t)}"`), r.t);
   }).join('');
@@ -38123,6 +38160,74 @@ function nt1MyDetailWithChartHtml(m){
     : `<div class="nt1-r1 one" data-nt1-r1><div class="nt1-side" data-nt1-side>${nx}${ic1Box(m)}${chart}</div></div>${notes}`;
   return `<div class="panel nt1-dp" data-nt1-detail="${e(m.id)}">${head}${ic1StocksLine(m)}${body}${foot}</div>`;
 }
+// Only snapshot IDs become image sources. Other saved links stay available in Edit.
+function watchSnapshotHtml(c){
+  const image = c?.kind === 'img';
+  const label = c ? 'เปลี่ยนลิงก์' : '＋ วางลิงก์ TradingView Snapshot';
+  return `<div class="v491-idea-snapshot watchSnapshot" data-nt1-chart="${image?'img':c?'link':'none'}">
+    ${image ? `<button type="button" class="snapshotView" data-nt1-zoom aria-label="ขยาย Chart" onclick="watchSnapshotDialog(this,true)">
+      <img src="${escHtml(c.url)}" alt="TradingView snapshot" referrerpolicy="no-referrer" onerror="this.parentElement.hidden=true;this.parentElement.nextElementSibling.hidden=false"></button>
+      <small hidden>โหลดภาพไม่ได้ · ตรวจสอบลิงก์ Snapshot</small>` : c ? '<small>ลิงก์นี้ไม่มีภาพตัวอย่าง · ใช้ลิงก์ Snapshot แบบ /x/</small>' : ''}
+    <button type="button" class="snapshotEdit" onclick="watchSnapshotDialog(this,false)">${label}</button>
+  </div>`;
+}
+function watchSnapshotDialog(button, zoom){
+  const id = button.closest('[data-nt1-detail]')?.dataset.nt1Detail;
+  const idea = myList.find(m=>m.id===id && !m.old);
+  if(!idea || document.querySelector('.snapshotDialog[open]')) return;
+  const existing = nt1Chart(idea.chart), owner=uid, previous=idea.chart;
+  if(zoom && existing?.kind !== 'img') return;
+  const d=document.createElement('dialog');
+  d.className='snapshotDialog'+(zoom?' large':'');
+  d.setAttribute('aria-label',zoom?'Chart':'TradingView Snapshot');
+  d.innerHTML=`<header><strong>${escHtml(idea.subject.key)} · ${zoom?'Chart':'TradingView Snapshot'}</strong>
+    <button type="button" aria-label="ปิด" data-close>×</button></header>
+    ${zoom ? `<img src="${escHtml(existing.url)}" referrerpolicy="no-referrer" alt="TradingView snapshot">` :
+      '<form><label>ลิงก์ Snapshot<input type="url" required maxlength="300" autofocus autocomplete="off" placeholder="https://www.tradingview.com/x/…/"></label><img hidden alt="ตัวอย่าง" referrerpolicy="no-referrer"><div role="status"></div><button type="submit" disabled>บันทึกภาพ</button></form>'}`;
+  document.body.appendChild(d);
+  d.querySelector('[data-close]').onclick=()=>d.close();
+  d.addEventListener('close',()=>d.remove(),{once:true});
+  d.addEventListener('click',ev=>{
+    if(ev.target!==d) return;
+    const b=d.getBoundingClientRect();
+    if(ev.clientX<b.left || ev.clientX>b.right || ev.clientY<b.top || ev.clientY>b.bottom)d.close();
+  });
+  d.addEventListener('keydown',ev=>ev.stopPropagation());
+  d.showModal();
+  if(zoom)return;
+  const input=d.querySelector('input'), submit=d.querySelector('[type=submit]'), note=d.querySelector('[role=status]');
+  let ready=null;
+  input.oninput=()=>{
+    ready=null;submit.disabled=true;
+    const img=document.createElement('img');
+    img.hidden=true;img.referrerPolicy='no-referrer';img.alt='ตัวอย่าง';
+    d.querySelector('img').replaceWith(img);
+    const parsed=nt1Chart(input.value.trim().split(/[?#]/)[0]);
+    if(parsed?.kind!=='img'){note.textContent=input.value?'ใช้ลิงก์ TradingView Snapshot แบบ /x/':'';return;}
+    note.textContent='กำลังโหลดภาพ…';
+    img.onload=()=>{
+      if(!img.isConnected)return;
+      img.hidden=false;ready=parsed;submit.disabled=false;note.textContent='';
+    };
+    img.onerror=()=>{if(img.isConnected)note.textContent='โหลดภาพไม่ได้ ลองตรวจสอบลิงก์';};
+    img.src=parsed.url;
+  };
+  d.querySelector('form').onsubmit=async ev=>{
+    ev.preventDefault();
+    const m=myList.find(x=>x.id===id);
+    if(!ready || submit.disabled)return;
+    if(owner!==uid || !m || m.chart!==previous || !myCol()){
+      note.textContent='ข้อมูลเปลี่ยนแล้ว กรุณาเปิดใหม่';return;
+    }
+    const patch={chart:ready.href,updated_at:new Date().toISOString()};
+    submit.disabled=input.disabled=true;note.textContent='กำลังบันทึก…';
+    try{await myCol().doc(id).update(patch);}
+    catch(err){submit.disabled=input.disabled=false;note.textContent='บันทึกไม่สำเร็จ กรุณาลองอีกครั้ง';return;}
+    if(owner===uid && myList.includes(m) && m.chart===previous)Object.assign(m,patch);
+    d.close();d.remove();
+    if(owner===uid && activeTab==='watch' && wlView==='idea')renderWatchlist();
+  };
+}
 function nt1MyDetailHtml(m, inDialog = false){
   if(v491Parking.has('watch.inlineIdeaChart')) return nt1MyDetailWithChartHtml(m);
   const e = escHtml;
@@ -38132,7 +38237,7 @@ function nt1MyDetailHtml(m, inDialog = false){
   const head = `<div class="v491-idea-head" data-sh-hd>${x ? `<div class="v491-idea-sheet-top"><h2>My ideas</h2>${x}</div>` : ''}<div class="v491-idea-label"><span class="nt1-sj" data-nt1-d-subj>${e(m.subject.key)}</span><b class="nt1-dt" data-nt1-d-title>${e(m.title)}</b>${nt1ViewChip(m.view)}${v491Parking.has('watch.ideaReviewBadge') && ic1Pending(m) ? '<span class="nt1-pl pa ic1-tp" data-ic1-title-pill>invalidate ticked · review</span>' : ''}</div><button type="button" class="btn v491-idea-mini" data-nt1-edit data-key="${e(m.id)}" onclick="v491WatchLeaveDialog(this);nt1SheetOpen({id:this.dataset.key})">Edit</button></div>`;
   if(m.old) return `<div class="panel nt1-dp${inDialog ? ' v491-idea-detail' : ''}" data-nt1-detail="${e(m.id)}">${head}<div class="nt1-old" data-nt1-oldtext>${e(m.text)}</div><div class="nmu nt1-oldn">Old note${m.when ? ' · date ' + e(nt1DateTx(m.when, true)) : ''} · read-only — Edit turns it into a real idea (the original note stays on the stock).</div></div>`;
   const c = nt1Chart(m.chart);
-  const chart = c ? `<div class="v491-idea-snapshot" data-nt1-chart="link" data-href="${e(c.href)}"><a class="nt1-clink" href="${e(c.href)}" target="_blank" rel="noopener noreferrer">TradingView snapshot ↗</a></div>` : '<div class="v491-idea-snapshot">ยังไม่ได้แนบ Chart</div>';
+  const chart = watchSnapshotHtml(c);
   const zoom = c?.kind === 'img' ? `<button type="button" class="btn" data-nt1-zoom data-url="${e(c.url)}" data-href="${e(c.href)}" onclick="v491WatchLeaveDialog(this);nt1Zoom(this)">ขยาย</button>` : '';
   const notes = `<div class="v491-idea-notes" data-nt1-notes>${NT1_ANG.filter(([key])=>m.ang[key]).map(([key,label])=>`<div data-nt1-ang="${key}"><small>${label}</small><p>${e(m.ang[key])}</p></div>`).join('')}</div>`;
   const bv = m.builtOn ? (ideaFind(m.builtOn) || trdFind(m.builtOn)) : null;
@@ -41286,7 +41391,7 @@ html body #tabFlow .lr4-why .gn {color:#8cf1d4}
 html body #tabFlow .v49-brake {color:#ffd195;font-size:12px}
 @media (min-width:901px) {
   html body.lf-lean #tabFlow[style*="display: block"] {
-    display:grid!important;grid-template-columns:minmax(0,1fr) clamp(var(--v491-flow-sidebar-min),22.5vw,var(--v491-flow-sidebar-max));
+    display:grid!important;grid-template-columns:minmax(0,1fr) minmax(var(--v491-flow-sidebar-min),30%);
     align-items:start;gap:var(--v491-space-14px) var(--v491-space-15px)
   }
   html body #tabFlow .bd-flowtop {display:contents}
@@ -44106,6 +44211,87 @@ document.getElementById('tabWatch').addEventListener('click', event=>{
 @media(max-width:365px){
  /* The icon disappears at this breakpoint. Give its former column to the label. */
  html body #mainWrap #tabToday .v491-today.page .v491-actions .row.v491-action {grid-template-columns:minmax(0,1fr) auto!important}
+}
+</style>
+<style id="phase2-layout">
+/* Preserve Watch's separate list and screener widths. */
+#tabWatch .v491-watch-reference .screenrow .screenIndustry {
+ display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+ color:#566679;font-size:12px;font-weight:400;line-height:1.45;margin-top:2px
+}
+#tabWatch .v491-watch-reference .screenrow>b:first-child{min-width:0}
+@media(min-width:901px){
+ #tabWatch .v491-watch-reference .screenrow{grid-template-columns:minmax(0,2fr) repeat(3,minmax(0,.68fr)) repeat(3,minmax(0,1fr));padding-block:10px}
+}
+#tabWatch .watchSnapshot button{font:inherit;color:var(--v491-color-0666cf,#0666cf);background:none;border:0;cursor:pointer;min-height:40px;padding:0}
+#tabWatch .watchSnapshot .snapshotView{width:100%;cursor:zoom-in}
+#tabWatch .watchSnapshot img,.snapshotDialog img:not([hidden]){display:block;width:100%;object-fit:contain;border-radius:9px}
+#tabWatch .watchSnapshot button[hidden],#tabWatch .watchSnapshot small[hidden]{display:none!important}
+#tabWatch .watchSnapshot:not(:has(.snapshotView:not([hidden]))) .snapshotEdit{width:100%;border:1px dashed #bdcee5;border-radius:12px;min-height:112px;padding:12px}
+.snapshotDialog{background:white;color:#18243a;border:0;width:min(440px,94vw);max-width:96vw;max-height:94dvh;padding:18px;border-radius:18px;box-shadow:0 18px 72px #17264129;margin:auto;overflow:auto;font-family:inherit}
+.snapshotDialog::backdrop{background:#10223880;backdrop-filter:blur(4px)}
+.snapshotDialog.large{width:96vw;padding:10px 14px}
+.snapshotDialog.large img{max-height:calc(94dvh - 78px)}
+.snapshotDialog header{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.snapshotDialog [data-close]{background:transparent;border:none;color:#526479;width:40px;height:40px;font-size:24px;cursor:pointer}
+.snapshotDialog input{box-sizing:border-box;border-radius:10px;border:1px solid #bccde0;width:100%;min-height:44px;margin:6px 0 12px;padding:8px;font-size:16px}
+.snapshotDialog [role=status]{font-size:13px;min-height:22px;color:#92531a;margin:6px 0}
+.snapshotDialog [type=submit]{background:#162945;border:0;border-radius:12px;font:inherit;color:white;width:100%;padding:10px;cursor:pointer}
+.snapshotDialog [type=submit]:disabled{opacity:.5;cursor:default}
+@media(min-width:901px){
+ html body #mainWrap #tabToday .v491-today [data-focus-do] .qTop .name41 {
+  display:grid;grid-template-columns:minmax(130px,1fr) minmax(170px,1.2fr) minmax(140px,1.35fr);align-items:center;gap:10px
+ }
+ html body #mainWrap #tabToday [data-focus-do] .qTop .name41 :is(.routeInfo,small){margin:0;white-space:normal}
+}
+/* Use the same centered dialog footprint as Today without hiding any order gates. */
+#bdDrawer:has(.detailHead){align-items:center;justify-content:center;padding:12px}
+#bdDr:has(.detailHead){height:auto;max-height:90dvh;width:510px;max-width:100%;border-radius:22px;overflow:hidden;box-shadow:0 18px 72px #17264129}
+#bdDr:has(.detailHead) .bd-db{flex:1 1 auto;padding:14px 18px 2px;overscroll-behavior:contain}
+#bdDr .detailHead{padding:10px 18px 12px}
+#bdDr .detailHead .bd-tk{font-size:19px;overflow-wrap:anywhere}
+#bdDr .detailHead .bd-x{min-width:40px;min-height:40px;font-size:22px}
+#bdDr .detailMeta{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+#bdDr .detailMeta :is(.sc,.bd-fam,.ln4-sc){font:500 12px/1.5 var(--sans)!important;background:none;color:#58687a;white-space:normal;max-width:100%;padding:0;overflow-wrap:anywhere}
+#bdDr .detailMeta .ln4-sc{display:inline-flex;align-items:center;gap:6px}
+#bdDr .detailHot{font:650 10px/1.5 var(--sans);color:#2266a8;background:#eef5ff;padding:1px 5px;border-radius:6px;order:1}
+#bdDr:has(.detailHead) .bd-df{max-height:28dvh;overflow:auto;flex-shrink:0}
+#bdDr:has(.detailHead) .pv-r:not(.detailMetric){font-size:12px;color:#57687b}
+#bdDr:has(.detailHead) .pv-r.detailMetric{font-size:14px}
+@media(max-width:600px){
+ #bdDrawer:has(.detailHead){align-items:flex-end;padding:0}
+ #bdDr:has(.detailHead){width:100%;border-radius:22px 22px 0 0;max-height:92dvh}
+ #bdDr:has(.detailHead) .bd-db{padding-inline:12px}
+}
+/* Flow */
+#tabFlow .agendaDate{font-weight:600;color:#375878;font-size:13px;margin:13px 0 4px}
+html body #mainWrap #tabFlow .v491-agenda-row{display:grid;grid-template-columns:51px minmax(0,1fr) 14px;align-items:baseline;padding:9px 0}
+#tabFlow .agendaTime{font-variant-numeric:tabular-nums;font-size:13px}
+#tabFlow .agendaEvent{font-size:14px;font-weight:550;overflow-wrap:anywhere}
+#tabFlow .agendaEvent small{font-weight:400;margin-top:2px}
+#tabFlow .agendaLevel{color:#60758a;font-size:14px;text-align:center}
+#tabFlow .agendaLevel[data-level=HIGH]{color:#c64750}
+#tabFlow .agendaLevel[data-level=MED]{color:#ae7106}
+html body #mainWrap #tabFlow .v491-industry .v491-industry-row>button{width:100%;justify-content:space-between;text-align:left;white-space:normal;gap:10px;min-height:40px;color:inherit}
+#tabFlow .v491-industry-row button>span:first-child{font-size:14px;overflow-wrap:anywhere}
+#tabFlow .v491-industry-row small{font-weight:400}
+#tabFlow [data-rotation]{white-space:nowrap;color:#57667c}
+#tabFlow [data-rotation=lead]{color:#007b60}
+#tabFlow [data-rotation=imp]{color:#2364ad}
+#tabFlow [data-rotation=weak]{color:#956001}
+#tabFlow [data-rotation=lag]{color:#bf424a}
+#tabFlow .lr4-fig .rrgMuted{opacity:.24}
+#tabFlow #ffRegime .ffRegRow{grid-template-columns:56px minmax(0,1fr);row-gap:7px}
+#tabFlow #ffRegime .ffRegX{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:8px;text-align:left;white-space:normal}
+#tabFlow #ffRegime .ffRegRow .rsChip{max-width:100%;white-space:normal!important;overflow-wrap:anywhere;height:auto}
+#tabFlow #ffThemesPanel .rrgCtl{flex-wrap:wrap}
+#tabFlow .bd-dg:has([data-bd-row="rrg"][open]){grid-template-columns:minmax(0,1fr)}
+#tabFlow .bd-dg:has([data-bd-row="rrg"][open]) .bd-dcol:first-child{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));align-items:start}
+#tabFlow #ffThemesPanel .ffQuad{gap:12px}
+#tabFlow #ffThemesPanel .ffRow{gap:8px;padding:13px 0}
+@media(max-width:600px){
+ #tabFlow .v491-agenda-filters button{min-height:38px}
+ #tabWatch .v491-watch-reference .screenrow .screenIndustry{font-size:11px}
 }
 </style>
 </body>
