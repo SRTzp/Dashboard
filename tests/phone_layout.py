@@ -32,6 +32,48 @@ def seed():
     return doc, {'held': held, 'abc': D.plan_card('ABC', 70, 64, px=70, ready=True, track='ladder')}
 
 
+def check_new_plan(page, phone, name):
+    # Playwright cannot hold a touchscreen contact. Send the touch pair to
+    # the real hit target and simulate the trailing compatibility click.
+    initial = page.locator('#acSw [data-acsw][aria-pressed=true]').get_attribute('data-acsw')
+    if phone:
+        plan = page.locator('#tabBtnPlan')
+        plan.evaluate("""b=>{
+          const r=b.getBoundingClientRect(), clientX=r.x+r.width/2, clientY=r.y+r.height/2;
+          const target=document.elementFromPoint(clientX,clientY);
+          if(!b.contains(target)) throw Error('Plan covered');
+          const t={clientX,clientY};
+          window.endHold=()=>{
+            const e=new Event('touchend',{bubbles:true,cancelable:true});
+            Object.assign(e,{touches:[],changedTouches:[t]});
+            target.dispatchEvent(e);
+            b.click();
+          };
+          const e=new Event('touchstart',{bubbles:true});
+          Object.assign(e,{touches:[t],changedTouches:[t]});
+          target.dispatchEvent(e);
+        }""")
+        page.wait_for_timeout(550)
+        page.evaluate('endHold()')
+    else:
+        page.keyboard.press('n')
+    picker = page.locator('#bdPop [data-pb2-step="type"]')
+    picker.wait_for(state='visible')
+    account = page.locator('#acSw [data-acsw][aria-pressed=true]').get_attribute('data-acsw')
+    assert account == initial
+    assert picker.locator('[data-lr-nacct][aria-pressed=true]').get_attribute('data-lr-nacct') == account
+    assert page.locator('#tab'+name).is_visible()
+    if name == 'Watch':
+        picker.locator('[data-bd-opt="F"]').click()
+        page.locator('#bdPop [data-pb2-back]').click()
+        picker.wait_for(state='visible')
+    picker.locator('[data-bd-popx]').click()
+    page.locator('#bdPop').wait_for(state='detached')
+    assert page.locator('#tab'+name).is_visible()
+    assert page.locator('#acSw [data-acsw][aria-pressed=true]').get_attribute('data-acsw') == initial
+    print('PASS New plan and return', name, account)
+
+
 def run(pw, w, h, top, bottom, engine='webkit'):
     phone = w < 900
     print(f'Opening {engine} {w}x{h} · inset {top}/{bottom}', flush=True)
@@ -73,6 +115,20 @@ def run(pw, w, h, top, bottom, engine='webkit'):
                 page.evaluate('window.scrollTo(0,0)')
                 page.wait_for_timeout(400)
                 capture(name)
+                check_new_plan(page, phone, name)
+                if name in ('Journal','Mix'):
+                    scope = 'journal' if name == 'Journal' else 'port'
+                    for choice in ('both','main'):
+                        control = page.locator(f'[data-lr-sw="{scope}"] [data-lr-sw-v="{choice}"]:visible')
+                        control.click()
+                        assert control.get_attribute('aria-pressed') == 'true'
+                        assert page.locator('#acSw [data-acsw="main"]').get_attribute('aria-pressed') == 'true'
+                    print('PASS account filter round trip', scope)
+                if name == 'Plan':
+                    for account in ('fam','main'):
+                        page.locator(f'#acSw [data-acsw="{account}"]').click()
+                        page.locator(f'#acSw [data-acsw="{account}"][aria-pressed=true]').wait_for()
+                        check_new_plan(page, phone, name)
                 if name == 'Today':
                     btn = page.locator('#tabToday button.entryDots[data-entry-id="held"]:visible')
                     more = page.locator('[data-td6d-head="comp"]:visible')
@@ -87,7 +143,8 @@ def run(pw, w, h, top, bottom, engine='webkit'):
                         page.wait_for_selector('.entrySheet[open]')
                         page.locator('.entrySheet[open]').evaluate('el=>Promise.all(el.getAnimations().map(a=>a.finished))')
                         capture(name, 'sheet')
-                        page.locator('.entrySheet[open]').evaluate('el=>el.close()')
+                        page.locator('.entrySheet[open] header button').click()
+                        page.locator('.entrySheet[open]').wait_for(state='detached')
             return failures + errors
         finally:
             browser.close()

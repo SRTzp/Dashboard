@@ -14042,8 +14042,8 @@ function td3NewsRead(id){
 function td3GoCal(){
   try{
     switchTab('flow');
+    lr4CalTab('cal');
     if(lr4Phone()){ setTimeout(()=>{ try{ lr4CalSheet(); }catch(e){} }, 30); return; }
-    lr4Tab = 'cal'; try{ lr4CalRender(); }catch(e){}
     const el = document.getElementById('lr4Cal');
     if(el) setTimeout(()=>{ try{ el.scrollIntoView({behavior:'auto', block:'start'}); }catch(e){} }, 50);
   }catch(e){ console.warn('td3 cal:', e); }
@@ -14136,11 +14136,7 @@ function td4MacroAgoHtml(mac){
   if(sv) return `<span class="m due" data-td3-macroago data-td4-recheck>${sv.days}d ago · Re-check ›</span>`;
   return `<span class="m" data-td3-macroago>${mac.days == null ? '' : mac.days + 'd ago'}</span>`;
 }
-function td4MacroGo(){
-  switchTab('flow');
-  if(!td4MacroDue()) return;
-  try{ pbOpen = true; bdQOpen = true; try{ localStorage.setItem('dash.pbOpen', '1'); }catch(e){} pbRender(); const el = document.getElementById('pbPanel'); if(el) el.scrollIntoView({behavior:'auto', block:'start'}); }catch(e){ console.warn('macro go:', e); }
-}
+function td4MacroGo(){ pvOpenPlaybook(); }
 function td3OverviewDaily(M){
   const mac = td3MacroInfo(M.today);
   let sectors = ''; try{ sectors = tdSectorsHtml(); }catch(e){ console.warn('td sectors:', e); }
@@ -18185,15 +18181,64 @@ function swipeStartOk(e, t){
     return (r.left >= 8 && t.clientX < r.left) || (vw - r.right >= 8 && t.clientX > r.right);
   }catch(err){ return false; }
 }
+// Suppress the compatibility click only until a new touch starts.
+const suppressSwipeClick=(()=>{
+  let timer;
+  const clear=()=>{
+    clearTimeout(timer);
+    document.removeEventListener('click', eat, true);
+    document.removeEventListener('touchstart', clear, true);
+  };
+  const eat=e=>{ clear(); e.stopPropagation(); e.preventDefault(); };
+  return ()=>{
+    clear();
+    document.addEventListener('click', eat, true);
+    document.addEventListener('touchstart', clear, {capture:true,passive:true});
+    timer=setTimeout(clear,400);
+  };
+})();
 (function(){
   let sx=0, sy=0, tracking=false;
-  const eatClick = ev=>{ ev.stopPropagation(); ev.preventDefault(); };
+  // Share the navigation gesture so a hold and a swipe cannot both fire.
+  let timer, held=false, suppressUntil=0;
+  const stopHold=()=>{ clearTimeout(timer); timer=0; };
+  const cancel=()=>{ stopHold(); tracking=false; held=false; };
+  const blocked=()=>!kbAppReady() || bdPopOpen() || bdSheetsOpen() || document.querySelector('dialog[open]');
+  document.addEventListener('touchmove', e=>{
+    const t=e.touches[0];
+    if(timer && (e.touches.length!==1 || Math.hypot(t.clientX-sx,t.clientY-sy)>10)) stopHold();
+  }, {passive:true});
+  document.addEventListener('touchcancel',cancel);
+  window.addEventListener('blur',cancel);
+  window.addEventListener('orientationchange',cancel);
+  document.addEventListener('visibilitychange',cancel);
+  document.addEventListener('click',e=>{
+    if((held || Date.now()<suppressUntil) && e.target.closest?.('#tabBtnPlan')){
+      e.preventDefault(); e.stopImmediatePropagation();
+    }
+  },true);
   document.addEventListener('touchstart', (e)=>{
+    cancel(); suppressUntil=0;
     const t = e.touches[0];
     if(!t || e.touches.length > 1 || !swipeStartOk(e, t)) { tracking=false; return; }
     sx = t.clientX; sy = t.clientY; tracking = true;
+    if(e.target.closest('#tabBtnPlan') && !blocked()){
+      const tab=activeTab, acct=acctActive;
+      timer=setTimeout(()=>{
+        timer=0;
+        if(!tracking || activeTab!==tab || acctActive!==acct || blocked()) return;
+        tracking=false; held=true;
+        pb2OpenType();
+      },450);
+    }
   }, {passive:true});
   document.addEventListener('touchend', (e)=>{
+    stopHold();
+    if(held){
+      held=false; suppressUntil=Date.now()+500;
+      if(e.cancelable) e.preventDefault();
+      return;
+    }
     if(!tracking) return;
     tracking = false;
     const t = e.changedTouches[0];
@@ -18206,17 +18251,15 @@ function swipeStartOk(e, t){
     if(dx < 0 && i < ord.length-1) to = ord[i+1];               // ปัดซ้าย → ไปแท็บถัดไป
     else if(dx > 0 && i > 0) to = ord[i-1];                     // ปัดขวา → ย้อนแท็บก่อนหน้า
     if(!to) return;
-    document.addEventListener('click', eatClick, true);        // swipe ที่รู้จักแล้ว ต้องไม่ยิง click ที่ปลายทาง
-    setTimeout(()=>document.removeEventListener('click', eatClick, true), 400);
+    suppressSwipeClick();
     switchTab(to);
-  }, {passive:true});
+  }, {passive:false});
 })();
 /* SW2 — iPhone portrait: ปัดซ้าย/ขวากลางจอ = Today Daily|Weekend · แผน Core|Sat (ไม่วน · ไม่เปลี่ยนแท็บหลัก — แท็บหลักยังปัดจาก #tabsMain เท่านั้น) */
 (function(){
   const NEVER = SWIPE_NEVER_SEL + ', [data-td3-sw], [role=tablist], .scopeBtn, .topbar, #tabsMain, .overlay, [role=dialog], [contenteditable=""], [contenteditable="true"]';
   const HINT = {today:'Swipe ← → to switch Daily / Weekend', plan:'Swipe ← → to switch Setup / Planned / Ordered / Holding', watch:'Swipe ← → to switch Momentum / Core / Ideas / Screen'};
   let sx=0, sy=0, st=0, tracking=false;
-  const eatClick = ev=>{ ev.stopPropagation(); ev.preventDefault(); };
   function phone(){ try{ return window.innerWidth <= 560 && window.matchMedia('(orientation: portrait)').matches; }catch(e){ return false; } }
   function hScroll(el){
     for(let n=el; n && n !== document.body; n=n.parentElement){
@@ -18274,8 +18317,7 @@ function swipeStartOk(e, t){
       if(!to) return;
       bdSetSeg(to); slide(left ? -1 : 1); hint('plan');
     }
-    document.addEventListener('click', eatClick, true);
-    setTimeout(()=>document.removeEventListener('click', eatClick, true), 400);
+    suppressSwipeClick();
   }, {passive:true});
 })();
 document.addEventListener('keydown', (e)=>{
@@ -24702,7 +24744,7 @@ function ideaAssetsHtml(v){
 }
 function ideaGoAsset(a){
   try{ switchTab('flow'); }catch(e){}
-  if(satPbKeyOf(a)){ try{ pbOpen = true; bdQOpen = true; pbRender(); const h = document.getElementById('pbPanel'); if(h && h.scrollIntoView) h.scrollIntoView({block:'start'}); }catch(e){} }
+  if(satPbKeyOf(a)) lr4ShowPlaybook();
 }
 function ideaPbFoldHtml(){
   const ids = ideaCounted().filter(v=>ltArr(v.I.assets).some(a=>satPbKeyOf(a.asset))); if(!ids.length) return '';
@@ -36882,7 +36924,17 @@ function pvEvTime(e){
 function pvPbCell(key, mac){
   try{ const pk = satPbKeyOf(key), ver = (typeof pbList !== 'undefined' ? pbList : []).find(v=>v && v.id === mac.versionId); return pk && ver && ver.assets ? (ver.assets[pk] || null) : null; }catch(x){ return null; }
 }
-function pvOpenPlaybook(){ try{ switchTab('flow'); pbOpen = true; bdQOpen = true; try{ localStorage.setItem('dash.pbOpen', '1'); }catch(e){} pbRender(); const h = document.getElementById('pbPanel'); if(h && h.scrollIntoView) h.scrollIntoView({block:'start'}); }catch(e){ console.warn('pv playbook:', e); } }
+function lr4ShowPlaybook(){
+  lr4CalTab('macro');
+  pbOpen = true; bdQOpen = true;
+  pbRender();
+  document.getElementById('lr4Cal')?.scrollIntoView({block:'nearest'});
+}
+function pvOpenPlaybook(){
+  switchTab('flow');
+  try{ localStorage.setItem('dash.pbOpen', '1'); }catch(e){}
+  lr4ShowPlaybook();
+}
 function pvFlowPanelHtml(it, cur){
   const e = bdE, k = e(it.key), doc = it.doc, en = doc ? wiEntry(it.key, doc) : null, mac = it.mac || {}, lab = bdAsShort(it.key);
   let note = ''; try{ note = ((satwWeek(bdMacroWkKey(), it.key) || {}).opinion_txt) || ''; }catch(x){}
@@ -37322,8 +37374,9 @@ function lr4MacroRow(){
   document.getElementById('lr4Cal')?.scrollIntoView({block:'nearest'});
 }
 function lr4CalGo(){
+  lr4CalTab('cal');
   if(lr4Phone()){ lr4CalSheet(); return; }
-  lr4Tab = 'cal'; lr4CalRender(); const el = document.getElementById('lr4Cal'); if(el){ try{ el.scrollIntoView({behavior:'auto', block:'start'}); }catch(e){} }
+  const el = document.getElementById('lr4Cal'); if(el){ try{ el.scrollIntoView({behavior:'auto', block:'start'}); }catch(e){} }
 }
 function lr4CalSheet(){
   document.querySelectorAll('.lr4-sheet').forEach(n=>n.remove());
@@ -42238,6 +42291,9 @@ html body #bdBoard [data-bd-status="plan"] .pc2-nx button.go.pc2-b.p {
 }
 /* Shared mockup values are declared in the v491 token block. */
 #mainWrap header.topbar #hdrPlanBtn {display:none}
+@media (pointer:coarse){
+  #tabBtnPlan{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+}
 #mainWrap #moreMenu .v491-new-plan {display:flex}
 #mainWrap :is(#tabPlan,#tabFlow,#tabWatch,#tabJournal,#tabMix) {
   font-family:var(--v491-font-stack-1);

@@ -133,10 +133,17 @@ def run(pw, w, h):
                     and action.inner_text() == 'ICT ›' and toggle.get_attribute('aria-expanded') == 'false')
         check(f"{tag} return restores the weekly agenda and ICT action", weekly_visible())
         if w > 600:
+            gold = agenda.locator('[data-asset="XAUUSD"]')
+            gold.click()
             toggle.click()
             check(f"{tag} Playbook reopens", page.locator('#pbPanel').is_visible())
             toggle.click()
             check(f"{tag} second Playbook click returns to weekly agenda", weekly_visible())
+            check(f"{tag} returning preserves Gold filter", gold.get_attribute('aria-pressed') == 'true')
+            agenda.locator('[data-asset=""]').click()
+        action.click()
+        page.locator('[data-lr4-sheetx]').click()
+        check(f"{tag} ICT opens and closes back to Weekly Impact", weekly_visible())
         # --- CL2 owner decision: the Flow mockup supplies the fixed Thai labels.
         js(page, "()=>{ switchTab('flow'); document.querySelectorAll('#tabFlow details').forEach(d=>d.open = true); try{ ffRenderRegime(); ffRenderThemes(); }catch(e){} }"); page.wait_for_timeout(300)
         th = js(page, THAI)

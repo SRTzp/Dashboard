@@ -1,0 +1,87 @@
+// Exercise the shipped handlers offline, with a controlled clock and a mock DOM.
+const assert = require('node:assert/strict');
+const vm = require('node:vm');
+const html = require('node:fs').readFileSync(__dirname+'/../index.html','utf8');
+function section(a,b){
+  const start=html.indexOf(a), end=html.indexOf(b,start);
+  assert(start>=0 && end>start,a);
+  return html.slice(start,end);
+}
+const listeners={}, timers=new Map(), opens=[];
+let now=1000,id=0,modal=false;
+const nodes={};
+const el=k=>nodes[k]??={dataset:{},classList:{toggle(key,v){this[key]=v}},
+  setAttribute(key,v){this[key]=v},scrollIntoView(){},querySelector:t=>el(k+' '+t)};
+const document={
+  addEventListener(k,f){(listeners[k]??=new Set()).add(f)},
+  removeEventListener(k,f){listeners[k]?.delete(f)},
+  getElementById:el,querySelectorAll:()=>[],
+  querySelector:k=>k==='dialog[open]'?modal:k==='.overlay.show'?null:el(k)
+};
+const tabs=['today','plan','flow','watch','journal','mix'];
+const ctx={document,Date:{now:()=>now},window:{...document,matchMedia:()=>({matches:true})},
+  setTimeout(f,ms){timers.set(++id,[now+ms,f]);return id},clearTimeout:k=>timers.delete(k),
+  kbAppReady:()=>true,bdSheetsOpen:()=>false,bdPopOpen:()=>false,acctActive:'main',
+  pb2OpenType:()=>opens.push([ctx.activeTab,ctx.acctActive]),
+  visibleTabs:()=>tabs,switchTab:t=>ctx.activeTab=t,lr4Events:()=>[],lr4Phone:()=>false,
+  lr4CalGridHtml:()=>'',lr4SelectedMonday:()=>'',v491AgendaHtml:()=>'Gold',
+  pbRender:()=>{},satPbKeyOf:()=>true,localStorage:{setItem(){}},sheets:0,lr4CalSheet:()=>ctx.sheets++};
+vm.createContext(ctx);
+const run=src=>vm.runInContext(src,ctx);
+run(section('const SWIPE_NEVER_SEL','/* SW2 — iPhone'));
+function advance(ms){
+  now+=ms;
+  for(const [key,[at,f]] of timers) if(at<=now){timers.delete(key);f()}
+}
+function fire(type,x=120,n=1){
+  const point={clientX:x,clientY:700};
+  const e={target:{closest:s=>['#tabsMain','#tabBtnPlan'].includes(s)},cancelable:true,
+    touches:Array(n).fill(point),changedTouches:[point],preventDefault(){this.prevented=true},
+    stopImmediatePropagation(){},stopPropagation(){}};
+  for(const f of [...listeners[type]||[]]) f(e);
+  return !!e.prevented;
+}
+for(const tab of tabs) for(const acct of ['main','fam']){
+  ctx.activeTab=tab;ctx.acctActive=acct;fire('touchstart');advance(449);assert.equal(opens.length,0);
+  advance(1);advance(500);assert.deepEqual(opens.splice(0),[[tab,acct]]);
+  assert(fire('touchend',40));assert(fire('click'));assert.equal(ctx.activeTab,tab);
+  fire('touchstart');fire('touchend');assert(!fire('click'));
+}
+ctx.activeTab='today';
+for(const abort of ['touchmove','touchcancel','blur','orientationchange','visibilitychange','multi','modal','account','tab']){
+  fire('touchstart');
+  if(abort==='modal') modal=true;
+  else if(abort==='multi') fire('touchstart',120,2);
+  else if(abort==='account') ctx.acctActive='main';
+  else if(abort==='tab') ctx.activeTab='flow';
+  else fire(abort,144);
+  advance(500);assert.equal(opens.length,0,abort);fire('touchend');modal=false;
+}
+for(const fresh of [false,true]){
+  ctx.activeTab='today';fire('touchstart');fire('touchmove',30);advance(500);fire('touchend',30);
+  assert.equal(ctx.activeTab,'plan');assert.equal(opens.length,0);
+  if(fresh){fire('touchstart');fire('touchend')}
+  assert.equal(fire('click'),!fresh);
+}
+console.log('PASS six tabs, two accounts, tap, hold, cancellation, swipe and rapid next tap');
+run("let lr4Tab='cal';"+section('function lr4CalRender()', 'function lr4CalGo()'));
+for(const name of ['td4MacroGo','lr4ShowPlaybook','pvOpenPlaybook','ideaGoAsset']){
+  const start=html.indexOf('function '+name+'(');
+  run(html.slice(start,html.indexOf('\n}',start)+2).split('\nfunction ')[0]);
+}
+const action=html.match(/class="v491-flow-agenda"><h2>Weekly Impact<\/h2><button type="button" onclick="([^"]+)"/)[1];
+function check(m){
+  assert.equal(el('v491Agenda').hidden,m);
+  assert.equal(el('[data-lr4-macro]').hidden,!m);
+  assert.equal(el('#lr4Cal .v491-flow-agenda button').textContent,m?'‹ Weekly Impact':'ICT ›');
+  assert.equal(el('lr4Cal').classList['macro-open'],m);
+  assert.equal(el('#tabFlow .v491-flow-macro')['aria-expanded'],String(m));
+}
+run('lr4CalRender()');check(false);
+for(const open of ['lr4MacroRow()', 'td4MacroGo()', 'pvOpenPlaybook()', 'ideaGoAsset("BTC")']){
+  for(const close of [action,'lr4MacroRow()']){
+    run(open);run('lr4CalRender()');check(true);run(close);check(false);
+  }
+}
+run(action);assert.equal(ctx.sheets,1);
+console.log('PASS four Playbook entry paths, both return paths and ICT');
