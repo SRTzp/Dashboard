@@ -16780,10 +16780,10 @@ function td6bRoom(port, accts){
 }
 function td6cStr(h){ return String(h).replace(/<[^>]*>/g, ''); }
 /* MP1b — iPhone folded card = one short row per Planned / Holding / Ordered item: dot · symbol · short state (≤ 24 chars) · the SAME action as the full row (same fn). Ideas = a count line. Hidden on desktop / when the card is open. */
-function td6dShortRow(x){
-  if(!focusLegacy() && focusTodayStage1(x.it)) return focusTodaySetupHtml(x, false, true);
+function td6dShortRow(x, compact=false){
+  if(!compact && !focusLegacy() && focusTodayStage1(x.it)) return focusTodaySetupHtml(x, false, true);
   const e = td6bE, it = x.it, orig = td6cAct(x);
-  const a = !focusLegacy() && focusTodayReady(it) ? focusTodayReadyAction(it, orig) : entryAction(it,orig);
+  const a = compact ? orig : !focusLegacy() && focusTodayReady(it) ? focusTodayReadyAction(it, orig) : entryAction(it,orig);
   let t = '';
   try{ t = td6cStr(a.st && a.st.txt ? a.st.txt : (a.detail || a.l2 || '')).replace(/\s+/g, ' ').trim(); }catch(er){}
   try{ const m = /([\d.]+)\s*R\s*(?:away|from stop)/i.exec(td6cStr(a.detail || '') + ' ' + t); if(m && /stop/i.test(td6cStr(a.detail || '') + ' ' + t)) t = m[1] + 'R from stop'; }catch(er){}
@@ -16802,7 +16802,7 @@ function td6dShortRow(x){
   if(t.length > 24) t = t.slice(0, 23) + '…';
   const visible = a.k === 'stop-near' || (a.st && a.st.tone === 'a') || v?.priceWarning || it?.sx1b;
   const sxB = it && it.sx1b;
-  return `<div class="td6d-sr${v ? ' '+v.cls : ''}" data-td6d-sr="${e(x.key)}" data-td6d-sec="${x.sec}"${todayOwner(it)}${sxB ? ` data-re2-id="${e(it.id)}" role="button" tabindex="0" onclick="sx2Edit('${td6cQ(it.id)}')"` : ''}><i class="td6d-dot ${TD6D_DOT[x.sec]}" data-td6d-dot="${TD6D_DOT[x.sec]}" aria-hidden="true"></i><b class="sym">${e(x.sym)}</b>${todayTag(it)}${side}${todayDots(it)}${v ? v.qty : ''}<span class="st${a.st && a.st.tone === 'a' ? ' ex2-st a' : ''}" data-td6d-st${visible ? '' : ' hidden'}>${visible ? e(t) : ''}</span><button type="button" class="td6c-act ${a.tone === 'a' ? 'a' : 'g'}" data-td6d-sact="${e(x.key)}" data-td6d-sk="${e(a.k || '')}"${a !== orig ? ' data-focus-ready' : ''} onclick="event.stopPropagation();${td6cFn(a.fn)}">${e(a.label)}</button>${sxB ? sx2MoreBtn(it.id, 'today') : ''}${v491RowDisclosure(x.sym, context)}${v ? v.metrics : ''}${sxB ? `<span class="v491-zone">Zone ${e(sx1ZoneTxt(it.ref) || '—')} · In Zone —</span>` : ''}</div>`;
+  return `<div class="td6d-sr${v ? ' '+v.cls : ''}" data-td6d-sr="${e(x.key)}" data-td6d-sec="${x.sec}"${todayOwner(it)}${sxB ? ` data-re2-id="${e(it.id)}" role="button" tabindex="0" onclick="sx2Edit('${td6cQ(it.id)}')"` : ''}><i class="td6d-dot ${TD6D_DOT[x.sec]}" data-td6d-dot="${TD6D_DOT[x.sec]}" aria-hidden="true"></i><b class="sym">${e(x.sym)}</b>${todayTag(it)}${side}${todayDots(it)}${v ? v.qty : ''}<span class="st${a.st && a.st.tone === 'a' ? ' ex2-st a' : ''}" data-td6d-st${visible ? '' : ' hidden'}>${visible ? e(t) : ''}</span><button type="button" class="td6c-act ${a.tone === 'a' ? 'a' : 'g'}" data-td6d-sact="${e(x.key)}" data-td6d-sk="${e(a.k || '')}"${a !== orig ? ' data-focus-ready' : ''} onclick="event.stopPropagation();${td6cFn(a.fn)}">${e(compact ? a.label : v491TodayActionLabel(x,a))}</button>${sxB ? sx2MoreBtn(it.id, 'today') : ''}${v491RowDisclosure(x.sym, context)}${v ? v.metrics : ''}${sxB ? `<span class="v491-zone">Zone ${e(sx1ZoneTxt(it.ref) || '—')} · In Zone —</span>` : ''}</div>`;
 }
 function td6bCardHtml(port, items, doKeys, P, accts, warnTitle, focus){
   const e = td6bE, mine = items.filter(x=>x.port === port);
@@ -16819,7 +16819,7 @@ function td6bCardHtml(port, items, doKeys, P, accts, warnTitle, focus){
   const ph = `<div class="td6d-ph" data-td6d-head="${port}" role="button" tabindex="0" aria-expanded="${open}" aria-label="${TD6B_NAME[port]}" onclick="td6bFold('${port}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();td6bFold('${port}')}"><span class="td6d-p1"><b class="td6d-nm">${title}</b><span class="td6d-chev" data-td6d-chev aria-hidden="true">${open ? '▴' : '▾'}</span></span><span class="td6d-p2" data-td6d-sum>${sum}</span>${warnTitle ? `<span class="td6d-p3">${warnTitle}</span>` : ''}</div>${room.includes('class="td6b-a"') ? `<div class="td6d-room" data-td6d-room>${room}</div>` : ''}`;
   const sr = TD6C_SEC.filter(s=>s !== 'ideas').map(s=>td6cSort(port, s, mine.filter(x=>x.sec === s))).reduce((a, b)=>a.concat(b), []), nId = mine.filter(x=>x.sec === 'ideas').length;
   const idl = nId ? `<button type="button" class="td6b-lk td6d-idn" data-td6d-ideas="${port}" onclick="event.stopPropagation();td6bFold('${port}')">Ideas ${nId} ›</button>` : '';
-  const short = `<div class="td6d-short" data-td6d-short="${port}">${sr.length ? sr.map(td6dShortRow).join('') + (idl ? `<div class="td6d-sr td6d-sri">${idl}</div>` : '') : `<div class="td6d-sr td6d-sre" data-td6d-empty><span class="st">nothing planned or open</span>${idl ? ' · ' + idl : ''}</div>`}</div>`;
+  const short = `<div class="td6d-short" data-td6d-short="${port}">${sr.length ? sr.map(x=>td6dShortRow(x)).join('') + (idl ? `<div class="td6d-sr td6d-sri">${idl}</div>` : '') : `<div class="td6d-sr td6d-sre" data-td6d-empty><span class="st">nothing planned or open</span>${idl ? ' · ' + idl : ''}</div>`}</div>`;
   return `<section class="td6b-card v491-card v491-strategy card ${port}${open ? ' open' : ''}" data-td6b-card="${port}">
     ${ph}${td6dHeadWarn ? `<div class="v491-mobile-alert">${td6dHeadWarn}</div>` : ''}${short}
     <header class="td6b-ch v491-card-heading"><b class="td6b-nm tlabel"><i class="dot ${tone}"></i>${title}${warnTitle || ''}</b><span class="sp"></span><button type="button" class="td6b-fold" data-td6b-fold="${port}" aria-expanded="${open}" aria-label="Fold ${TD6B_NAME[port]}" onclick="td6bFold('${port}')">${open ? 'Less' : 'More'}</button></header>
@@ -17073,7 +17073,7 @@ function v491CompactTd6bCardHtml(port, items, doKeys, P, accts, warnTitle){
   const ph = `<div class="td6d-ph" data-td6d-head="${port}" role="button" tabindex="0" aria-expanded="${open}" aria-label="${TD6B_NAME[port]}" onclick="td6bFold('${port}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();td6bFold('${port}')}"><span class="td6d-p1"><b class="td6d-nm">${TD6B_SHORT[port]}</b>${pillH}${dueLbl ? `<span class="td6d-badge" data-td6d-badge>${dueLbl}</span>` : ''}<span class="td6d-chev" data-td6d-chev aria-hidden="true">${open ? '▴' : '▾'}</span></span><span class="td6d-p2" data-td6d-sum>${sum}</span>${warnTitle ? `<span class="td6d-p3">${warnTitle}</span>` : ''}</div>${room ? `<div class="td6d-room" data-td6d-room>${room}</div>` : ''}`;
   const sr = TD6C_SEC.filter(s=>s !== 'ideas').map(s=>td6cSort(port, s, mine.filter(x=>x.sec === s))).reduce((a, b)=>a.concat(b), []), nId = mine.filter(x=>x.sec === 'ideas').length;
   const idl = nId ? `<button type="button" class="td6b-lk td6d-idn" data-td6d-ideas="${port}" onclick="event.stopPropagation();td6bFold('${port}')">Ideas ${nId} ›</button>` : '';
-  const short = `<div class="td6d-short" data-td6d-short="${port}">${sr.length ? sr.map(td6dShortRow).join('') + (idl ? `<div class="td6d-sr td6d-sri">${idl}</div>` : '') : `<div class="td6d-sr td6d-sre" data-td6d-empty><span class="st">nothing planned or open</span>${idl ? ' · ' + idl : ''}</div>`}</div>`;
+  const short = `<div class="td6d-short" data-td6d-short="${port}">${sr.length ? sr.map(x=>td6dShortRow(x,true)).join('') + (idl ? `<div class="td6d-sr td6d-sri">${idl}</div>` : '') : `<div class="td6d-sr td6d-sre" data-td6d-empty><span class="st">nothing planned or open</span>${idl ? ' · ' + idl : ''}</div>`}</div>`;
   return `<section class="td6b-card ${port}${open ? ' open' : ''}" data-td6b-card="${port}">${ph}${short}<div class="td6b-ch"><b class="td6b-nm">${TD6B_SHORT[port]}${warnTitle || ''}</b><span class="sp"></span><span class="td6b-room" data-td6b-room>${room}</span><button type="button" class="td6b-fold" data-td6b-fold="${port}" aria-expanded="${open}" aria-label="Fold ${TD6B_NAME[port]}" onclick="td6bFold('${port}')">▾</button></div>${head}<div class="td6b-body" data-td6b-body>${secs || '<div class="m td6b-empty">Nothing here</div>'}</div></section>`;
 }
 
@@ -38228,8 +38228,8 @@ function v491WatchScreen(host, rows, sel){
   }).join('');
   const list = rows.map(r=>{
     const s = rs2Sec(r);
-    return withTick(v491WatchBtn(`<b>${escHtml(r.t)}<small>${escHtml(s.etf || s.short || '—')}</small><span class="screenIndustry" title="${escHtml(r.i || '')}">${escHtml(r.i || '—')}</span></b><b class="green">${r.r ?? '—'}</b><span>${r.m3 ?? '—'}</span><span>${r.m1 ?? '—'}</span>
-      <span>${r.o == null ? '—' : wl2Pct(r.o)}</span><span>${r.mc ? rs2Cap(r.mc).replace(/^\$/, '') : '—'}</span><span>${r.v ? rs2Usd(r.v).replace(/^\$/, '') : '—'}</span>`,
+    return withTick(v491WatchBtn(`<b>${escHtml(r.t)}<small>${escHtml(s.etf || s.short || '—')}</small></b><b class="green">${r.r ?? '—'}</b><span>${r.m3 ?? '—'}</span><span>${r.m1 ?? '—'}</span>
+      <span>${r.o == null ? '—' : wl2Pct(r.o)}</span><span>${r.mc ? rs2Cap(r.mc).replace(/^\$/, '') : '—'}</span><span>${r.v ? rs2Usd(r.v).replace(/^\$/, '') : '—'}</span><span class="screenIndustry" title="${escHtml(r.i || '')}">${escHtml(r.i || '—')}</span>`,
       'rs2Pick(this.dataset.key)', 'screenrow' + (r.t === sel?.t ? ' sel' : ''), `${v491WatchKey(r.t)} data-rs2-row aria-current="${r.t === sel?.t}" data-sym="${escHtml(r.t)}"`), r.t);
   }).join('');
   const detail = sel ? v491WatchScreenCard(sel) : '';
@@ -43868,7 +43868,7 @@ html body #mainWrap #tabWatch .v491-my-dialog .v491-idea-detail .nt1-rev .btn {h
   #tabWatch .v491-watch-reference .inside,#tabWatch .v491-watch-reference .hero {padding:12px}
   #tabWatch .v491-watch-reference .hero .key {font-size:17px}
   #tabWatch .v491-watch-reference .screenrow {grid-template-columns:1.35fr repeat(3,.85fr) 1.23fr 1.3fr;gap:4px;padding:9px 2px}
-  #tabWatch .v491-watch-reference .screenrow > :nth-last-child(2) {display:none}
+  #tabWatch .v491-watch-reference .screenrow > :nth-child(6) {display:none}
   #tabWatch .v491-watch-reference .desk45 {display:none}
 }
 
@@ -44696,10 +44696,15 @@ document.getElementById('tabWatch').addEventListener('click', event=>{
 <style id="phase2-layout">
 /* Preserve Watch's separate list and screener widths. */
 #tabWatch .v491-watch-reference .screenrow .screenIndustry {
- display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+ display:block;grid-column:1/-1;text-align:left;max-width:100%;white-space:normal;overflow-wrap:anywhere;
  color:#566679;font-size:12px;font-weight:400;line-height:1.45;margin-top:2px
 }
 #tabWatch .v491-watch-reference .screenrow>b:first-child{min-width:0}
+#tabWatch .v491-watch-reference .screenrow[data-rs2-row]{row-gap:0}
+@media(max-width:900px){
+ #tabToday button.entryDots{min-height:44px;min-width:44px;margin-block:0}
+ html body #mainWrap #tabFlow .v491-industry .v491-industry-links > button{min-height:44px;min-width:44px}
+}
 @media(min-width:901px){
  #tabWatch .v491-watch-reference .screenrow{grid-template-columns:minmax(0,2fr) repeat(3,minmax(0,.68fr)) repeat(3,minmax(0,1fr));padding-block:10px}
 }

@@ -21,6 +21,17 @@ STATE = "()=>({mut:window.__e2.mut, warns:window.__e2.warns.length, ov:document.
 # CL2 owner decision, 19 Dec 2026: use the exact approved Trading-V4.9.html labels,
 # including its Thai and English mix. Keep scanning every visited screen and sheet.
 THAI = r"""()=>{ const approved = [
+    [/^แบ่งไม้$/, '#tabToday button.entryDots[data-entry-id]'],
+    [/^ยังไม่มีกลุ่มเด่น$/, '#tabFlow .v491-industry > small'],
+    [/^วันนี้$/, '#tabFlow .agendaDate > .todayMark'],
+    [/^รอเวลา$/, '#tabFlow .agendaTime'],
+    [/^(?:อา|จ|อ|พ|พฤ|ศ|ส)\. (?:[1-9]|[12]\d|3[01]) (?:ม\.ค|ก\.พ|มี\.ค|เม\.ย|พ\.ค|มิ\.ย|ก\.ค|ส\.ค|ก\.ย|ต\.ค|พ\.ย|ธ\.ค)\.$/, '#tabFlow .agendaList > .agendaDate'],
+    [/^Placed · รอ Fill · waiting [1-9]\d* d$/, '#tabToday [data-td6b-di] .v491-action-text :is(.td6d-f,.td6d-s)'],
+    [/^ยังไม่มีแผน ·$/, '#tabToday .td6b-empty'],
+    [/^เพิ่ม ›$/, '#tabToday .td6b-empty button[onclick="goPlanTop()"]'],
+    [/^RS-Ratio · แข็งกว่า SPY →$/, '#tabFlow [data-lr4-rrg] figcaption'],
+    [/^แตะชื่อกลุ่มเพื่อดูทิศทาง$/, '#tabFlow .v491-rrg-foot b'],
+    [/^จุดเก่า → ลูกศรล่าสุด · 5 (?:วัน|สัปดาห์)$/, '#tabFlow .v491-rrg-foot small'],
     // Focus review: fixed copy must match both the label and its control.
     [/^Placed · รอ Fill$/, '#tabToday [data-focus-do] :is(.td6d-f,.td6d-s), #bdDr .review .rRow .subtitle'],
     [/^ตรวจ SL$/, '#bdDr [data-review-status="hold"] .uTitle'],
@@ -78,7 +89,7 @@ THAI = r"""()=>{ const approved = [
     [/^รอเข้า Zone$/, '[data-sx2-phase]'],
     [/^รอ Zone · (?:[0-9,.]+(?:–[0-9,.]+)?|—)(?: · (?:Main|Family))?$/, '[data-focus-setup] .name41 small'],
     [/^ตรวจสอบ ›$/, '[data-td6c-doact="ex2:broker"]'],
-    [/^(?:ดูคำสั่ง|ดูเหตุผล|ตรวจ SL|ขาย ⅓) ›$/, '#tabToday [data-td6b-act], #tabToday [data-td6c-doact]'],
+    [/^(?:ดูคำสั่ง|ดูเหตุผล|ตรวจ SL|ขาย ⅓) ›$/, '#tabToday [data-td6b-act], #tabToday [data-td6d-sact], #tabToday [data-td6c-doact]'],
     [/^ไม่มีงานเร่งด่วน$/, '[data-td6b-do] .m'],
     [/^วางแผนสัปดาห์$/, '.v491-week-hero .key'],
     [/^ทำแล้ว [0-9]+ จาก [0-9]+ งาน$/, '.v491-week [data-td3-wkcnt]'],
@@ -132,6 +143,12 @@ THAI = r"""()=>{ const approved = [
     for(const name of ['placeholder', 'title', 'aria-label']){
       const value = e.getAttribute(name);
       if(!value || !TH.test(strip(value))) continue;
+      if((name==='title'||name==='aria-label') && e.matches('#tabToday button.entryDots[data-entry-id]')){
+        const symbol=e.closest('[data-td6b-it],[data-td6d-sr]')?.querySelector('.sym')?.textContent.trim();
+        const dots=e.querySelectorAll('i'), count=state=>e.querySelectorAll('i.'+state).length;
+        const label=dots.length ? [count('filled')+' / '+dots.length+' ไม้',count('pending')?'รอ Fill '+count('pending')+' ไม้':'',count('partial')?'Fill บางส่วน':''].filter(Boolean).join(' · ') : 'แบ่งไม้';
+        if(symbol && value===symbol+' · '+label) continue;
+      }
       if(name === 'aria-label' && approvedAria.some(([pattern, selector])=>e.matches(selector) && pattern.test(value))) continue;
       out.push(name + ': ' + value);
     }
