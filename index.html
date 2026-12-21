@@ -18189,7 +18189,8 @@ const suppressSwipeClick=(()=>{
     document.removeEventListener('click', eat, true);
     document.removeEventListener('touchstart', clear, true);
   };
-  const eat=e=>{ clear(); e.stopPropagation(); e.preventDefault(); };
+  // One swipe may emit multiple clicks. A fresh touch always ends the guard.
+  const eat=e=>{ e.stopPropagation(); e.preventDefault(); };
   return ()=>{
     clear();
     document.addEventListener('click', eat, true);

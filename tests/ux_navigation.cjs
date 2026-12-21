@@ -60,8 +60,11 @@ for(const abort of ['touchmove','touchcancel','blur','orientationchange','visibi
 for(const fresh of [false,true]){
   ctx.activeTab='today';fire('touchstart');fire('touchmove',30);advance(500);fire('touchend',30);
   assert.equal(ctx.activeTab,'plan');assert.equal(opens.length,0);
+  assert(fire('click'));
+  assert(fire('click'));
   if(fresh){fire('touchstart');fire('touchend')}
-  assert.equal(fire('click'),!fresh);
+  else advance(401);
+  assert(!fire('click'));
 }
 console.log('PASS six tabs, two accounts, tap, hold, cancellation, swipe and rapid next tap');
 run("let lr4Tab='cal';"+section('function lr4CalRender()', 'function lr4CalGo()'));

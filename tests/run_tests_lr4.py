@@ -118,6 +118,9 @@ def run(pw, w, h):
             js(page, "()=>document.querySelector('[data-lr4-sheetx]').click()"); page.wait_for_timeout(200)
             js(page, "()=>document.querySelector('[data-lr4-macrow]').click()"); page.wait_for_timeout(200)
             check(f"{tag} C: phone 'Macro quarter ›' row reveals the playbook panel", js(page, "()=>document.getElementById('pbPanel').getClientRects().length > 0"))
+        # Restore the current UI for the round trip. Legacy glance hides the Playbook button.
+        calendar_flags = ['flow.legacyGlance', 'flow.calendarHeader', 'flow.inlineCalendar', 'flow.calendarRows']
+        page.evaluate("flags=>flags.forEach(k=>v491Parking.set(k,false))", calendar_flags)
         # Exercise the visible return path, including a re-render while Macro is open.
         toggle = page.locator('#tabFlow .v491-flow-macro')
         agenda = page.locator('#v491Agenda')
@@ -144,6 +147,7 @@ def run(pw, w, h):
         action.click()
         page.locator('[data-lr4-sheetx]').click()
         check(f"{tag} ICT opens and closes back to Weekly Impact", weekly_visible())
+        page.evaluate("flags=>flags.forEach(k=>v491Parking.set(k,true))", calendar_flags)
         # --- CL2 owner decision: the Flow mockup supplies the fixed Thai labels.
         js(page, "()=>{ switchTab('flow'); document.querySelectorAll('#tabFlow details').forEach(d=>d.open = true); try{ ffRenderRegime(); ffRenderThemes(); }catch(e){} }"); page.wait_for_timeout(300)
         th = js(page, THAI)
