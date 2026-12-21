@@ -18185,26 +18185,32 @@ function swipeStartOk(e, t){
   }catch(err){ return false; }
 }
 // Suppress the compatibility click only until a new touch starts.
+function pullSource(target){
+  return target?.closest?.('.tabbtn') || target?.closest?.('#tabsMain');
+}
 const suppressSwipeClick=(()=>{
-  let timer,scope;
+  let timer,source;
   const clear=()=>{
+    source=null;
     clearTimeout(timer);
     document.removeEventListener('click', eat, true);
     document.removeEventListener('touchstart', clear, true);
   };
   // One swipe may emit multiple clicks. A fresh touch always ends the guard.
   const eat=e=>{
-    // A Plan pull can open a dialog before release. Guard only the source bar.
-    if(scope && !e.target?.closest?.(scope)) return;
+    // A Plan pull can open a dialog before release. Guard only its initiating tab.
+    if(source && pullSource(e.target)!==source) return;
     e.stopPropagation(); e.preventDefault();
   };
-  return (selector=null)=>{
+  const guard=(origin=null)=>{
     clear();
-    scope=selector;
+    source=origin;
     document.addEventListener('click', eat, true);
     document.addEventListener('touchstart', clear, {capture:true,passive:true});
     timer=setTimeout(clear,400);
   };
+  guard.releasePlan=()=>{if(source) clear();};
+  return guard;
 })();
 (function(){
   let sx=0, sy=0, tracking=false;
@@ -18246,7 +18252,7 @@ const suppressSwipeClick=(()=>{
     sx=t.clientX;sy=t.clientY;tracking=true;
     const portrait=window.matchMedia('(orientation: portrait)').matches;
     if((portrait ? window.matchMedia('(max-width:900px)').matches : e.target.closest('#tabBtnPlan')) && !blocked()){
-      pull={tab:activeTab,acct:acctActive,sign:portrait?-1:1};
+      pull={source:pullSource(e.target),tab:activeTab,acct:acctActive,sign:portrait?-1:1};
     }
   },{passive:true});
   document.addEventListener('touchend',e=>{
@@ -18257,12 +18263,12 @@ const suppressSwipeClick=(()=>{
     const dx=t.clientX-sx,dy=t.clientY-sy;
     if(gesture?.opened || (gesture?.sign===-1 && (gesture.pulled || (dy<=-36 && -dy>=Math.abs(dx)*1.5)))){
       if(e.cancelable) e.preventDefault();
-      suppressSwipeClick('#tabsMain');
+      suppressSwipeClick(gesture.source);
       return;
     }
     if(gesture?.sign===1 && dy>=44 && dy>=Math.abs(dx)*1.5){
       if(e.cancelable) e.preventDefault();
-      suppressSwipeClick('#tabsMain');
+      suppressSwipeClick(gesture.source);
       if(valid(gesture)) pb2OpenType();
       return;
     }
@@ -35641,7 +35647,7 @@ function pb2Back(){
   if(s === 0 || s === 'place' || s === 'cplace' || (s === 2 && pb2.direct)){ bdPopClose(); return; }
   pb2.step = s - 1; pb2Render();
 }
-bdPopClose = function(){ pb2 = null; clearTimeout(pb2HoldT); pb2HoldT = 0; const p = document.getElementById('bdPop'); if(p) p.remove(); };
+bdPopClose = function(){ pb2 = null; suppressSwipeClick.releasePlan(); clearTimeout(pb2HoldT); pb2HoldT = 0; const p = document.getElementById('bdPop'); if(p) p.remove(); };
 bdNewOpen = function(){ pb2OpenType(); };   /* RE-D §6 — the ＋ button always opens; the review lock is checked in the form, against the selected account */
 bdNewPick = function(k){
   const na = lrNewAcct0();   /* LR1 — the account chosen in the chooser goes into the form */

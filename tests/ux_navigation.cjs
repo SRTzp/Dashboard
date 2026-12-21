@@ -36,11 +36,14 @@ function advance(ms){
 run(section('function pb2OpenType()', 'function pb2OpenAsset('));
 Object.assign(ctx,{acctList:[{id:'main'},{id:'fam'}],closeMoreMenu(){},bdChip:'all',
   pb2Render(){opens.push([ctx.activeTab,ctx.acctActive,ctx.pb2.nacct])}});
+ctx.pb2HoldT=0;
+el('bdPop').remove=()=>{};
+run(section('bdPopClose = function(){ pb2 = null;', 'bdNewOpen = function(){ pb2OpenType();'));
 let portrait=true;
 ctx.window.matchMedia=()=>({matches:portrait});
-function fire(type,x=120,n=1,y=700,plan=true){
+function fire(type,x=120,n=1,y=700,plan=true,button='source'){
   const point={clientX:x,clientY:y};
-  const e={target:{closest:s=>plan!==null&&(s==='#tabsMain'||s==='.topbar'||(plan&&s==='#tabBtnPlan'))},cancelable:true,
+  const e={target:{closest:s=>s===".tabbtn" && plan!==null ? el(button) : plan!==null&&(s==='#tabsMain'||s==='.topbar'||(plan&&s==='#tabBtnPlan'))},cancelable:true,
     touches:type==='touchend'?[]:Array(n).fill(point),changedTouches:[point],preventDefault(){this.prevented=true},
     stopImmediatePropagation(){},stopPropagation(){}};
   for(const f of [...listeners[type]||[]]) f(e);
@@ -62,6 +65,9 @@ for(const vertical of [true,false]) for(const tab of tabs) for(const acct of ['m
   assert(fire('click'));
   assert(!fire('click',120,1,240,null),'Immediate dialog close must reach the picker');
   assert(fire('click'),'Second compatibility click on the bar is still swallowed');
+  assert(!fire('click',120,1,700,false,'flow'),'Guard must only cover the initiating button');
+  ctx.bdPopClose();
+  assert(!fire('click'),'Closing the picker must release the source button immediately');
   assert.equal(ctx.activeTab,tab);assert.equal(ctx.acctActive,acct);
   fire('touchstart');fire('touchend');assert(!fire('click'));
   for(const shift of [30,-60]){
