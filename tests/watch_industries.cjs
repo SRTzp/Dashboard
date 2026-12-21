@@ -1,0 +1,64 @@
+// Exercise actual Screen renderers on the same fixtures as the weekly data job.
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
+const html=fs.readFileSync(__dirname+'/../index.html','utf8');
+function block(a,b){
+  const start=html.indexOf(a),end=html.indexOf(b,start);
+  assert(start>=0&&end>start,a);
+  return html.slice(start,end);
+}
+const env={
+  escHtml:String,lr5Day:String,rs2Etf:r=>r.i==='Chips'?'SMH':'IGV',rs2Sec:()=>({etf:'SMH',quad:'imp'}),
+  sectorSuggest:()=> 'SMH',rrgTf:()=> 'D',WL5_QUAD:{imp:['','','improving']},
+  ux3Stale:()=>null,renderWatchlist(){},rs2Phone:()=>false,rs2Dat:()=>'',rs2Save(){},
+  rs2Earn(){},rs2ShortName:()=>'',wlItemOf(){},rs2Has(){},rs2Px:String,wl2Pct:String,
+  RS2_PAGE:40,rs2:{vol:10,preset:'leaders',rows:[],view:'ind',meta:{},asOf:'2026-12-21'},
+  v491WatchMount(...args){env.screen=args.join(' ')},
+  document:{querySelector:()=>({dataset:{key:'strong'}})}
+};
+vm.createContext(env);
+vm.runInContext([
+ block('let v491AiFilter =','function v491WatchDialog('),
+ block('function screenPresets()', 'let v491WatchAddSymbol'),
+ block('const RS2_PRESET_DEFAULTS =','let rs2 = {rows:'),
+ block('function rs2PresetOk(', 'function rs2ScreenSort('),
+ block('function rs2Groups(', 'function rs2IndRows('),
+ block('function rs2IndSort(', 'function rs2IndFold('),
+ block('function rs2Pick(', 'function rs2Reset('),
+ block('function rs2StepPreset(', 'function rs2TkN('),
+ block('function rs2Nf()', '\n')
+].join('\n'),env);
+const s=env.rs2;
+for(const i of ['Chips','Software']){
+ for(const [j,r] of [99,90,85,84,79,52].entries()){
+   s.rows.push({i,t:i==='Chips'&&!j?'SLAB':i+j,r,m3:92,m1:j===2?59:91,o:j===1?-.3:-.15,c:52,cl20:[50,51,52]});
+ }
+}
+s.meta.industryWeeks=['2026-12-14','2026-12-21'].map((week,i)=>({week,date:week,
+  counts:JSON.stringify({Chips:i?[3,3,1,2]:[0,1,1,3],Software:[3,3,1,2]})}));
+for(const [k,n,d] of [['leaders',3,3],['emerging',3,2],['pullback',1,0],['strong',2,-1]]){
+ env.rs2Set('preset',k);
+ const [x]=env.screenIndustryList();
+ assert.equal(x.m,n);assert.equal(x.br,n/6);assert.equal(x.delta,d);
+ env.screenIndustries({});
+ assert.match(env.screen,/improving/);assert.match(env.screen,/breadthLine/);
+ env.rs2IndOpen('Chips');
+ assert.equal(s.rows.filter(env.rs2Match).length,n);
+ env.screenMode('ind');
+}
+env.rs2StepPreset(-1);assert.equal(s.preset,'pullback');assert(!s.strong);
+env.rs2Set('preset','leaders');env.rs2IndSort('delta');
+assert.equal(env.screenIndustryList()[0].ind,'Chips');
+env.rs2IndSort('delta');assert.equal(env.screenIndustryList()[0].ind,'Software');
+env.screenIndustryJump('Chips','SLAB');
+assert.equal(s.view,'stocks');assert.equal(s.sel,'SLAB');
+const detail=env.v491WatchScreenCard(s.rows[0]);
+assert.match(detail,/SLAB/);assert.match(detail,/TradingView/);assert.match(detail,/Breadth 3\/6/);
+assert.doesNotMatch(detail,/Weekly matches/);
+env.screenMode('ind','Chips');
+assert.equal(s.ind,'');assert.equal(s.isel,'Chips');
+s.flowEtf='SMH';assert.equal(env.screenIndustryList().length,1);assert.equal(env.screenWeeks().length,0);
+s.flowEtf='';s.meta.industryWeeks[0].week='2026-12-07';assert.equal(env.screenIndustryList()[0].delta,null);
+s.meta.industryWeeks[0].week='2026-12-14';env.tdSettings=()=>({rs2Presets:{leaders:{rs12Min:99}}});
+assert.equal(env.screenWeeks().length,0);
+assert.doesNotMatch(env.screenClose({t:'X'}),/svg|NaN/);
+console.log('PASS Screen groups, four presets, drilldown, SLAB, gaps, filters and custom rules');

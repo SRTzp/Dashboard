@@ -272,6 +272,8 @@ def compact(x, rows, a, rs, m3=None, m1=None):
            'h': 2 if rs.get('newHigh') else 1 if rs.get('newHigh5d') else 0,
            'o': _r(rs.get('offHigh'), 3), 'x': _r(rs.get('hi52'), 2), 'xd': rs.get('hi52Date') or '', 'c': round(rows[-1][1], 2), 'v': int(round(a)),
            'a3': _r(rs.get('r3m'), 3), 'a6': _r(rs.get('r6m'), 3), 'a9': _r(rs.get('r9m'), 3), 'a12': _r(rs.get('r12m'), 3)}
+    # Daily adjusted closes from the same series as c. No extra quote requests.
+    row['cl20'] = [round(c, 2) for _, c in rows[-20:]]
     return row
 
 
@@ -504,6 +506,29 @@ def load_rows(col):
         print('rs2 changes: previous rows unreadable:', str(ex)[:120])
         return [], ''
 
+
+
+def industry_weeks(rows, groups, as_of, previous):
+    """Last available session per Monday week. Only default rules, never backfill gaps."""
+    day = dt.date.fromisoformat(as_of)
+    monday = day - dt.timedelta(days=day.weekday())
+    counts = {g['ind']: [0, 0, 0, 0] for g in groups}
+    for r in rows:
+        a = counts.get(r.get('i'))
+        if a is None or r.get('r') is None:
+            continue
+        near = r.get('o') is not None and r['o'] >= -.150000001
+        m3, m1 = r.get('m3'), r.get('m1')
+        rated = m3 is not None and m1 is not None
+        a[0] += r['r'] >= 80 and near
+        a[1] += rated and r['r'] < 85 and m3 >= 90 and m1 >= 90
+        a[2] += rated and r['r'] >= 85 and m3 >= 80 and m1 < 60 and near
+        a[3] += r['r'] >= 90
+    start = (monday - dt.timedelta(weeks=5)).isoformat()
+    keep = [x for x in previous or [] if start <= x['week'] < monday.isoformat()]
+    # Use a string to avoid Firestore field paths or indexes for industry names.
+    keep.append(dict(week=monday.isoformat(), date=as_of, counts=json.dumps(counts, separators=(',', ':'))))
+    return keep
 
 
 def split_docs(as_of, rows, limit=DOC_LIMIT, part_rows=PART_ROWS):
@@ -742,6 +767,10 @@ def build(base, now, seed_sectors=None, watch=None):
              'cuts': table['cuts'], 'cuts4w': table['cuts4w'], 'cuts3m': table.get('cuts3m'), 'cuts1m': table.get('cuts1m'),
              'indN': ind_n, 'indCov': ind_cov, 'groups': groups, 'cutsN': table['n'], 'sample': table.get('sample'), 'seed': table.get('seed'), 'cutsStale': stale, 'earnN': len(ecache), 'mcN': sum(1 for r in rows if r.get('mc')),
              'source': os.environ.get('RS2_SOURCE', 'yahoo') or 'yahoo', 'error': None, 'rule': 'close>=10 and adv50>=10M'}
+        if as_of and not bad and ind_cov >= IND_COV_MIN:
+            m['industryWeeks'] = industry_weeks(rows, groups, as_of, meta.get('industryWeeks'))
+        else:
+            m['industryWeeks'] = meta.get('industryWeeks', [])
         col.document('_meta').set(m)
         print('rs2: liquid %d · rated %d · table n %s (sample %s%s) · docs %s · %ds' % (n_liq, n_rated, table['n'], table.get('sample'), ' STALE' if stale else '', {k: doc_bytes(v) for k, v in docs.items()}, time.time() - t0))
         return table

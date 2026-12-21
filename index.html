@@ -6776,10 +6776,17 @@ html body .nt1b-rd,.ng1-ov {
 </style>
 <style id="v49-navigation">
 /* Trading V4.9 — original tab, account, menu and sync handlers. */
+/* Body already reserves the iOS safe area. Cancel the sticky .topbar offset
+   when switching to normal flow, including standalone mode and rotation. */
 #mainWrap header.topbar {
- display:flex;align-items:center;justify-content:space-between;gap:9px;flex-wrap:nowrap;position:relative;
+ top:auto;display:flex;align-items:center;justify-content:space-between;gap:9px;flex-wrap:nowrap;position:relative;
  margin:0;padding:0 3.4%;height:68px;min-height:0;border:0;border-bottom:1px solid #ffffffcf;
  font:14px/1.42 var(--v49-font);-webkit-font-smoothing:antialiased;color:#191a1e;background:#ffffffa3;backdrop-filter:blur(22px)
+}
+/* While a save error is pinned, keep desktop navigation below the alert.
+   The phone uses bottom navigation and keeps the normal-flow header. */
+@media(min-width:901px){
+ #hf6SaveBar ~ body #mainWrap > header.topbar{position:sticky;top:var(--hf6-bar,0px)}
 }
 #mainWrap .topbar .brand{display:flex;align-items:center;position:relative;gap:9px;font-size:20px;letter-spacing:-.65px;font-weight:690}
 #mainWrap .topbar .brandName{display:block;font:inherit;letter-spacing:inherit;color:#191a1e}
@@ -6874,7 +6881,8 @@ html body:has(#mainWrap:not([style*="none"])){padding-top:env(safe-area-inset-to
 <style>
 #tabToday button.entryDots{background:none;box-shadow:none;border:0;display:inline-flex;flex:none;gap:4px;align-items:center;justify-content:center;min-width:25px;min-height:26px;padding:0 4px;margin:-3px 0;border-radius:10px;vertical-align:middle;cursor:pointer;color:#1268af;font-size:12px;white-space:nowrap}
 #tabToday button.entryDots:hover{background:#0d907d0d}
-#tabToday .entryDots i,.entrySheet .entryLine i{display:inline-block;flex:none;width:7px;height:7px;border-radius:50%;box-sizing:border-box;background:#dce4ea;vertical-align:middle}
+/* The "empty" stage must not inherit the empty panel's 36px padding. */
+#tabToday .entryDots i,.entrySheet .entryLine i{display:inline-block;flex:none;padding:0;width:7px;height:7px;border-radius:50%;box-sizing:border-box;background:#dce4ea;vertical-align:middle}
 #tabToday .entryDots i.filled,.entrySheet i.filled{background:#0d907d}
 #tabToday .entryDots i.pending,.entrySheet i.pending{background:transparent;border:1.5px solid #0d907d}
 #tabToday .entryDots i.partial,.entrySheet i.partial{background:linear-gradient(90deg,#0d907d 50%,transparent 50%);border:1px solid #0d907d}
@@ -18383,6 +18391,18 @@ function kbHandle(e){
     if((e.key==='ArrowLeft' || e.key==='ArrowRight') && v491Parking.has('watch.screenWorkbench')){
       if(wl1Blocked()) return;
       e.preventDefault(); rs2StepPreset(e.key==='ArrowRight' ? 1 : -1); return;
+    }
+    if(rs2.view==='ind' && document.querySelector('#tabWatch .v491-watch-reference[data-rs2]')){
+      if(rs2Phone() || wl1Blocked() || e.target?.closest?.('input,textarea,select,dialog') || e.altKey || e.metaKey || e.ctrlKey) return;
+      if(['ArrowDown','ArrowUp','Enter'].includes(e.key)){
+        if(e.key==='Enter' && e.target?.closest?.('button,a')) return;
+        const list=screenIndustryList(), i=list.findIndex(x=>x.ind===rs2.isel);
+        e.preventDefault();
+        if(e.key==='Enter'){ if(i>=0) rs2IndOpen(rs2.isel); return; }
+        const next=list[i+(e.key==='ArrowDown'?1:-1)];
+        if(next){screenIndustryPick(next.ind); document.querySelector('#tabWatch [data-industry][aria-current=true]')?.scrollIntoView({block:'nearest'});}
+      }
+      return;
     }
     if(rs2.view === 'ind' && v491Parking.has('watch.screenWorkbench')){   /* RS2b — Industries: ↑/↓ move the selected row · Enter opens its Stocks */
       if((e.key==='ArrowDown' || e.key==='ArrowUp') && !rs2Phone()){ if(wl1Blocked()) return; e.preventDefault(); rs2IndStep(e.key==='ArrowDown' ? 1 : -1); return; }
@@ -34215,6 +34235,7 @@ if(typeof ResizeObserver==='function'){
 }
 // Session-only ETF filter. Use the same mapping as the Screen ticker column.
 function flowScreen(etf){
+  if(etf){ rs2.view='stocks'; rs2.tick={}; }
   rs2.flowEtf=etf;
   rs2.sel=''; rs2.sheet=false; rs2.any=''; rs2.q=''; rs2.ind='';
   rs2.last=''; rs2.shown=RS2_PAGE;
@@ -38173,15 +38194,119 @@ function v491WatchAi(host, rows){
     + v491WatchBetween(v491WatchBtn('ค้นหา ›', "v491WatchFind('ai')"), v491WatchBtn('TradingView ›', 'wl1ImpOpen()'), 'tight'),
     detail, dialog, 'data-nt1-seg-on="ai"');
 }
+function screenPresets(){
+  const items = Object.entries(rs2Presets()).map(([k,p])=>[k,p.name]);
+  return v491WatchSeg([...items,['strong','RS ≥ 90']], rs2.strong ? 'strong' : rs2.preset,
+    "rs2Set('preset',this.dataset.key)", 'Screen presets');
+}
+function screenSwitch(){
+  return v491WatchSeg([['stocks','Stocks'],['ind','Industries']],rs2.view,
+    'screenMode(this.dataset.key)','Screen view');
+}
+function screenMode(mode, ind){
+  if(mode === rs2.view && !ind) return;
+  rs2.isel = ind || rs2.ind || rs2.isel;
+  rs2.ind = ''; rs2.any = ''; rs2.q = ''; v491WatchSearch = '';
+  rs2ViewSet(mode);
+}
+function screenLine(series,label){
+  if(!Array.isArray(series) || series.length<2 || !series.every(Number.isFinite)) return '';
+  const lo=Math.min(...series), hi=Math.max(...series);
+  const points=series.map((v,i)=>[4+272*i/(series.length-1),hi===lo?36:66-60*(v-lo)/(hi-lo)]);
+  return `<svg class="breadthLine" viewBox="0 0 280 72" role="img" aria-label="${escHtml(label+' · '+series.join(', '))}">
+    <polyline points="${points.join(' ')}" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/>
+    ${points.map(([x,y],i)=>`<circle cx="${x}" cy="${y}" r="${series.length<=6||i===series.length-1?3:1}" fill="currentColor"><title>${series[i]}</title></circle>`).join('')}</svg>`;
+}
+function screenClose(r){
+  const c=r.cl20, valid=Array.isArray(c)&&c.length>=2&&c.every(n=>Number.isFinite(n)&&n>0)&&c[c.length-1]===r.c;
+  const tv='https://www.tradingview.com/chart/?symbol='+encodeURIComponent((r.e||'NASDAQ')+':'+r.t.replace('-','.'));
+  return `<div class="breadthBox"><div class="between"><b>${Number.isFinite(r.c)?'$'+rs2Px(r.c):'—'} ${valid?((r.c/c[c.length-2]-1)*100).toFixed(2)+'%':''}</b>
+    <a href="${tv}" target="_blank" rel="noopener">TradingView ↗</a></div>
+    ${valid?screenLine(c,'Close USD'):''}${v491WatchSmall(['Close',rs2Dat(),valid?c.length+' sessions':''].filter(Boolean).join(' · '))}</div>`;
+}
+function screenWeeks(){
+  // Only compare matching universes and rules. Missing Mondays break the line.
+  if(rs2.flowEtf || rs2.q || rs2Nf()>(rs2.ind?1:0) || (!rs2.strong && rs2Custom(rs2.preset))) return [];
+  const list=rs2.meta?.industryWeeks;
+  if(!Array.isArray(list)||!list.length||list[list.length-1]?.date!==rs2.asOf) return [];
+  const out=[];
+  for(let i=list.length-1;i>=0 && out.length<6;i--){
+    if(i<list.length-1 && Date.parse(list[i+1]?.week)-Date.parse(list[i]?.week)!==604800000) break;
+    try{ out.unshift(JSON.parse(list[i].counts)); }catch(e){ break; }
+  }
+  return out;
+}
+function screenIndustryList(){
+  const weeks=screenWeeks(), col=rs2.strong?3:['leaders','emerging','pullback'].indexOf(rs2.preset);
+  const list=rs2IndList();
+  for(const x of list){
+    const h=[];
+    for(let i=weeks.length-1;i>=0;i--){
+      const n=weeks[i]?.[x.ind]?.[col];
+      if(!Number.isInteger(n)||n<0||(!h.length && n!==x.m)) break;
+      h.unshift(n);
+    }
+    x.hist=h; x.delta=h.length>1?x.m-h[h.length-2]:null;
+  }
+  if(rs2.isort==='delta') list.sort((a,b)=>a.delta==null?Number(b.delta!=null):b.delta==null?-1:(rs2.irev?-1:1)*(b.delta-a.delta));
+  return list;
+}
+function screenIndustryPick(ind){
+  rs2.isel=ind; rs2.sheet=rs2Phone(); renderWatchlist();
+}
+function screenIndustryJump(ind,sym){
+  rs2.ind=ind; rs2.isel=ind; rs2.view='stocks'; rs2Save(); rs2Pick(sym);
+}
+function screenIndustries(host){
+  const all=screenIndustryList(), sel=all.find(x=>x.ind===rs2.isel)||all[0];
+  rs2.isel=sel?.ind||'';
+  const pct=x=>+(100*x.br).toFixed(1)+'%';
+  const delta=x=>x.delta==null?'—':(x.delta>0?'+':'')+x.delta;
+  const sort=(k,name)=>v491WatchBtn(name+(rs2.isort===k?(rs2.irev?' ↑':' ↓'):''),`rs2IndSort('${k}')`,'');
+  const headers=`<div class="indGrid indHead"><span>Industry</span>${sort('m','ผ่าน')}${sort('b','Breadth')}${sort('delta','Δ 1W')}<span>RRG</span></div>`;
+  const list=all.map(x=>{
+    const sec=rs2Sec({i:x.ind,s:x.sec}), label=WL5_QUAD[sec.quad]?.[2]||'—';
+    return v491WatchBtn(`<b>${escHtml(x.ind)}</b><span>${x.m}/${x.n}</span><b>${pct(x)}</b><span class="${x.delta>0?'green':''}">${delta(x)}</span>
+      <span class="indQuad" data-quad="${escHtml(sec.quad)}">${escHtml(label)}</span>`,
+      'screenIndustryPick(this.dataset.key)','indGrid',v491WatchKey(x.ind)+` data-industry aria-current="${x===sel}"`);
+  }).join('');
+  let detail='';
+  if(sel){
+    const sec=rs2Sec({i:sel.ind,s:sel.sec}), quad=WL5_QUAD[sec.quad]?.[2]||'—';
+    const top=sel.top.slice();
+    if(!rs2.strong && rs2.preset==='emerging') top.sort((a,b)=>b.m3-a.m3);
+    detail=v491WatchTitle(escHtml(sel.ind))
+      +v491WatchRow('RRG · '+(rrgTf()==='W'?'Week':'Day'),sec.etf?(sec.etf+' vs SPY · '+(sectorSuggest(sel.ind)?'ETF proxy':'Sector proxy')):'ไม่มี ETF ที่ตรงกัน',escHtml(quad))
+      +`<div class="breadthBox"><div class="between"><b>${sel.m} / ${sel.n} หุ้น</b><b>${pct(sel)} breadth</b></div>
+        ${screenLine(sel.hist,'Weekly matches')}${v491WatchSmall(sel.hist.length>1?sel.hist.length+' สัปดาห์ · Δ 1W '+delta(sel)+' หุ้น':'ยังไม่มีข้อมูลสัปดาห์ก่อนที่เทียบได้')}</div>`
+      +v491WatchSmall('Ticker · RS 12M / 3M / 1M')
+      +top.slice(0,5).map(r=>v491WatchRow(escHtml(r.t),'',[r.r,r.m3,r.m1].map(x=>x??'—').join(' / ')+' ›',
+        'screenIndustryJump(rs2.isel,this.dataset.key)',v491WatchKey(r.t))).join('')
+      +v491WatchBtn('ดูหุ้นที่ผ่านทั้ง '+sel.m+' ตัว ›','rs2IndOpen(rs2.isel)','pill w100 tight');
+  }
+  const dialog=rs2.sheet&&rs2Phone()&&detail?v491WatchDialog('Industry',detail,'rs2Sheet(false)'):'';
+  const filters=rs2.flowEtf?v491WatchBtn(escHtml(rs2.flowEtf)+' ×',"flowScreen('')",'mini'):'';
+  const note=all.length+' กลุ่ม · ≥ 5 หุ้นต่อกลุ่ม · '+rs2Dat()+' · Breadth = หุ้นที่ผ่าน / หุ้นสภาพคล่องทั้งกลุ่ม · Δ 1W เทียบสัปดาห์ก่อน';
+  const stale=ux3Stale();
+  v491WatchMount(host,'screen',v491WatchTitle('US Screen')+`<div class="chips screenModes">${screenSwitch()}${screenPresets()}${filters}</div>`
+    +(stale?'<span class="amber" data-rs2-stale>stale · '+escHtml(lr5Day(stale.asOf))+'</span>':'')
+    +(rs2IndCov()<.9?v491WatchSmall('ข้อมูล Industry ครอบคลุม '+Math.round(rs2IndCov()*100)+'% ของหุ้น'):'')
+    +headers+(list||rs2Body()||v491WatchSmall('ไม่พบกลุ่มที่ผ่าน'))+v491WatchSmall(note),detail,dialog,'data-rs2 data-rs2-view-on="ind"');
+}
+
 function v491WatchScreenCard(r){
+  const group=r.i && rs2Groups()[r.i];
+  const matches=group && (rs2.rows||[]).filter(x=>x.i===r.i && (!rs2.flowEtf||rs2Etf(x)===rs2.flowEtf) && rs2MatchBase(x)).length;
+  const industry=group && !rs2.any && !rs2.q ? v491WatchBtn(escHtml(r.i)+' ›',"screenMode('ind',this.dataset.key)",'link',v491WatchKey(r.i)) : escHtml(r.i || '—');
   const sector = rs2Sec(r), quad = WL5_QUAD[sector.quad], earn = rs2Earn(r);
   const quote = [r.mc ? rs2Cap(r.mc) : '—', r.v ? rs2Usd(r.v) : '—'].join(' / ');
   const brief = wlItemOf(r.t), why = brief ? wl5Why(brief) : null;
   return v491WatchTitle(`${escHtml(r.t)} ${v491WatchSmall([rs2ShortName(r.n), sector.etf || sector.short].filter(Boolean).join(' · '))}`,
     v491WatchTag(`RS ${r.r ?? '—'}`, 'green'))
+    + screenClose(r)
     + (why?.why || why?.trigger ? v491WatchNote(`<b>${escHtml(why?.why || '')}</b><p>${escHtml(why?.trigger || '')}</p>`) : '')
     + v491WatchRow('RS · 12M / 3M / 1M', '', [r.r,r.m3,r.m1].map(n=>n ?? '—').join(' / '))
-    + v491WatchRow('Industry', '', escHtml(r.i || '—'))
+    + v491WatchRow('Industry', group && !rs2.q ? `Breadth ${matches}/${group.n} · ${+(100*matches/group.n).toFixed(1)}%` : '', industry)
     + v491WatchRow('Sector vs SPY', sector.etf || sector.short, escHtml(quad?.[2] || '—'))
     + v491WatchRow('จาก High', '', r.o == null ? '—' : wl2Pct(r.o))
     + v491WatchRow('Earnings', '', escHtml(earn?.txt || '—'))
@@ -38216,8 +38341,7 @@ function v491WatchScreen(host, rows, sel){
       ? 'data-rs2-tick-all aria-label="Select all filtered stocks"' + (rows.length ? '' : ' disabled')
       : `data-rs2-tick="${escHtml(sym)}" aria-label="Select ${escHtml(sym)}"${rs2.tick[sym] ? ' checked' : ''}`}>
     </label>${body}</div>`;
-  const presets = v491WatchSeg(Object.entries(rs2Presets()).map(([k,p])=>[k,p.name]), rs2.preset,
-    "rs2Set('preset',this.dataset.key)", 'Screen presets');
+  const presets = screenPresets();
   const sort = rs2ScreenSort();
   const cols = '<span>Ticker</span>' + [
     ['rs','RS','12M RS'], ['m3','3M','3M RS'], ['m1','1M','1M RS'],
@@ -38245,9 +38369,9 @@ function v491WatchScreen(host, rows, sel){
   const empty = rs2Body() || v491WatchSmall('ไม่มีรายการในตัวกรองนี้');
   const stale = ux3Stale();
   const source = `<small>USD · ${rows.length} หุ้น${stale ? ` <span class="amber" data-rs2-stale role="status">· stale ${escHtml(lr5Day(stale.asOf))}</span>` : ''}</small>`;
-  v491WatchMount(host, 'screen', v491WatchTitle('US Screen', v491WatchBetween(exportBtn, find, 'screen-tools')) + `<div class="chips">${presets}
+  v491WatchMount(host, 'screen', v491WatchTitle('US Screen', v491WatchBetween(exportBtn, find, 'screen-tools')) + `<div class="chips screenModes">${screenSwitch()}${presets}
     ${rs2.flowEtf ? v491WatchBtn(escHtml(rs2.flowEtf)+' ×',"flowScreen('')",'mini') : ''}
-    ${rs2.ind ? v491WatchBtn('All ×',"rs2Set('ind','')",'mini') : ''}</div>`
+    ${rs2.ind ? v491WatchBtn(escHtml(rs2.ind)+' ×',"rs2IndClear()",'mini') : ''}</div>`
     + withTick(`<div class="screenrow smallcap" role="group" aria-label="Screen sort">${cols}</div>`)
     + (list || empty) + source, detail, dialog, 'data-rs2 data-rs2-view-on="stocks"');
   const all = host.querySelector('[data-rs2-tick-all]');
@@ -39825,11 +39949,12 @@ try{
     if(RS2_MC_MIN.some(x=>x[0] === j.mcMin)) rs2.mcMin = j.mcMin;
     rs2.nh = j.nh === true; rs2.sector = typeof j.sector === 'string' ? j.sector : '';
     if(j.view === 'ind') rs2.view = 'ind';
-    if(['m', 'b', 'g'].includes(j.isort)) rs2.isort = j.isort;
+    rs2.strong = j.strong === true;
+    if(['m', 'b', 'g', 'delta'].includes(j.isort)) rs2.isort = j.isort;
     rs2.irev = j.irev === true;
   }
 }catch(e){}
-function rs2Save(){ try{ localStorage.setItem('dash.rs2b', JSON.stringify({preset:rs2.preset, rsMin:rs2.rsMin, near:rs2.near, nh:rs2.nh, sector:rs2.sector, vol:rs2.vol, mcMin:rs2.mcMin, sort:rs2.sort, rev:rs2.rev, view:rs2.view, isort:rs2.isort, irev:rs2.irev})); }catch(e){} }
+function rs2Save(){ try{ localStorage.setItem('dash.rs2b', JSON.stringify({preset:rs2.preset, strong:!!rs2.strong, rsMin:rs2.rsMin, near:rs2.near, nh:rs2.nh, sector:rs2.sector, vol:rs2.vol, mcMin:rs2.mcMin, sort:rs2.sort, rev:rs2.rev, view:rs2.view, isort:rs2.isort, irev:rs2.irev})); }catch(e){} }
 function rs2Load(force){
   if(rs2.state === 'loading') return;
   if(!force && rs2.rows && Date.now() - rs2.at < 600000) return;
@@ -39865,7 +39990,7 @@ function rs2Earn(r){   /* weekly cached date from the data job (names matching a
   return {txt:d <= 7 ? (d === 0 ? 'today' : 'in ' + d + 'd') : lr5Day(nx), soon:d <= 7, d};
 }
 function rs2PresetOk(r){
-  const p = rs2PO || rs2Presets()[rs2.preset], num = v=>typeof v === 'number';
+  const p = rs2PO || (rs2.strong ? {rs12Min:90} : rs2Presets()[rs2.preset]), num = v=>typeof v === 'number';
   if(p.rs12Min != null && !(r.r >= p.rs12Min)) return false;
   if(p.rs12Max != null && !(r.r < p.rs12Max)) return false;
   if(p.m3Min != null && !(num(r.m3) && r.m3 >= p.m3Min)) return false;
@@ -39919,9 +40044,9 @@ function rs2View(order = rs2.sort){
 }
 /* ═══ RS2b — Screen › Industries (docs/briefs/lr/ScreenIndustries.html) · same table area · display only ═══ */
 function rs2Groups(){   /* {industry: {sec, n, avg, rank}} — the job's rs2/_meta.groups (≥ 5 liquid stocks) · computed here the same way when the job has not written them yet */
-  const M = {}, m = rs2.meta;
-  if(m && Array.isArray(m.groups) && m.groups.length){ m.groups.forEach(g=>{ if(g && g.ind) M[g.ind] = g; }); return M; }
-  const by = {}; (rs2.rows || []).forEach(r=>{ if(r.i && typeof r.r === 'number') (by[r.i] = by[r.i] || []).push(r); });
+  const M = Object.create(null), m = rs2.meta;
+  if(m && (!rs2.asOf || !m.asOf || rs2.asOf===m.asOf) && Array.isArray(m.groups) && m.groups.length){ m.groups.forEach(g=>{ if(g && g.ind) M[g.ind] = g; }); return M; }
+  const by = Object.create(null); (rs2.rows || []).forEach(r=>{ if(r.i && typeof r.r === 'number') (by[r.i] = by[r.i] || []).push(r); });
   const gs = Object.keys(by).filter(i=>by[i].length >= 5).map(i=>{ const sc = {}; by[i].forEach(r=>{ if(r.s) sc[r.s] = (sc[r.s] || 0) + 1; });
     return {ind:i, sec:(Object.keys(sc).sort((a, b)=>sc[b] - sc[a] || (a < b ? -1 : 1))[0] || ''), n:by[i].length, avg:Math.round(by[i].reduce((a, r)=>a + r.r, 0) / by[i].length * 10) / 10}; });
   gs.sort((a, b)=>b.avg - a.avg || b.n - a.n || (a.ind < b.ind ? -1 : 1));
@@ -39930,8 +40055,8 @@ function rs2Groups(){   /* {industry: {sec, n, avg, rank}} — the job's rs2/_me
 }
 function rs2IndCov(){ const R = rs2.rows || []; return R.length ? R.filter(r=>r.i).length / R.length : 1; }
 function rs2IndList(){   /* one entry per industry with ≥ 5 liquid stocks and ≥ 1 match in the current preset / filters */
-  const G = rs2Groups(), by = {};
-  (rs2.rows || []).forEach(r=>{ if(r.i && G[r.i] && rs2MatchBase(r)) (by[r.i] = by[r.i] || []).push(r); });
+  const G = rs2Groups(), by = Object.create(null);
+  (rs2.rows || []).forEach(r=>{ if(r.i && G[r.i] && (!rs2.flowEtf || rs2Etf(r)===rs2.flowEtf) && rs2MatchBase(r)) (by[r.i] = by[r.i] || []).push(r); });
   const L = Object.keys(by).map(i=>{ const g = G[i], top = by[i].slice().sort((a, b)=>b.r - a.r || (a.t < b.t ? -1 : 1)); return {ind:i, sec:g.sec, n:g.n, avg:g.avg, rank:typeof g.rank === 'number' ? g.rank : null, m:top.length, br:top.length / g.n, top}; });
   const rk = x=>x.rank == null ? 1e9 : x.rank, dir = rs2.irev ? -1 : 1, nm = (a, b)=>a.ind < b.ind ? -1 : a.ind > b.ind ? 1 : 0;
   L.sort((a, b)=>{
@@ -39947,7 +40072,7 @@ function rs2IndTh(k, txt){
   const on = rs2.isort === k, desc = !rs2.irev;
   return `<button type="button" class="rs2-thb${on ? ' on' : ''}" data-rs2-ith="${k}"${on ? ` data-rs2-dir="${desc ? 'desc' : 'asc'}"` : ''} aria-label="Sort by ${txt}" onclick="rs2IndSort('${k}')">${txt}${on ? ` <span class="ar">${desc ? '▼' : '▲'}</span>` : ''}</button>`;
 }
-function rs2IndSort(k){ if(!['m', 'b', 'g'].includes(k)) return; if(rs2.isort === k) rs2.irev = !rs2.irev; else { rs2.isort = k; rs2.irev = false; } rs2Save(); renderWatchlist(); }
+function rs2IndSort(k){ if(!['m', 'b', 'g','delta'].includes(k)) return; if(rs2.isort === k) rs2.irev = !rs2.irev; else { rs2.isort = k; rs2.irev = false; } rs2Save(); renderWatchlist(); }
 function rs2ViewSet(v){ rs2.view = v === 'ind' ? 'ind' : 'stocks'; rs2.tick = {}; rs2.last = ''; rs2.menu = null; rs2.pmenu = false; rs2.sheet = false; rs2.shown = RS2_PAGE; rs2Save(); renderWatchlist(); }
 function rs2IndOpen(ind){   /* row click / Stocks › → Stocks view filtered to that industry */
   rs2.ind = String(ind || ''); rs2.view = 'stocks'; rs2.sel = ''; rs2.sheet = false; rs2.shown = RS2_PAGE; rs2.tick = {}; rs2.last = ''; rs2.any = ''; rs2Save(); renderWatchlist();
@@ -40081,10 +40206,10 @@ function rs2Set(k, v){
   else if(k === 'sector') rs2.sector = String(v || '');
   else if(k === 'ind'){ rs2.ind = String(v || ''); rs2.sel = ''; }
   else if(k === 'sort'){ rs2.sort = RS2_SORTS.some(x=>x[0] === v) ? v : 'nearhigh'; rs2.rev = false; }
-  else if(k === 'preset') rs2.preset = RS2_PRESET_DEFAULTS[v] ? v : 'leaders';
+  else if(k === 'preset'){ rs2.strong=v==='strong'; if(!rs2.strong) rs2.preset = RS2_PRESET_DEFAULTS[v] ? v : 'leaders'; }
   rs2.shown = RS2_PAGE; rs2.any = ''; if(k !== 'sort'){ rs2.tick = {}; rs2.last = ''; } rs2Save(); renderWatchlist();   /* RS2a3 — the tick selection clears when the preset or a filter changes */
 }
-function rs2Reset(){ rs2.flowEtf = ""; rs2.tick = {}; rs2.last = ''; rs2.any = ''; rs2.pmenu = false; rs2.preset = 'leaders'; rs2.rsMin = 0; rs2.near = 0; rs2.nh = false; rs2.sector = ''; rs2.vol = 10; rs2.mcMin = 0; rs2.sort = 'nearhigh'; rs2.rev = false; rs2.q = ''; rs2.shown = RS2_PAGE; rs2.view = 'stocks'; rs2.ind = ''; rs2.isort = 'm'; rs2.irev = false; rs2.isel = ''; rs2.ifold = false; rs2Save(); renderWatchlist(); }
+function rs2Reset(){ rs2.strong=false; rs2.flowEtf = ""; rs2.tick = {}; rs2.last = ''; rs2.any = ''; rs2.pmenu = false; rs2.preset = 'leaders'; rs2.rsMin = 0; rs2.near = 0; rs2.nh = false; rs2.sector = ''; rs2.vol = 10; rs2.mcMin = 0; rs2.sort = 'nearhigh'; rs2.rev = false; rs2.q = ''; rs2.shown = RS2_PAGE; rs2.view = 'stocks'; rs2.ind = ''; rs2.isort = 'm'; rs2.irev = false; rs2.isel = ''; rs2.ifold = false; rs2Save(); renderWatchlist(); }
 /* RS2a2 — a header click: first click = that sort, second click flips it · the Sort ▾ dropdown follows (same rs2.sort) */
 function rs2ThBtn(k, txt){   /* header button · ▲/▼ on the active one (▼ = biggest first · Earnings: ▲ = soonest first) */
   const on = rs2.sort === k, desc = (k === 'earn' ? rs2.rev : !rs2.rev);
@@ -40105,7 +40230,7 @@ function rs2Create(sym, trk){   /* writes the Watch item (Momentum / Core · No 
   rs2.added[sym] = trk;
   const now = new Date().toISOString(), num = v=>typeof v === 'number' ? v : null;
   Promise.resolve(col.doc(sym).set({ticker:sym, market:'US', port:'core', note:'', industry:r.i || '', sector_etf:'', ladder_watch:trk === 'ladder', ladder_state:'Base', added_at:now, cand_added_at:'', reasons:[], link:'', promoted_by:[], promoted_at:'', exch:r.e || '',
-    src:{from:'screen', preset:rs2.preset, r12:num(r.r), r3:num(r.m3), r1:num(r.m1), at:now}}))   /* used by the next Homework job */
+    src:{from:'screen', preset:rs2.strong?'rs90':rs2.preset, r12:num(r.r), r3:num(r.m3), r1:num(r.m1), at:now}}))   /* used by the next Homework job */
     .catch(e=>{ console.warn('rs2 add:', e); delete rs2.added[sym]; try{ sdToast('Could not add ' + sym); renderWatchlist(); }catch(x){} });
   return now;
 }
@@ -40175,7 +40300,7 @@ function rs2TodoItems(){   /* rows for Today's To do list · amber for 'left Lea
   return rs2ChgLines().map(x=>({c:x.k === 'b' || x.k === 'c' ? 'a' : 'g', scr:x.k, id:'scr:' + x.k + ':' + x.sym, t:rs2ChgText(x), fn:`rs2OpenFrom('${String(x.sym).replace(/[^A-Za-z0-9.\-]/g, '')}','${x.k}')`}));
 }
 function rs2OpenFrom(sym, k){   /* Today → Watch › Screen with that row selected (whatever the preset says) */
-  rs2.flowEtf = ''; rs2.view = 'stocks'; rs2.ind = ''; rs2.q = String(sym); rs2.any = String(sym); rs2.sel = String(sym); rs2.sheet = false; rs2.tick = {}; rs2.last = ''; rs2.shown = RS2_PAGE; rs2.menu = null; rs2.pmenu = false;
+  rs2.strong=false; rs2.flowEtf = ''; rs2.view = 'stocks'; rs2.ind = ''; rs2.q = String(sym); rs2.any = String(sym); rs2.sel = String(sym); rs2.sheet = false; rs2.tick = {}; rs2.last = ''; rs2.shown = RS2_PAGE; rs2.menu = null; rs2.pmenu = false;
   if(k === 'e') rs2.preset = 'emerging'; else if(!rs2.rows || !rs2.rows.length) rs2.preset = rs2.preset;
   try{ if(rs2Chg.doc) rs2ChgSeen(rs2Chg.doc.asOf); }catch(e){}
   switchTab('watch'); wlSetView('screen');
@@ -40267,7 +40392,7 @@ function rs2OpenWl(sym){
   const it = rs2Item(sym); rs2.menu = null;
   try{ if(it) wl1SegGo(wl1TrkOf(it)); else wlSetView('wl'); wlOpen(sym); }catch(e){ console.warn('rs2 open wl:', e); }
 }
-/* ← / → on Screen: Leaders ↔ Emerging ↔ Pullback, stops at the ends */
+/* Compact Screen adds RS ≥ 90 after Pullback. The workbench keeps its three presets. */
 function rs2StepRow(d){   /* ↑/↓ moves the selected row through the rows shown · stops at the ends · keeps it in view */
   const compact = document.querySelector('#tabWatch .v491-watch-reference[data-rs2]');
   const All = rs2View(compact ? rs2ScreenSort() : rs2.sort); let V = compact ? All : All.slice(0, rs2.shown); if(!V.length) return false;
@@ -40284,7 +40409,9 @@ function rs2StepRow(d){   /* ↑/↓ moves the selected row through the rows sho
   return true;
 }
 function rs2StepPreset(d){
-  const ks = Object.keys(rs2Presets()), i = ks.indexOf(rs2.preset), j = i + d;
+  const ks = Object.keys(rs2Presets());
+  if(document.querySelector('#tabWatch [aria-label="Screen presets"] [data-key="strong"]')?.dataset?.key==='strong') ks.push('strong');
+  const i = ks.indexOf(rs2.strong?'strong':rs2.preset), j = i + d;
   if(j < 0 || j >= ks.length) return false;
   rs2Set('preset', ks[j]); return true;
 }
@@ -40446,13 +40573,14 @@ function rs2Body(){
 function rs2Render(host){
   rs2Load();
   const restored = ['screenWorkbench','inlineToolbar','splitter'].some(key=>v491Parking.has('watch.' + key));
-  const IND = restored && rs2.view === 'ind', V = IND ? [] : rs2View(restored ? rs2.sort : rs2ScreenSort()), ok = rs2.state === 'ok' || ((rs2.rows || []).length > 0), x3 = rs2.preset !== 'leaders';
+  if(restored) rs2.strong=false;
+  const IND = restored && rs2.view === 'ind', V = rs2.view === 'ind' ? [] : rs2View(restored ? rs2.sort : rs2ScreenSort()), ok = rs2.state === 'ok' || ((rs2.rows || []).length > 0), x3 = rs2.preset !== 'leaders';
   let nHead = V.length;
   if(IND){ const D = rs2IndRows(); rs2.indK = D.all.length; nHead = D.all.reduce((a, x)=>a + x.m, 0); const vis = rs2IndVisible(); if(!vis.some(x=>x.ind === rs2.isel)) rs2.isel = vis.length ? vis[0].ind : ''; }
-  if(!IND && (rs2.rows || []).length && (!rs2.sel || !V.some(r=>r.t === rs2.sel))) rs2.sel = V.length ? V[0].t : '';   /* RS2a3 — a Today alert may set sel before the list has loaded */
+  if(rs2.view !== 'ind' && (rs2.rows || []).length && (!rs2.sel || !V.some(r=>r.t === rs2.sel))) rs2.sel = V.length ? V[0].t : '';   /* RS2a3 — a Today alert may set sel before the list has loaded */
   try{ if(ok && wlView === 'screen' && activeTab === 'watch' && rs2Chg.doc) rs2ChgSeen(rs2Chg.doc.asOf); }catch(e){}   /* viewing Screen counts as seeing the alerts */
   const shown = V.slice(0, rs2.shown), body = rs2Body(), sel = V.find(r=>r.t === rs2.sel) || null;
-  if(!restored) return v491WatchScreen(host, V, sel);
+  if(!restored) return rs2.view==='ind'?screenIndustries(host):v491WatchScreen(host, V, sel);
   if(IND){
     host.innerHTML = `<div class="lr5 lr5-w lr5-screen rs2-ind${x3 ? ' rs2-x3' : ''}" data-lr5 data-rs2 data-rs2-view-on="ind">${wl5Header('screen', nHead)}${ok ? rs2Controls() : ''}
     <div class="wlm lr5m"><section class="panel wlList lr5-list" aria-label="Screen results · industries"><div class="wlListBody"><div class="lr5-tbl rs2-tbl">${body || rs2IndBody()}</div></div></section></div></div>`;
@@ -43750,6 +43878,26 @@ html body #mainWrap #tabWatch .nt1-lb:has(.v491-idea-row) .nt1-sj {line-height:i
 }
 #tabWatch .v491-watch-reference .grid {display:grid;gap:14px;align-items:start}
 #tabWatch .v491-watch-reference .g2 {grid-template-columns:minmax(300px,32%) minmax(0,1fr)}
+#tabWatch .v491-watch-reference .breadthLine {display:block;width:100%;max-height:104px;color:#1677cb;margin:10px auto}
+#tabWatch .v491-watch-reference .breadthBox {margin:12px 0;padding:14px;border-radius:14px;background:linear-gradient(120deg,#edf5ff,#effaf7)}
+#tabWatch .v491-watch-reference .indGrid {display:grid;grid-template-columns:minmax(0,1fr) 12% 17% 13% 19%;gap:6px;width:100%;align-items:center;text-align:right;padding:14px 8px;border-bottom:1px solid #edf0f6;font-size:14px}
+#tabWatch .v491-watch-reference .indGrid>:first-child {text-align:left;overflow-wrap:anywhere}
+#tabWatch .v491-watch-reference .indGrid:hover {background:#f6f9fc}
+#tabWatch .v491-watch-reference .indGrid[aria-current=true] {background:#edf5ff;border-radius:10px;color:#115ea9}
+#tabWatch .v491-watch-reference .indHead {font-size:12px;color:var(--mut);padding-block:0}
+#tabWatch .v491-watch-reference .indHead button {text-align:right;min-height:44px}
+#tabWatch .v491-watch-reference .indQuad {text-transform:capitalize;font-size:12px;color:var(--mut)}
+#tabWatch .indQuad[data-quad=lead]{color:#008065!important}
+#tabWatch .indQuad[data-quad=imp]{color:#2066bc!important}
+#tabWatch .indQuad[data-quad=weak]{color:#966200!important}
+#tabWatch .indQuad[data-quad=lag]{color:#ae4554!important}
+@media(max-width:600px){
+ #tabWatch .v491-watch-reference .indGrid{font-size:12px;gap:3px;padding-inline:0}
+ #tabWatch .v491-watch-reference .indGrid .indQuad,#tabWatch .v491-watch-reference .indHead{font-size:11px;overflow-wrap:anywhere}
+ #tabWatch .v491-watch-reference[data-rs2] .seg button{padding-inline:6px}
+ #tabWatch .v491-watch-reference[data-rs2] .seg{max-width:100%;overflow:auto}
+}
+#tabWatch .v491-watch-reference .g2:has(.indGrid),
 #tabWatch .v491-watch-reference .g2:has(.screenrow) {grid-template-columns:minmax(0,1fr) clamp(310px,29vw,418px)}
 #tabWatch .v491-watch-reference .card {
   min-width:0;background:white;border:0;border-radius:17px;padding:16px 18px;box-shadow:var(--v491-shadow-3)
@@ -43847,7 +43995,7 @@ html body #mainWrap #tabWatch .v491-my-dialog .v491-idea-detail .nt1-rev .btn {h
   #tabWatch .v491-watch-reference .screenrow {font-size:12px}
 }
 @media(max-width:1023px) {
-  #tabWatch .v491-watch-reference .g2,#tabWatch .v491-watch-reference .g2:has(.screenrow) {grid-template-columns:minmax(0,1fr);gap:12px}
+  #tabWatch .v491-watch-reference .g2,#tabWatch .v491-watch-reference .g2:has(.indGrid),#tabWatch .v491-watch-reference .g2:has(.screenrow) {grid-template-columns:minmax(0,1fr);gap:12px}
   #tabWatch .v491-watch-reference .desktop {display:none}
 }
 @media(max-width:900px) {

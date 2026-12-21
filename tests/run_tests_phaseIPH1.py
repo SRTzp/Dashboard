@@ -86,6 +86,10 @@ if __name__ == "__main__":
         for w in (1440, 390): part_j(pw, w)
         if SH: part_shots(pw)
         if not os.environ.get('IPH1_NOAUDIT'): part_a(pw)
+    if not os.environ.get('IPH1_NOAUDIT'):
+        # A fresh process avoids this suite's legacy Today and Watch switches.
+        import subprocess
+        subprocess.run([sys.executable, os.path.join(os.path.dirname(__file__), 'phone_layout.py')], check=True)
     fails = [r for r in results if not r[1]]
     print("SUMMARY phaseIPH1: %d checks, %d failing" % (len(results), len(fails)))
     sys.exit(1 if fails else 0)

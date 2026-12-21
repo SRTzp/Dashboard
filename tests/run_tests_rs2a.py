@@ -31,7 +31,8 @@ def run(pw, w, h):
             return headers.locator(f'[data-rs2-th="{key}"]')
         check(f"{tag} Screen exposes RS, near high and average dollar volume with 86 rows",
               all(order(k).is_visible() for k in ("rs", "high", "vol")) and len(js(page, ROWS)) == 86)
-        check(f"{tag} three presets", presets.get_by_role("button").all_inner_texts() == ["Leaders", "Emerging", "Pullback"])
+        labels = presets.get_by_role("button").all_inner_texts()
+        check(f"{tag} four Screen presets", labels == ["Leaders", "Emerging", "Pullback", "RS ≥ 90"], labels)
         def values(field):
             return page.evaluate("""key=>{const map=new Map(rs2.rows.map(r=>[r.t,r[key]]));
                 return [...document.querySelectorAll('[data-rs2-row]')].map(el=>map.get(el.dataset.sym))}""",field)
