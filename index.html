@@ -17889,7 +17889,7 @@ function swipeStartOk(e, t){
 })();
 document.addEventListener('keydown', (e)=>{
   if(e.key==='Escape' || e.key==='Esc') return;   /* ESC1 — Esc ทั้งหมด (รวม Watch กลับรายการ) อยู่ที่ escCloseTop() */
-  if(todayFocus.open() || kbEditableTarget(e.target)) return;
+  if(todayFocus.open() || kbEditableTarget(e.target) || document.querySelector('[data-nt1-zm]')) return;
   if(e.isComposing || e.keyCode===229) return;
   if(e.defaultPrevented) return;
   if(e.metaKey || e.ctrlKey || e.altKey) return;
@@ -17937,6 +17937,32 @@ function kbOpenWatchView(view){
 function hw1BackOn(){ return activeTab==='watch' && wlView==='wl' && !wlNarrow() && !!wl5FullSym && wl5FullSym===wlSel; }   /* HW1b — Homework page or Full thesis view on desktop */
 function hw1PopsOpen(){ return Array.from(document.querySelectorAll('[data-hw1-page] [data-hw1-row][aria-expanded="true"]')); }
 function hw1BackGo(){ if(hwSym && hwSym===wlSel) hwBack(); else wl5FullOff(); }   /* Homework → list · Full thesis → summary */
+// The compact Watch list owns left/right only while its filter group is visible.
+// Detail, Homework and the restored workbench keep their existing shortcuts.
+function watchListKeys(e){
+  const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+  const tick = e.code === 'Space' && wlView === 'screen';
+  if(!step && !tick) return false;
+  if(e.defaultPrevented || e.isComposing || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey ||
+     kbEditableTarget(e.target) || e.target?.closest?.('[role=tab],summary') ||
+     wl1Blocked() || wlFull || hw1On() || hw1BackOn() || document.querySelector('[data-nt1-zm],dialog[open]')) return false;
+  if(wlView === 'wl'){
+    if(!document.querySelector('#tabWatch .v491-watch-reference [aria-label="Watch filters"]')) return false;
+    const filters = ['all','focus','need'], index = filters.indexOf(wl5Filter);
+    const next = index < 0 ? 'all' : filters[index + step];
+    e.preventDefault();
+    if(next) wl5FilterSet(next);
+    return true;
+  }
+  if(wlView !== 'screen' || !document.querySelector('#tabWatch .v491-watch-reference[data-rs2]')) return false;
+  if(step){ e.preventDefault(); rs2StepPreset(step); return true; }
+  if(e.target?.closest?.('button,a') || !rs2.sel) return false;
+  const active = document.querySelector('#tabWatch [data-rs2-row][aria-current="true"]');
+  if(!active || active.dataset.sym !== rs2.sel) return false;
+  e.preventDefault();
+  if(!e.repeat) rs2Tk(rs2.sel);
+  return true;
+}
 function kbHandle(e){
   if(!kbAppReady()) return;
   if(e.key==='Backspace' && hw1BackOn() && !wl1Blocked() && !hw1PopsOpen().length){ e.preventDefault(); hw1BackGo(); return; }   /* HW1b */
@@ -17959,6 +17985,8 @@ function kbHandle(e){
     if(wlFull || (wlFullOk() && !wlFullBlocked())){ e.preventDefault(); wlFullSet(!wlFull); }
     return;
   }
+  if(activeTab==='watch' && (e.key==='ArrowLeft' || e.key==='ArrowRight') &&
+      (wl1Blocked() || e.target?.closest?.('[role=tab],summary') || document.querySelector('dialog[open]'))) return;
   if(activeTab==='watch' && (e.key==='ArrowLeft' || e.key==='ArrowRight') && hw1On() && !wlNarrow() && !e.ctrlKey && !e.metaKey && !e.altKey){   /* FS2 — Homework: ←/→ move between Business | Results | AI thesis (stop at the ends · not while typing / with a popup) */
     if(wl1Blocked() || kbEditableTarget(e.target) || (e.target && e.target.closest && e.target.closest('select, [role=tab], summary'))) return;
     e.preventDefault(); hw2TabStep(e.key==='ArrowRight' ? 1 : -1); return;
@@ -17966,6 +17994,7 @@ function kbHandle(e){
   if(activeTab==='watch' && (e.key==='ArrowDown' || e.key==='ArrowUp') && hw1On()){ e.preventDefault(); hw1Scroll(e.key==='ArrowDown' ? 1 : -1); return; }   /* RS2a3 — Homework page: ↑/↓ scroll the page (like the Full thesis view), never change the stock or close it */
   if(wlFull && activeTab==='watch' && (e.key==='ArrowDown' || e.key==='ArrowUp')){ e.preventDefault(); wlFullScroll(e.key==='ArrowDown' ? 1 : -1); return; }
   if(sk1Key(e)) return;   /* SK1 — Today: ←/→ = Daily/Weekend */
+  if(activeTab==='watch' && watchListKeys(e)) return;
   /* RS2a3 — Screen: ←/→ switch the preset (stop at the ends) · Space ticks the selected row (desktop) · same guards as the other keys */
   if(activeTab==='watch' && wlView==='screen'){
     if((e.key==='ArrowLeft' || e.key==='ArrowRight') && v491Parking.has('watch.screenWorkbench')){
@@ -39667,12 +39696,16 @@ function rs2OpenWl(sym){
 /* ← / → on Screen: Leaders ↔ Emerging ↔ Pullback, stops at the ends */
 function rs2StepRow(d){   /* ↑/↓ moves the selected row through the rows shown · stops at the ends · keeps it in view */
   const compact = document.querySelector('#tabWatch .v491-watch-reference[data-rs2]');
-  const All = rs2View(compact ? rs2ScreenSort() : rs2.sort); let V = All.slice(0, rs2.shown); if(!V.length) return false;
+  const All = rs2View(compact ? rs2ScreenSort() : rs2.sort); let V = compact ? All : All.slice(0, rs2.shown); if(!V.length) return false;
   const i = V.findIndex(r=>r.t === rs2.sel);
   if(d > 0 && i === V.length - 1 && V.length < All.length){ rs2.shown += RS2_PAGE; V = All.slice(0, rs2.shown); }   /* ↓ on the last shown row = Show more, then on to the next row */
   const j = i < 0 ? (d > 0 ? 0 : V.length - 1) : i + d;
   if(j < 0 || j >= V.length || j === i) return false;
   rs2.sel = V[j].t; rs2.addTo = 'winner'; renderWatchlist();
+  if(compact){
+    document.querySelector('#tabWatch [data-rs2-row][aria-current="true"]')?.scrollIntoView({block:'nearest', inline:'nearest'});
+    return true;
+  }
   try{ const lb = document.querySelector('.lr5-screen .wlListBody'), row = lb && lb.querySelector('.rs2r.on'); if(row){ const t = row.offsetTop, b = t + row.offsetHeight; if(t < lb.scrollTop) lb.scrollTop = t; else if(b > lb.scrollTop + lb.clientHeight) lb.scrollTop = b - lb.clientHeight; } }catch(x){}
   return true;
 }
