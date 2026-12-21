@@ -6878,7 +6878,10 @@ html body:has(#mainWrap:not([style*="none"])){padding-top:env(safe-area-inset-to
 #tabToday .entryDots i.filled,.entrySheet i.filled{background:#0d907d}
 #tabToday .entryDots i.pending,.entrySheet i.pending{background:transparent;border:1.5px solid #0d907d}
 #tabToday .entryDots i.partial,.entrySheet i.partial{background:linear-gradient(90deg,#0d907d 50%,transparent 50%);border:1px solid #0d907d}
-dialog.entrySheet{border:none;border-radius:22px;background:#fff;color:#19273d;width:min(390px,94vw);padding:20px;box-shadow:0 20px 80px #0c264329;font-size:15px;font-variant-numeric:tabular-nums;margin:auto}
+.entrySheet .entryPreview{white-space:pre-line;background:#f1f6fa;border-radius:12px;padding:10px 12px;color:#254665;line-height:1.65}
+.entrySheet .entryWarning{color:#a23528}
+.entrySheet .entryLine b{text-align:right;overflow-wrap:anywhere}
+dialog.entrySheet{box-sizing:border-box;max-height:90dvh;overflow:auto;overscroll-behavior:contain;border:none;border-radius:22px;background:#fff;color:#19273d;width:min(390px,94vw);padding:20px;box-shadow:0 20px 80px #0c264329;font-size:15px;font-variant-numeric:tabular-nums;margin:auto}
 .entrySheet::backdrop{background:#10263e4a;backdrop-filter:blur(3px)}
 .entrySheet header,.entrySheet .entryLine{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 0;border-bottom:1px solid #e9eef3}
 .entrySheet header{padding-top:0}.entrySheet strong{font-size:20px}.entrySheet small,.entrySheet label{display:block;color:#58677b;margin-top:10px;line-height:1.5}.entrySheet .entryLine i{margin-right:9px}
@@ -9255,7 +9258,7 @@ dialog.entrySheet{border:none;border-radius:22px;background:#fff;color:#19273d;w
             (!snap.acct || snap.acct === acc.id)) {
           var second = snap.orders[1];
           wo.push({id:'w:' + t.id + ':1', qty:n(second.qty), entry:n(second.entry), stop:n(second.stop),
-            mult:n(second.mult), fx:efx, currency:cur, at:dateMs(snap.t)});
+            mult:n(second.mult), fx:efx, currency:cur, at:dateMs(second.at || snap.t)});
         }
       });
       var idea = { id: key, account: acc.id, strategy: strategy, side: side, status: status, product: symKey(t0.sym), sym: t0.sym, tranches: tranches, exits: exits, entryFees: 0, workingOrders: wo, rowIds: rows.map(function (t) { return t.id; }) };
@@ -16417,8 +16420,9 @@ function todayDots(it){
   return `<button type="button" class="entryDots" title="${label}" aria-label="${label}" data-entry-id="${td6bE(it.id)}" data-account="${td6bE(lr2AcctOf(it))}" onclick="event.stopPropagation();entryOpen(this)">${offer?'แบ่งไม้':rows.map(r=>'<i aria-hidden="true" class="'+r.state+'"></i>').join('')}</button>`;
 }
 function entryAction(it,a){
-  if(!it?.ref?.entrySplit || it.status!=='hold' || focusLegacy() || !['manage','addon'].includes(a.k) || a.dn!=null&&a.k!=='addon')return a;
+  if(!it?.ref?.entrySplit || a.blocked || it.status!=='hold' || focusLegacy() || !['manage','addon'].includes(a.k) || a.dn!=null&&a.k!=='addon')return a;
   const stages=todaySteps(it),index=stages.findIndex(r=>r.state!=='filled');
+  if(!stages.length)return a;
   if(index<0)return a.k==='addon'?{...a,label:'Manage ›',fn:"bdOpen('"+td6cQ(it.id)+"')",k:'manage'}:a;
   const pct=entryAllocation(td6bPortOf(it))[index];
   if(!pct)return a;
@@ -16435,7 +16439,7 @@ function entryOpen(btn){
   const names={empty:'ยังไม่เข้า',pending:'รอ Fill',partial:'Fill บางส่วน',filled:'Filled'};
   const fmt=x=>Number.isFinite(x)&&x>0?td3Num(x):'—';
   const sheet=document.createElement('dialog');
-  sheet.className='entrySheet';
+  sheet.className='entrySheet';sheet.setAttribute('aria-label',it.sym+' · แบ่งไม้');
   sheet.innerHTML=`<header><div><strong>${e(it.sym)}</strong> · ${e(lr2AcctWord([account]))}<small>${{comp:'Core',mom:'Momentum Stock',sat:'Momentum Lev'}[port]} · ${rows.length?entryLabel(rows):'แบ่งไม้'}</small></div><button type="button" aria-label="ปิด">×</button></header>
   ${rows.map((r,j)=>`<div class="entryLine"><span><i class="${r.state}"></i>ไม้ ${j+1} · ${names[r.state]}</span><b>${r.qty?(lev?fmt(r.qty)+' lot':'#'+fmt(r.qty))+' @ ':''}${fmt(r.price)}</b></div>`).join('')}
   <div class="entryLine"><span>Stop</span><b>${fmt(lev&&it.status==='hold'?+entryTrade(it)?.sl:it.sl)}</b></div><div class="entryExtra"></div>
@@ -16454,8 +16458,8 @@ function entrySizing(it,price){
   const fail=reason=>({ok:false,reason});
   const adding=it.status==='hold',t=adding?entryTrade(it):null;
   if(!(price>0&&Number.isFinite(price)))return fail('กรอกราคาเข้า');
-  if(!account||account!==acctActive || (adding&&(!lock||!t)) || (lock&&(lock.account!==account||lock.port!==port||lock.symbol!==it.sym)))return fail('ตรวจบัญชีและแผนอีกครั้ง');
-  if(adding&&(!tdCanWrite()||it.lvOrdered||t.entry2Plan||(lev&&t.entryFills?.[1])||c.tp1x||c.ln4?.stockPartial&&Object.values(c.ln4.stockPartial).some(Boolean)))return fail('ตรวจสถานะบัญชีและคำสั่งเดิมก่อน');
+  if(!account||account!==acctActive || (adding&&(!lock||!t||!Array.isArray(lock.units))) || (lock&&(lock.account!==account||lock.port!==port||lock.symbol!==it.sym)))return fail('ตรวจบัญชีและแผนอีกครั้ง');
+  if(adding&&(!tdCanWrite()||t.re1Flags?.includes('FILL_OVER_LIMIT')||it.lvOrdered||t.entry2Plan||(lev&&t.entryFills?.[1])||c.tp1x||c.ln4?.stockPartial&&Object.values(c.ln4.stockPartial).some(Boolean)))return fail('ตรวจสถานะบัญชีและคำสั่งเดิมก่อน');
   const L=re1L(account),stop=adding?+t.sl:+it.sl;
   if(!L?.basis?.ok||!(stop>0)||!(L.basis.weekEquity>0))return fail('ตรวจ Equity และ Stop');
   const short=lev&&c.bias==='Short',dir=short?-1:1;
@@ -16470,6 +16474,10 @@ function entrySizing(it,price){
     m=calc.re1;
     if(!cfg||!m||calc.noTrend||calc.newsBlock||calc.rrBlock||calc.blocks?.length||m.blocked||!(calc.lot>0))return fail(calc.blocks?.[0]||m?.reasonTexts?.[0]||calc.lotMsg||'ตรวจแผน Lev');
     spec={mult:cfg.contract,fx:cfg.cur==='USD'?L.fx:1,lotStep:cfg.lotStep,minLot:cfg.minLot};
+    if(adding){
+      const rr=satRrCheck({...c,entry:price,sl:stop});
+      if(!rr?.ok)return fail(rr?.msg||'ตรวจเป้าหมายและ Stop');
+    }
     if(adding&&(t.bias!==c.bias||+t.mult!==+spec.mult||t.cur!==cfg.cur||!t.orderSnap||t.orderSnap.acct!==account))return fail('ตรวจข้อมูลสัญญาเดิม');
     limit=calc.lot;
   }else{
@@ -16493,6 +16501,11 @@ function entrySizing(it,price){
   if(adding&&(!fills.length||Math.abs(fills.reduce((s,f)=>s+ +f.qty,0)-t.qty)>1e-7||fills.some(f=>!(f.qty>0&&f.px>0))))return fail('ตรวจประวัติ Fill ก่อน');
   const spent=fills.reduce((s,f,j)=>s+Math.max(0,(f.px-(f.stop||lock.stop))*dir)*f.qty*Math.max(unit,lock.units?.[j]||lock.unit),0);
   const openRisk=adding?Math.max(0,(t.entry-stop)*dir)*t.qty*unit:0;
+  if(adding&&!lev){
+    const cap=wl1Check(c.ticker,coreTrackOfCard(c),limit,{account});
+    if(!cap.ok&&!(cap.allowed>0))return fail(cap.msg);
+    if(cap.allowed!=null)limit=Math.min(limit,cap.allowed);
+  }
   const quote=entryQuote({port,locked,spent,openRisk,room:current-openRisk,price,stop,short,unit,step,min:+spec.minLot,allowed:limit,
     minDistance:+m.sizing?.sizingDistance||0,stages:fills.map(()=>({state:'filled'}))});
   if(!quote.ok)return quote;
@@ -16500,10 +16513,6 @@ function entrySizing(it,price){
     const gate=RiskEngine.mpCheck(L.mp,{kind:lev?'lev':'stock',adding,riskMoney:quote.risk});
     if(gate)return fail(gate.text);
     if(!adding&&c.sx1_method&&quote.qty<2*step-1e-9)return fail('ขนาดไม้แรกไม่พอแบ่งขายสองเป้า');
-  }
-  if(adding&&!lev){
-    const cap=wl1Check(c.ticker,coreTrackOfCard(c),quote.qty,{});
-    if(!cap.ok)return fail(cap.msg);
   }
   return {...quote,locked,stop,price,unit,step,mult:spec.mult,index:fills.length,account,port,symbol:it.sym,
     avg:adding?(t.entry*t.qty+price*quote.qty)/(+t.qty+quote.qty):price};
@@ -16533,7 +16542,28 @@ function entryLock(q){
 }
 function entryRevision(it){
   const c=it.ref,t=it.status==='hold'?entryTrade(it):null;
-  return JSON.stringify([it.id,it.acct,it.status,it.sym,it.entry,it.sl,c.updated_at,c.entrySplit,c.plan,c.ln4,c.lots,c.bias,c.tp,c.tp1x,t?.id,t?.qty,t?.entry,t?.sl,t?.entry2Plan,t?.entryFills]);
+  return JSON.stringify([it.id,it.acct,it.status,it.sym,it.entry,it.sl,c.updated_at,c.entrySplit,c.plan,c.ln4,c.lots,c.bias,c.tp,c.tp1x,t?.id,t?.qty,t?.entry,t?.sl,t?.entry2Plan,t?.entryFills,t?.entryPartial,t?.orderSnap,t?.mult,t?.cur,t?.bias]);
+}
+// Rebuild the holding summary from executions only. Keep the original setup budget.
+function entryCancelStock(c,level,partial){
+  const lots=partial?(c.lots||[]).concat(partial):(c.lots||[]);
+  if(!lots.length||lots.length!==level+(partial?1:0)||!Array.isArray(c.entrySplit?.units)||
+     !c.plan?.ps1?.rows?.[level]||lots.some(l=>!(l.qty>0&&l.px>0)))return null;
+  const rows=lots.map((l,j)=>({px:+l.px,qty:+l.qty,createdAt:l.date||c.plan.ps1.rows[j].createdAt||null}));
+  const qty=rows.reduce((n,r)=>n+r.qty,0);
+  const avgEntry=rows.reduce((n,r)=>n+r.px*r.qty,0)/qty;
+  const stop=+(c.stop||c.plan.stop),lock=c.entrySplit;
+  const units=lock.units.slice(0,lots.length);
+  const unit=lock.units[level]||lock.unit;
+  return {entrySplit:{...lock,units},plan:{stop,ps1:{rows,qty,avgEntry,avgStop:stop,stops:[{px:stop,pct:100}],
+    riskMoney:Math.max(0,avgEntry-stop)*qty*unit}}};
+}
+function entryCancelLev(t){
+  if(t?.status!=='open'||!t.entry2Plan?.split||!t.orderSnap?.orders?.[1]||t.entryFills?.[1])return false;
+  if(t.entryPartial)t.entryFills=[t.entryFills[0],t.entryPartial];
+  t.orderSnap={...t.orderSnap,orders:t.orderSnap.orders.slice(0,1)};
+  t.entry2Plan=null;t.entryPartial=null;
+  return true;
 }
 function entryLevFill(t,price,qty,date){
   const p=t.entry2Plan;
@@ -16542,7 +16572,12 @@ function entryLevFill(t,price,qty,date){
   if(p.step!=null&&(!(p.step>0)||Math.abs(qty/p.step-Math.round(qty/p.step))>1e-7))return false;
   const total=+t.qty+qty,prev=t.entryPartial||{qty:0,px:0};
   const fill={qty:+(prev.qty+qty).toFixed(8),px:(prev.px*prev.qty+price*qty)/(prev.qty+qty),date};
-  const first=t.entryFills?.[0]||{px:+t.entry,qty:+t.qty,date:t.date};
+  const first=t.entryFills?.[0]||{px:+t.entry,qty:+t.qty,date:t.date||date};
+  const direction=t.bias==='Short'?-1:1;
+  if(p.unit>0 && (Math.max(0,(fill.px-p.stop)*direction)*fill.qty*p.unit>p.cap+1e-8 ||
+      Math.max(0,(t.entry*t.qty+price*qty-t.sl*total)*direction)*p.unit>p.budget+1e-8)){
+    t.re1Flags=[...new Set([...(t.re1Flags||[]),'FILL_OVER_LIMIT'])];
+  }
   t.entry=(t.entry*t.qty+price*qty)/total;t.qty=+total.toFixed(8);
   const left=+(p.lot-qty).toFixed(8);
   t.entryFills=left>0?[first]:[first,fill];
@@ -16578,6 +16613,7 @@ function entryOptions(host,it,rows,current,sheet){
     };
     return btn;
   }
+  if(split&&trade?.re1Flags?.includes('FILL_OVER_LIMIT'))message('Fill เกินวงเงิน · ตรวจ Risk ก่อนดำเนินการต่อ').className='entryWarning';
   if(split)message('งบเริ่มต้น '+money(split.budget)+' · '+schedule.join(' / ')+'%');
   if(!split&&!entryCanSplit(it))return;
   if(split&&!adding){
@@ -16602,14 +16638,13 @@ function entryOptions(host,it,rows,current,sheet){
         const p=trade.entry2Plan,px=field('ราคาที่ Fill จริง',p.px),qty=field('จำนวน lot ที่ Fill',p.lot);
         action('บันทึก Fill จริง',fresh=>{
           const t=entryTrade(fresh);
-          if(!entryLevFill(t,+px.value,+qty.value,thaiToday())){message('ตรวจราคาและจำนวนที่ Fill');return;}
+          if(t.orderSnap?.acct!==account||!entryLevFill(t,+px.value,+qty.value,thaiToday())){message('ตรวจราคาและจำนวนที่ Fill');return;}
           saveBook(account);return true;
         });
         action('บันทึกว่ายกเลิกส่วนที่เหลือแล้ว',fresh=>{
           const t=entryTrade(fresh);
-          if(!t.entry2Plan?.split)return;
-          if(t.entryPartial)t.entryFills=[t.entryFills[0],t.entryPartial];
-          t.entry2Plan=null;t.entryPartial=null;saveBook(account);return true;
+          if(t.orderSnap?.acct!==account||!entryCancelLev(t))return false;
+          saveBook(account);return true;
         },true);
       }
       return;
@@ -16618,19 +16653,23 @@ function entryOptions(host,it,rows,current,sheet){
   }
   if(!adding)message('แบ่งงบความเสี่ยง '+schedule.join(' / ')+'% · ระบุราคาไม้ถัดไปเมื่อพร้อม');
   const price=adding?field('ราคาเข้าไม้ถัดไป',''):null;
-  const summary=message(''),getPrice=()=>price?Number(price.value):+it.entry;
+  const summary=message('');summary.setAttribute('role','status');
+  const getPrice=()=>price?Number(price.value):+it.entry;
   let shown;
   const refresh=()=>{
     try{shown=entrySizing(it,getPrice());}
     catch(err){console.warn('entry quote',err);shown={ok:false,reason:'ตรวจงบไม่ได้'};}
     submit.disabled=!shown.ok;
+    summary.className=shown.ok?'entryPreview':'';
     summary.textContent=shown.ok?
-      (lev?shown.qty+' lot':'#'+fmt0(shown.qty))+' @ '+td3Num(shown.price)+' · Avg '+td3Num(shown.avg)+' · Risk รวม '+money(shown.after)+' / '+money(shown.locked):shown.reason;
+      (lev?shown.qty+' lot':'#'+fmt0(shown.qty))+' @ '+td3Num(shown.price)+(adding?' · Avg '+td3Num(shown.avg):'')+
+      '\nRisk ไม้นี้ '+money(shown.risk)+' · เพดาน '+money(shown.cap)+
+      '\nRisk รวม '+money(shown.after)+' / '+money(shown.locked):shown.reason;
   };
   const submit=action(adding?'บันทึกว่าวางคำสั่งเพิ่มแล้ว':'บันทึกแผนแบ่งไม้',async fresh=>{
     const q=entrySizing(fresh,getPrice());
     if(!q.ok||JSON.stringify(q)!==JSON.stringify(shown)){refresh();message('ตรวจข้อมูลล่าสุดอีกครั้ง');return;}
-    const lock=adding?{...split,units:split.units.concat(q.unit)}:entryLock(q);
+    const lock=adding?{...split,units:split.units.slice(0,q.index).concat(q.unit)}:entryLock(q);
     if(!adding){
       if(!entryCanSplit(fresh))return;
       if(lev)return sat7dWrite('satIdeas',fresh.id,{entrySplit:lock},true);
@@ -16642,7 +16681,7 @@ function entryOptions(host,it,rows,current,sheet){
       const t=entryTrade(fresh),snap=t.orderSnap;
       if(t.entry2Plan||t.entryFills?.[1]||!snap?.orders?.[0])return;
       t.orderSnap={...snap,orders:[snap.orders[0],{entry:q.price,stop:q.stop,qty:q.qty,mult:q.mult,at}]};
-      t.entry2Plan={px:q.price,lot:q.qty,step:q.step,split:true,at};saveBook(account);return true;
+      t.entry2Plan={px:q.price,lot:q.qty,step:q.step,unit:q.unit,cap:q.cap,budget:q.locked,stop:q.stop,split:true,at};saveBook(account);return true;
     }
     const plan=entryStockPlan(fresh.ref,q),lv=q.index;
     const next={...fresh.ref,plan};
@@ -20703,6 +20742,9 @@ function coreBuyAddSave(){
   if(level != null && !order){ coreSheetClose(); return; }
   if(order){
     const flags = re1FillFlags(c, d.qty, d.px, d.stop);
+    const lock=c.entrySplit, unit=lock?.units?.[level];
+    if(lock && (d.qty>order.qty || !(unit>0) ||
+        Math.max(0,(t.entry-d.stop)*t.qty+(d.px-d.stop)*d.qty)*unit>lock.budget+1e-8))flags.push('FILL_OVER_LIMIT');
     if(flags.length) t.re1Flags = [...new Set([...(t.re1Flags || []), ...flags])];
   }else{
     re1Cache = {};
@@ -32890,7 +32932,7 @@ function bdItems(){
         const init = (+pl.entry > +pl.stop && +pl.stop > 0) ? +pl.entry - +pl.stop : (+v.avg - +v.stop);
         if(px && init > 0) it.R = (px - +v.avg) / init;
         it.flags.below = +v.stop < +v.avg - 1e-9; it.flags.zero = !it.flags.below && +v.stop > 0;
-        it.flags.addon = !!(r.btn && /Add-on/.test(r.btn.t));
+        it.flags.addon = !c.entrySplit && !!(r.btn && /Add-on/.test(r.btn.t));
         const nl = (c.lots || []).length;
         it.size = 'full';
       }else{
@@ -33208,6 +33250,8 @@ function pc2Rows(c){
 function pc2FirstFill(c){ const l = (c.lots || [])[0]; return l && l.date ? String(l.date).slice(0, 10) : null; }
 /* §1 — a row that was in the plan before the first fill belongs to the first build (no add-on thesis). Unknown createdAt = planned. */
 function pc2RowPlanned(c, lv){
+  // Optional split orders after the initial fill are adds, even on the same date.
+  if(c.entrySplit && lv>0 && c.lots?.length)return false;
   if(!(c.lots || []).length) return true;
   const r = pc2Rows(c)[lv], ff = pc2FirstFill(c); if(!r || !r.createdAt || !ff) return true;
   return String(r.createdAt).slice(0, 10) <= ff;
@@ -33653,7 +33697,8 @@ function bdFill(id, lv){ const it = bdById(id); if(!it) return;
     ln4Toast('Review earlier levels before recording this fill'); bdOpen(id); return;
   }
   bdWatch[id] = {k:'fill', at:Date.now(), lv:lv, n0:it.kind === 'core' ? (it.ref.lots || []).length : 0}; if(it.kind === 'core' && it.status === 'hold'){ coreBuyAddOpen(id, lv != null ? lv : it.k); return; } ln4RecordFill(id); }
-function bdAddon(id){ const it = bdById(id); if(!it) return; bdWatch[id] = {k:'addon', at:Date.now(), n0:it.kind === 'core' ? (it.ref.lots || []).length : 0}; try{ coreBuyAddOpen(id); }catch(e){ coreOpenCard(id); } }
+function bdAddon(id){ const it = bdById(id); if(!it) return;
+  if(it.ref.entrySplit){entryOpen({dataset:{entryId:id,account:lr2AcctOf(it)}});return;} bdWatch[id] = {k:'addon', at:Date.now(), n0:it.kind === 'core' ? (it.ref.lots || []).length : 0}; try{ coreBuyAddOpen(id); }catch(e){ coreOpenCard(id); } }
 function bdEditLv(id){
   const it = bdById(id); if(!it) return; bdSnap(id);
   if(it.status === 'ord' && it.ref.sx1_method){ focusOrder(id); return; }
@@ -35196,9 +35241,10 @@ function bdCancelLvDo(id, i, f){
   const ln = {placedLv:{[i]:null}, stockOrders:{[i]:null}}; if(it.ref.ln4 && it.ref.ln4.placedAt && i === it.k) ln.placedAt = null;
   const partial = it.kind === 'core' && it.ref.ln4 && it.ref.ln4.stockPartial && it.ref.ln4.stockPartial[i];
   const patch = {ln4:ln};
-  if(it.ref.entrySplit && it.kind==='core' && !partial && i>0){
-    const ps=it.ref.plan.ps1, rows=ps.rows.slice(0,i);
-    patch.plan={ps1:{rows,qty:rows.reduce((sum,r)=>sum+r.qty,0)}};
+  if(it.ref.entrySplit && it.kind==='core' && (partial||i>0)){
+    const summary=entryCancelStock(it.ref,i,partial);
+    if(!summary){ln4Toast('ตรวจรายการ Fill ก่อนยกเลิก');return;}
+    Object.assign(patch,summary);
   }
   if(partial){ ln.stockPartial = {[i]:null}; patch.lots = (it.ref.lots || []).concat(partial); }
   if(it.kind === 'sat'){
@@ -36236,7 +36282,7 @@ function sx1OrderRevision(it){
   const i = it.ref;
   return JSON.stringify([it.status, i.bias, i.sx1_in_zone, i.sx1_zone, i.sx1_method, i.setup_at,
     i.setup?.trend, i.setup?.acts, i.ema50_ok, i.structure_ok, it.entry, it.sl, it.tp,
-    i.ln4?.placedAt], (key, value)=>typeof value === 'number' && !Number.isFinite(value) ? null : value);
+    i.ln4?.placedAt, i.entrySplit], (key, value)=>typeof value === 'number' && !Number.isFinite(value) ? null : value);
 }
 function focusOrderDraft(id){
   const d = sx1Drafts.get(sx1DraftKey(id, acctActive));
@@ -41353,7 +41399,7 @@ function wl1WorkingQty(c, skipFirst){
 }
 function wl1Agg(sym, trk, o){
   o = o || {};
-  const k = wlSymCmp(sym), it = wlItemOf(sym), cards = (coreCardsList || []).filter(c=>c && c.ticker && wlSymCmp(c.ticker) === k && c.archived !== true && coreTrackOfCard(c) === trk && !bdMissed(c.id) && coreEff(c).kind !== 'closed');
+  const k = wlSymCmp(sym), it = wlItemOf(sym), cards = (coreCardsList || []).filter(c=>c && (!o.account || c.acct===o.account) && c.ticker && wlSymCmp(c.ticker) === k && c.archived !== true && coreTrackOfCard(c) === trk && !bdMissed(c.id) && coreEff(c).kind !== 'closed');
   let full = +o.extraFull || 0, held = 0, working = 0, mk = o.market || coreMarketOf(sym);
   cards.forEach(c=>{ full = Math.max(full, wl1FullQty(c)); held += wl1HeldQty(c); working += wl1WorkingQty(c, o.fillId === c.id); mk = c.market || mk; });
   const done = !!(it && wl1HwDone(it)), lot = wl1Lot(mk);
@@ -41400,7 +41446,7 @@ function wl1PlaceFailure(c, lv, finalCheck, extraFull){
   /* The homework cap is aggregate across active plans of the same stock. */
   const rows = wl1PlanRows(c), k = coreEff(c).kind === 'open' ? (c.lots || []).length : 0;
   const i = lv != null ? lv : Math.min(k, (rows ? rows.length : 1) - 1);
-  return wl1Check(c.ticker, coreTrackOfCard(c), wl1LevelQty(c, i), {extraFull}).msg;
+  return wl1Check(c.ticker, coreTrackOfCard(c), wl1LevelQty(c, i), {extraFull,account:c.entrySplit?.account}).msg;
 }
 function wl1PlaceGate(id, lv, finalCheck){
   const c = (coreCardsList || []).find(x=>x.id === id);
@@ -41548,7 +41594,7 @@ function wl1ImpApply(){
 function wl1ClampQty(inId, inFn){
   try{
     const el = document.getElementById(inId), c = coreDlg && coreCardsList.find(x=>x.id === coreDlg.id); if(!el || !c) return;
-    const r = wl1Check(c.ticker, coreTrackOfCard(c), 0, {fillId:c.id, extraFull:wl1FullQty(c)});
+    const r = wl1Check(c.ticker, coreTrackOfCard(c), 0, {fillId:c.id, extraFull:wl1FullQty(c),account:c.entrySplit?.account});
     if(r.allowed != null && +el.value > r.allowed){ el.value = String(r.allowed); inFn(); }
   }catch(e){ console.warn('wl1 clamp:', e); }
 }

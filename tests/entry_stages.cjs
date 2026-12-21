@@ -73,7 +73,11 @@ Object.assign(s,{acctActive:'main',Re1Adapter:A,tdCanWrite:()=>true,lr2AcctOf:i=
   coreCtxC:()=>({}),coreView:c=>({qty:c.lots.reduce((sum,x)=>sum+x.qty,0),stop:c.stop,div:1,mk:c.market,trk:c.track}),
   coreErr:null,wl1Check:()=>({ok:true}),wl1FullQty:c=>c.plan.ps1.qtyFull,wl1LevelQty:(c,i)=>c.plan.ps1.rows[i].qty,
   pc2RowPlanned:()=>false,pc2PlanRisk:()=>1,focusLegacy:()=>false,td6bE:String});
-for(const fn of ['pc2Rows','re1StockSpec','re1CardModel','coreTrackOfCard','td6bPortOf','ps1AddCalc','mpStockTerms','mpStockPlacement','mpStockWorking','mpStockFill']){
+Object.assign(s,{SAT_RR_MIN:1.5,satE2On:()=>false,satV3SideOf:i=>i.bias,window:s});
+Object.assign(s,{wlSymCmp:String,wl1Bare:String,wlItemOf:()=>({}),wl1HwDone:()=>true,
+  coreEff:c=>({kind:c.status}),coreMarketOf:()=> 'TH',bdMissed:()=>false,coreCardsList:[]});
+for(const fn of ['pc2FirstFill','pc2RowPlanned','wl1Lot','wl1PlanRows','wl1PlacedSet','wl1HeldQty',
+  'wl1WorkingQty','wl1Agg','wl1Check','wl1LevelQty','re1PlanGate','wl1PlaceFailure','satRrCheck','satRrFmt','satE2Avg','wrongSideOf','pc2Rows','re1StockSpec','re1CardModel','coreTrackOfCard','td6bPortOf','ps1AddCalc','mpStockTerms','mpStockPlacement','mpStockWorking','mpStockFill']){
   const start=html.indexOf('function '+fn+'(');
   assert.ok(start>0);
   let fnBody='';
@@ -101,18 +105,45 @@ for(const port of ['comp','mom']){
  main.trades=[{id:'abc',sym:c.ticker,port:'core',status:'open',entry:100,qty:first.qty,sl:90,sl0:90,mult:1,bias:'Long',cur:'THB',date:lot.date}];
  it.status='hold';it.levels=[{px:100}];
  eq(s.todaySteps(it).length,port==='comp'?3:2);
+ const fam={...c,id:'other',acct:'fam',lots:[{qty:400}],ln4:{}};
+ s.coreCardsList=[c,fam];
+ s.bdById=()=>it;
+ eq(s.wl1Check(c.ticker,c.track,100,{account:'fam'}).ok,false);
+ eq(s.wl1Check(c.ticker,c.track,100,{account:'main'}).ok,true);
+ eq(s.wl1Check(c.ticker,c.track,100,{account:'main'}).held,first.qty);
+ eq(s.pc2RowPlanned(c,1),false);
  const next=s.entrySizing(it,105);
  assert.ok(next.ok,JSON.stringify(next));eq(next.qty,100);
  eq(s.entrySizing({...it,acct:'fam'},105).ok,false);
  eq(s.entrySizing({...it,lvOrdered:true},105).ok,false);
- c.plan=s.entryStockPlan(c,next);
+ const prospective={...c,plan:s.entryStockPlan(c,next)};
+ eq(s.wl1PlaceFailure(prospective,1,true),'');
+ c.plan=prospective.plan;
  c.ln4={placedLv:{1:'2026-12-16T04:00:00Z'},...s.mpStockPlacement(c,1)};
  eq(s.mpStockWorking(c,1).qty,100);
+ const staged={...c,entrySplit:{...c.entrySplit,units:[1,1]}};
+ const cancel=s.entryCancelStock(staged,1,null);
+ eq(cancel.plan.ps1.avgEntry,100);
+ eq(cancel.plan.ps1.qty,first.qty);
+ eq(cancel.plan.ps1.riskMoney,first.qty*10);
+ eq(cancel.entrySplit.units,[1]);
+ eq(cancel.entrySplit.budget,first.locked);
+ const part=s.entryCancelStock(staged,1,{px:104,qty:50,date:lot.date});
+ eq(part.plan.ps1.qty,first.qty+50);
+ eq(part.plan.ps1.avgEntry,(first.qty*100+5200)/(first.qty+50));
+ eq(part.plan.ps1.rows[1].qty,50);
+ eq(s.entryCancelStock(staged,2,null),null);
+ eq(s.entryAction(it,{k:'manage',blocked:true,label:'blocked'}).label,'blocked');
  eq(s.entrySizing(it,105).ok,false);
  const second=s.mpStockFill(c,1,{date:lot.date,n:2,px:105,qty:100,stop:90});
  c.lots=second.lots;c.ln4={};
  const t=main.trades[0];t.entry=next.avg;t.qty+=100;
  eq(s.entrySizing(it,100).ok,port==='comp');
+ if(port==='comp'){
+   const third=s.entrySizing(it,100);
+   eq(third.qty,100);
+   eq(s.wl1PlaceFailure({...c,plan:s.entryStockPlan(c,third)},2,true),'');
+ }
 }
 const idea={id:'gold',asset:'GOLD',bias:'Long',entry:100,sl:90,tp:140,v2:true,pb_acct:'main',accts:{},status:'plan'};
 const sat={id:idea.id,ref:idea,kind:'sat',acct:'main',status:'plan',entry:100,sl:90,sym:'GOLD'};
@@ -129,9 +160,33 @@ const open={id:'goldT',sym:'GOLD',port:'satB',bias:'Long',status:'open',cur:'THB
 idea.accts.main={trade_id:open.id};main.trades=[open];sat.status='hold';
 const secondLev=s.entrySizing(sat,105);
 assert.ok(secondLev.ok,JSON.stringify(secondLev));eq(secondLev.qty,83);
-open.entry2Plan={px:105,lot:83,step:1,split:true};
-open.orderSnap.orders.push({...order,entry:105,qty:83});
+eq(s.entrySizing(sat,118).ok,false);
+eq(s.entrySizing({...sat,acct:'fam'},105).ok,false);
+open.entry2Plan={px:105,lot:83,step:1,split:true,unit:1,cap:1250,stop:90,budget:2500};
+const placedAt='2026-12-16T04:00:00Z';
+open.orderSnap.orders.push({...order,entry:105,qty:83,at:placedAt});
+const snapshot=()=>JSON.parse(JSON.stringify(open));
+const pending=()=>s.re1L().ideas.find(x=>x.id==='s:gold').workingOrders;
+eq(pending()[0].at,Date.parse(placedAt));
+const empty=snapshot();
+eq(s.entryCancelLev(empty),true);
+eq(empty.orderSnap.orders.length,1);
+eq(s.entryCancelLev(empty),false);
+eq(st(sat,'main','sat',empty),['filled','empty']);
+const partial=snapshot();
+eq(s.entryLevFill(partial,105,40,'2026-12-16'),true);
+eq(s.entryCancelLev(partial),true);
+eq(st(sat,'main','sat',partial),['filled','filled']);
+eq(partial.qty,165);
+eq(partial.entryFills[1].qty,40);
+eq(s.entryLevFill(partial,105,43,'2026-12-16'),false);
+const over=snapshot();
+eq(s.entryLevFill(over,107,83,'2026-12-16'),true);
+eq(over.re1Flags,['FILL_OVER_LIMIT']);
 eq(s.entrySizing(sat,105).ok,false);
 eq(s.entryLevFill(open,105,83,'2026-12-16'),true);
 eq(s.entrySizing(sat,105).ok,false);
+eq(pending().length,0);
+eq(open.re1Flags||[],[]);
+eq(s.entryCancelLev(open),false);
 console.log(count+' entry checks passed');

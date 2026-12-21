@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const html = require('node:fs').readFileSync(require('node:path').join(__dirname,'..','index.html'),'utf8');
 const src = (a,b)=>html.slice(html.indexOf('function '+a+'('),html.indexOf('function '+b+'(',html.indexOf('function '+a+'(')));
 const api = new Function('td6bE','pvQtyTxt','mt1State','rxSatState','mt1StaleDays','thaiToday','hf5When','pvMoney','td3Num','R_MARKS',
-  src('vs2Metric','td6bItemHtml')+src('td6dTicket','td6cActBd')+';return {vs2Row,td6dTicket,vs2Size,pvQtyLabel}')(
+  src('vs2Metric','v491RowDisclosure')+src('td6dTicket','td6cActBd')+';return {vs2Row,td6dTicket,vs2Size,pvQtyLabel}')(
   String,String,it=>it.ms,it=>it.rs,day=>day==='2026-12-01'?8:0,()=> '2026-12-15',String,(_,v)=>'$'+v,String,{comp:[5]});
 let n=0;
 function check(val){ assert.ok(val); n++; }
@@ -19,10 +19,10 @@ check(near.meta.includes('0.4R from stop'));
 check(near.metrics.includes('135'));
 check(near.qty.includes('#100'));
 check(hold({price:109},{},{k:'stop-near'}).meta.includes('past stop'));
-check(hold({price:null}).meta.includes('No price'));
+check(hold({price:null}).priceWarning.includes('No price'));
 check(hold({price:133}).meta.includes('0.4R to TP'));
 check(!hold({price:133,priceAt:'2026-12-01'}).meta.includes('to TP'));
-check(hold({price:133,priceAt:'2026-12-01'}).meta.includes('Stale'));
+check(hold({price:133,priceAt:'2026-12-01'}).priceWarning.includes('Stale'));
 check(hold({legs:[{out:true,done:true,qty:25}]}).qty.includes('#75'));
 const lev=hold({heldQty:.2,unit:'lot',price:74.3,stop:77,rUnit:1,dir:'short',legs:[{out:true,done:true,qty:.2}]},{kind:'sat',rs:{k:'runner',tp2:74}});
 check(lev.qty.includes('0.2 lot'));
@@ -33,18 +33,21 @@ check(raw.includes('#36 @ 70'));
 check(api.vs2Row(x,{blocked:true})===null);
 check(api.vs2Row({...x,it:{...x.it,sx1b:true}}, {})===null);
 const plan=api.vs2Row(x,{});
-check(plan.metrics.replace(/<[^>]*>/g,'').includes('Entry 70SL 64Size #36'));
+check(plan.metrics.replace(/<[^>]*>/g,'').includes('Entry 70Stop 64Size #36'));
 check(plan.meta.includes('5R')&&plan.meta.includes('100'));
 // Run the actual full and collapsed row renderers without a browser or account.
 const render=new Function('api',`
+const focusLegacy=()=>false,lr2AcctOf=i=>i.acct,lr2AcctWord=([id])=>id==='fam'?'Family':'Main',
+ td6bPortOf=i=>i.kind==='sat'?'sat':'comp';
 const {vs2Row}=api,td6bE=String,td6cAct=x=>x.action,td6cQ=String,
  td6cFn=String,td6cKey=()=>({txt:''}),td6cStr=String,
  acctList=[{id:'main'},{id:'fam'}],bdFam=a=>a==='fam',
  TD6D_DOT={hold:'green',plan:'blue',ord:'grey'};
-`+src('vs2Direction','vs2Metric')+src('td6bAttr','td6dTitle')+src('td6bItemHtml','td6bCardHtml').split('/* ── card head')[0]
+`+src('vs2Direction','vs2Metric')+src('td6bAttr','td6dTitle')+src('v491RowDisclosure','focusTodayPins')+src('entryAllocation','entryOpen')
++src('todayTag','todayRoute').split('// Switch through')[0]+src('td6bItemHtml','td6bAssetTxt')
 +src('td6dShortRow','td6bCardHtml')+';return [td6bItemHtml,td6dShortRow]')(api);
 function rows(row,action={k:'manage',label:'Manage ›',fn:"bdOpen('id')"}){
- const item={acct:'main',id:'id',sym:'XYZ',...row.it};
+ const item={acct:'main',id:'id',sym:'XYZ',ref:{},...row.it};
  const z={...row,it:item,action,port:item.kind==='sat'?'sat':'comp',sym:'XYZ',sec:item.status,key:'row'};
  return render.map(fn=>fn(z));
 }
@@ -52,6 +55,11 @@ const pair=rows({...x,it:{...x.it,acct:'fam'}},{k:'place',label:'Place ›',fn:'
 for(const h of pair){
  check(h.includes('vs2-plan')&&h.includes('Entry')&&h.includes('#36')&&!h.includes('vs2-prices'));
  check(h.includes('>F<')&&h.includes('waiting')&&h.includes('place()'));
+}
+const splitRows=rows({it:{...it,acct:'fam',ref:{acct:'fam',entrySplit:{account:'fam',port:'comp'},lots:[{px:100,qty:10}]}},_vs2Pv:pv});
+for(const h of splitRows){
+ check(h.includes('data-account="fam"')&&h.includes('>Family<'));
+ check(h.includes('1 / 3 ไม้')&&h.includes('Add 50%')&&h.includes('entryOpen('));
 }
 const oldRows=rows({it,_vs2Pv:{...pv,priceAt:'2026-12-01'}},{k:'stop-near',label:'Near stop ›',fn:'open()'});
 for(const h of oldRows) check(h.includes('Stale')&&!h.includes('0.4R'));
@@ -62,7 +70,7 @@ for(const h of shortRows){
 }
 for(const h of rows({it,_vs2Pv:{...pv,price:null}},{k:'hw',label:'Homework ›',fn:'hw()'})) check(h.includes('No price')&&h.includes('hw()'));
 check(api.vs2Row(x,{blocked:true})===null);
-check(hold({priceAt:null}).meta.includes('Stale'));
+check(hold({priceAt:null}).priceWarning.includes('Stale'));
 check(!hold({priceAt:null,price:134}).meta.includes('to TP'));
 check(hold({price:110}).meta.includes('2026-12-14'));
 check(hold({price:132.5}).meta.includes('0.5R to TP'));
