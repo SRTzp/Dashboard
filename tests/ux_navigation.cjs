@@ -59,7 +59,10 @@ for(const vertical of [true,false]) for(const tab of tabs) for(const acct of ['m
   }
   assert(fire('touchend',125,1,700+dy*50));
   assert.deepEqual(opens.splice(0),[[tab,acct,'main']]);
-  assert(fire('click'));assert.equal(ctx.activeTab,tab);assert.equal(ctx.acctActive,acct);
+  assert(fire('click'));
+  assert(!fire('click',120,1,240,null),'Immediate dialog close must reach the picker');
+  assert(fire('click'),'Second compatibility click on the bar is still swallowed');
+  assert.equal(ctx.activeTab,tab);assert.equal(ctx.acctActive,acct);
   fire('touchstart');fire('touchend');assert(!fire('click'));
   for(const shift of [30,-60]){
     fire('touchstart');fire('touchend',120,1,700+dy*shift);assert.equal(opens.length,0);

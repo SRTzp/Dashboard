@@ -18186,16 +18186,21 @@ function swipeStartOk(e, t){
 }
 // Suppress the compatibility click only until a new touch starts.
 const suppressSwipeClick=(()=>{
-  let timer;
+  let timer,scope;
   const clear=()=>{
     clearTimeout(timer);
     document.removeEventListener('click', eat, true);
     document.removeEventListener('touchstart', clear, true);
   };
   // One swipe may emit multiple clicks. A fresh touch always ends the guard.
-  const eat=e=>{ e.stopPropagation(); e.preventDefault(); };
-  return ()=>{
+  const eat=e=>{
+    // A Plan pull can open a dialog before release. Guard only the source bar.
+    if(scope && !e.target?.closest?.(scope)) return;
+    e.stopPropagation(); e.preventDefault();
+  };
+  return (selector=null)=>{
     clear();
+    scope=selector;
     document.addEventListener('click', eat, true);
     document.addEventListener('touchstart', clear, {capture:true,passive:true});
     timer=setTimeout(clear,400);
@@ -18252,12 +18257,12 @@ const suppressSwipeClick=(()=>{
     const dx=t.clientX-sx,dy=t.clientY-sy;
     if(gesture?.opened || (gesture?.sign===-1 && (gesture.pulled || (dy<=-36 && -dy>=Math.abs(dx)*1.5)))){
       if(e.cancelable) e.preventDefault();
-      suppressSwipeClick();
+      suppressSwipeClick('#tabsMain');
       return;
     }
     if(gesture?.sign===1 && dy>=44 && dy>=Math.abs(dx)*1.5){
       if(e.cancelable) e.preventDefault();
-      suppressSwipeClick();
+      suppressSwipeClick('#tabsMain');
       if(valid(gesture)) pb2OpenType();
       return;
     }
