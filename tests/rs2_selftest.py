@@ -355,4 +355,23 @@ def cp_fetch(syms):
     return {'SPY': cp_rows, '^SET.BK': cp_rows[:100], 'TDEX.BK': cp_dn, 'AAA': cp_rows}
 bp.run_rs({'AAA': 'AAA'}, [], cp_fetch, lambda d, x: None, now0, write_market=lambda d, x: mk_out.update({d: x}))
 t('CP1 run_rs writes market/index: SPY + SET (short ^SET.BK → TDEX fallback)', set(mk_out['index']) == {'SPY', 'SET'} and mk_out['index']['SET']['sym'] == 'TDEX.BK' and mk_out['index']['SPY']['offHi'] == 0.0)
+# Screen industry history. Same boundary fixtures as watch_industries.cjs.
+week_rows = [dict(i='Chips', r=r, m3=92, m1=59 if j == 2 else 91, o=-.30 if j == 1 else -.15)
+             for j, r in enumerate([99, 90, 85, 84, 79, 52])]
+week_groups = [{'ind': 'Chips'}]
+weeks = b.industry_weeks(week_rows, week_groups, '2026-12-21', [])
+t('weekly default screen counts', json.loads(weeks[0]['counts'])['Chips'] == [3, 3, 1, 2])
+weeks = b.industry_weeks(week_rows, week_groups, '2026-12-24', weeks)
+t('same week updates in place', len(weeks) == 1 and weeks[0]['date'] == '2026-12-24')
+for j in range(1, 8):
+    day = dt.date(2026, 12, 21) + dt.timedelta(weeks=j)
+    weeks = b.industry_weeks(week_rows, week_groups, day.isoformat(), weeks)
+t('six calendar weeks across New Year', len(weeks) == 6 and weeks[0]['week'] == '2027-01-04')
+week_rows[2]['m1'] = 60
+week_rows[3]['r'] = 85
+counts = b.industry_weeks(week_rows, week_groups, '2027-04-05', weeks)
+t('no backfill and strict limits', len(counts) == 1 and json.loads(counts[0]['counts'])['Chips'] == [3, 2, 0, 2])
+series = [(dt.date(2026, 1, 1) + dt.timedelta(days=i), i + .123) for i in range(30)]
+quote = b.compact(dict(t='SLAB', n='', e='NASDAQ'), series, 12e6, dict(rating=90))
+t('twenty closes end at current price', len(quote['cl20']) == 20 and quote['cl20'][-1] == quote['c'])
 print('PASS %d checks' % ok)
