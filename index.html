@@ -7104,7 +7104,7 @@ dialog.entrySheet{box-sizing:border-box;max-height:90dvh;overflow:auto;overscrol
   <div id="nt1FlowCtx" data-nt1-flow data-v491-park="flow.contextRibbon"></div>
 
   <div class="lr4-pair" data-bd-pair>
-    <section class="lr4-cal lr4-card" id="lr4Cal" data-lr4-cal aria-label="Calendar and quarter view"><div class="v491-flow-agenda"><h2>Weekly Impact</h2><button type="button" onclick="lr4CalSheet()">ICT ›</button></div>
+    <section class="lr4-cal lr4-card" id="lr4Cal" data-lr4-cal aria-label="Calendar and quarter view"><div class="v491-flow-agenda"><h2>Weekly Impact</h2><button type="button" onclick="lr4Tab==='macro' ? lr4CalTab('cal') : lr4CalSheet()">ICT ›</button></div>
       <div class="lr4-calh" data-v491-park="flow.calendarHeader">
         <div class="lr4-seg" role="tablist" aria-label="Calendar or quarter"><button type="button" class="on" role="tab" aria-selected="true" data-lr4-tab="cal" onclick="lr4CalTab('cal')">Economic calendar</button><button type="button" role="tab" aria-selected="false" data-lr4-tab="macro" onclick="lr4CalTab('macro')">Macro quarter<span class="lr4-miss" data-lr4-qmiss hidden></span></button></div>
         <span class="sp"></span>
@@ -14042,8 +14042,8 @@ function td3NewsRead(id){
 function td3GoCal(){
   try{
     switchTab('flow');
+    lr4CalTab('cal');
     if(lr4Phone()){ setTimeout(()=>{ try{ lr4CalSheet(); }catch(e){} }, 30); return; }
-    lr4Tab = 'cal'; try{ lr4CalRender(); }catch(e){}
     const el = document.getElementById('lr4Cal');
     if(el) setTimeout(()=>{ try{ el.scrollIntoView({behavior:'auto', block:'start'}); }catch(e){} }, 50);
   }catch(e){ console.warn('td3 cal:', e); }
@@ -14136,11 +14136,7 @@ function td4MacroAgoHtml(mac){
   if(sv) return `<span class="m due" data-td3-macroago data-td4-recheck>${sv.days}d ago · Re-check ›</span>`;
   return `<span class="m" data-td3-macroago>${mac.days == null ? '' : mac.days + 'd ago'}</span>`;
 }
-function td4MacroGo(){
-  switchTab('flow');
-  if(!td4MacroDue()) return;
-  try{ pbOpen = true; bdQOpen = true; try{ localStorage.setItem('dash.pbOpen', '1'); }catch(e){} pbRender(); const el = document.getElementById('pbPanel'); if(el) el.scrollIntoView({behavior:'auto', block:'start'}); }catch(e){ console.warn('macro go:', e); }
-}
+function td4MacroGo(){ pvOpenPlaybook(); }
 function td3OverviewDaily(M){
   const mac = td3MacroInfo(M.today);
   let sectors = ''; try{ sectors = tdSectorsHtml(); }catch(e){ console.warn('td sectors:', e); }
@@ -18185,15 +18181,65 @@ function swipeStartOk(e, t){
     return (r.left >= 8 && t.clientX < r.left) || (vw - r.right >= 8 && t.clientX > r.right);
   }catch(err){ return false; }
 }
+// Suppress the compatibility click only until a new touch starts.
+const suppressSwipeClick=(()=>{
+  let timer;
+  const clear=()=>{
+    clearTimeout(timer);
+    document.removeEventListener('click', eat, true);
+    document.removeEventListener('touchstart', clear, true);
+  };
+  // One swipe may emit multiple clicks. A fresh touch always ends the guard.
+  const eat=e=>{ e.stopPropagation(); e.preventDefault(); };
+  return ()=>{
+    clear();
+    document.addEventListener('click', eat, true);
+    document.addEventListener('touchstart', clear, {capture:true,passive:true});
+    timer=setTimeout(clear,400);
+  };
+})();
 (function(){
   let sx=0, sy=0, tracking=false;
-  const eatClick = ev=>{ ev.stopPropagation(); ev.preventDefault(); };
+  // Share the navigation gesture so a hold and a swipe cannot both fire.
+  let timer, held=false, suppressUntil=0;
+  const stopHold=()=>{ clearTimeout(timer); timer=0; };
+  const cancel=()=>{ stopHold(); tracking=false; held=false; };
+  const blocked=()=>!kbAppReady() || bdPopOpen() || bdSheetsOpen() || document.querySelector('dialog[open]');
+  document.addEventListener('touchmove', e=>{
+    const t=e.touches[0];
+    if(timer && (e.touches.length!==1 || Math.hypot(t.clientX-sx,t.clientY-sy)>10)) stopHold();
+  }, {passive:true});
+  document.addEventListener('touchcancel',cancel);
+  window.addEventListener('blur',cancel);
+  window.addEventListener('orientationchange',cancel);
+  document.addEventListener('visibilitychange',cancel);
+  document.addEventListener('click',e=>{
+    if((held || Date.now()<suppressUntil) && e.target.closest?.('#tabBtnPlan')){
+      e.preventDefault(); e.stopImmediatePropagation();
+    }
+  },true);
   document.addEventListener('touchstart', (e)=>{
+    cancel(); suppressUntil=0;
     const t = e.touches[0];
     if(!t || e.touches.length > 1 || !swipeStartOk(e, t)) { tracking=false; return; }
     sx = t.clientX; sy = t.clientY; tracking = true;
+    if(e.target.closest('#tabBtnPlan') && !blocked()){
+      const tab=activeTab, acct=acctActive;
+      timer=setTimeout(()=>{
+        timer=0;
+        if(!tracking || activeTab!==tab || acctActive!==acct || blocked()) return;
+        tracking=false; held=true;
+        pb2OpenType();
+      },450);
+    }
   }, {passive:true});
   document.addEventListener('touchend', (e)=>{
+    stopHold();
+    if(held){
+      held=false; suppressUntil=Date.now()+500;
+      if(e.cancelable) e.preventDefault();
+      return;
+    }
     if(!tracking) return;
     tracking = false;
     const t = e.changedTouches[0];
@@ -18206,17 +18252,15 @@ function swipeStartOk(e, t){
     if(dx < 0 && i < ord.length-1) to = ord[i+1];               // ปัดซ้าย → ไปแท็บถัดไป
     else if(dx > 0 && i > 0) to = ord[i-1];                     // ปัดขวา → ย้อนแท็บก่อนหน้า
     if(!to) return;
-    document.addEventListener('click', eatClick, true);        // swipe ที่รู้จักแล้ว ต้องไม่ยิง click ที่ปลายทาง
-    setTimeout(()=>document.removeEventListener('click', eatClick, true), 400);
+    suppressSwipeClick();
     switchTab(to);
-  }, {passive:true});
+  }, {passive:false});
 })();
 /* SW2 — iPhone portrait: ปัดซ้าย/ขวากลางจอ = Today Daily|Weekend · แผน Core|Sat (ไม่วน · ไม่เปลี่ยนแท็บหลัก — แท็บหลักยังปัดจาก #tabsMain เท่านั้น) */
 (function(){
   const NEVER = SWIPE_NEVER_SEL + ', [data-td3-sw], [role=tablist], .scopeBtn, .topbar, #tabsMain, .overlay, [role=dialog], [contenteditable=""], [contenteditable="true"]';
   const HINT = {today:'Swipe ← → to switch Daily / Weekend', plan:'Swipe ← → to switch Setup / Planned / Ordered / Holding', watch:'Swipe ← → to switch Momentum / Core / Ideas / Screen'};
   let sx=0, sy=0, st=0, tracking=false;
-  const eatClick = ev=>{ ev.stopPropagation(); ev.preventDefault(); };
   function phone(){ try{ return window.innerWidth <= 560 && window.matchMedia('(orientation: portrait)').matches; }catch(e){ return false; } }
   function hScroll(el){
     for(let n=el; n && n !== document.body; n=n.parentElement){
@@ -18274,8 +18318,7 @@ function swipeStartOk(e, t){
       if(!to) return;
       bdSetSeg(to); slide(left ? -1 : 1); hint('plan');
     }
-    document.addEventListener('click', eatClick, true);
-    setTimeout(()=>document.removeEventListener('click', eatClick, true), 400);
+    suppressSwipeClick();
   }, {passive:true});
 })();
 document.addEventListener('keydown', (e)=>{
@@ -24702,7 +24745,7 @@ function ideaAssetsHtml(v){
 }
 function ideaGoAsset(a){
   try{ switchTab('flow'); }catch(e){}
-  if(satPbKeyOf(a)){ try{ pbOpen = true; bdQOpen = true; pbRender(); const h = document.getElementById('pbPanel'); if(h && h.scrollIntoView) h.scrollIntoView({block:'start'}); }catch(e){} }
+  if(satPbKeyOf(a)) lr4ShowPlaybook();
 }
 function ideaPbFoldHtml(){
   const ids = ideaCounted().filter(v=>ltArr(v.I.assets).some(a=>satPbKeyOf(a.asset))); if(!ids.length) return '';
@@ -36882,7 +36925,17 @@ function pvEvTime(e){
 function pvPbCell(key, mac){
   try{ const pk = satPbKeyOf(key), ver = (typeof pbList !== 'undefined' ? pbList : []).find(v=>v && v.id === mac.versionId); return pk && ver && ver.assets ? (ver.assets[pk] || null) : null; }catch(x){ return null; }
 }
-function pvOpenPlaybook(){ try{ switchTab('flow'); pbOpen = true; bdQOpen = true; try{ localStorage.setItem('dash.pbOpen', '1'); }catch(e){} pbRender(); const h = document.getElementById('pbPanel'); if(h && h.scrollIntoView) h.scrollIntoView({block:'start'}); }catch(e){ console.warn('pv playbook:', e); } }
+function lr4ShowPlaybook(){
+  lr4CalTab('macro');
+  pbOpen = true; bdQOpen = true;
+  pbRender();
+  document.getElementById('lr4Cal')?.scrollIntoView({block:'nearest'});
+}
+function pvOpenPlaybook(){
+  switchTab('flow');
+  try{ localStorage.setItem('dash.pbOpen', '1'); }catch(e){}
+  lr4ShowPlaybook();
+}
 function pvFlowPanelHtml(it, cur){
   const e = bdE, k = e(it.key), doc = it.doc, en = doc ? wiEntry(it.key, doc) : null, mac = it.mac || {}, lab = bdAsShort(it.key);
   let note = ''; try{ note = ((satwWeek(bdMacroWkKey(), it.key) || {}).opinion_txt) || ''; }catch(x){}
@@ -37250,7 +37303,7 @@ function lr4CalGridHtml(vertical, mon = wiCurMon()){
   };
   return `<div class="lr4-wkgrid${vertical ? ' v' : ''}" data-lr4-wkgrid data-lr4-evn="${evs.length}">${DN.map(col).join('')}</div>`;
 }
-let lr4Tab = 'cal', lr4MacroOpen = false;
+let lr4Tab = 'cal';
 let v491AgendaFilter = '';
 function v491AgendaSet(asset){ v491AgendaFilter = asset; lr4CalRender(); }
 function v491AgendaHtml(){
@@ -37290,11 +37343,19 @@ function v491AgendaHtml(){
 function lr4CalRender(){
   const g = document.getElementById('lr4CalGrid'); if(!g) return;
   const n = lr4Events().length, ph = lr4Phone(), h = lr4CalGridHtml(false,lr4SelectedMonday());
+  const lr4MacroOpen = lr4Tab === 'macro';
+  const header = document.querySelector('#lr4Cal .v491-flow-agenda');
+  if(header){
+    header.querySelector('h2').textContent = lr4MacroOpen ? 'Macro Playbook' : 'Weekly Impact';
+    header.querySelector('button').textContent = lr4MacroOpen ? '‹ Weekly Impact' : 'ICT ›';
+  }
+  const toggle = document.querySelector('#tabFlow .v491-flow-macro');
+  if(toggle) toggle.setAttribute('aria-expanded', String(lr4MacroOpen));
   const agenda = document.getElementById('v491Agenda');
   if(agenda){
     const html=v491AgendaHtml();
     if(agenda.dataset.h!==html){agenda.innerHTML=html;agenda.dataset.h=html;}
-    agenda.hidden=lr4Tab==='macro';
+    agenda.hidden=lr4MacroOpen;
   }
   if(g.dataset.h !== h){ g.innerHTML = h; g.dataset.h = h; }
   let miss = false, q = '';
@@ -37302,17 +37363,21 @@ function lr4CalRender(){
   document.querySelectorAll('[data-lr4-qmiss]').forEach(c=>{ c.hidden = !miss; c.textContent = miss ? ' · ' + q + ' missing' : ''; });
   document.querySelectorAll('[data-lr4-qmiss2]').forEach(c=>{ c.textContent = miss ? q + ' missing' : ''; });
   document.querySelectorAll('[data-lr4-calcount]').forEach(c=>{ c.textContent = n ? n + ' this week' : 'No events loaded'; });
-  const card = document.getElementById('lr4Cal'); if(card){ card.dataset.lr4Show = lr4Tab; card.classList.toggle('macro-open', lr4MacroOpen); }
+  const card = document.getElementById('lr4Cal'); if(card){ if(card.dataset.lr4Show !== lr4Tab) card.scrollTop = 0; card.dataset.lr4Show = lr4Tab; card.classList.toggle('macro-open', lr4MacroOpen); }
   document.querySelectorAll('[data-lr4-tab]').forEach(b=>{ const on = b.getAttribute('data-lr4-tab') === lr4Tab; b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); });
   const cb = document.getElementById('lr4CalGrid'), mb = document.querySelector('[data-lr4-macro]'), note = document.querySelector('[data-lr4-calnote]'), inv = document.querySelector('[data-lr4-inv]');
   if(cb) cb.hidden = lr4Tab !== 'cal'; if(mb) mb.hidden = lr4Tab !== 'macro'; if(note) note.hidden = lr4Tab !== 'cal'; if(inv) inv.hidden = lr4Tab !== 'cal';
   const mr = document.querySelector('[data-lr4-macrow]'); if(mr) mr.setAttribute('aria-expanded', lr4MacroOpen ? 'true' : 'false');
 }
 function lr4CalTab(t){ lr4Tab = t === 'macro' ? 'macro' : 'cal'; lr4CalRender(); }
-function lr4MacroRow(){ lr4MacroOpen = !lr4MacroOpen; lr4Tab = 'macro'; lr4CalRender(); if(lr4MacroOpen){ try{ document.getElementById('lr4Cal').scrollIntoView({block:'nearest'}); }catch(e){} } }
+function lr4MacroRow(){
+  lr4CalTab(lr4Tab === 'macro' ? 'cal' : 'macro');
+  document.getElementById('lr4Cal')?.scrollIntoView({block:'nearest'});
+}
 function lr4CalGo(){
+  lr4CalTab('cal');
   if(lr4Phone()){ lr4CalSheet(); return; }
-  lr4Tab = 'cal'; lr4CalRender(); const el = document.getElementById('lr4Cal'); if(el){ try{ el.scrollIntoView({behavior:'auto', block:'start'}); }catch(e){} }
+  const el = document.getElementById('lr4Cal'); if(el){ try{ el.scrollIntoView({behavior:'auto', block:'start'}); }catch(e){} }
 }
 function lr4CalSheet(){
   document.querySelectorAll('.lr4-sheet').forEach(n=>n.remove());
@@ -37328,7 +37393,7 @@ function v491FlowTape(){
     <button type="button" class="v491-flow-size" onclick="tdRegimeGo()"><small>ขนาดไม้ใหม่</small><b>${state.pc}% <small>${state.em ? 'Brake' : mood.old ? 'ข้อมูลเก่า' : 'ของปกติ'}</small></b></button>
     <button type="button" onclick="tdRegimeGo()"><small>Core · ตัวคูณ</small><b>${Math.round(RiskEngine.compFactor(state.r, state.eF) * 100)}%</b></button>
     <button type="button" class="v491-flow-why" data-lr4-card="why" onclick="tdRegimeGo()"><small>${e(state.sma)}${state.asOf ? ' · ' + e(lr4ThaiDay(state.asOf)) : ''}</small><b><span>${chip(state.r.equity)}Equity</span><span>${chip(state.r.credit)}Credit ›</span></b></button>
-    <button type="button" class="v491-flow-macro" onclick="lr4MacroRow();document.getElementById('lr4Cal')?.scrollIntoView({block:'nearest'})"><small>Macro · Q${Calc.pbQuarterOf(new Date()).slice(-1)}</small><b>Playbook ›</b></button>
+    <button type="button" class="v491-flow-macro" aria-controls="lr4Cal" aria-expanded="${lr4Tab==='macro'}" onclick="lr4MacroRow()"><small>Macro · Q${Calc.pbQuarterOf(new Date()).slice(-1)}</small><b>Playbook ›</b></button>
   </section>`;
 }
 function bdMacroHtml(){
@@ -42227,6 +42292,9 @@ html body #bdBoard [data-bd-status="plan"] .pc2-nx button.go.pc2-b.p {
 }
 /* Shared mockup values are declared in the v491 token block. */
 #mainWrap header.topbar #hdrPlanBtn {display:none}
+@media (pointer:coarse){
+  #tabBtnPlan{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+}
 #mainWrap #moreMenu .v491-new-plan {display:flex}
 #mainWrap :is(#tabPlan,#tabFlow,#tabWatch,#tabJournal,#tabMix) {
   font-family:var(--v491-font-stack-1);
