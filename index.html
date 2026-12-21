@@ -6776,8 +6776,10 @@ html body .nt1b-rd,.ng1-ov {
 </style>
 <style id="v49-navigation">
 /* Trading V4.9 — original tab, account, menu and sync handlers. */
+/* Body already reserves the iOS safe area. Cancel the sticky .topbar offset
+   when switching to normal flow, including standalone mode and rotation. */
 #mainWrap header.topbar {
- display:flex;align-items:center;justify-content:space-between;gap:9px;flex-wrap:nowrap;position:relative;
+ top:auto;display:flex;align-items:center;justify-content:space-between;gap:9px;flex-wrap:nowrap;position:relative;
  margin:0;padding:0 3.4%;height:68px;min-height:0;border:0;border-bottom:1px solid #ffffffcf;
  font:14px/1.42 var(--v49-font);-webkit-font-smoothing:antialiased;color:#191a1e;background:#ffffffa3;backdrop-filter:blur(22px)
 }
@@ -6874,7 +6876,8 @@ html body:has(#mainWrap:not([style*="none"])){padding-top:env(safe-area-inset-to
 <style>
 #tabToday button.entryDots{background:none;box-shadow:none;border:0;display:inline-flex;flex:none;gap:4px;align-items:center;justify-content:center;min-width:25px;min-height:26px;padding:0 4px;margin:-3px 0;border-radius:10px;vertical-align:middle;cursor:pointer;color:#1268af;font-size:12px;white-space:nowrap}
 #tabToday button.entryDots:hover{background:#0d907d0d}
-#tabToday .entryDots i,.entrySheet .entryLine i{display:inline-block;flex:none;width:7px;height:7px;border-radius:50%;box-sizing:border-box;background:#dce4ea;vertical-align:middle}
+/* The "empty" stage must not inherit the empty panel's 36px padding. */
+#tabToday .entryDots i,.entrySheet .entryLine i{display:inline-block;flex:none;padding:0;width:7px;height:7px;border-radius:50%;box-sizing:border-box;background:#dce4ea;vertical-align:middle}
 #tabToday .entryDots i.filled,.entrySheet i.filled{background:#0d907d}
 #tabToday .entryDots i.pending,.entrySheet i.pending{background:transparent;border:1.5px solid #0d907d}
 #tabToday .entryDots i.partial,.entrySheet i.partial{background:linear-gradient(90deg,#0d907d 50%,transparent 50%);border:1px solid #0d907d}
