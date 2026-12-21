@@ -18619,14 +18619,22 @@ function pxYSym(c){
   return (String(c.market||'').toUpperCase()==='TH' || /\.BK$/.test(t)) ? t.replace(/\.BK$/,'') + '.BK' : t;
 }
 /* ใส่ราคา effective ลงการ์ด: auto ใช้เมื่อ ไม่ suspect + ใหม่กว่าที่กรอกเอง (หรือการ์ดยังไม่มี pxDate) · วันเท่ากัน/กรอกเองใหม่กว่า = กรอกเอง · L ไม่ใช้ EMA */
+function pxValidClose(date, price, today){
+  return Calc.wiIsDate(date) && date <= today && Number.isFinite(price) && price > 0;
+}
+function pxWeeklyUsable(feed, today){
+  return !!feed && !feed.suspect && !(feed.daily?.suspect && feed.daily.date === feed.closeDate)
+    && pxValidClose(feed.closeDate, feed.close, today);
+}
 function coreApplyPx(){
+  const today = new Date().toISOString().slice(0,10);
   coreCancelledList = coreCardsRaw.filter(c=>c.status === 'cancelled');   /* RE-D §6 — cancelled plans leave every live list (kept in the data, shown in Journal › Not taken) */
   coreCardsList = coreCardsRaw.filter(c=>c.status !== 'cancelled').map(c=>{
     const a = pxAuto[pxYSym(c)];
-    const ok = a && !a.suspect && +a.close>0 && a.closeDate && (!c.pxDate || String(a.closeDate) > String(c.pxDate));
+    const ok = pxWeeklyUsable(a, today) && (!c.pxDate || String(a.closeDate) > String(c.pxDate));
     if(!ok){
       /* PX2 — กรอกเอง + W + EMA ว่าง + auto วันเดียวกัน (ไม่ suspect · ema10w>0) → เติม EMA จาก auto (แสดงผลเท่านั้น · px ยังเป็นค่าที่กรอกเอง) */
-      const fill = c.pxDate && coreTrackOfCard(c)==='winner' && !(+c.emaW>0) && a && !a.suspect && +a.ema10w>0 && a.closeDate && String(a.closeDate)===String(c.pxDate);
+      const fill = c.pxDate && coreTrackOfCard(c)==='winner' && !(+c.emaW>0) && pxWeeklyUsable(a, today) && +a.ema10w>0 && String(a.closeDate)===String(c.pxDate);
       return Object.assign({}, c, {pxSrc: c.pxDate ? 'manual' : null, _pxSuspect: !!(a && a.suspect)}, fill ? {_pxMan:{px:c.px, pxDate:c.pxDate, emaW:c.emaW}, emaW:+a.ema10w, emaSrc:'auto'} : {});
     }
     return Object.assign({}, c, {_pxMan:{px:c.px, pxDate:c.pxDate, emaW:c.emaW}, px:+a.close, pxDate:String(a.closeDate), emaW: coreTrackOfCard(c)!=='winner' ? c.emaW : (+a.ema10w>0 ? +a.ema10w : null), pxSrc:'auto', _pxSuspect:false});
@@ -21879,11 +21887,9 @@ function portStockQuote(sym, card){
   const daily = feed?.daily;
   const manual = card?._pxMan || (card?.pxSrc !== 'auto' ? card : null);
   const today = new Date().toISOString().slice(0,10);
-  const valid = (date, px)=>typeof date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(date)
-    && date <= today && Number.isFinite(Date.parse(date)) && new Date(date).toISOString().slice(0,10) === date
-    && Number.isFinite(px) && px > 0;
+  const valid = (date, px)=>pxValidClose(date, px, today);
   let best = null;
-  if(feed && !feed.suspect && !(daily?.suspect && daily.date === feed.closeDate) && valid(feed.closeDate,feed.close))
+  if(pxWeeklyUsable(feed, today))
     best = {price:feed.close,date:feed.closeDate,source:'Weekly'};
   if(daily && daily.suspect === false && valid(daily.date,daily.close)
       && !(feed.suspect && daily.date === feed.closeDate) && (!best || daily.date >= best.date))
@@ -36324,7 +36330,7 @@ function bdMacroLine(key){   /* Sat form: Macro: Bull · ⚠️ CPI Tue 19:30 */
   const b = bdBias(key), ev = bdNextEvFor(key);
   return {bias:b.t, ev: ev ? `${ev.t}${ev.w ? ' ' + ev.w : ''}` : ''};
 }
-function bdWkDoc(){ const wk = bdMacroWkKey(); return wiDocs[bdMacroWk === 0 ? wiCurMon() : Calc.wiMondayOfStrategy(wk)] || null; }
+function bdWkDoc(){ return wiDocs[lr4SelectedMonday()] || null; }
 function bdMacroItems(doc){
   const wk = bdMacroWkKey(), picks = satWeekPickList(wk);
   return satAssets({all:true}).filter(a=>picks.includes(a.key) || wiAssetActive(a.key)).map((a, n)=>{
@@ -36442,11 +36448,15 @@ function lr4ThaiDay(key){
   const day = new Date(String(key).slice(0, 10) + 'T12:00:00+07:00');
   return Number.isFinite(day.getTime()) ? LR4_THAI_DAY.format(day) : '—';
 }
+function lr4EventsForWeekend(mon){
+  const sat = Calc.wiAddDays(mon,5);
+  return lr4Events(mon).some(event=>event.day >= sat);
+}
 function lr4WeekRange(key){
-  const mon = key || wiCurMon(), fri = Calc.wiAddDays(mon, 4);
-  return mon.slice(0, 7) === fri.slice(0, 7)
-    ? Number(mon.slice(8, 10)) + '–' + lr4ThaiDay(fri)
-    : lr4ThaiDay(mon) + ' – ' + lr4ThaiDay(fri);
+  const mon = key || wiCurMon(), end = Calc.wiAddDays(mon, lr4EventsForWeekend(mon) ? 6 : 4);
+  return mon.slice(0, 7) === end.slice(0, 7)
+    ? Number(mon.slice(8, 10)) + '–' + lr4ThaiDay(end)
+    : lr4ThaiDay(mon) + ' – ' + lr4ThaiDay(end);
 }
 /* 1 · header */
 function v491FlowTools(){
@@ -36458,7 +36468,7 @@ function v491FlowTools(){
 function lr4HeadHtml(){
   const wks = [-1, 0, 1].map(n=>{ return `<option value="${n}"${n === bdMacroWk ? ' selected' : ''}>${bdE(lr4WeekRange(Calc.wiAddDays(wiCurMon(), 7 * n)))}</option>`; }).join('');
   const wkSel = lr4WeekRange(Calc.wiAddDays(wiCurMon(), 7 * bdMacroWk));
-  return `<div class="lr4-head v491-flow-head" data-lr4-head><div class="lr4-ht"><h1>Flow</h1><label class="lr4-wk" data-lr4-week><span class="lr4-wkb"><span class="lr4-wkg" aria-hidden="true">${bdE(wkSel)} · เหตุการณ์สัปดาห์นี้</span><select class="lr4-wksel" data-bd-wk aria-label="Week" onchange="bdMacroWkSet(this.value)">${wks}</select></span></label></div><span class="sp"></span><span class="lr4-same" data-lr4-same data-v491-park="flow.sharedCaption">Same in Main and Family</span><button type="button" class="lr4-btn" data-lr4-import onclick="v491FlowTools()">Flow tools</button></div>`;
+  return `<div class="lr4-head v491-flow-head" data-lr4-head><div class="lr4-ht"><h1>Flow</h1><label class="lr4-wk" data-lr4-week><span class="lr4-wkb"><span class="lr4-wkg" aria-hidden="true">${bdE(wkSel)} · ${bdMacroWk === 0 ? 'เหตุการณ์สัปดาห์นี้' : bdMacroWk < 0 ? 'เหตุการณ์สัปดาห์ก่อน' : 'เหตุการณ์สัปดาห์หน้า'}</span><select class="lr4-wksel" data-bd-wk aria-label="Week" onchange="bdMacroWkSet(this.value)">${wks}</select></span></label></div><span class="sp"></span><span class="lr4-same" data-lr4-same data-v491-park="flow.sharedCaption">Same in Main and Family</span><button type="button" class="lr4-btn" data-lr4-import onclick="v491FlowTools()">Flow tools</button></div>`;
 }
 /* 2 · glance: Market mood (RM1 · same rule as Today) · Why (SMA state of the two ratios) · Next news (re2EvData — Weekly Impact + Settings key news) */
 function lr4Next(n){
@@ -36670,10 +36680,11 @@ function lr4AllSectors(){
 }
 /* 5 · calendar: our own Mon–Fri grid from Weekly Impact events + Settings key news (CPI / NFP / FOMC) · Thai time */
 const LR4_TR = {HIGH:0, MED:1, LOW:2};
-function lr4Events(){
+function lr4SelectedMonday(){ return Calc.wiAddDays(wiCurMon(), 7 * bdMacroWk); }
+function lr4Events(mon = lr4SelectedMonday()){
   const out = [];
   try{
-    const mon = wiCurMon(), days = [0, 1, 2, 3, 4].map(i=>Calc.wiAddDays(mon, i)), doc = wiDocs[mon];
+    const days = [0, 1, 2, 3, 4, 5, 6].map(i=>Calc.wiAddDays(mon, i)), doc = wiDocs[mon];
     if(doc){
       Object.keys(doc.events || {}).forEach(id=>{
         const ev = doc.events[id]; if(!ev || ev.status === 'cancelled' || ev.kind === 'carryover') return;
@@ -36689,10 +36700,11 @@ function lr4Events(){
       if(!dup) out.push({id:'news-' + ne.kind + ne.date, day, ts:ms, hm:newsHM(ms), title:ne.kind, tier:'HIGH'});
     });
   }catch(e){ console.warn('lr4 events:', e); }
-  return out.sort((a, b)=>((a.ts == null ? 1e15 : a.ts) - (b.ts == null ? 1e15 : b.ts)) || (LR4_TR[a.tier] - LR4_TR[b.tier]));
+  return out.sort((a, b)=>a.day.localeCompare(b.day) || ((a.ts == null ? 1e15 : a.ts) - (b.ts == null ? 1e15 : b.ts)) || (LR4_TR[a.tier] - LR4_TR[b.tier]));
 }
-function lr4CalGridHtml(vertical){
-  const e = bdE, mon = wiCurMon(), evs = lr4Events(), DN = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
+function lr4CalGridHtml(vertical, mon = wiCurMon()){
+  const e = bdE, evs = lr4Events(), DN = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
+  if(evs.some(x=>x.day >= Calc.wiAddDays(mon,5))) DN.push('Sat','Sun');
   if(!evs.length) return `<div class="vs-cal-empty" data-lr4-wkgrid data-lr4-evn="0"><span>No events loaded for this week</span><button type="button" onclick="this.closest('.lr4-sheet')?.remove();wiOpenPaste()">Import Weekly Impact</button></div>`;
   const today = thaiToday();
   const col = (d, i)=>{
@@ -36706,25 +36718,30 @@ let v491AgendaFilter = '';
 function v491AgendaSet(asset){ v491AgendaFilter = asset; lr4CalRender(); }
 function v491AgendaHtml(){
   const e = bdE;
-  const keys = [['','All'],['XAUUSD','Gold'],['BTCUSD','BTC'],['GO','Brent'],['S50','S50']];
-  const assets = wiCurDoc()?.assets;
+  const assets = wiDocs[lr4SelectedMonday()]?.assets || {};
+  const labels = {XAUUSD:'Gold', BTCUSD:'BTC', BRENT:'Brent', S50:'S50'};
+  const ids = [...new Set([...Object.keys(labels), ...Object.keys(assets)])].filter(wiAssetActive);
+  const keys = [['','All'], ...ids.map(id=>[id,labels[id] || sat7dLabel(id)])];
+  if(!ids.includes(v491AgendaFilter)) v491AgendaFilter = '';
   const events = lr4Events();
   const filtered = events.filter(event=>{
     if(!v491AgendaFilter) return true;
     const raw = assets?.[v491AgendaFilter];
     return (raw?.event_refs || []).includes(event.id);
   });
-  const filters = keys.map(([key,label])=>`<button type="button" aria-pressed="${v491AgendaFilter === key}" onclick="v491AgendaSet('${key}')">${label}</button>`).join('');
+  const filters = keys.map(([key,label])=>`<button type="button" aria-pressed="${v491AgendaFilter === key}" data-asset="${e(key)}" onclick="v491AgendaSet(this.dataset.asset)">${e(label)}</button>`).join('');
   const rows = filtered.map(event=>{
     const affected = keys.slice(1).filter(([key])=>wiAssetActive(key) && assets?.[key]?.event_refs?.includes(event.id))
       .map(([,label])=>label).join(' · ');
     return `<div class="v491-agenda-row" data-lr4-next><div><b>${e(event.title)}</b><small>${event.day.slice(-2)}${event.hm ? ' · ' + e(event.hm) + ' ICT' : ''}</small></div><div class="v491-agenda-impact">${affected ? `<b>${e(affected)}</b>` : ''}<small>${e(event.tier)} ›</small></div></div>`;
   });
-  return `<div class="v491-agenda-filters">${filters}</div>${rows.join('') || '<small class="v491-agenda-empty">No events loaded for this week</small>'}`;
+  const empty = !v491AgendaFilter ? 'No events loaded for this week' :
+    !assets[v491AgendaFilter] ? 'No imported data for this asset' : 'No linked events this week';
+  return `<div class="v491-agenda-filters">${filters}</div>${rows.join('') || '<small class="v491-agenda-empty">' + empty + '</small>'}`;
 }
 function lr4CalRender(){
   const g = document.getElementById('lr4CalGrid'); if(!g) return;
-  const n = lr4Events().length, ph = lr4Phone(), h = lr4CalGridHtml(false);
+  const n = lr4Events().length, ph = lr4Phone(), h = lr4CalGridHtml(false,lr4SelectedMonday());
   const agenda = document.getElementById('v491Agenda'); if(agenda){ agenda.innerHTML = v491AgendaHtml(); agenda.hidden = lr4Tab === 'macro'; }
   if(g.dataset.h !== h){ g.innerHTML = h; g.dataset.h = h; }
   let miss = false, q = '';
@@ -36746,7 +36763,7 @@ function lr4CalGo(){
 }
 function lr4CalSheet(){
   document.querySelectorAll('.lr4-sheet').forEach(n=>n.remove());
-  document.body.insertAdjacentHTML('beforeend', UI.sheet(`<div class="lr4-sh2" data-lr4-sheet><div class="hd"><b>Economic calendar</b><a class="lr4-lnk lr4-inv-s" href="https://www.investing.com/economic-calendar/" target="_blank" rel="noopener">Investing.com ↗</a><span class="sp"></span><button type="button" class="lr4-x" data-lr4-sheetx aria-label="Close" onclick="document.querySelectorAll('.lr4-sheet').forEach(n=>n.remove())">×</button></div><div class="hd2"><span class="m">Weekly Impact &amp; news · Thai time</span></div>${lr4CalGridHtml(true)}</div>`).replace('ui-sheet-backdrop', 'ui-sheet-backdrop lr4-sheet'));
+  document.body.insertAdjacentHTML('beforeend', UI.sheet(`<div class="lr4-sh2" data-lr4-sheet><div class="hd"><b>Economic calendar</b><a class="lr4-lnk lr4-inv-s" href="https://www.investing.com/economic-calendar/" target="_blank" rel="noopener">Investing.com ↗</a><span class="sp"></span><button type="button" class="lr4-x" data-lr4-sheetx aria-label="Close" onclick="document.querySelectorAll('.lr4-sheet').forEach(n=>n.remove())">×</button></div><div class="hd2"><span class="m">Weekly Impact &amp; news · Thai time</span></div>${lr4CalGridHtml(true,lr4SelectedMonday())}</div>`).replace('ui-sheet-backdrop', 'ui-sheet-backdrop lr4-sheet'));
   const el = document.body.lastElementChild; if(el) el.addEventListener('click', ev=>{ if(ev.target === el) el.remove(); });
 }
 function v491FlowTape(){
@@ -38396,12 +38413,16 @@ function nt1bTD(iso, n){   /* iso + n trading days (Mon–Fri) */
 const nt1bDays = (a, b)=>Math.round((Date.UTC(+b.slice(0, 4), +b.slice(5, 7) - 1, +b.slice(8, 10)) - Date.UTC(+a.slice(0, 4), +a.slice(5, 7) - 1, +a.slice(8, 10))) / 86400000);   /* b − a in days */
 function nt1bEffRaw(m){ return m.checkOn || nt1bTD(nt1DayOf(m) || thaiToday(), 3); }
 function nt1bEff(m){ return m.snoozeTo || nt1bEffRaw(m); }
-function nt1bPx(sub){   /* last close for a Watch / Plan stock (null when unknown) */
+function nt1bPx(sub){ return nt1bStockClose(sub)?.v ?? null; }
+function nt1bStockClose(sub){   /* last close for a Watch / Plan stock (null when unknown) */
   try{
     if(!sub || sub.type !== 'stock') return null;
     const t = wlSymKey(sub.key), a = pxAuto[pxYSym({ticker:t, market:coreMarketOf(t)})];
-    if(a && !a.suspect && +a.close > 0) return +a.close;
-    const c = coreCardsList.find(x=>coreNorm(x.ticker) === coreNorm(t) && +x.px > 0); return c ? +c.px : null;
+    const today = new Date().toISOString().slice(0,10);
+    if(pxWeeklyUsable(a,today)) return {v:a.close, at:a.closeDate};
+    const c = coreCardsList.find(x=>coreNorm(x.ticker) === coreNorm(t) && Number.isFinite(+x.px) && +x.px > 0
+      && (!x.pxDate || pxValidClose(x.pxDate,+x.px,today)));
+    return c ? {v:+c.px, at:c.pxDate || null} : null;
   }catch(e){ return null; }
 }
 const nt1bFmt = v=>{ const n = +v; return isFinite(n) ? String(+n.toFixed(n >= 100 ? 2 : 4)) : ''; };
@@ -38411,9 +38432,9 @@ const nt1bHitDone = new Set(), nt1bInvDone = new Set(), nt1bInvArm = new Set();
 function nt1bLevelPx(m){   /* stock → last close · everything else → the manual Last price (display + these alerts only — never an engine input) */
   if(!m || !m.subject) return null;
   if(m.subject.type === 'stock'){
-    const v = nt1bPx(m.subject); if(!(v > 0)) return null;
-    let at = null; try{ const a = pxAuto[pxYSym({ticker:wlSymKey(m.subject.key), market:coreMarketOf(wlSymKey(m.subject.key))})]; at = a && /^\d{4}-\d{2}-\d{2}$/.test(String(a.closeDate || '')) ? a.closeDate : null; }catch(e){}
-    return {v, src:'close', at, old:false};
+    const quote = nt1bStockClose(m.subject);
+    if(!quote) return null;
+    return {...quote, src:'close', old:!quote.at || mt1StaleDays(quote.at,thaiToday()) > 3};
   }
   const l = m.lastPx; if(!l) return null;
   return {v:l.v, src:'manual', at:l.at, old:Date.now() - Date.parse(l.at) > 86400000};
@@ -42686,8 +42707,8 @@ html body #mainWrap #tabFlow .v491-flow-tape .v491-flow-why {flex:1.34}
 }
 html body #mainWrap #tabFlow .v491-flow-tape .v491-flow-macro {flex:.78}
 #tabFlow .v491-flow-tape .v491-flow-macro b {font-size:var(--v491-type-15px)}
-#tabFlow .v491-agenda-filters {display:flex;gap:4px;margin:12px 0 0}
-#tabFlow .v491-agenda-filters button {flex:1;border:0;border-radius:9px;background:#f1f4f8;color:#475b70;padding:7px 0;cursor:pointer;font:550 12px/1.42 var(--v491-font-stack-1)}
+#tabFlow .v491-agenda-filters {display:flex;flex-wrap:wrap;gap:4px;margin:12px 0 0}
+#tabFlow .v491-agenda-filters button {flex:1 0 48px;max-width:100%;overflow-wrap:anywhere;border:0;border-radius:9px;background:#f1f4f8;color:#475b70;padding:7px 0;cursor:pointer;font:550 12px/1.42 var(--v491-font-stack-1)}
 html body #mainWrap #tabFlow .v491-agenda-filters button {font-size:12px!important}
 #tabFlow .v491-agenda-filters button[aria-pressed="true"] {background:#15546b;color:var(--v491-color-white)}
 #tabFlow :is(.v491-agenda-row,.v491-industry-row) {display:flex;align-items:center;justify-content:space-between;gap:7px;border-top:1px solid #e9eaef;padding:11px 0}
