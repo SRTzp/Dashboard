@@ -6871,6 +6871,21 @@ html body:has(#mainWrap:not([style*="none"])){padding-top:env(safe-area-inset-to
 }
 
 </style>
+<style>
+#tabToday button.entryDots{background:none;box-shadow:none;border:0;display:inline-flex;flex:none;gap:4px;align-items:center;justify-content:center;min-width:25px;min-height:26px;padding:0 4px;margin:-3px 0;border-radius:10px;vertical-align:middle;cursor:pointer;color:#1268af;font-size:12px;white-space:nowrap}
+#tabToday button.entryDots:hover{background:#0d907d0d}
+#tabToday .entryDots i,.entrySheet .entryLine i{display:inline-block;flex:none;width:7px;height:7px;border-radius:50%;box-sizing:border-box;background:#dce4ea;vertical-align:middle}
+#tabToday .entryDots i.filled,.entrySheet i.filled{background:#0d907d}
+#tabToday .entryDots i.pending,.entrySheet i.pending{background:transparent;border:1.5px solid #0d907d}
+#tabToday .entryDots i.partial,.entrySheet i.partial{background:linear-gradient(90deg,#0d907d 50%,transparent 50%);border:1px solid #0d907d}
+dialog.entrySheet{border:none;border-radius:22px;background:#fff;color:#19273d;width:min(390px,94vw);padding:20px;box-shadow:0 20px 80px #0c264329;font-size:15px;font-variant-numeric:tabular-nums;margin:auto}
+.entrySheet::backdrop{background:#10263e4a;backdrop-filter:blur(3px)}
+.entrySheet header,.entrySheet .entryLine{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 0;border-bottom:1px solid #e9eef3}
+.entrySheet header{padding-top:0}.entrySheet strong{font-size:20px}.entrySheet small,.entrySheet label{display:block;color:#58677b;margin-top:10px;line-height:1.5}.entrySheet .entryLine i{margin-right:9px}
+.entrySheet button{color:#116ab2;cursor:pointer;border:0;padding:10px;background:none;font:inherit}.entrySheet header button{font-size:22px}.entrySheet .entryView,.entrySheet .entrySecondary{display:block;margin:12px auto 0}
+.entrySheet .entryPrimary{width:100%;background:#122945;color:white;margin-top:14px;border-radius:12px}.entrySheet button:disabled{opacity:.5;cursor:default}.entrySheet input{width:100%;font:inherit;font-size:16px;border:1px solid #dbe2eb;border-radius:10px;padding:10px;box-sizing:border-box}
+@media(prefers-reduced-motion:no-preference){.entrySheet[open]{animation:entryReveal .16s ease-out}@keyframes entryReveal{from{opacity:.2;transform:translateY(5px)}}}
+</style>
 </head>
 <body>
 
@@ -10313,6 +10328,9 @@ function re1CardModel(c, qty, px, stop, lv, mode){
   const m = bucket === 'ladder'
     ? Re1Adapter.sizeComp(L, Object.assign(f, {kind: planned ? 'plan' : 'addon', riskPct: pc2PlanRisk(c), thesisDone: thesis, starterOn: !!(c.plan && c.plan.starter)}))
     : Re1Adapter.sizeMomentum(L, Object.assign(f, {homeworkDone: mode === 'full' ? true : thesis, isFirstEntry: !held, replaceOrderId, newOrder: !replaceOrderId, isAddition: !replaceOrderId && held && !planned && mode !== 'topup', planned: !replaceOrderId && held && planned && mode !== 'topup', topUp: !replaceOrderId && mode === 'topup', starterOn: !!(c.plan && c.plan.starter)}));
+  if(c.entrySplit && !held && !lvx && mode!=='full'){
+    entryFirstLimit(m,c.entrySplit,c.acct,bucket==='ladder'?'comp':'mom',e,sl,spec.fx,spec.lotStep,spec.minLot);
+  }
   return {L, m, spec, e, sl};
 }
 function re1PlanGate(c, lv){
@@ -10333,6 +10351,7 @@ function mpStockTerms(c, plan, level){
     qty:row ? +row.qty : (level === 0 ? wl1LevelQty(c, 0) : 0)};
 }
 function mpStockEdit(c, plan, stage2Qty){
+  if(c.entrySplit && (plan.entry!==c.plan.entry||plan.stop!==c.plan.stop||JSON.stringify(plan.ps1?.rows)!==JSON.stringify(c.plan.ps1?.rows)))return {ok:false,msg:'ตรวจแผนแบ่งไม้ก่อนแก้ราคาและจำนวน'};
   if(coreTrackOfCard(c) === 'ladder') return {ok:true};
   const levels = Array.from(wl1PlacedSet(c));
   if(!levels.length) return {ok:true};
@@ -10363,11 +10382,11 @@ function mpStockEdit(c, plan, stage2Qty){
   return gate ? {ok:false, msg:gate.text} : {ok:true, lane:{stockOrders}};
 }
 function mpStockPlacement(c, level){
-  if(coreTrackOfCard(c) === 'ladder') return {};
+  if(coreTrackOfCard(c) === 'ladder' && !c.entrySplit) return {};
   return {stockOrders:{[level]:mpStockTerms(c, c.plan, level)}};
 }
 function mpStockWorking(c, level){
-  if(coreTrackOfCard(c) === 'ladder') return null;
+  if(coreTrackOfCard(c) === 'ladder' && !c.entrySplit) return null;
   const lane = c.ln4 || {}, at = (lane.placedLv || {})[level] || (level === (c.lots || []).length ? lane.placedAt : null);
   if(!at || level < (c.lots || []).length) return null;
   const saved = (lane.stockOrders || {})[level];
@@ -16313,10 +16332,333 @@ function focusTodayReadyAction(it, a){
   const label = a.blocked ? 'ดูเหตุผล ›' : 'ดูคำสั่ง ›';
   return {...a, fn, label, doFn:fn, doLabel:label, k:'place', attr:' data-focus-ready'};
 }
+/* Today · one marker per entry, never per execution or target. */
+function entryAllocation(port){
+  return port==='comp'?[25,50,25]:port==='mom'||port==='sat'?[50,50]:[];
+}
+function entryQuote({port,locked,spent,openRisk,room,price,stop,short=false,unit,step,min,allowed,minDistance=0,stages}){
+  const schedule=entryAllocation(port),n=stages.length;
+  const fail=reason=>({ok:false,reason});
+  if(!schedule.length||n>=schedule.length)return fail('ครบจำนวนไม้แล้ว');
+  if(stages.some(r=>r.state!=='filled'))return fail('ตรวจไม้ที่ยังไม่ครบก่อน');
+  if(![locked,price,stop,unit,step,min,allowed].every(v=>Number.isFinite(v)&&v>0)||
+     ![spent,openRisk,room,minDistance].every(v=>Number.isFinite(v)&&v>=0))return fail('ตรวจงบความเสี่ยงและขนาดสัญญา');
+  const distance=(price-stop)*(short?-1:1);
+  if(distance<=0)return fail('ตรวจราคาเข้าและ Stop');
+  const cap=Math.min(locked*schedule[n]/100,locked-spent,locked-openRisk,room);
+  if(!(cap>0))return fail('งบที่ใช้ได้ไม่เพียงพอ');
+  const per=Math.max(distance,minDistance)*unit;
+  let qty=Number((Math.floor(Math.min(cap/per,allowed)/step+1e-10)*step).toFixed(10));
+  if(qty*per>cap+1e-8 || qty>allowed+1e-10)qty=Number((qty-step).toFixed(10));
+  if(!Number.isFinite(qty)||qty<min||!(qty>0))return fail('งบไม่พอสำหรับขนาดขั้นต่ำ');
+  return {ok:true,pct:schedule[n],qty,risk:qty*distance*unit,after:openRisk+qty*distance*unit,cap};
+}
+function entryStages(it,account,port,trade){
+  if(!it || !account || !['comp','mom','sat'].includes(port) || !['ord','hold','plan'].includes(it.status))return [];
+  const c=it.ref, held=it.status==='hold', lev=port==='sat';
+  if(!c || (lev ? it.kind!=='sat' : it.kind!=='core'||c.acct!==account))return [];
+  const stage=(state,t)=>({state,price:+(t?.px??t?.entry)||null,qty:+(t?.qty??t?.lot)||null});
+  const split=c.entrySplit;
+  if(split && (split.account!==account||split.port!==port))return [];
+  const pad=rows=>{
+    if(split)while(rows.length<entryAllocation(port).length)rows.push(stage('empty'));
+    return rows;
+  };
+  if(lev){
+    if(held && (!trade || trade.status!=='open'||trade.id!==c.accts?.[account]?.trade_id))return [];
+    const snap=held?trade.orderSnap:c.ln4?.snap?.[0];
+    if(snap?.acct && snap.acct!==account)return [];
+    const orders=snap?.orders||[];
+    const first=held?(trade.entryFills?.[0]||trade):it.status==='ord'?orders[0]||c:c;
+    if(!held && it.status==='plan' && !c.e2on && !split)return [];
+    const rows=[stage(held?'filled':it.status==='ord'?'pending':'empty',first)];
+    if(held && trade.entryPartial && trade.entry2Plan)rows.push(stage('partial',trade.entryPartial));
+    else if(held && trade.entryFills?.[1])rows.push(stage('filled',trade.entryFills[1]));
+    else if(held && trade.entry2Plan)rows.push(stage(orders[1]?'pending':'empty',trade.entry2Plan));
+    else if(!held && orders[1] && it.status==='ord')rows.push(stage('pending',orders[1]));
+    else if(!held && c.e2on && +c.entry2>0)rows.push(stage('empty',{px:c.entry2}));
+    return pad(rows);
+  }
+  const lots=held && Array.isArray(c.lots)?c.lots:[], levels=it.levels||[],part=c.ln4?.stockPartial||{};
+  const count=Math.max(lots.length,levels.length,held?1:0);
+  if(it.status==='plan' && count<2 && !split)return [];
+  return pad(Array.from({length:count},(_,j)=>{
+    if(lots[j])return stage('filled',lots[j]);
+    if(part[j]?.qty>0)return {...stage('partial',part[j]),remaining:levels[j]?.qty};
+    if(it.placed?.has(j))return stage('pending',levels[j]);
+    if(held && !j && !lots.length)return stage('filled',{px:it.entry});
+    return stage('empty',levels[j]);
+  }));
+}
+function entryTrade(it){
+  const account=lr2AcctOf(it);
+  const id=it.kind==='sat'?it.ref.accts?.[account]?.trade_id:it.ref.trade_id;
+  return id?getBookSafe(account)?.trades?.find(t=>t.id===id && t.status==='open'):null;
+}
+function todaySteps(it){
+  if(!it || it.sx1b || focusLegacy())return [];
+  return entryStages(it,lr2AcctOf(it),td6bPortOf(it),it.kind==='sat'&&it.status==='hold'?entryTrade(it):null);
+}
+function entryLabel(rows){
+  const done=rows.filter(r=>r.state==='filled').length,waiting=rows.filter(r=>r.state==='pending').length;
+  return [done+' / '+rows.length+' ไม้',waiting?'รอ Fill '+waiting+' ไม้':'',rows.some(r=>r.state==='partial')?'Fill บางส่วน':''].filter(Boolean).join(' · ');
+}
+function entryCanSplit(it){
+  if(!it || it.status!=='plan'||it.sx1b||it.ref.entrySplit||it.lvOrdered||!(it.entry>0&&it.sl>0)||!it.acct)return false;
+  const c=it.ref;
+  return it.kind==='sat'?!!c.v2&&!c.e2on&&!c.ln4?.placedAt&&!c.accts?.[it.acct]?.trade_id:
+    it.nl===1&&!c.lots?.length&&!c.trade_id&&!c.plan?.starter&&!(c.plan?.ps1?.stops?.length>1);
+}
+function todayDots(it){
+  if(!it||focusLegacy())return '';
+  const rows=todaySteps(it),offer=!rows.length&&entryCanSplit(it);
+  if(!rows.length&&!offer)return '';
+  const label=td6bE(it.sym+' · '+(offer?'แบ่งไม้':entryLabel(rows)));
+  return `<button type="button" class="entryDots" title="${label}" aria-label="${label}" data-entry-id="${td6bE(it.id)}" data-account="${td6bE(lr2AcctOf(it))}" onclick="event.stopPropagation();entryOpen(this)">${offer?'แบ่งไม้':rows.map(r=>'<i aria-hidden="true" class="'+r.state+'"></i>').join('')}</button>`;
+}
+function entryAction(it,a){
+  if(!it?.ref?.entrySplit || it.status!=='hold' || focusLegacy() || !['manage','addon'].includes(a.k) || a.dn!=null&&a.k!=='addon')return a;
+  const stages=todaySteps(it),index=stages.findIndex(r=>r.state!=='filled');
+  if(index<0)return a.k==='addon'?{...a,label:'Manage ›',fn:"bdOpen('"+td6cQ(it.id)+"')",k:'manage'}:a;
+  const pct=entryAllocation(td6bPortOf(it))[index];
+  if(!pct)return a;
+  const pending=stages[index].state!=='empty';
+  return {...a,label:pending?'ตรวจ Fill ›':'＋ Add '+pct+'% ›',fn:"entryOpen(this.closest('[data-td6b-it],[data-td6d-sr]').querySelector('.entryDots'))"};
+}
+function entryOpen(btn){
+  if(!btn)return;
+  const {entryId:id,account}=btn.dataset;
+  const current=()=>{const it=bdById(id);return it && acctActive===account && lr2AcctOf(it)===account ? it:null;};
+  const it=current(),rows=todaySteps(it);
+  if(!rows.length&&!entryCanSplit(it)){todayRefresh(true);return;}
+  const port=td6bPortOf(it),lev=port==='sat',e=td6bE;
+  const names={empty:'ยังไม่เข้า',pending:'รอ Fill',partial:'Fill บางส่วน',filled:'Filled'};
+  const fmt=x=>Number.isFinite(x)&&x>0?td3Num(x):'—';
+  const sheet=document.createElement('dialog');
+  sheet.className='entrySheet';
+  sheet.innerHTML=`<header><div><strong>${e(it.sym)}</strong> · ${e(lr2AcctWord([account]))}<small>${{comp:'Core',mom:'Momentum Stock',sat:'Momentum Lev'}[port]} · ${rows.length?entryLabel(rows):'แบ่งไม้'}</small></div><button type="button" aria-label="ปิด">×</button></header>
+  ${rows.map((r,j)=>`<div class="entryLine"><span><i class="${r.state}"></i>ไม้ ${j+1} · ${names[r.state]}</span><b>${r.qty?(lev?fmt(r.qty)+' lot':'#'+fmt(r.qty))+' @ ':''}${fmt(r.price)}</b></div>`).join('')}
+  <div class="entryLine"><span>Stop</span><b>${fmt(lev&&it.status==='hold'?+entryTrade(it)?.sl:it.sl)}</b></div><div class="entryExtra"></div>
+  <button type="button" class="entryView">ดูรายละเอียดแผน ›</button>`;
+  document.body.append(sheet);
+  sheet.querySelector('header button').onclick=()=>sheet.close();
+  sheet.addEventListener('close',()=>sheet.remove(),{once:true});
+  sheet.onclick=ev=>{if(ev.target===sheet){const b=sheet.getBoundingClientRect();if(ev.clientX<b.left||ev.clientX>b.right||ev.clientY<b.top||ev.clientY>b.bottom)sheet.close();}};
+  sheet.querySelector('.entryView').onclick=()=>{sheet.close();if(current())bdOpen(id);else todayRefresh(true);};
+  sheet.showModal();
+  entryOptions(sheet.querySelector('.entryExtra'),it,rows,current,sheet);
+}
+// Lock in THB. Recheck the current engine and lot rules independently at each add.
+function entrySizing(it,price){
+  const c=it.ref,account=it.acct,port=td6bPortOf(it),lev=port==='sat',lock=c.entrySplit;
+  const fail=reason=>({ok:false,reason});
+  const adding=it.status==='hold',t=adding?entryTrade(it):null;
+  if(!(price>0&&Number.isFinite(price)))return fail('กรอกราคาเข้า');
+  if(!account||account!==acctActive || (adding&&(!lock||!t)) || (lock&&(lock.account!==account||lock.port!==port||lock.symbol!==it.sym)))return fail('ตรวจบัญชีและแผนอีกครั้ง');
+  if(adding&&(!tdCanWrite()||it.lvOrdered||t.entry2Plan||(lev&&t.entryFills?.[1])||c.tp1x||c.ln4?.stockPartial&&Object.values(c.ln4.stockPartial).some(Boolean)))return fail('ตรวจสถานะบัญชีและคำสั่งเดิมก่อน');
+  const L=re1L(account),stop=adding?+t.sl:+it.sl;
+  if(!L?.basis?.ok||!(stop>0)||!(L.basis.weekEquity>0))return fail('ตรวจ Equity และ Stop');
+  const short=lev&&c.bias==='Short',dir=short?-1:1;
+  if((price-stop)*dir<=0)return fail('ราคาเข้าอยู่ผิดด้านของ Stop');
+  const idea=L.ideas.find(i=>i.id===(lev?'s:':'c:')+it.id);
+  if(adding&&(!idea||idea.status!=='holding'||idea.workingOrders?.length||idea.exits?.length||!(t.qty>0&&t.entry>0)))return fail('ตรวจสถานะ Position และคำสั่งที่ยังเปิดอยู่');
+  if(port!=='comp'&&!L.mp?.ok)return fail('ตรวจวงเงิน Momentum');
+  let m,spec,limit;
+  if(lev){
+    const calc=satV2PlanCalc({...c,entry:price,sl:stop},account,undefined,adding);
+    const cfg=calc.chosen?.cfg;
+    m=calc.re1;
+    if(!cfg||!m||calc.noTrend||calc.newsBlock||calc.rrBlock||calc.blocks?.length||m.blocked||!(calc.lot>0))return fail(calc.blocks?.[0]||m?.reasonTexts?.[0]||calc.lotMsg||'ตรวจแผน Lev');
+    spec={mult:cfg.contract,fx:cfg.cur==='USD'?L.fx:1,lotStep:cfg.lotStep,minLot:cfg.minLot};
+    if(adding&&(t.bias!==c.bias||+t.mult!==+spec.mult||t.cur!==cfg.cur||!t.orderSnap||t.orderSnap.acct!==account))return fail('ตรวจข้อมูลสัญญาเดิม');
+    limit=calc.lot;
+  }else{
+    const model=re1CardModel(c,null,price,stop,(c.lots||[]).length);
+    if(!model)return fail('ตรวจข้อมูลแผน');
+    spec=model.spec;m=model.m;
+    if(adding){
+      const cx=coreCtxC(c),out={blocked:[],warns:[],why:[],r:null};
+      ps1AddCalc(c,{px:price,sl:stop,acc:false},cx,coreView(c,cx),out);
+      if(!out.r||out.blocked.length||out.model?.blocked||!ftHwDone(c.ticker))return fail(out.blocked[0]||out.model?.reasonTexts?.[0]||'ทำ Homework ก่อนเติม');
+      limit=out.r.qty;
+    }else limit=+c.plan?.ps1?.rows?.[0]?.qty||m.qty;
+    if(m.blocked)return fail(m.reasonTexts?.[0]||'ตรวจวงเงินก่อน');
+    limit=Math.min(limit,m.qty);
+  }
+  const unit=spec.mult*spec.fx,step=+spec.lotStep;
+  if(!(unit>0&&step>0&&m.effPct>0&&limit>0))return fail('ตรวจขนาดและอัตราแลกเปลี่ยน');
+  const current=L.basis.weekEquity*m.effPct/100;
+  const locked=lock?lock.budget:Math.min(current,limit*unit*Math.max(Math.abs(price-stop),m.sizing?.sizingDistance||0));
+  const fills=adding?(lev?[{qty:t.qty,px:t.entry,stop:t.sl0||lock.stop}]:c.lots||[]):[];
+  if(adding&&(!fills.length||Math.abs(fills.reduce((s,f)=>s+ +f.qty,0)-t.qty)>1e-7||fills.some(f=>!(f.qty>0&&f.px>0))))return fail('ตรวจประวัติ Fill ก่อน');
+  const spent=fills.reduce((s,f,j)=>s+Math.max(0,(f.px-(f.stop||lock.stop))*dir)*f.qty*Math.max(unit,lock.units?.[j]||lock.unit),0);
+  const openRisk=adding?Math.max(0,(t.entry-stop)*dir)*t.qty*unit:0;
+  const quote=entryQuote({port,locked,spent,openRisk,room:current-openRisk,price,stop,short,unit,step,min:+spec.minLot,allowed:limit,
+    minDistance:+m.sizing?.sizingDistance||0,stages:fills.map(()=>({state:'filled'}))});
+  if(!quote.ok)return quote;
+  if(port!=='comp'){
+    const gate=RiskEngine.mpCheck(L.mp,{kind:lev?'lev':'stock',adding,riskMoney:quote.risk});
+    if(gate)return fail(gate.text);
+    if(!adding&&c.sx1_method&&quote.qty<2*step-1e-9)return fail('ขนาดไม้แรกไม่พอแบ่งขายสองเป้า');
+  }
+  if(adding&&!lev){
+    const cap=wl1Check(c.ticker,coreTrackOfCard(c),quote.qty,{});
+    if(!cap.ok)return fail(cap.msg);
+  }
+  return {...quote,locked,stop,price,unit,step,mult:spec.mult,index:fills.length,account,port,symbol:it.sym,
+    avg:adding?(t.entry*t.qty+price*quote.qty)/(+t.qty+quote.qty):price};
+}
+function entryStockPlan(c,q){
+  const old=c.plan,ps=old.ps1||{},at=new Date().toISOString();
+  const rows=(c.lots||[]).map(l=>({px:+l.px,qty:+l.qty,createdAt:l.date||at}));
+  rows.push({px:q.price,qty:q.qty,createdAt:at});
+  const qty=rows.reduce((n,r)=>n+r.qty,0);
+  return {...old,entry:rows[0].px,stop:q.stop,ps1:{...ps,v:2,re1:true,qtyFull:ps.qtyFull||wl1FullQty(c),rows,
+    qty,avgEntry:q.avg,avgStop:q.stop,stops:[{px:q.stop,pct:100}],riskMoney:q.after,lot:q.step}};
+}
+function entryFirstLimit(m,lock,account,port,price,stop,unit,step,min){
+  if(!m||m.blocked||!(m.qty>0))return;
+  if(lock.account!==account||lock.port!==port||lock.price!==price||lock.stop!==stop||
+     !(lock.qty>=min&&lock.qty<=m.qty&&unit>0&&Math.abs(RiskEngine.floorLot(lock.qty,step)-lock.qty)<1e-8&&
+       lock.qty*unit*Math.abs(price-stop)<=lock.budget*entryAllocation(port)[0]/100+1e-8)){
+    m.qty=0;m.allowedQty=0;m.blocked=true;m.ok=false;
+    m.reasons=['SPLIT_REVIEW'];m.reasonTexts=['ตรวจแผนแบ่งไม้ ราคา Stop หรือวงเงินเปลี่ยน'];return;
+  }
+  const ratio=lock.qty/m.qty;
+  m.qty=lock.qty;m.allowedQty=lock.qty;m.money*=ratio;m.moneyPct*=ratio;
+  if(m.sizing)m.sizing={...m.sizing,qty:lock.qty,actualRisk:m.money,actualRiskPct:m.moneyPct};
+}
+function entryLock(q){
+  return {account:q.account,port:q.port,symbol:q.symbol,budget:q.locked,stop:q.stop,price:q.price,qty:q.qty,unit:q.unit,units:[q.unit]};
+}
+function entryRevision(it){
+  const c=it.ref,t=it.status==='hold'?entryTrade(it):null;
+  return JSON.stringify([it.id,it.acct,it.status,it.sym,it.entry,it.sl,c.updated_at,c.entrySplit,c.plan,c.ln4,c.lots,c.bias,c.tp,c.tp1x,t?.id,t?.qty,t?.entry,t?.sl,t?.entry2Plan,t?.entryFills]);
+}
+function entryLevFill(t,price,qty,date){
+  const p=t.entry2Plan;
+  if(!p||!p.split||t.status!=='open'||!(qty>0&&price>0&&qty<=p.lot+1e-9)||!Number.isFinite(price))return false;
+  if(t.entryFills?.[1]||!t.orderSnap?.orders?.[1]||!Number.isFinite(qty)||!(t.qty>0&&t.entry>0))return false;
+  if(p.step!=null&&(!(p.step>0)||Math.abs(qty/p.step-Math.round(qty/p.step))>1e-7))return false;
+  const total=+t.qty+qty,prev=t.entryPartial||{qty:0,px:0};
+  const fill={qty:+(prev.qty+qty).toFixed(8),px:(prev.px*prev.qty+price*qty)/(prev.qty+qty),date};
+  const first=t.entryFills?.[0]||{px:+t.entry,qty:+t.qty,date:t.date};
+  t.entry=(t.entry*t.qty+price*qty)/total;t.qty=+total.toFixed(8);
+  const left=+(p.lot-qty).toFixed(8);
+  t.entryFills=left>0?[first]:[first,fill];
+  t.entryPartial=left>0?fill:null;
+  t.entry2Plan=left>0?{...p,lot:left}:null;
+  t.orderSnap={...t.orderSnap,orders:[t.orderSnap.orders[0],{...t.orderSnap.orders[1],qty:left}]};
+  return true;
+}
+function entryOptions(host,it,rows,current,sheet){
+  const c=it.ref,split=c.entrySplit,lev=it.kind==='sat',adding=it.status==='hold',account=it.acct;
+  const rev=entryRevision(it),schedule=entryAllocation(td6bPortOf(it)),trade=adding?entryTrade(it):null;
+  const message=text=>{const el=document.createElement('small');el.textContent=text;host.append(el);return el;};
+  const money=n=>'฿'+Number(n).toLocaleString('en-US',{maximumFractionDigits:2});
+  const field=(title,value)=>{
+    const label=document.createElement('label');label.textContent=title;
+    const input=document.createElement('input');input.type='number';input.step='any';input.min='0';input.value=value;label.append(input);host.append(label);return input;
+  };
+  let busy=false;
+  function action(label,fn,secondary=false){
+    const btn=document.createElement('button');btn.type='button';btn.textContent=label;
+    btn.className=secondary?'entrySecondary':'entryPrimary';host.append(btn);
+    btn.onclick=async()=>{
+      if(busy)return;
+      const fresh=current();
+      if(!fresh||entryRevision(fresh)!==rev||!tdCanWrite()){message('ข้อมูลเปลี่ยนหรือยังไม่ซิงก์ กรุณาเปิดใหม่');return;}
+      busy=true;btn.disabled=true;re1Cache={};
+      try{
+        const ok=await fn(fresh);
+        if(ok){sheet.close();re1Cache={};render();}
+        else if(ok===false)message('บันทึกไม่สำเร็จ กรุณาตรวจสอบการซิงก์');
+      }catch(err){console.warn('entry action',err);message('ตรวจสอบข้อมูลและสถานะการซิงก์ก่อนลองอีกครั้ง');}
+      finally{busy=false;btn.disabled=false;}
+    };
+    return btn;
+  }
+  if(split)message('งบเริ่มต้น '+money(split.budget)+' · '+schedule.join(' / ')+'%');
+  if(!split&&!entryCanSplit(it))return;
+  if(split&&!adding){
+    if(it.status==='plan'){
+      message('ไม้แรก '+schedule[0]+'% · '+split.qty+(lev?' lot':' หุ้น'));
+      action('กลับเป็นไม้เดียว',fresh=>{
+        if(fresh.status!=='plan'||fresh.lvOrdered)return;
+        return lev?sat7dWrite('satIdeas',fresh.id,{entrySplit:null},true):
+          coreWrite(fresh.id,{entrySplit:null,plan:{...fresh.ref.plan,ps1:split.original||null}});
+      },true);
+    }
+    return;
+  }
+  if(adding){
+    if(!trade||!split||split.account!==account)return;
+    const pending=rows.findIndex(r=>r.state==='partial'||r.state==='pending');
+    if(pending>=0){
+      if(!lev){
+        action('ตรวจ Fill ไม้ '+(pending+1),fresh=>{sheet.close();bdFill(fresh.id,pending);});
+        action('ยกเลิกคำสั่งไม้ที่รอ',fresh=>{sheet.close();bdCancelLv(fresh.id,pending);},true);
+      }else if(trade.entry2Plan?.split){
+        const p=trade.entry2Plan,px=field('ราคาที่ Fill จริง',p.px),qty=field('จำนวน lot ที่ Fill',p.lot);
+        action('บันทึก Fill จริง',fresh=>{
+          const t=entryTrade(fresh);
+          if(!entryLevFill(t,+px.value,+qty.value,thaiToday())){message('ตรวจราคาและจำนวนที่ Fill');return;}
+          saveBook(account);return true;
+        });
+        action('บันทึกว่ายกเลิกส่วนที่เหลือแล้ว',fresh=>{
+          const t=entryTrade(fresh);
+          if(!t.entry2Plan?.split)return;
+          if(t.entryPartial)t.entryFills=[t.entryFills[0],t.entryPartial];
+          t.entry2Plan=null;t.entryPartial=null;saveBook(account);return true;
+        },true);
+      }
+      return;
+    }
+    if(rows.every(r=>r.state==='filled'))return;
+  }
+  if(!adding)message('แบ่งงบความเสี่ยง '+schedule.join(' / ')+'% · ระบุราคาไม้ถัดไปเมื่อพร้อม');
+  const price=adding?field('ราคาเข้าไม้ถัดไป',''):null;
+  const summary=message(''),getPrice=()=>price?Number(price.value):+it.entry;
+  let shown;
+  const refresh=()=>{
+    try{shown=entrySizing(it,getPrice());}
+    catch(err){console.warn('entry quote',err);shown={ok:false,reason:'ตรวจงบไม่ได้'};}
+    submit.disabled=!shown.ok;
+    summary.textContent=shown.ok?
+      (lev?shown.qty+' lot':'#'+fmt0(shown.qty))+' @ '+td3Num(shown.price)+' · Avg '+td3Num(shown.avg)+' · Risk รวม '+money(shown.after)+' / '+money(shown.locked):shown.reason;
+  };
+  const submit=action(adding?'บันทึกว่าวางคำสั่งเพิ่มแล้ว':'บันทึกแผนแบ่งไม้',async fresh=>{
+    const q=entrySizing(fresh,getPrice());
+    if(!q.ok||JSON.stringify(q)!==JSON.stringify(shown)){refresh();message('ตรวจข้อมูลล่าสุดอีกครั้ง');return;}
+    const lock=adding?{...split,units:split.units.concat(q.unit)}:entryLock(q);
+    if(!adding){
+      if(!entryCanSplit(fresh))return;
+      if(lev)return sat7dWrite('satIdeas',fresh.id,{entrySplit:lock},true);
+      lock.original=fresh.ref.plan.ps1||null;
+      return coreWrite(fresh.id,{entrySplit:lock,plan:entryStockPlan(fresh.ref,q)});
+    }
+    const at=new Date().toISOString();
+    if(lev){
+      const t=entryTrade(fresh),snap=t.orderSnap;
+      if(t.entry2Plan||t.entryFills?.[1]||!snap?.orders?.[0])return;
+      t.orderSnap={...snap,orders:[snap.orders[0],{entry:q.price,stop:q.stop,qty:q.qty,mult:q.mult,at}]};
+      t.entry2Plan={px:q.price,lot:q.qty,step:q.step,split:true,at};saveBook(account);return true;
+    }
+    const plan=entryStockPlan(fresh.ref,q),lv=q.index;
+    const next={...fresh.ref,plan};
+    const issue=wl1PlaceFailure(next,lv,true);
+    if(issue){message(issue);return;}
+    return sx1Write(fresh,{entrySplit:lock,plan,ln4:{placedLv:{[lv]:at},...mpStockPlacement(next,lv)}},'order','Add #'+(lv+1)+' · '+q.qty+' @ '+q.price);
+  });
+  if(price)price.oninput=refresh;
+  if(adding)message('บันทึกใน Dashboard เท่านั้น · ไม่ส่งคำสั่งไปโบรกเกอร์');
+  re1Cache={};refresh();
+}
+
 function td6bItemHtml(x, inDo){
   const it = x.it, v2 = !focusLegacy();
   if(v2 && focusTodayStage1(it)) return focusTodaySetupHtml(x);
-  const e = td6bE, ready = v2 && focusTodayReady(it), orig = td6cAct(x), a = ready ? focusTodayReadyAction(it, orig) : orig;
+  const e = td6bE, ready = v2 && focusTodayReady(it), orig = td6cAct(x), a = ready ? focusTodayReadyAction(it, orig) : entryAction(it,orig);
   const acc = it ? acctList.find(y=>y.id === it.acct) : null;
   const dot = acc && acctList.length > 1 ? `<span class="dot${bdFam(it.acct) ? ' f' : ''}">${bdFam(it.acct) ? 'F' : 'M'}</span>` : '';
   const key = (x.sec === 'plan' || x.sec === 'ideas') && !(it && it.sx1b) ? td6cKey(x).txt : '';   /* SX1 — a bias plan's row already carries ↑ / ↓ */
@@ -16334,7 +16676,7 @@ function td6bItemHtml(x, inDo){
   const warning = v?.priceWarning || '';
   const planLine = v?.cls === 'vs2-plan' && it ? `<div class="v491-ticket-foot"><span>${{comp:'Core',mom:'Stock',sat:'Lev'}[x.port]} · ${e(lr2AcctWord([lr2AcctOf(it)]))}</span>${x._vs2Pv.plannedRisk > 0 ? `<span class="td6b-r">Stop −${e(pvMoney(x._vs2Pv, x._vs2Pv.plannedRisk, true))}</span>` : ''}</div>` : '';
   const homework = x.sec === 'ideas' && x.port === 'mom' && x.w ? (()=>{const h = td6cHw(x.w); return `homework ${h.n}/${h.t}`;})() : '';
-  return `<div class="td6b-it td6c-row${v?.cls === 'vs2-plan' ? ' tile ' + v.cls : ' row' + (v ? ' ' + v.cls : '')}" data-td6b-it="${e(x.key)}" data-v491-state="${x.sec}" data-td6b-lvl="${a.dn == null ? 9 : Math.floor(a.dn / 10)}"${td6bAttr(x)}${todayOwner(it)}${click}><div class="l1 between"><b class="sym">${e(x.sym)}</b>${todayTag(it)}${dir}${v ? v.qty : ''}${x.sec !== 'ideas' && !a.blocked ? pill : ''}<span class="act">${td6cBtn(x, {...a, label:ready ? a.label : v491TodayActionLabel(x,a)})}${it && it.sx1b ? sx2MoreBtn(it.id, 'today') : ''}</span></div><div class="l2" data-td6c-l2>${v ? v.metrics + warning + planLine : x.sec === 'ideas' ? (homework || (x.port === 'comp' ? a.l2 : '')) : a.blocked ? '' : a.l2}${it && it.sx1b ? ` <span class="v491-zone"> · ${e(a.detail)} · Zone ${e(sx1ZoneTxt(it.ref) || '—')} · In Zone —</span>` : ''}</div>${v491RowDisclosure(x.sym, context)}</div>`;
+  return `<div class="td6b-it td6c-row${v?.cls === 'vs2-plan' ? ' tile ' + v.cls : ' row' + (v ? ' ' + v.cls : '')}" data-td6b-it="${e(x.key)}" data-v491-state="${x.sec}" data-td6b-lvl="${a.dn == null ? 9 : Math.floor(a.dn / 10)}"${td6bAttr(x)}${todayOwner(it)}${click}><div class="l1 between"><b class="sym">${e(x.sym)}</b>${todayTag(it)}${dir}${todayDots(it)}${v ? v.qty : ''}${x.sec !== 'ideas' && !a.blocked ? pill : ''}<span class="act">${td6cBtn(x, {...a, label:ready ? a.label : v491TodayActionLabel(x,a)})}${it && it.sx1b ? sx2MoreBtn(it.id, 'today') : ''}</span></div><div class="l2" data-td6c-l2>${v ? v.metrics + warning + planLine : x.sec === 'ideas' ? (homework || (x.port === 'comp' ? a.l2 : '')) : a.blocked ? '' : a.l2}${it && it.sx1b ? ` <span class="v491-zone"> · ${e(a.detail)} · Zone ${e(sx1ZoneTxt(it.ref) || '—')} · In Zone —</span>` : ''}</div>${v491RowDisclosure(x.sym, context)}</div>`;
 }
 /* ── card head ── */
 const TD6B_L1 = {
@@ -16402,7 +16744,7 @@ function td6cStr(h){ return String(h).replace(/<[^>]*>/g, ''); }
 function td6dShortRow(x){
   if(!focusLegacy() && focusTodayStage1(x.it)) return focusTodaySetupHtml(x, false, true);
   const e = td6bE, it = x.it, orig = td6cAct(x);
-  const a = !focusLegacy() && focusTodayReady(it) ? focusTodayReadyAction(it, orig) : orig;
+  const a = !focusLegacy() && focusTodayReady(it) ? focusTodayReadyAction(it, orig) : entryAction(it,orig);
   let t = '';
   try{ t = td6cStr(a.st && a.st.txt ? a.st.txt : (a.detail || a.l2 || '')).replace(/\s+/g, ' ').trim(); }catch(er){}
   try{ const m = /([\d.]+)\s*R\s*(?:away|from stop)/i.exec(td6cStr(a.detail || '') + ' ' + t); if(m && /stop/i.test(td6cStr(a.detail || '') + ' ' + t)) t = m[1] + 'R from stop'; }catch(er){}
@@ -16421,7 +16763,7 @@ function td6dShortRow(x){
   if(t.length > 24) t = t.slice(0, 23) + '…';
   const visible = a.k === 'stop-near' || (a.st && a.st.tone === 'a') || v?.priceWarning || it?.sx1b;
   const sxB = it && it.sx1b;
-  return `<div class="td6d-sr${v ? ' '+v.cls : ''}" data-td6d-sr="${e(x.key)}" data-td6d-sec="${x.sec}"${todayOwner(it)}${sxB ? ` data-re2-id="${e(it.id)}" role="button" tabindex="0" onclick="sx2Edit('${td6cQ(it.id)}')"` : ''}><i class="td6d-dot ${TD6D_DOT[x.sec]}" data-td6d-dot="${TD6D_DOT[x.sec]}" aria-hidden="true"></i><b class="sym">${e(x.sym)}</b>${todayTag(it)}${side}${v ? v.qty : ''}<span class="st${a.st && a.st.tone === 'a' ? ' ex2-st a' : ''}" data-td6d-st${visible ? '' : ' hidden'}>${visible ? e(t) : ''}</span><button type="button" class="td6c-act ${a.tone === 'a' ? 'a' : 'g'}" data-td6d-sact="${e(x.key)}" data-td6d-sk="${e(a.k || '')}"${a !== orig ? ' data-focus-ready' : ''} onclick="event.stopPropagation();${td6cFn(a.fn)}">${e(a.label)}</button>${sxB ? sx2MoreBtn(it.id, 'today') : ''}${v491RowDisclosure(x.sym, context)}${v ? v.metrics : ''}${sxB ? `<span class="v491-zone">Zone ${e(sx1ZoneTxt(it.ref) || '—')} · In Zone —</span>` : ''}</div>`;
+  return `<div class="td6d-sr${v ? ' '+v.cls : ''}" data-td6d-sr="${e(x.key)}" data-td6d-sec="${x.sec}"${todayOwner(it)}${sxB ? ` data-re2-id="${e(it.id)}" role="button" tabindex="0" onclick="sx2Edit('${td6cQ(it.id)}')"` : ''}><i class="td6d-dot ${TD6D_DOT[x.sec]}" data-td6d-dot="${TD6D_DOT[x.sec]}" aria-hidden="true"></i><b class="sym">${e(x.sym)}</b>${todayTag(it)}${side}${todayDots(it)}${v ? v.qty : ''}<span class="st${a.st && a.st.tone === 'a' ? ' ex2-st a' : ''}" data-td6d-st${visible ? '' : ' hidden'}>${visible ? e(t) : ''}</span><button type="button" class="td6c-act ${a.tone === 'a' ? 'a' : 'g'}" data-td6d-sact="${e(x.key)}" data-td6d-sk="${e(a.k || '')}"${a !== orig ? ' data-focus-ready' : ''} onclick="event.stopPropagation();${td6cFn(a.fn)}">${e(a.label)}</button>${sxB ? sx2MoreBtn(it.id, 'today') : ''}${v491RowDisclosure(x.sym, context)}${v ? v.metrics : ''}${sxB ? `<span class="v491-zone">Zone ${e(sx1ZoneTxt(it.ref) || '—')} · In Zone —</span>` : ''}</div>`;
 }
 function td6bCardHtml(port, items, doKeys, P, accts, warnTitle, focus){
   const e = td6bE, mine = items.filter(x=>x.port === port);
@@ -20318,6 +20660,7 @@ function coreBuyAddOpen(id, level){
   const c = coreCardsList.find(x=>x.id===id); if(!c) return;
   const cx = coreCtxC(c), v = coreView(c, cx); if(v.kind!=='open') return;
   const order = level != null ? mpStockWorking(c, level) : null;
+  if(c.entrySplit && !order){ln4Toast('ตรวจไม้ที่เหลือจาก Today');return;}
   const s = order ? {ok:true, blocked:[], r:{qty:order.qty || ''}, px:order.entry, stop:order.stop} : coreAddRe1(c, v, cx);   /* AU1 — the add-on is sized by the engine (RE1), not the old addLot calculator */
   if(!s.ok || s.blocked.length){ try{ if(s.blocked.length) showGuideToast([s.blocked[0]]); }catch(e){} return; }
   coreDlg = {kind:'buyadd', id, stop:s.stop, rec:s.r.qty, fillLevel:order ? level : null};
@@ -28720,7 +29063,7 @@ function satVerifySaved(idea){ return !!idea && (typeof idea.ema50_ok === 'boole
 function satClsKey(idea){ if(!idea) return ''; if(satVerifySaved(idea)) return (idea.ema50_ok === true && idea.structure_ok === true) ? 'clear' : 'unclear'; return pfClsKey(idea.classify); }
 function satClsLegacy(idea){ return !!idea && !satVerifySaved(idea) && pfClsKey(idea.classify) !== ''; }
 let re1ReTap = null;   /* idea id whose Place-order re-entry confirm was tapped (screen state only) */
-function satV2PlanCalc(idea, accId, f2c){
+function satV2PlanCalc(idea, accId, f2c, entryAdding=false){
   /* RE-C1 — Satellite sizing, queue, daily slot / re-entry, budgets and condition table all come from risk-engine.js (Step × Condition × Emergency). Same result shape as before for the callers. */
   const base = sat7dAcctBase(accId), cfg = satV2Cfg(accId), sv = 'main', tac = false;
   const F = f2c || satV3F2c(idea);
@@ -28750,8 +29093,11 @@ function satV2PlanCalc(idea, accId, f2c){
       }
       const working = L.ideas.find(x=>x.id === 's:' + idea.id);
       const replaceOrderId = working && working.status === 'ordered' && working.workingOrders.length === 1 ? working.workingOrders[0].id : undefined;
-      m = Re1Adapter.sizeSat(L, {replaceOrderId, entry:e, stop:s, tp:+idea.tp, side: idea.bias==='Short' ? 'short' : 'long', cond:{ema50: idea.ema50_ok, structure: idea.structure_ok, mss: idea.mss, legacy: mp3Placed(idea)}, product: re1DryKey(idea.asset), newsPct: newsSizePctNow(),
+      m = Re1Adapter.sizeSat(L, {isAddition:entryAdding,replaceOrderId, entry:e, stop:s, tp:+idea.tp, side: idea.bias==='Short' ? 'short' : 'long', cond:{ema50: idea.ema50_ok, structure: idea.structure_ok, mss: idea.mss, legacy: mp3Placed(idea)}, product: re1DryKey(idea.asset), newsPct: newsSizePctNow(),
         ideaId: (idea.id && idea.id !== '__pb2') ? ('s:' + idea.id) : undefined, reentry: rc, mult: cc.contract, fx, lotStep: cc.lotStep, minLot: cc.minLot, minStopDist: mi1 ? mi1.minDist : undefined, levels});
+      if(idea.entrySplit && !entryAdding && !slotEx){
+        entryFirstLimit(m,idea.entrySplit,accId,'sat',e,s,fx*cc.contract,cc.lotStep,cc.minLot);
+      }
       if(m.qty > 0){
         if(levels && m.levels){ lot = m.levels[0].qty; lotDeal = m.qty; e2o.ok = m.levels.every(x=>x.qty > 0); if(e2o.ok) Object.assign(e2o, {lot1:m.levels[0].qty, lot2:m.levels[1].qty, d1:dist, d2:Math.abs(+idea.entry2 - s), avg:m.avgEntry}); else { e2o.err = 'Too small to split — use 1 entry'; lot = null; lotDeal = null; } }
         else { lot = m.qty; lotDeal = m.qty; }
@@ -34850,6 +35196,10 @@ function bdCancelLvDo(id, i, f){
   const ln = {placedLv:{[i]:null}, stockOrders:{[i]:null}}; if(it.ref.ln4 && it.ref.ln4.placedAt && i === it.k) ln.placedAt = null;
   const partial = it.kind === 'core' && it.ref.ln4 && it.ref.ln4.stockPartial && it.ref.ln4.stockPartial[i];
   const patch = {ln4:ln};
+  if(it.ref.entrySplit && it.kind==='core' && !partial && i>0){
+    const ps=it.ref.plan.ps1, rows=ps.rows.slice(0,i);
+    patch.plan={ps1:{rows,qty:rows.reduce((sum,r)=>sum+r.qty,0)}};
+  }
   if(partial){ ln.stockPartial = {[i]:null}; patch.lots = (it.ref.lots || []).concat(partial); }
   if(it.kind === 'sat'){
     const owner = pb2AcctOf(it.ref), slot = owner && it.ref.accts && it.ref.accts[owner];
@@ -35332,6 +35682,7 @@ function pb2CounterAsk(){
   document.body.insertAdjacentHTML('beforeend', `<div class="ln4-cs ui-sheet-backdrop" data-ln4-cs role="dialog" aria-modal="true"><div class="ln4-csb"><h3>Counter trend @ MSS</h3><p>EMA50 ✓ but Structure ✗ — entry is the MSS on the higher TF. Size = 60% of full.</p><div class="ln4-csr"><button type="button" data-ln4-cs-back onclick="ln4CounterBack()">Back</button><button type="button" class="p" data-ln4-cs-ok onclick="ln4CounterBack();if(pb2){pb2.cfm=true;pb2SaveDo(false);}">Save as counter trend</button></div></div></div>`);
 }
 function mpLevEdit(original, next, acct, replaceWorking){
+  if(original?.entrySplit && (acct!==original.entrySplit.account||+next.entry!==original.entrySplit.price||+next.sl!==original.entrySplit.stop||next.bias!==original.bias||next.asset!==original.asset))return {ok:false,msg:'ตรวจแผนแบ่งไม้ก่อนแก้คำสั่ง'};
   if(!original || !original.ln4 || !original.ln4.placedAt || !hf8Ordered(original)) return {ok:true};
   const owner = pb2AcctOf(original);
   if(!owner || owner !== acct || original.asset !== next.asset || original.bias !== next.bias)
@@ -41026,6 +41377,17 @@ function wl1PlaceFailure(c, lv, finalCheck, extraFull){
   const level = lv != null ? lv : Math.min((c.lots || []).length, (wl1PlanRows(c) || [null]).length - 1);
   if(finalCheck && wl1PlacedSet(c).has(level)) return 'This order is already working';
   const terms = mpStockTerms(c, c.plan, level);
+  if(c.entrySplit){
+    const lock=c.entrySplit;
+    if(c.acct!==lock.account||level!==(c.lots||[]).length||level>=entryAllocation(lock.port).length||
+       (!level && (terms.qty!==lock.qty || terms.entry!==lock.price || terms.stop!==lock.stop)))return 'ตรวจแผนแบ่งไม้ก่อนวางคำสั่ง';
+    if(level){
+      const it=bdById(c.id);
+      if(!it||it.status!=='hold')return 'ตรวจ Position ก่อนเติม';
+      const q=entrySizing(it,terms.entry);
+      if(!q.ok||terms.stop!==q.stop||!(terms.qty>0&&terms.qty<=q.qty))return q.reason||'ตรวจ Risk และจำนวนหุ้นก่อนเติม';
+    }
+  }
   if(finalCheck && coreTrackOfCard(c) !== 'ladder'){
     const ledger = re1L(c.acct), spec = ledger && re1StockSpec(ledger, c.market || coreMarketOf(c.ticker));
     if(!spec || !(terms.entry > terms.stop && terms.stop > 0 && terms.qty >= spec.minLot) ||
