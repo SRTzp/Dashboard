@@ -6943,9 +6943,9 @@ dialog.entrySheet{box-sizing:border-box;max-height:90dvh;overflow:auto;overscrol
   </div>
 
   <div class="topMid" id="topMid">
-  <div class="tabs" id="tabsMain">
+  <div class="tabs" id="tabsMain" aria-description="แนวตั้ง ดึงแถบขึ้นแล้วค้างเพื่อสร้างแผนใหม่ · แนวนอน ปัดลงจาก Plan">
     <button type="button" class="tabbtn on" id="tabBtnToday" title="Today · 1" data-t="Today" onclick="switchTab('today')">Today<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6a2 2 0 012-2h14a2 2 0 012 2v13a2 2 0 01-2 2H5a2 2 0 01-2-2ZM3 9h18M8 2v4m8-4v4M8 15l3 3 5-6"></path></svg><span class="tdBadge" id="tabBadgeToday" style="display:none"></span> <span class="kbdhint">1</span></button>
-    <button type="button" class="tabbtn" id="tabBtnPlan" title="Plan · 2" aria-description="ปัดจากปุ่ม Plan เข้าหากลางจอเพื่อสร้างแผนใหม่" data-t="แผน" onclick="switchTab('plan')">Plan <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h4v4H4zM12 7h8M4 15h4v4H4zM12 17h8"></path></svg><span class="kbdhint">2</span></button>
+    <button type="button" class="tabbtn" id="tabBtnPlan" title="Plan · 2" data-t="แผน" onclick="switchTab('plan')">Plan <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h4v4H4zM12 7h8M4 15h4v4H4zM12 17h8"></path></svg><span class="kbdhint">2</span></button>
     <button type="button" class="tabbtn" id="tabBtnFlow" title="Flow · 3" data-t="Flow" onclick="switchTab('flow')">Flow <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 13h5l3-9 4 16 3-10 2 3h3"></path></svg><span class="kbdhint">3</span></button>
     <button type="button" class="tabbtn" id="tabBtnWatch" title="Watch · 4" data-t="Watch" onclick="switchTab('watch')">Watch<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l2.8 5.9 6.6.9-4.8 4.6 1.2 6.6-5.8-3.2L6.2 21l1.2-6.6-4.8-4.6 6.6-.9z"></path></svg><span class="nt1b-wc" id="tabBadgeWatch" data-nt1b-wc style="display:none"></span> <span class="kbdhint">4</span></button>
     <button type="button" class="tabbtn" id="tabBtnJournal" title="Journal · 5" data-t="Journal" onclick="switchTab('journal')">Journal <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h14v18H5a2 2 0 01-2-2V5a2 2 0 012-2ZM7 3v18m4-13h5m-5 4h4"></path></svg><span class="kbdhint">5</span></button>
@@ -18203,16 +18203,32 @@ const suppressSwipeClick=(()=>{
 })();
 (function(){
   let sx=0, sy=0, tracking=false;
-  // Pull the Plan tab towards the content. Leave taps and horizontal navigation alone.
-  let pull=null;
-  const cancel=()=>{tracking=false;pull=null;};
+  // Portrait bottom bar: pull up and pause. Landscape retains Plan pull-down.
+  let pull=null, timer=0;
+  const disarm=()=>{clearTimeout(timer);timer=0;};
+  const cancel=()=>{disarm();tracking=false;pull=null;};
   const blocked=()=>!kbAppReady() || bdPopOpen() || bdSheetsOpen() || document.querySelector('dialog[open]') || document.querySelector('.overlay.show');
+  const valid=g=>activeTab===g.tab && acctActive===g.acct && !blocked();
   document.addEventListener('touchmove',e=>{
     if(!tracking) return;
     if(e.touches.length!==1){cancel();return;}
-    if(!pull) return;
-    const t=e.touches[0], dy=(t.clientY-sy)*pull.sign, dx=Math.abs(t.clientX-sx);
-    if(dy < -12 || (dx>18 && dx>dy)) pull=null;
+    const g=pull;
+    if(!g || g.opened) return;
+    const t=e.touches[0], dy=(t.clientY-sy)*g.sign, dx=Math.abs(t.clientX-sx);
+    if(dy < -12 || (dx>18 && dx>dy)){disarm();pull=null;return;}
+    if(g.sign>0) return;
+    if(dy<36 || dy<dx*1.5){disarm();return;}
+    g.pulled=true;
+    if(timer && Math.hypot(t.clientX-g.x,t.clientY-g.y)<=12) return;
+    disarm();
+    g.x=t.clientX;g.y=t.clientY;
+    timer=setTimeout(()=>{
+      timer=0;
+      if(tracking && pull===g && valid(g)){
+        g.opened=true;
+        pb2OpenType();
+      }
+    },250);
   },{passive:true});
   document.addEventListener('touchcancel',cancel);
   window.addEventListener('blur',cancel);
@@ -18223,8 +18239,9 @@ const suppressSwipeClick=(()=>{
     const t=e.touches[0];
     if(!t || e.touches.length!==1 || !swipeStartOk(e,t)) return;
     sx=t.clientX;sy=t.clientY;tracking=true;
-    if(e.target.closest('#tabBtnPlan') && !blocked()){
-      pull={tab:activeTab,acct:acctActive,sign:window.matchMedia('(orientation: portrait)').matches?-1:1};
+    const portrait=window.matchMedia('(orientation: portrait)').matches;
+    if((portrait ? window.matchMedia('(max-width:900px)').matches : e.target.closest('#tabBtnPlan')) && !blocked()){
+      pull={tab:activeTab,acct:acctActive,sign:portrait?-1:1};
     }
   },{passive:true});
   document.addEventListener('touchend',e=>{
@@ -18233,10 +18250,15 @@ const suppressSwipeClick=(()=>{
     cancel();
     if(!t || e.touches.length) return;
     const dx=t.clientX-sx,dy=t.clientY-sy;
-    if(gesture && dy*gesture.sign>=44 && Math.abs(dy)>=Math.abs(dx)*1.5){
+    if(gesture?.opened || (gesture?.sign===-1 && (gesture.pulled || (dy<=-36 && -dy>=Math.abs(dx)*1.5)))){
       if(e.cancelable) e.preventDefault();
       suppressSwipeClick();
-      if(activeTab===gesture.tab && acctActive===gesture.acct && !blocked()) pb2OpenType();
+      return;
+    }
+    if(gesture?.sign===1 && dy>=44 && dy>=Math.abs(dx)*1.5){
+      if(e.cancelable) e.preventDefault();
+      suppressSwipeClick();
+      if(valid(gesture)) pb2OpenType();
       return;
     }
     if(Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy)*1.5) return; // ต้องปัดแนวนอนชัดเจน
@@ -42483,6 +42505,9 @@ html body #bdBoard [data-bd-status="plan"] .pc2-nx button.go.pc2-b.p {
 /* Shared mockup values are declared in the v491 token block. */
 #mainWrap header.topbar #hdrPlanBtn {display:none}
 @media (pointer:coarse){
+  @media (max-width:900px) and (orientation:portrait){
+    #tabsMain,#tabsMain .tabbtn{touch-action:pan-x pinch-zoom;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+  }
   #tabBtnPlan{touch-action:pan-x pinch-zoom;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 }
 #mainWrap #moreMenu .v491-new-plan {display:flex}

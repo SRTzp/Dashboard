@@ -33,15 +33,16 @@ def seed():
 
 
 def check_new_plan(page, phone, name):
-    # Pull from the Plan tab towards the content. Send the gesture to
+    # Pull up and pause anywhere on the bottom bar. Send the gesture to
     # the real hit target and simulate the trailing compatibility click.
     initial = page.locator('#acSw [data-acsw][aria-pressed=true]').get_attribute('data-acsw')
     if phone:
-        plan = page.locator('#tabBtnPlan')
-        plan.evaluate("""b=>{
+        target_name = dict(Today='Mix',Mix='Journal',Journal='Watch',Watch='Flow',Flow='Plan',Plan='Today')[name] if page.evaluate("matchMedia('(orientation: portrait)').matches") else 'Plan'
+        plan = page.locator('#tabBtn'+target_name)
+        plan.evaluate("""async b=>{
           const r=b.getBoundingClientRect(), clientX=r.x+r.width/2, clientY=r.y+r.height/2;
           const target=document.elementFromPoint(clientX,clientY);
-          if(!b.contains(target)) throw Error('Plan covered');
+          if(!b.contains(target)) throw Error('Tab covered: '+b.id);
           const t={clientX,clientY};
           function send(type,y){
             const e=new Event(type,{bubbles:true,cancelable:true});
@@ -51,7 +52,11 @@ def check_new_plan(page, phone, name):
           }
           const dy=matchMedia('(orientation: portrait)').matches?-60:60;
           send('touchstart',clientY);
-          send('touchmove',clientY+dy/2);
+          send('touchmove',clientY+dy);
+          if(dy<0){
+            await new Promise(resolve=>setTimeout(resolve,330));
+            if(!document.querySelector('#bdPop [data-pb2-step="type"]')) throw Error('Pull did not open before release');
+          }
           send('touchend',clientY+dy);
           b.click();
         }""")
