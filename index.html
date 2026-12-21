@@ -10952,6 +10952,7 @@ function wlStart(){
               movedAt:typeof x.movedAt === 'string' ? x.movedAt : '',   /* MV1 A — when it last moved between Momentum and Core */
               focus:x.focus === true,   /* UX3 F — Focus star on a Watching row */
               buyZone:(x.buyZone && typeof x.buyZone === 'object' && +x.buyZone.lo > 0 && +x.buyZone.hi >= +x.buyZone.lo) ? {lo:+x.buyZone.lo, hi:+x.buyZone.hi} : null,   /* CP1 — Core buy zone {lo, hi} (Homework page) */
+              watchResearch:x.watchResearch || null, watchOpinions:x.watchOpinions || null, watchRestored:x.watchRestored || '',
               src:(x.src && typeof x.src==='object' && !Array.isArray(x.src)) ? x.src : null,   /* RS2a — {from:'screen', preset, r12, r3, r1, at} written by + Watch on the Screen tab · read by the next Homework job */
               exch:(typeof x.exch==='string' ? x.exch.trim().toUpperCase() : ''), hw:(x.hw && typeof x.hw==='object' && !Array.isArray(x.hw)) ? x.hw : {},   /* WL1 (2026-11) — exchange + homework record {trigger, doneAt, confirmedAt} */
               thesis:(x.thesis && typeof x.thesis==='object' && !Array.isArray(x.thesis)) ? x.thesis : null,   /* WL2 · living-thesis@1 (ไม่มี log) · ≠ tier_inputs ของ WT1 */
@@ -13474,8 +13475,10 @@ function wlArchSave(){
     .catch(err=>{ if(!wlArch) return; wlArch.busy = false; wlArch.msg = 'Could not archive — nothing changed (' + ((err && (err.code || err.message)) || err) + ')'; wlArchRender(); });
 }
 function wlRestore(sym){
-  const t = wlNormTicker(sym), col = wlCol(); if(!col || !wlItemOf(t)) return;
-  Promise.resolve(col.doc(t).update({archived:false, archived_reason:'', archived_at:''})).then(()=>{ try{ renderWatchlist(); }catch(e){} }).catch(err=>{ ln4Toast('Could not restore: ' + ((err && (err.code || err.message)) || err)); });
+  const it=wlItemOf(sym), col=wlCol(); if(!col || !it?.archived) return;
+  const t=it.ticker;
+  if(wlNormTicker(sym)!==t && wlGuessMarket(sym)!==it.market) return;
+  return Promise.resolve(col.doc(t).update({archived:false, archived_reason:'', archived_at:'', watchRestored:new Date().toISOString()})).then(()=>{ try{ renderWatchlist(); }catch(e){} }).catch(err=>{ ln4Toast('Could not restore: ' + ((err && (err.code || err.message)) || err)); });
 }
 /* Export: ตัวที่แสดงอยู่ตามตัวกรองปัจจุบัน · US = ticker ล้วน · TH = SET:XXX · คริปโต (…USDT/USDC) = BINANCE:… · คั่นด้วย , บรรทัดเดียว */
 /* SET1 — Copy list (แทน Export .txt): ticker ของตัวกรองปัจจุบันตามลำดับที่แสดง "AAA, BBB, CCC" (ไม่มี prefix ตลาด) */
@@ -25186,6 +25189,9 @@ function wlAddSave(){
   const industry = document.getElementById('wlAddInd').value.trim();
   const sector_etf = (v=>sectorValid(v) ? v : '')(String((document.getElementById('wlAddSector')||{}).value || ''));
   const col = wlCol(); if(!col){ alert('Sign in first'); return; }
+  const archived=wlItemOf(ticker);
+  if(archived?.archived && archived.market!==market){ h.textContent='Check exchange before restoring'; return; }
+  if(archived?.archived){ wlRestore(archived.ticker); wlAddClose(); return; }
   const exists = wlItems.some(x=>x.ticker===ticker);
   if(!exists && !td4MayAdd(ticker)){ h.style.color='var(--red)'; h.textContent = 'Use ⇩ Import from TradingView first — ' + ticker + ' is not on the Watch list yet'; return; }   /* TD4a · TD4b */
   const ref = col.doc(ticker);
@@ -38127,6 +38133,89 @@ function v491WatchFocus(it, placeholder = false){
   return v491WatchBtn(on ? '★' : '☆', 'wlFocusToggle(this.dataset.key)', 'star',
     `${v491WatchKey(it.ticker)} aria-pressed="${on}" aria-label="Focus ${escHtml(wl1Bare(it.ticker))}"`);
 }
+// Watch research is advisory. It never writes hw, thesis, trades or risk policy.
+const WR_TAGS=['Earnings Beat','Guidance Up','New Contract','New Product','Industry Tailwind','Cost Reduction','Regulatory Change','Turnaround'];
+function wrData(it){
+  const x=it.watchResearch, key=pxYSym(it);
+  return x?.version===1 && x.symbol===(key.endsWith('.BK')?key:key.replaceAll('.','-')) ? x : null;
+}
+function wrView(it){
+  const core=wl1TrkOf(it)==='ladder', saved=it.watchOpinions?.[core?'core':'momentum'];
+  return saved && (core || !it.watchRestored || saved.at>it.watchRestored) ? saved : {};
+}
+function wrPrevious(it,o){
+  const v=o.at?it.watchOpinions.previousMomentum:it.watchOpinions.momentum;
+  if(!v) return '';
+  return '<details><summary>Setup ก่อนหน้า</summary><p>'+escHtml([v.at?.slice(0,10),v.level,(v.tags||[]).join(', '),v.note].filter(Boolean).join(' · '))+'</p></details>';
+}
+function wrChoose(btn){
+  const root=btn.closest('.wr'), isTag=btn.hasAttribute('data-tag'), on=btn.getAttribute('aria-pressed')==='true';
+  if(!isTag) root.querySelectorAll('[data-level]').forEach(b=>b.setAttribute('aria-pressed','false'));
+  btn.setAttribute('aria-pressed',String(!on));
+  root.querySelector('[role=status]').textContent='ยังไม่บันทึก';
+}
+async function wrSave(btn){
+  const root=btn.closest('.wr'), key=root.dataset.key, it=wlItemOf(key), col=wlCol();
+  const status=root.querySelector('[role=status]');
+  if(!it || it.archived || !col || root.dataset.track!==wl1TrkOf(it)){status.textContent='เปิดหุ้นใหม่อีกครั้ง';return;}
+  const field=root.dataset.track==='ladder'?'core':'momentum';
+  const v={at:new Date().toISOString(),level:root.querySelector('[data-level][aria-pressed=true]')?.dataset.level||'',
+    tags:Array.from(root.querySelectorAll('[data-tag][aria-pressed=true]'),b=>b.dataset.tag),note:root.querySelector('textarea').value.slice(0,500)};
+  btn.disabled=true;
+  try{
+    const patch={['watchOpinions.'+field]:v};
+    if(field==='momentum' && it.watchRestored && it.watchOpinions?.momentum?.at<it.watchRestored)
+      patch['watchOpinions.previousMomentum']=it.watchOpinions.momentum;
+    await col.doc(key).update(patch);
+    status.textContent='บันทึกแล้ว';
+  }catch(e){status.textContent='บันทึกไม่สำเร็จ ลองอีกครั้ง';}
+  finally{btn.disabled=false;}
+}
+function wrTable(rows,annual=false){
+  const esc=escHtml, val=(x,pct)=>Number.isFinite(x)?x.toLocaleString('en-US',{maximumFractionDigits:2})+(pct?'%':''):'—';
+  const metrics=annual?[['Sales (M)','sales'],['EPS','eps'],['GM','margin'],['FCF (M)','fcf']]:[['EPS YoY','epsYoY'],['Sales YoY','salesYoY'],['Gross margin','margin']];
+  if(!rows.length) return '<small>ยังไม่มีงบที่ตรวจสอบได้</small>';
+  return '<div class="wr-scroll"><table><thead><tr><th>งวดสิ้นสุด</th>'+rows.map(r=>'<th>'+esc(String(r.end).slice(0,7))+'</th>').join('')+'</tr></thead><tbody>'+
+    metrics.map(([label,k])=>'<tr><th>'+label+'</th>'+rows.map(r=>'<td>'+val(label.includes('(M)')?(r[k]??NaN)/1e6:r[k],!annual||k==='margin')+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
+}
+function wrCard(it,readOnly=false){
+  const d=wrData(it); if(!d) return '';
+  const e=escHtml, core=wl1TrkOf(it)==='ladder', o=wrView(it), f=d.financial||{}, market=d.market||{};
+  const qs=Array.isArray(f.quarters)?f.quarters:[], ys=Array.isArray(f.years)?f.years:[];
+  const news=Array.isArray(d.news?.items)?d.news.items:[], ai=d.analysis||{}, hit=news[ai.source];
+  const fresh=hit && Date.now()-Date.parse(hit.date)<90*86400000 && Date.now()/1000-d.checked?.news<14*86400;
+  const date=k=>Number.isFinite(d.checked?.[k])?new Date(d.checked[k]*1000).toISOString().slice(0,10):'—';
+  const link=(url,label)=>/^https:\/\//i.test(String(url))?'<a target="_blank" rel="noopener noreferrer" href="'+e(url)+'">'+e(label)+' ↗</a>':e(label);
+  const earn=hw2EarnOf(it,hw2ScreenRow(it))?.nx || (market.earnings>=thaiToday()?market.earnings:'');
+  const rs=wl5RsOf(it), sec=wl5Sec(it), quadrant=sec && WL5_QUAD[sec.quad];
+  const screen=it.market==='TH' ? null : hw2ScreenRow(it);
+  const stats=[['RS',rs.ok?rs.rating:(screen?.r??'—')],['RRG',quadrant?.[2]||'—'],['Vol / 50D',Number.isFinite(market.relativeVolume)?market.relativeVolume+'×':'—'],['งบถัดไป',earn?lr5Day(earn):'—']];
+  const chip=(key,x,on)=>'<button type="button" data-'+key+'="'+e(x)+'" onclick="wrChoose(this)" aria-pressed="'+!!on+'">'+e(x)+'</button>';
+  const choice=readOnly?'':`<div class="wr-chips">${core?'':WR_TAGS.slice(0,3).map(x=>chip('tag',x,o.tags?.includes(x))).join('')}</div>
+    ${core?'':'<details '+(WR_TAGS.slice(3).some(x=>o.tags?.includes(x))?'open':'')+'><summary>+ เพิ่ม Catalyst</summary><div class="wr-chips">'+WR_TAGS.slice(3).map(x=>chip('tag',x,o.tags?.includes(x))).join('')+'</div></details>'}
+    <div class="wr-chips"><b>Conviction</b>${['ต่ำ','ปานกลาง','สูง'].map(x=>chip('level',x,o.level===x)).join('')}</div>
+    <details><summary>Note${o.note?' •':''}</summary><textarea maxlength="500" aria-label="Research note">${e(o.note||'')}</textarea></details>
+    ${!core&&it.watchRestored&&(it.watchOpinions?.previousMomentum||(!o.at&&it.watchOpinions?.momentum))?wrPrevious(it,o):''}
+    <div class="wr-chips"><small role="status">${o.at?'บันทึก '+e(String(o.at).slice(0,10)):it.watchRestored&&!core?'ประเมิน Setup ใหม่':'แยกจาก Homework และ Size'}</small>
+    <button type="button" class="wr-save" onclick="wrSave(this)">บันทึกมุมมอง</button></div>`;
+  const biz=ai.business||d.profile?.description||'';
+  const stale=Object.keys(d.retry||{}).length>0 || Date.now()/1000-(d.checked?.market||0)>4*86400 ||
+    Date.now()/1000-(d.checked?.financial||0)>14*86400;
+  return `<section class="wr" ${v491WatchKey(it.ticker)} data-track="${wl1TrkOf(it)}">
+    <div class="wr-stats">${stats.map(([k,v])=>'<div><small>'+e(k)+'</small><b>'+e(String(v))+'</b></div>').join('')}</div>
+    <small>Volume · ${e(market.asOf||'—')} ${stale?' · ข้อมูลบางส่วนเก่าหรือไม่ครบ':''}</small>
+    ${wrTable(qs.slice(-3))}
+    ${core?'<details><summary>งบย้อนหลัง · '+ys.length+' ปี / '+qs.length+' ไตรมาส</summary><small>'+e(d.profile?.currency||'สกุลเงินไม่ระบุ')+' · M = ล้าน</small>'+wrTable(ys,true)+wrTable(qs)+'</details>':''}
+    ${biz?'<details '+(ai.business?'open':'')+'><summary>Business snapshot'+(ai.business?' · AI':'')+'</summary><p>'+e(biz)+'</p></details>':''}
+    ${!fresh && news.length?'<p><b>ข่าวล่าสุด · '+e(news[0].date)+'</b> '+link(news[0].url,news[0].title)+'</p>':''}
+    ${fresh?'<b>Catalyst · '+e(hit.date)+'</b><p>'+link(hit.url,hit.title)+'</p>'+(ai.impact?'<p><b>Business impact · AI</b> '+e(ai.impact)+'</p>':''):''}
+    <details><summary>ข่าวที่เกี่ยวข้อง · ${news.length} / แหล่งข้อมูล</summary>
+    ${news.filter((x,i)=>fresh?x!==hit:i>0).map(x=>'<p>'+e(x.date)+' · '+link(x.url,x.title)+'</p>').join('')}
+    <small>Yahoo Finance · ธุรกิจ ${date('profile')} · ข่าว ${date('news')} · ตรวจงบ ${date('financial')}
+    ${f.sec==='ok'?' · '+link('https://www.sec.gov/edgar/browse/?CIK='+encodeURIComponent(f.cik),'SEC EDGAR'):' · งบจาก Yahoo เมื่อมีข้อมูล'} · — ไม่มีข้อมูลหรือฐานเปรียบเทียบไม่เหมาะสม</small></details>
+    ${choice}</section>`;
+}
+// End Watch research
 function v491WatchStockCard(it){
   const core = wl1TrkOf(it) === 'ladder', sym = wl1Bare(it.ticker), reason = wl5Why(it), tag = v491WatchKey(it.ticker);
   const rs = wl5RsOf(it), sector = wl5Sec(it), quadrant = sector && WL5_QUAD[sector.quad];
@@ -38138,9 +38227,10 @@ function v491WatchStockCard(it){
   const hw = done ? '✓' : `${req.length - left}/${req.length}`;
   const heading = v491WatchTitle(`${escHtml(sym)} ${v491WatchSmall([sector?.name, status.label].filter(Boolean).join(' · '))}`,
     v491WatchTag('RS ' + (rs.ok ? rs.rating : '—'), 'blue'));
-  return heading + v491WatchRow(core ? '40-wk / 10-wk' : 'Sector vs SPY',
+  return heading + (wrData(it) && !core && !warning ? '' : v491WatchRow(core ? '40-wk / 10-wk' : 'Sector vs SPY',
     core ? trend : [sector?.etf || sector?.name, quadrant?.[2]].filter(Boolean).join(' · '),
     earn ? `<span${warning && (core || warning.held) ? ' class="amber" role="status"' : ''}>Earnings ${escHtml(lr5Day(earn.nx))}</span>` : '')
+    ) + wrCard(it)
     + v491WatchNote(`<b>Fact Sheet</b><p>${escHtml(reason.why || '—')}</p>${reason.exit ? v491WatchSmall('ติดตาม · ' + reason.exit) : ''}
       ${v491WatchBtn('Business · Results · AI thesis ›', "hwGo(this.dataset.key);hw1SegSet(this.dataset.key,'business')", 'link', tag)}`)
     + v491WatchRow('Investment thesis', mine.why || 'เพิ่มเหตุผล หลักฐาน และสิ่งที่ทำให้เปลี่ยนใจ',
@@ -38376,7 +38466,8 @@ function v491WatchScreenCard(r){
     + v491WatchRow('จาก High', '', r.o == null ? '—' : wl2Pct(r.o))
     + v491WatchRow('Earnings', '', escHtml(earn?.txt || '—'))
     + v491WatchRow('Market cap / Avg $vol', 'USD', escHtml(quote))
-    + (rs2Has(r.t) ? v491WatchBtn('Watchlist ✓', 'nt1OpenStock(this.dataset.key)', 'pill w100 tight', v491WatchKey(r.t))
+    + (brief?.archived && brief.market==='TH' ? v491WatchSmall('ตรวจสอบตลาด · ชื่อซ้ำกับหุ้นไทย') : brief?.archived ? v491WatchBtn('Restore · '+(wl1TrkOf(brief)==='ladder'?'Core':'Momentum'), 'wlRestore(this.dataset.key)', 'pill w100 tight', v491WatchKey(brief.ticker))
+      : rs2Has(r.t) ? v491WatchBtn('Watchlist ✓', 'nt1OpenStock(this.dataset.key)', 'pill w100 tight', v491WatchKey(r.t))
       : v491WatchBtn('＋ Watchlist', 'v491WatchScreenAdd(this.dataset.key)', 'pill w100 tight', v491WatchKey(r.t)));
 }
 let v491WatchAddSymbol = '';
@@ -40040,7 +40131,7 @@ function rs2Load(force){
     .then(()=>{ try{ if(activeTab === 'watch' && (wlView === 'screen' || (wlView === 'wl' && wl1Trk === 'ladder' && !hw1On()))) renderWatchlist(); else if(activeTab === 'today' && rs2AnyCustom()) todayRefresh(true); }catch(e){} });
 }
 function rs2Item(sym){ try{ return wlItemOf(sym) || null; }catch(e){ return null; } }
-function rs2Has(sym){ const it = rs2Item(sym); return !!(it && it.archived !== true) || !!rs2.added[sym]; }
+function rs2Has(sym){ const it = rs2Item(sym); return it ? it.archived !== true : !!rs2.added[sym]; }
 function rs2Usd(v){ return v >= 1e9 ? '$' + (v / 1e9).toFixed(1) + 'B' : v >= 1e6 ? '$' + Math.round(v / 1e6).toLocaleString('en-US') + 'M' : '$' + Math.round(v / 1e3) + 'K'; }
 function rs2Cap(v){ return typeof v !== 'number' || !(v > 0) ? '—' : v >= 1e12 ? '$' + (v / 1e12).toFixed(1) + 'T' : v >= 1e9 ? '$' + (v / 1e9).toFixed(1) + 'B' : v >= 1e6 ? '$' + Math.round(v / 1e6).toLocaleString('en-US') + 'M' : '$' + Math.round(v / 1e3) + 'K'; }   /* RS2a2 */
 function rs2Phone(){ return window.innerWidth < 1024; }
@@ -40202,7 +40293,7 @@ function rs2SecCell(r){
 function rs2AddBtn(r, big){
   const e = escHtml, it = rs2Item(r.t);
   /* RS2a2 — compact: + (adds to Momentum, no navigation) → ✓ (muted) in the same row */
-  if(it && it.archived === true) return `<button type="button" class="rs2-add done" data-rs2-add="archived" disabled title="Archived on Watch — restore it there" aria-label="${e(r.t)} is archived on Watch"><span class="sm">✓</span></button>`;
+  if(it && it.archived === true) return `<button type="button" class="rs2-add done" data-rs2-add="archived" ${v491WatchKey(it.ticker)} onclick="event.stopPropagation();wlRestore(this.dataset.key)" aria-label="Restore ${e(r.t)}"><span class="sm">↶</span></button>`;
   if(rs2Has(r.t)) return `<button type="button" class="rs2-add done${big ? ' big' : ''}" data-rs2-add="done" aria-haspopup="menu" aria-expanded="${!!(rs2.menu && rs2.menu.sym === r.t && rs2.menu.at === 'row')}" title="On Watch — change" aria-label="${e(r.t)} is on Watch — change" onclick="event.stopPropagation();rs2MenuOpen('${e(r.t)}','row')"><span class="sm">✓</span></button>`;
   return `<button type="button" class="rs2-add${big ? ' big' : ''}" data-rs2-add="new" title="Add to Momentum" aria-label="Add ${e(r.t)} to Watch (Momentum)" onclick="event.stopPropagation();rs2Add('${e(r.t)}')"><span class="sm">+</span></button>`;
 }
@@ -40230,7 +40321,7 @@ function rs2RowHtml(r){
 }
 function rs2AddBlock(r){   /* RS2a2 — Add to: [Momentum] [Core] above + Add to Watch · already watching → On Watch · Momentum ✓ */
   const e = escHtml, it = rs2Item(r.t);
-  if(it && it.archived === true) return `<button type="button" class="btn big" disabled data-rs2-add-big>Archived — restore it on Watch</button>`;
+  if(it && it.archived === true) return `<button type="button" class="btn big" data-rs2-add-big ${v491WatchKey(it.ticker)} onclick="wlRestore(this.dataset.key)">Restore on Watch</button>`;
   if(rs2Has(r.t)){
     const k = it ? wl1TrkOf(it) : (rs2.added[r.t] === 'ladder' ? 'ladder' : 'winner');
     return `<div class="rs2-onw"><button type="button" class="btn big" disabled data-rs2-add-big data-rs2-onwatch>On Watch · ${WL1_TRK_L[k]} ✓</button><span class="rs2-chw"><button type="button" class="btn big" data-rs2-change aria-haspopup="menu" onclick="rs2MenuOpen('${e(r.t)}','det')">Change ▾</button>${rs2.menu && rs2.menu.sym === r.t && rs2.menu.at === 'det' && !rs2Phone() ? rs2MenuHtml(r.t) : ''}</span></div>`;
@@ -40290,7 +40381,7 @@ function rs2FilterToggle(){ rs2.fOpen = !rs2.fOpen; renderWatchlist(); }
 function rs2Find(v){ rs2.q = String(v == null ? '' : v); rs2.shown = RS2_PAGE; rs2.any = ''; rs2.tick = {}; rs2.last = ''; renderWatchlist(); const el = document.querySelector('[data-rs2-q]'); if(el){ el.focus(); try{ el.setSelectionRange(el.value.length, el.value.length); }catch(e){} } }
 function rs2Create(sym, trk){   /* writes the Watch item (Momentum / Core · No plan) → its src.at, or '' when it cannot / already exists */
   const r = (rs2.rows || []).find(x=>x.t === sym), col = wlCol();
-  if(!r || !col || rs2Has(sym)) return '';
+  if(!r || !col || rs2Has(sym) || rs2Item(sym)?.archived) return '';
   trk = trk === 'ladder' ? 'ladder' : 'winner';   /* RS2a2 — the same track field Edit uses (ladder_watch) */
   rs2.added[sym] = trk;
   const now = new Date().toISOString(), num = v=>typeof v === 'number' ? v : null;
@@ -40301,6 +40392,7 @@ function rs2Create(sym, trk){   /* writes the Watch item (Momentum / Core · No 
 }
 function rs2Add(sym, trk){
   trk = trk === 'ladder' ? 'ladder' : 'winner'; rs2.addTo = 'winner';
+  if(rs2Item(sym)?.archived){ wlRestore(sym); return; }
   const at = rs2Create(sym, trk); if(!at) return;
   rs2.tk = {syms:[sym], trk, at};   /* RS2a3 — one toast with Undo · Move to …, 8 s, a new add replaces it */
   rs2ToastShow(rs2ToastHtml(), 8000);
@@ -40404,7 +40496,7 @@ function rs2RemoveOne(sym, at){   /* → 'removed' | 'edited' | 'other' — only
   if(!col) return 'other';
   if(!it){ if(rs2.added[sym]){ delete rs2.added[sym]; Promise.resolve(col.doc(sym).delete()).catch(e=>console.warn('rs2 undo:', e)); return 'removed'; } return 'other'; }
   if(!(it.src && it.src.from === 'screen') || (at && it.src.at !== at)) return 'other';
-  if(rs2Edited(it)) return 'edited';
+  if(it.archived || it.watchRestored || it.watchOpinions || rs2Edited(it)) return 'edited';
   delete rs2.added[sym];
   Promise.resolve(col.doc(sym).delete()).catch(e=>console.warn('rs2 undo:', e));
   return 'removed';
@@ -40514,7 +40606,10 @@ function rs2Download(list){
 function rs2DlTicked(order = rs2.sort){ rs2Download(rs2View(order).filter(r=>rs2.tick[r.t])); }
 function rs2DlShown(){ rs2.pmenu = false; rs2Download(rs2View()); renderWatchlist(); }   /* phone: every row in the current preset / filter */
 function rs2AddTicked(){
-  const L = rs2View().filter(r=>rs2.tick[r.t]), fresh = L.filter(r=>!rs2Has(r.t));
+  const L = rs2View().filter(r=>rs2.tick[r.t]), fresh = L.filter(r=>!rs2Has(r.t) && !rs2Item(r.t)?.archived);
+  const archived=L.filter(r=>rs2Item(r.t)?.archived);
+  archived.forEach(r=>wlRestore(r.t));
+  if(archived.length && !fresh.length){ rs2.tick={}; rs2.last=''; renderWatchlist(); return; }
   if(!fresh.length){ rs2ToastShow('<span class="rs2-tmsg">All of them are already on Watch</span>', 3000); return; }
   const at = rs2Create(fresh[0].t, 'winner'); if(!at) return;
   const syms = [fresh[0].t]; fresh.slice(1).forEach(r=>{ if(rs2Create(r.t, 'winner')) syms.push(r.t); });
@@ -41185,7 +41280,7 @@ function hw2Badge(it){ const th = wlThesisOf(it); return th ? (th.mode === 'deep
 function hw1FactsHtml(it){
   const e = escHtml, f = ltFacts(it), trk = wl1TrkOf(it) === 'ladder' ? 'compounder' : 'momentum', tab = hw2TabOf(it);
   const seg = `<div class="hw2-seg" role="tablist" data-hw2-seg title="← → switch tab">${HW2_TABS.map(k=>`<button type="button" role="tab" data-hw2-tabbtn="${k}" class="${tab === k ? 'on' : ''}" aria-selected="${tab === k}" onclick="hw2TabSet('${e(it.ticker)}','${k}')">${HW2_TL[k]}${k === 'ai' ? ` <span class="badge" data-hw2-badge>${hw2Badge(it)}</span>` : ''}</button>`).join('')}</div>`;
-  const pane = (tabs, html)=>`<div class="hw2-pane" data-hw2-pane="${tabs}" ${tabs.split(' ').includes(tab) ? '' : 'hidden'}>${html}</div>`;
+  const pane = (tabs, html)=>`<div class="hw2-pane" data-hw2-pane="${tabs}" ${tabs.split(' ').includes(tab) ? '' : 'hidden'}>${tabs.includes("results") ? wrCard(it,true) : ""}${html}</div>`;
   const fsB = ltFs(it), aiB = ltAi(it), ai = pane('ai', aiB ? fs3AiHtml(it, aiB) : hw2AiHtml(it));   /* FS3 */
   if(!f && !fsB){
     const th = wlThesisOf(it), s = (th && th.summary) || {}, rows = [];
@@ -41194,7 +41289,7 @@ function hw1FactsHtml(it){
     ltArr(th && th.kpi).slice(0, 3).forEach(k=>{ if(k && k.name) rows.push(hw1FRow('KPI', e(String(k.name) + (k.base ? ' · ' + k.base : '')))); });
     ltNextCats(it).slice(0, 2).forEach(c=>rows.push(hw1FRow('Catalyst', e(wl1ArchDate(c.date) + ' · ' + ltShort(c.event, 70)))));
     const fb = `<div class="hw1-fh"><span class="lbl">Facts</span></div>${rows.join('') || ''}<div class="hw1-mut hw1-steps" data-hw1-nofacts><b>No Fact Sheet yet</b><div data-hw1-step="1">1. Copy the command and run it in Claude: <button type="button" class="hw1-cmd" data-hw1-copycmd data-cmd="living-thesis facts ${e(wl1Bare(it.ticker))} ${trk}" onclick="hw1CopyCmd(this)">living-thesis facts ${e(wl1Bare(it.ticker))} ${trk} ⧉</button></div><div data-hw1-step="2">2. Paste the JSON it gives you: <button type="button" class="hw1-lnk" data-hw1-import-link data-sym="${e(it.ticker)}" onclick="ltImportOpen(this.dataset.sym)">Import JSON ›</button></div></div>`;
-    return `<div class="hw1-facts" data-hw1-facts="fallback">${hw2PillsHtml(it)}<div class="hw2-hdr">${seg}</div>${pane('business results', fb)}${ai}</div>`;
+    return `<div class="hw1-facts" data-hw1-facts="fallback">${hw2PillsHtml(it)}<div class="hw2-hdr">${seg}</div>${pane('business results', wrData(it) ? '<details><summary>Import Fact Sheet</summary>'+fb+'</details>' : fb)}${ai}</div>`;
   }
   const mo = f ? hw2QMonths(f, 3, 3) : '', per = f ? `latest quarter ${mo ? mo + ' (' + f.asOf + ')' : f.asOf}${/^\d{4}-\d{2}-\d{2}$/.test(f.date) ? ' · reported ' + wl1ArchDate(f.date) : ''}` : 'Fact Sheet';
   if(fsB) return `<div class="hw1-facts fs3" data-hw1-facts="full" data-fs3-on>${hw2PillsHtml(it)}<div class="hw2-hdr">${seg}<span class="hw2-per mut" data-hw2-period>${e(per)}</span><button type="button" class="btn sm hw1-imp" data-hw1-import data-sym="${e(it.ticker)}" title="Paste a newer living-thesis JSON" onclick="ltImportOpen(this.dataset.sym)">Update ›</button></div>
@@ -41688,7 +41783,7 @@ function wl1TokAdd(res, seen, tok, trk, ex0){   /* one token → items / skipped
   }
   if(/[!&]/.test(sy) || !wlValidTicker(ticker)){ res.skipped.push({tok, reason: res.typed ? 'not a valid ticker' : 'symbol not supported'}); return; }
   if(seen[ticker]) return; seen[ticker] = 1;
-  const ex2 = wlItemOf(ticker), it = {tok:u, ticker, exch:ex, market:isSet ? 'TH' : 'US', state: ex2 ? 'in' : 'new', otherTrk: ex2 && wlTrackOf(ex2) !== trk ? wlTrackOf(ex2) : ''};
+  const ex2 = wlItemOf(ticker), it = {tok:u, ticker, exch:ex, market:isSet ? 'TH' : 'US', state: ex2?.archived && ex2.market===(isSet?'TH':'US') ? 'restore' : ex2 ? 'in' : 'new', otherTrk: ex2 && wlTrackOf(ex2) !== trk ? wlTrackOf(ex2) : ''};
   if(!isSet && !ex2 && !m){   /* plain US ticker not in the Screen list (small caps are not) — a hint, still addable */
     try{ if(rs2.rows && rs2.rows.length && !rs2.rows.some(r=>r.t === ticker)) it.hint = 'not in the US list · check spelling'; }catch(e){}
   }
@@ -41763,16 +41858,19 @@ function wl1ImpRender(errMsg){
   const R = S.res; let nNew = 0;
   if(!R){ if(prev) prev.innerHTML = ''; if(er) er.textContent = errMsg || ''; if(add){ add.disabled = true; add.textContent = 'Add'; } return; }
   nNew = R.items.filter(x=>x.state === 'new').length;
-  const nIn = R.items.length - nNew;
+  const restoring=R.items.filter(x=>x.state==='restore').length;
+  const nIn = R.items.length - nNew - restoring;
   if(er) er.textContent = R.found ? '' : (R.err || (R.typed ? 'Nothing to add' : 'No WATCHLIST section found'));
   if(prev) prev.innerHTML = R.found ? `<div class="wl1-k" data-wl1-imp-counts><div><b class="g" data-wl1-n-new>${nNew}</b><small>new</small></div><div><b data-wl1-n-in>${nIn}</b><small>already in</small></div><div><b class="a" data-wl1-n-skip>${R.skipped.length}</b><small>skipped</small></div></div>
-    <div class="wl1-li" data-wl1-imp-list>${R.items.map(x=>x.state === 'new' ? `＋ <code>${e(x.tok)}</code> new${x.hint ? ` <span class="a" data-wl1-hint>· ${e(x.hint)}</span>` : ''}<br>` : `= <code>${e(x.tok)}</code> already in Watch${x.otherTrk ? ' (' + WL1_TRK_L[x.otherTrk] + ')' : ''}<br>`).join('')}${R.skipped.map(x=>`⚠ <code>${e(x.tok)}</code> ${e(x.reason)} · skipped<br>`).join('')}${R.ignored ? `<span class="mut">${R.ignored} other item${R.ignored === 1 ? '' : 's'} ignored (not in WATCHLIST)</span>` : ''}</div>` : '';
-  if(add){ add.disabled = !(R.found && nNew > 0); add.textContent = R.found && nNew > 0 ? `Add ${nNew} to ${WL1_TRK_L[S.trk]}` : 'Add'; }
+    <div class="wl1-li" data-wl1-imp-list>${R.items.map(x=>x.state==='restore' ? `↶ ${e(x.tok)} · Restore (${WL1_TRK_L[x.otherTrk||S.trk]})<br>` : x.state === 'new' ? `＋ <code>${e(x.tok)}</code> new${x.hint ? ` <span class="a" data-wl1-hint>· ${e(x.hint)}</span>` : ''}<br>` : `= <code>${e(x.tok)}</code> already in Watch${x.otherTrk ? ' (' + WL1_TRK_L[x.otherTrk] + ')' : ''}<br>`).join('')}${R.skipped.map(x=>`⚠ <code>${e(x.tok)}</code> ${e(x.reason)} · skipped<br>`).join('')}${R.ignored ? `<span class="mut">${R.ignored} other item${R.ignored === 1 ? '' : 's'} ignored (not in WATCHLIST)</span>` : ''}</div>` : '';
+  if(add){ add.disabled=!(R.found && nNew+restoring>0);
+    add.textContent=[nNew && `Add ${nNew} to ${WL1_TRK_L[S.trk]}`,restoring && `Restore ${restoring}`].filter(Boolean).join(' · ') || 'Add'; }
 }
 function wl1ImpApply(){
   const S = wl1ImpSt, R = S && S.res, col = wlCol(); if(!R || !R.found || !col) return;
   const now = new Date().toISOString(); let n = 0;
   R.items.forEach(x=>{
+    if(x.state==='restore'){ wlRestore(x.ticker); return; }
     if(x.state !== 'new' || wlItemOf(x.ticker)) return;   /* never overwrite what is already there */
     n++;
     Promise.resolve(col.doc(x.ticker).set({ticker:x.ticker, market:x.market, port:'core', note:'', industry:'', sector_etf:'', ladder_watch:S.trk === 'ladder', ladder_state:'Base', added_at:now, cand_added_at:'', reasons:[], link:'', promoted_by:[], promoted_at:'', exch:x.exch})).catch(e=>console.warn('wl1 import:', e));
@@ -45061,6 +45159,23 @@ html body #mainWrap #tabFlow .v491-agenda-row.upcoming{background:#edf5ff;border
 @media(max-width:900px){
  #tabFlow #v491Industry{order:-1}
 }
+
+.wr{min-width:0;max-width:100%;overflow-wrap:anywhere;font-size:14px;line-height:1.5;margin:10px 0;color:var(--text,inherit)}
+.wr .wr-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(82px,1fr));background:linear-gradient(110deg,#142647,#145f78);color:#fff;border-radius:13px;gap:8px;padding:12px}
+.wr .wr-stats b,.wr .wr-stats small{display:block;color:inherit}
+.wr small{font-size:12px;opacity:.86}
+.wr p,.wr details{margin:7px 0}
+.wr summary{cursor:pointer;font-weight:600;padding:6px 0}
+.wr .wr-scroll{overflow-x:auto;max-width:100%;margin:8px 0}
+.wr table{width:100%;font-variant-numeric:tabular-nums;border-collapse:collapse;font-size:13px}
+.wr :is(th,td){padding:6px 5px;white-space:nowrap;text-align:right;border-bottom:1px solid #8492ad38}
+.wr th:first-child{text-align:left}
+.wr .wr-chips{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:8px 0}
+.wr .wr-chips button{background:#eff3fa;color:#315076;border-radius:14px;border:none;padding:8px 12px;min-height:36px;font:inherit;cursor:pointer}
+.wr .wr-chips button[aria-pressed=true]{background:#dff6ee;color:#006751;font-weight:600}
+.wr .wr-chips .wr-save{background:#152e51;color:#fff;margin-left:auto}
+.wr textarea{width:100%;font-size:16px}
+@media(max-width:540px){.wr .wr-stats{grid-template-columns:1fr 1fr}.wr .wr-chips button{min-height:44px}.wr table{font-size:12px}}
 </style>
 </body>
 </html>

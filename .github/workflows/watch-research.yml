@@ -1,0 +1,31 @@
+name: Watch research
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '23 * * * *'
+permissions:
+  contents: read
+concurrency:
+  group: watch-research
+  cancel-in-progress: false
+jobs:
+  refresh:
+    if: github.ref == 'refs/heads/main' && vars.WATCH_RESEARCH_ENABLED == '1'
+    runs-on: ubuntu-latest
+    timeout-minutes: 22
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - run: python tests/watch_research_test.py
+      - run: pip install --quiet yfinance==1.9.0 firebase-admin==7.5.0 requests
+      - name: Refresh active Watch symbols
+        env:
+          FIREBASE_SA: ${{ secrets.FIREBASE_SA }}
+          FIREBASE_UID: ${{ secrets.FIREBASE_UID }}
+          SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}
+          WATCH_AI: ${{ vars.WATCH_AI }}
+          WATCH_AI_MODEL: ${{ vars.WATCH_AI_MODEL }}
+          OPENAI_API_KEY: ${{ vars.WATCH_AI == '1' && secrets.WATCH_OPENAI_API_KEY || '' }}
+        run: python scripts/watch_research.py --sync --limit 10
