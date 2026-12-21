@@ -17728,6 +17728,7 @@ function visibleTabs(){
 }
 function switchTab(t){
   if(!TAB_MAP[t]) return;
+  if(t!=='watch' && activeTab==='watch') rs2.flowEtf='';
   if(t!=='watch' && wlResearchExpanded){
     wlResearchExpanded=false;
     requestAnimationFrame(()=>window.scrollTo(0,wlResearchScroll));
@@ -33770,17 +33771,83 @@ function bdDrawerSwipe(ov){
 }
 
 /* ── PB1 §5 — Flow top: Macro + Weekly Impact (moved from Plan · same components, same data) ── */
+// Fit the overview above the detail panels. A long calendar scrolls inside its card.
+function flowFocusLimit(height){
+  return height >= 870 ? 3 : height >= 750 ? 2 : 1;
+}
+function flowLayout(){
+  const root=document.getElementById('tabFlow'), card=root?.querySelector('[data-lr4-rrg]');
+  if(!card || !root.offsetWidth || document.fullscreenElement)return;
+  const desktop=innerWidth>900 && !['legacyGlance','rotationDetails','inlineCalendar','assetTiles'].some(k=>v491Parking.has('flow.'+k));
+  root.classList.toggle('flowAdaptive',desktop);
+  const focus=document.getElementById('v491Industry'), fig=card.querySelector('.lr4-fig');
+  const rows=Array.from(focus.querySelectorAll('.v491-industry-row'));
+  let count=Math.min(rows.length,desktop ? flowFocusLimit(innerHeight) : 2);
+  rows.forEach((row,i)=>row.hidden=i>=count);
+  if(!desktop){
+    if(fig?.dataset.fit)fig.outerHTML=lr4ChartHtml(bdRrgRows(),lr4Phone());
+    return;
+  }
+  const room=Math.floor(innerHeight-card.getBoundingClientRect().top-scrollY-16);
+  const gap=parseFloat(getComputedStyle(root).rowGap)||0;
+  const size=()=>card.style.setProperty('--flow-height',Math.max(370,room-focus.offsetHeight-gap)+'px');
+  size();
+  if(!fig)return;
+  const box=fig.querySelector('.box');
+  while(count>1 && box.clientHeight<252){
+    rows[--count].hidden=true;
+    size();
+  }
+  // Recompute the coordinates and collision boxes together, without stretching labels.
+  const w=box.clientWidth,h=box.clientHeight;
+  if(w<100 || h<100 || fig.dataset.fit===w+'x'+h)return;
+  const host=document.createElement('div');
+  host.innerHTML=lr4ChartHtml(bdRrgRows(),false,{w,h});
+  const next=host.firstElementChild;
+  next.dataset.fit=w+'x'+h;
+  const key=fig.contains(document.activeElement) ? document.activeElement.dataset.lr4Lbl : null;
+  fig.replaceWith(next);
+  if(key)Array.from(next.querySelectorAll('[data-lr4-lbl]')).find(el=>el.dataset.lr4Lbl===key)?.focus({preventScroll:true});
+  const pop=document.getElementById('rhPop');
+  if(pop)flowTraceFocus(pop.dataset.rhPop);
+}
+let flowFrame=0;
+function flowSchedule(){
+  if(!flowFrame)flowFrame=requestAnimationFrame(()=>{flowFrame=0;flowLayout();});
+}
+window.addEventListener('resize',flowSchedule);
+document.addEventListener('fullscreenchange',flowSchedule);
+if(typeof ResizeObserver==='function'){
+  const flowObserver=new ResizeObserver(flowSchedule);
+  const root=document.getElementById('tabFlow');
+  if(root)flowObserver.observe(root);
+}
+// Session-only ETF filter. Use the same mapping as the Screen ticker column.
+function flowScreen(etf){
+  rs2.flowEtf=etf;
+  rs2.sel=''; rs2.sheet=false; rs2.any=''; rs2.q=''; rs2.ind='';
+  rs2.last=''; rs2.shown=RS2_PAGE;
+  if(etf){switchTab('watch');wlSetView('screen');}
+  else renderWatchlist();
+}
+function flowTraceFocus(sym){
+  const traces = Array.from(document.querySelectorAll('#tabFlow .lr4-fig [data-lr4-sec],#tabFlow .lr4-fig [data-lr4-lbl]'));
+  if(traces.some(n=>n.dataset.lr4Sec===sym))for(const n of traces){
+    n.classList.toggle('rrgMuted',(n.dataset.lr4Sec || n.dataset.lr4Lbl)!==sym);
+  }
+}
 function v491IndustryHtml(){
-  const rows = typeof ln4HotSectors === 'function' ? ln4HotSectors().slice(0, 2) : [];
+  const rows = typeof ln4HotSectors === 'function' ? ln4HotSectors().slice(0, 3) : [];
   const quadrants = {lead:'Leading',imp:'Improving',weak:'Weakening',lag:'Lagging',flat:'Neutral'};
   const rrg = bdRrgRows();
-  return `<div class="v491-industry-head"><h2>Industry focus</h2><div class="v491-industry-links"><button type="button" onclick="lr4AllSectors()">ทุกกลุ่ม ›</button><button type="button" onclick="switchTab('watch');wlSetView('screen')">Screen ›</button></div></div>${rows.map(row=>{
+  return `<div class="v491-industry-head"><h2>Industry focus</h2><div class="v491-industry-links"><button type="button" onclick="lr4AllSectors()">ทุกกลุ่ม ›</button></div></div>${rows.length ? '' : '<small>ยังไม่มีกลุ่มเด่น</small>'}${rows.map(row=>{
     const sector = rrg.find(x=>x.sym === row.etf);
     const name = row.name || WL2_SHORT[row.etf] || row.etf;
     const state = sector ? quadrants[sector.quad] : '';
     return `<div class="v491-industry-row"><button type="button" data-v491-industry-sector="${bdE(row.etf)}">
       <span><b>${bdE(name)}</b><small>${bdE(row.etf)}</small></span>
-      <span data-rotation="${bdE(sector?.quad || 'flat')}">${bdE(state || 'ดูรายละเอียด')} ›</span></button></div>`;
+      <span data-rotation="${bdE(sector?.quad || 'flat')}">${bdE(state || 'ดูรายละเอียด')}</span></button>
+      <button type="button" class="flowScreen" data-etf="${bdE(row.etf)}" aria-label="Screen ${bdE(row.etf)}" onclick="flowScreen(this.dataset.etf)">Screen ›</button></div>`;
   }).join('')}`;
 }
 function bdFlowTopRender(){
@@ -33794,7 +33861,7 @@ function bdFlowTopRender(){
     }
     bdRowsInit();
   }catch(e){ console.warn('bd wi host:', e); }
-  try{ lr4CalRender(); const focus = document.getElementById('v491Industry'); if(focus) focus.innerHTML = v491IndustryHtml(); }catch(e){ console.warn('lr4 cal:', e); }
+  try{ lr4CalRender(); const focus = document.getElementById('v491Industry'); if(focus) focus.innerHTML = v491IndustryHtml(); flowSchedule(); }catch(e){ console.warn('lr4 cal:', e); }
 }
 /* PB1d §2 — More rows: closed by default · open state remembered per device · deep links open the right row */
 const BD_ROWKEY = 'dash.bdRows';
@@ -36585,9 +36652,9 @@ function lr4Pts(x){   /* HF6 — tails are stored flat (tailF); a legacy nested 
   else if(Array.isArray(x.tail)) x.tail.forEach(p=>{ if(Array.isArray(p)) out.push([+p[0], +p[1]]); });
   return out.length >= 2 ? out : [[+x.ratio, +x.mom]];
 }
-function lr4ChartHtml(rows, ph){
-  const W = ph ? 350 : 950, H = ph ? 336 : 484, pad = ph ? 8 : 14;
-  const fontSize = ph ? 13 : 20;
+function lr4ChartHtml(rows, ph, fit){
+  const W = fit ? fit.w - 25 : ph ? 350 : 950, H = fit ? fit.h : ph ? 336 : 484, pad = ph ? 8 : 14;
+  const fontSize = fit ? Math.min(17,Math.max(13,Math.round(W/55))) : ph ? 13 : 20;
   const quadrantFont = ph ? 12 : 15;
   let dx = 2.5, dy = 2.5;
   rows.forEach(x=>lr4Pts(x).forEach(p=>{ dx = Math.max(dx, Math.abs(p[0] - 100)); dy = Math.max(dy, Math.abs(p[1] - 100)); }));
@@ -36709,10 +36776,7 @@ function rhOpen(sym, anchor){
   const p = document.createElement('div'); p.id = 'rhPop'; p.setAttribute('role', 'dialog'); p.setAttribute('data-rh-pop', sym);
   p.innerHTML = `<b>${bdE(sym)}</b> <span>${bdE(def.n)}</span> ${etfHoldingsLink(sym, 'rh-lnk')}`;
   document.body.appendChild(p);
-  const traces = Array.from(document.querySelectorAll('#tabFlow .lr4-fig [data-lr4-sec],#tabFlow .lr4-fig [data-lr4-lbl]'));
-  if(traces.some(n=>n.dataset.lr4Sec===sym))for(const n of traces){
-    n.classList.toggle('rrgMuted',(n.dataset.lr4Sec || n.dataset.lr4Lbl)!==sym);
-  }
+  flowTraceFocus(sym);
   try{ const r = anchor.getBoundingClientRect(), w = p.offsetWidth, h = p.offsetHeight;
     p.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2)) + 'px';
     p.style.top = Math.max(8, r.bottom + 6 + h > innerHeight ? r.top - h - 6 : r.bottom + 6) + 'px'; }catch(e){}
@@ -36785,16 +36849,17 @@ function v491AgendaHtml(){
     return (raw?.event_refs || []).includes(event.id);
   });
   const filters = keys.map(([key,label])=>`<button type="button" aria-pressed="${v491AgendaFilter === key}" data-asset="${e(key)}" onclick="v491AgendaSet(this.dataset.asset)">${e(label)}</button>`).join('');
+  const now=Date.now(), upcoming=filtered.find(x=>x.ts!=null && x.ts>=now)?.ts;
   let lastDay = '';
   const rows = filtered.map(event=>{
     const first = event.day !== lastDay;
     lastDay = event.day;
     const date = new Date(event.day+'T00:00:00Z');
-    const title = first ? `<div class="agendaDate">${['อา.','จ.','อ.','พ.','พฤ.','ศ.','ส.'][date.getUTCDay()]} ${date.getUTCDate()} ${['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'][date.getUTCMonth()]}</div>` : '';
+    const title = first ? `<div class="agendaDate">${['อา.','จ.','อ.','พ.','พฤ.','ศ.','ส.'][date.getUTCDay()]} ${date.getUTCDate()} ${['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'][date.getUTCMonth()]}${event.day===thaiToday()?'<span class="todayMark">วันนี้</span>':''}</div>` : '';
     const affected = keys.slice(1).filter(([key])=>wiAssetActive(key) && assets?.[key]?.event_refs?.includes(event.id))
       .map(([,label])=>label).join(' · ');
     const impact = LR4_TR[event.tier] == null ? 'LOW' : event.tier;
-    return `${title}<div class="v491-agenda-row" data-lr4-next>
+    return `${title}<div class="v491-agenda-row${upcoming!=null && event.ts===upcoming?' upcoming':''}" data-lr4-next>
       <b class="agendaTime">${event.hm ? e(event.hm) : 'รอเวลา'}</b>
       <div class="agendaEvent">${e(event.title)}${affected ? `<small>${e(affected)}</small>` : ''}</div>
       <span class="agendaLevel" data-level="${impact}" title="${impact}" aria-label="${impact} impact" role="img">${impact==='HIGH'?'●':impact==='MED'?'◐':'○'}</span>
@@ -36802,12 +36867,17 @@ function v491AgendaHtml(){
   });
   const empty = !v491AgendaFilter ? 'No events loaded for this week' :
     !assets[v491AgendaFilter] ? 'No imported data for this asset' : 'No linked events this week';
-  return `<div class="v491-agenda-filters">${filters}</div>${rows.join('') || '<small class="v491-agenda-empty">' + empty + '</small>'}`;
+  return `<div class="v491-agenda-filters">${filters}</div><div class="agendaList" tabindex="0" aria-label="Weekly Impact">${rows.join('') || '<small class="v491-agenda-empty">' + empty + '</small>'}</div><div class="agendaKey"><span>● High</span><span>◐ Medium</span><span>○ Low</span></div>`;
 }
 function lr4CalRender(){
   const g = document.getElementById('lr4CalGrid'); if(!g) return;
   const n = lr4Events().length, ph = lr4Phone(), h = lr4CalGridHtml(false,lr4SelectedMonday());
-  const agenda = document.getElementById('v491Agenda'); if(agenda){ agenda.innerHTML = v491AgendaHtml(); agenda.hidden = lr4Tab === 'macro'; }
+  const agenda = document.getElementById('v491Agenda');
+  if(agenda){
+    const html=v491AgendaHtml();
+    if(agenda.dataset.h!==html){agenda.innerHTML=html;agenda.dataset.h=html;}
+    agenda.hidden=lr4Tab==='macro';
+  }
   if(g.dataset.h !== h){ g.innerHTML = h; g.dataset.h = h; }
   let miss = false, q = '';
   try{ const mm = pbLoaded && !pbErr ? pbMain() : null, cq = Calc.pbQuarterOf(new Date()); q = 'Q' + cq.slice(-1); miss = pbLoaded && !pbErr && (!mm || (mm.status === 'active' && mm.quarter && mm.quarter < cq)); }catch(x){}
@@ -37779,6 +37849,7 @@ function v491WatchScreen(host, rows, sel){
   const stale = ux3Stale();
   const source = `<small>USD · ${rows.length} หุ้น${stale ? ` <span class="amber" data-rs2-stale role="status">· stale ${escHtml(lr5Day(stale.asOf))}</span>` : ''}</small>`;
   v491WatchMount(host, 'screen', v491WatchTitle('US Screen', v491WatchBetween(exportBtn, find, 'screen-tools')) + `<div class="chips">${presets}
+    ${rs2.flowEtf ? v491WatchBtn(escHtml(rs2.flowEtf)+' ×',"flowScreen('')",'mini') : ''}
     ${rs2.ind ? v491WatchBtn('All ×',"rs2Set('ind','')",'mini') : ''}</div>`
     + withTick(`<div class="screenrow smallcap" role="group" aria-label="Screen sort">${cols}</div>`)
     + (list || empty) + source, detail, dialog, 'data-rs2 data-rs2-view-on="stocks"');
@@ -39407,6 +39478,7 @@ function rs2PresetOk(r){
   return true;
 }
 function rs2Match(r){   /* Stocks view: everything below + the Industry filter */
+  if(rs2.flowEtf && rs2Etf(r)!==rs2.flowEtf)return false;
   if(rs2.ind && !(rs2.ind === 'Unknown' ? !r.i : r.i === rs2.ind) && !(rs2.any && rs2.q && r.t === rs2.any)) return false;
   return rs2MatchBase(r);
 }
@@ -39615,7 +39687,7 @@ function rs2Set(k, v){
   else if(k === 'preset') rs2.preset = RS2_PRESET_DEFAULTS[v] ? v : 'leaders';
   rs2.shown = RS2_PAGE; rs2.any = ''; if(k !== 'sort'){ rs2.tick = {}; rs2.last = ''; } rs2Save(); renderWatchlist();   /* RS2a3 — the tick selection clears when the preset or a filter changes */
 }
-function rs2Reset(){ rs2.tick = {}; rs2.last = ''; rs2.any = ''; rs2.pmenu = false; rs2.preset = 'leaders'; rs2.rsMin = 0; rs2.near = 0; rs2.nh = false; rs2.sector = ''; rs2.vol = 10; rs2.mcMin = 0; rs2.sort = 'nearhigh'; rs2.rev = false; rs2.q = ''; rs2.shown = RS2_PAGE; rs2.view = 'stocks'; rs2.ind = ''; rs2.isort = 'm'; rs2.irev = false; rs2.isel = ''; rs2.ifold = false; rs2Save(); renderWatchlist(); }
+function rs2Reset(){ rs2.flowEtf = ""; rs2.tick = {}; rs2.last = ''; rs2.any = ''; rs2.pmenu = false; rs2.preset = 'leaders'; rs2.rsMin = 0; rs2.near = 0; rs2.nh = false; rs2.sector = ''; rs2.vol = 10; rs2.mcMin = 0; rs2.sort = 'nearhigh'; rs2.rev = false; rs2.q = ''; rs2.shown = RS2_PAGE; rs2.view = 'stocks'; rs2.ind = ''; rs2.isort = 'm'; rs2.irev = false; rs2.isel = ''; rs2.ifold = false; rs2Save(); renderWatchlist(); }
 /* RS2a2 — a header click: first click = that sort, second click flips it · the Sort ▾ dropdown follows (same rs2.sort) */
 function rs2ThBtn(k, txt){   /* header button · ▲/▼ on the active one (▼ = biggest first · Earnings: ▲ = soonest first) */
   const on = rs2.sort === k, desc = (k === 'earn' ? rs2.rev : !rs2.rev);
@@ -39706,7 +39778,7 @@ function rs2TodoItems(){   /* rows for Today's To do list · amber for 'left Lea
   return rs2ChgLines().map(x=>({c:x.k === 'b' || x.k === 'c' ? 'a' : 'g', scr:x.k, id:'scr:' + x.k + ':' + x.sym, t:rs2ChgText(x), fn:`rs2OpenFrom('${String(x.sym).replace(/[^A-Za-z0-9.\-]/g, '')}','${x.k}')`}));
 }
 function rs2OpenFrom(sym, k){   /* Today → Watch › Screen with that row selected (whatever the preset says) */
-  rs2.view = 'stocks'; rs2.ind = ''; rs2.q = String(sym); rs2.any = String(sym); rs2.sel = String(sym); rs2.sheet = false; rs2.tick = {}; rs2.last = ''; rs2.shown = RS2_PAGE; rs2.menu = null; rs2.pmenu = false;
+  rs2.flowEtf = ''; rs2.view = 'stocks'; rs2.ind = ''; rs2.q = String(sym); rs2.any = String(sym); rs2.sel = String(sym); rs2.sheet = false; rs2.tick = {}; rs2.last = ''; rs2.shown = RS2_PAGE; rs2.menu = null; rs2.pmenu = false;
   if(k === 'e') rs2.preset = 'emerging'; else if(!rs2.rows || !rs2.rows.length) rs2.preset = rs2.preset;
   try{ if(rs2Chg.doc) rs2ChgSeen(rs2Chg.doc.asOf); }catch(e){}
   switchTab('watch'); wlSetView('screen');
@@ -44317,6 +44389,47 @@ html body #mainWrap #tabToday .v491-board .td6d-p3 .td6b-w{font-size:12.5px}
 @media(prefers-reduced-motion:no-preference){
  #tabWatch .watchSnapshot .snapshotEdit,.snapshotDialog [data-close],#bdDr .detailHead .bd-x{transition:background-color 140ms ease}
  #tabFlow .v491-industry-row button>span:first-child{transition:color 140ms ease}
+}
+/* Flow overview */
+#tabFlow #v491Industry .v491-industry-row[hidden]{display:none}
+html body #mainWrap #tabFlow #v491Industry .v491-industry-row>.flowScreen{
+ width:auto;flex:none;min-height:40px;color:#0966b6;font-size:13px
+}
+#tabFlow .agendaDate .todayMark{margin-left:8px;color:#1264a1;font-size:12px}
+html body #mainWrap #tabFlow .v491-agenda-row.upcoming{background:#edf5ff;border-radius:9px;padding-inline:6px}
+#tabFlow .upcoming .agendaTime{color:#075d9e}
+#tabFlow .agendaKey{display:flex;gap:12px;border-top:1px solid #e9eef3;padding-top:7px;font-size:12px;color:#57667a}
+@media(min-width:901px){
+ html body.lf-lean #mainWrap #tabFlow.flowAdaptive[style*="display: block"]{
+  grid-template-columns:minmax(0,68fr) minmax(324px,32fr);gap:12px 14px
+ }
+ html body #mainWrap #tabFlow.flowAdaptive [data-bd-pair]{display:contents}
+ html body #mainWrap #tabFlow.flowAdaptive #lr4Cal{
+  grid-column:2;grid-row:3/5;display:flex;flex-direction:column;align-self:stretch;
+  contain:size;min-width:0;min-height:0;box-sizing:border-box;overflow:auto
+ }
+ #tabFlow.flowAdaptive #v491Agenda:not([hidden]){display:flex;flex-direction:column;min-height:0;flex:1}
+ #tabFlow.flowAdaptive .agendaList{min-height:0;overflow-y:auto;scrollbar-width:thin;flex:1}
+ #tabFlow.flowAdaptive .v491-agenda-filters{flex:none;flex-wrap:wrap}
+ html body #mainWrap #tabFlow.flowAdaptive #v491Industry{grid-column:1;grid-row:4;padding-block:9px;min-width:0}
+ #tabFlow.flowAdaptive .v491-industry-head{margin-bottom:4px}
+ html body #mainWrap #tabFlow.flowAdaptive #v491Industry .v491-industry-row{padding:0;gap:18px}
+ #tabFlow.flowAdaptive .v491-industry-row>button:first-child{min-width:0;flex:1}
+ #tabFlow.flowAdaptive .v491-industry-row>button>span:first-child{display:flex;align-items:center;gap:10px;text-align:left}
+ #tabFlow.flowAdaptive .v491-industry-row small{order:-1;min-width:44px}
+ html body #mainWrap #tabFlow.flowAdaptive .lr4-sec{grid-row:5}
+ html body #mainWrap #tabFlow.flowAdaptive .lr4-rrg:not(:fullscreen){
+  display:flex;flex-direction:column;min-width:0;min-height:0;height:var(--flow-height,430px);padding:10px 16px
+ }
+ #tabFlow.flowAdaptive .lr4-rrg:not(:fullscreen) .lr4-rbody,
+ #tabFlow.flowAdaptive .lr4-rrg:not(:fullscreen) .lr4-fig{display:flex;flex-direction:column;flex:1;min-height:0;gap:0}
+ #tabFlow.flowAdaptive .lr4-rrg:not(:fullscreen) .lr4-fig .box{flex:1;min-height:0;position:relative;margin-top:6px}
+ html body #mainWrap #tabFlow.flowAdaptive .lr4-rrg:not(:fullscreen) .lr4-fig svg{position:absolute;inset:0;width:100%;height:100%}
+ #tabFlow.flowAdaptive .v491-rrg-foot{margin-top:2px;padding-top:4px;min-height:42px}
+ html body #mainWrap #tabFlow.flowAdaptive .v491-agenda-row{padding-block:7px}
+}
+@media(max-width:900px){
+ #tabFlow #v491Industry{order:-1}
 }
 </style>
 </body>

@@ -10,7 +10,7 @@ function section(a,b){
 const api = new Function(`
   const Calc = {${section('  wiAddDays(ds, n){','  wiTiers:')}};
   const RealDate = globalThis.Date;
-  class Date extends RealDate { constructor(...a){super(...(a.length ? a : ['2026-12-21T09:00:00Z']));} }
+  class Date extends RealDate { static now(){ return new Date().getTime(); } constructor(...a){super(...(a.length ? a : ['2026-12-21T09:00:00Z']));} }
   const thaiToday=()=>'2026-12-21', coreMarketOf=()=>'US', coreTrackOfCard=()=>'winner';
   const coreNorm=String, wlSymKey=String, pxAuto={}, coreCardsRaw=[];
   let coreCancelledList=[], coreCardsList=[];
@@ -67,6 +67,12 @@ eq(api.events()[2].hm,'00:30');
 eq(api.grid(true).includes('Sat 26'),true);
 eq(api.agenda('BRENT').includes('Oil report'),true);
 const week=api.agenda('');
+eq((week.match(/agenda-row upcoming/g)||[]).length,1);
+events.same={...events.eia,title:'Simultaneous release'};
+assets.BRENT.event_refs.push('same');
+eq((api.agenda('BRENT').match(/agenda-row upcoming/g)||[]).length,2);
+assets.BRENT.event_refs.pop();
+delete events.same;
 eq((week.match(/class="agendaDate"/g)||[]).length,3);
 eq(week.includes('ส. 26 ธ.ค.'),true);
 eq(week.includes('class="agendaTime">รอเวลา<'),true);
@@ -107,4 +113,34 @@ eq(route({mismatch:true}),['main',true,0]);
 eq(route({unsynced:true}),['main',true,0]);
 eq(route({hidden:true}),['fam',true,0]);
 eq(route({changed:true}),['fam',true,0]);
+const flow = new Function('rows','rs2',`
+  const ln4HotSectors=()=>rows, bdRrgRows=()=>rows, bdE=String, rrgTf=()=>'D';
+  const LR4_QF={flat:'white'}, LR4_QC={flat:'grey'}, tw1NameAttr=()=>'';
+  const rs2Etf=r=>r.etf, rs2MatchBase=r=>r.ok;
+  ${section('function flowFocusLimit(', 'function flowLayout(')}
+  ${section('function v491IndustryHtml(', 'function bdFlowTopRender(')}
+  ${section('function lr4Pts(', 'function lr4SpeedHtml(')}
+  ${section('function rs2Match(', 'function rs2MatchBase(')}
+  return {flowFocusLimit,v491IndustryHtml,lr4ChartHtml,rs2Match};
+`);
+const sectors=[], filter={flowEtf:'SMH'}, view=flow(sectors,filter);
+eq([720,768,800,900,1080].map(view.flowFocusLimit),[1,2,2,3,3]);
+eq(view.v491IndustryHtml().includes('ยังไม่มีกลุ่มเด่น'),true);
+for(const sym of ['SMH','XLK','XLY','XLF']){
+  sectors.push({sym,etf:sym,name:sym,quad:'imp',ratio:99,mom:101});
+  const markup=view.v491IndustryHtml();
+  eq((markup.match(/data-etf=/g)||[]).length,Math.min(3,sectors.length));
+  eq(markup.includes('data-etf="XLF"'),false);
+}
+for(const [w,h] of [[660,252],[950,363],[1240,543]]){
+  const chart=view.lr4ChartHtml(sectors,false,{w,h});
+  eq(chart.includes('viewBox="-25 0 '+w+' '+h+'"'),true);
+  eq(chart.includes('NaN'),false);
+  for(const row of sectors) eq(chart.includes('data-lr4-sec="'+row.sym+'"'),true);
+}
+eq(view.rs2Match({etf:'SMH',ok:true}),true);
+eq(view.rs2Match({etf:'SMH',ok:false}),false);
+eq(view.rs2Match({etf:'XLK',ok:true}),false);
+filter.flowEtf='';
+eq(view.rs2Match({etf:'XLK',ok:true}),true);
 console.log(count+' offline dashboard checks passed');
