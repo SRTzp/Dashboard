@@ -10985,35 +10985,37 @@ const levLive = (()=>{
     else pending.delete(p.key);
     if(next!==prev||!states.has(p.key))remember(p,next);
   }
-  function act(button,ack){
+  function act(button){
     const p=plans().find(x=>x.key===button.dataset.levKey);
     if(!p||owner!==uid)return;
     const event=read(p);
     if(!event||event.at!==Number(button.dataset.at))return;
-    if(ack){
-      save(p,{...event,seen:true});
-      pending.delete(p.key);
-      const state=states.get(p.key);
-      if(state)remember(p,{...state,notify:false});
-      paint();
-      return;
-    }
-    const valid=()=>{const it=bdById(p.id);return it?.kind==='sat'&&lr2AcctOf(it)===p.acct};
-    if(!valid())return re1Toast('แผนหรือบัญชีเปลี่ยนแล้ว กรุณาตรวจสอบใน Plan');
-    if(acctActive!==p.acct)acctSwitch(p.acct);
-    if(acctActive===p.acct&&valid())bdOpen(p.id);
+    save(p,{...event,seen:true});
+    pending.delete(p.key);
+    const state=states.get(p.key);
+    if(state)remember(p,{...state,notify:false});
+    paint();
   }
-  function renderEvent(p,event,inline){
-    const e=td6bE, now=Date.now(), state=states.get(p.key);
-    const date=new Date(event.at);
-    const day=d=>d.toLocaleDateString('en-GB',{timeZone:'Asia/Bangkok',day:'numeric',month:'short',year:'numeric'});
-    const time=(day(date)===day(new Date(now))?'':day(date)+' ')+date.toLocaleTimeString('en-GB',{timeZone:'Asia/Bangkok',hour:'2-digit',minute:'2-digit'});
-    const fresh=navigator.onLine!==false&&quotes.get(p.asset)?.price&&state&&now-state.at<=maxAge;
-    const status=!fresh?' · รอตรวจราคา':state.message?'':p.kind==='Zone'?' · นอก Zone แล้ว':' · พ้นระดับแล้ว';
-    const key='data-lev-key="'+e(p.key)+'" data-at="'+event.at+'"';
-    const title=inline?'':'<b>'+e(p.asset)+' · '+e(lr2AcctWord([p.acct]))+'</b> <span>Momentum Lev · '+e(p.side)+'</span><br>';
-    const review=inline?'':'<button type="button" '+key+' onclick="levLive.act(this,false)">ตรวจสอบ ›</button>';
-    return '<div class="lev-event'+(inline?' lev-inline':'')+'"><div>'+title+'<strong>'+e(event.message)+' · '+fmt(event.price)+'</strong> · '+e(time)+' ICT'+status+'</div><div>'+review+'<button type="button" '+key+' onclick="levLive.act(this,true)">รับทราบ</button></div></div>';
+  function priority(account){
+    if(!owner||owner!==uid)return [];
+    const hits=[];
+    for(const p of plans()){
+      if(account&&p.acct!==account)continue;
+      const event=read(p);
+      if(!event||event.seen)continue;
+      const state=states.get(p.key);
+      const fresh=navigator.onLine!==false&&quotes.get(p.asset)?.price&&state&&Date.now()-state.at<=maxAge;
+      const status=!fresh?'รอตรวจราคา':state.message==='ข้าม Zone'?'นอก Zone แล้ว':state.message?'':p.kind==='Zone'?'นอก Zone แล้ว':'พ้นระดับแล้ว';
+      hits.push({p,event,status});
+    }
+    return hits.sort((a,b)=>b.event.at-a.event.at);
+  }
+  function renderEvent({p,event,status}){
+    const e=td6bE, date=new Date(event.at), tz={timeZone:'Asia/Bangkok'};
+    const day=d=>d.toLocaleDateString('en-GB',{...tz,day:'numeric',month:'short',year:'numeric'});
+    const time=(day(date)===day(new Date(Date.now()))?'':day(date)+' ')+date.toLocaleTimeString('en-GB',{...tz,hour:'2-digit',minute:'2-digit'});
+    return '<span class="lev-event">'+e(event.message)+' '+fmt(event.price)+'</span> · '+e(time)+' ICT'+(status?' · '+e(status):'')+
+      ' <button type="button" data-lev-key="'+e(p.key)+'" data-at="'+event.at+'" onclick="event.stopPropagation();levLive.act(this)">รับทราบ</button>';
   }
   function text(p,s){
     const level=fmt(p.lo)+(p.lo===p.hi?'':'–'+fmt(p.hi));
@@ -11030,28 +11032,18 @@ const levLive = (()=>{
     }
     return paused.length?'<span>'+td6bE(paused.join(' · '))+' · ราคาไม่พร้อม · พักเตือน</span>':'';
   }
+  function signature(hits){
+    return JSON.stringify(hits.map(({p,event,status})=>[p.key,event.at,status]));
+  }
   function paint(){
     for(const el of document.querySelectorAll('[data-lev-live]')){
-      const account=el.dataset.levLive, host=el.parentElement;
-      let value=html(account);
-      const rows=[...host.querySelectorAll('[data-today-id]')], used=new Set();
-      if(owner&&owner===uid)for(const p of plans()){
-        if(account&&p.acct!==account)continue;
-        const event=read(p);
-        if(!event||event.seen)continue;
-        const match=rows.find(r=>r.dataset.todayId===p.id&&r.dataset.todayOwner===p.acct);
-        if(!match){value+=renderEvent(p,event,false);continue}
-        let slot=match.querySelector('[data-lev-inline]');
-        if(!slot){
-          slot=document.createElement('div');slot.dataset.levInline='';
-          match.appendChild(slot);
-        }
-        const line=renderEvent(p,event,true);
-        if(slot._line!==line){slot.innerHTML=line;slot._line=line}
-        used.add(slot);
-      }
-      for(const slot of host.querySelectorAll('[data-lev-inline]'))if(!used.has(slot))slot.remove();
-      if(el._line!==value){el.innerHTML=value;el._line=value}
+      const account=el.dataset.levLive, value=html(account);
+      if(el.innerHTML!==value)el.innerHTML=value;
+      if(!el.hasAttribute('data-lev-signature')||document.hidden||!owner||owner!==uid)continue;
+      if(el.dataset.levSignature===signature(priority(account)))continue;
+      // Rebuild only Do now, from current plan actions, never the whole Today screen.
+      const model=v491DailyModel({today:thaiToday()});
+      el.parentElement.outerHTML=td6bDoNowHtml(model.actions,model.account,model.pins,model.items);
     }
   }
   function flush(list){
@@ -11133,7 +11125,7 @@ const levLive = (()=>{
   window.addEventListener('pagehide',reset);
   window.addEventListener('pageshow',schedule);
   schedule();
-  return {html,schedule,reset,act,paint};
+  return {html,schedule,reset,act,paint,priority,signature,renderEvent};
 })();
 
 let unsubDoc = null;
@@ -17213,7 +17205,7 @@ function todayOwner(it){
 document.addEventListener('click', event=>{
   const row = event.target.closest?.('#tabToday [data-today-owner]');
   const action = event.target.closest?.('[onclick]');
-  if(!row || !action || !row.contains(action) || event.target.closest('details,[data-lev-inline]')) return;
+  if(!row || !action || !row.contains(action) || event.target.closest('details,[data-lev-key]')) return;
   const {todayOwner:owner, todayId:id} = row.dataset;
   const valid = ()=>{
     const it = bdById(id);
@@ -17248,37 +17240,53 @@ function focusTodayDoDetail(x, a){
   if(a.dn < 20 && x.it?.status === 'hold') return `${a.detail}`;
   return td6cWords(a.detail, a.dtN || 6);
 }
-function td6bDoNowHtml(doNow, activeAccount, pins){
+function td6bDoNowHtml(doNow, activeAccount, pins, items){
   const e = td6bE, accts = activeAccount ? [activeAccount] : td6bAccts(), account = lr2AcctWord(accts);
   let ideas = 0; try{ ideas = nt1bDueAll().length; }catch(err){}
   const v2 = !focusLegacy();
   const due = ideas ? `<button type="button" class="v491-due due45" onclick="nt1bAll()">Ideas · ${ideas}</button>` : '';
   const heading = `<div class="v491-do-head between"><h2 class="v49-do-title">Do now${account ? ' · ' + e(account) : ''}</h2><div class="v491-do-links flex">${due}${au2ChipHtml(accts, true, activeAccount)}</div></div>`;
-  const rows = doNow.map((x, i)=>{
+  const hits=v2?levLive.priority(activeAccount):[];
+  const first=[], events=new Map();
+  for(const hit of hits){
+    const row=items.find(x=>x.it?.kind==='sat'&&x.it.id===hit.p.id&&lr2AcctOf(x.it)===hit.p.acct);
+    if(!row||events.has(row.key))continue;
+    events.set(row.key,hit);
+    first.push(row);
+  }
+  pins=pins.filter(x=>!events.has(x.key));
+  const rest=doNow.filter(x=>!events.has(x.key));
+  const group=(list,offset)=>list.map((x, i)=>{
+    const hit=events.get(x.key);
     const base = td6cAct(x), ready = v2 && focusTodayReady(x.it), a = ready ? focusTodayReadyAction(x.it, base) : base;
-    const label = a.doLabel || a.label, fn = v2 && a.k === 'place' ? a.fn : a.doFn || a.fn;
+    const reviewZone=hit?.p.kind==='Zone'&&hit.status;
+    const label = reviewZone?'ดูแผน ›':a.doLabel || a.label, fn = reviewZone?`bdOpen('${td6cQ(x.it.id)}')`:v2 && a.k === 'place' ? a.fn : a.doFn || a.fn;
     const lead = i === 0, broker = x.key === 'ex2:broker', side = vs2Direction(x);
     const btn = `<button type="button" class="td6b-lk td6c-dl right" data-td6c-doact="${e(x.key)}"${ready ? ' data-focus-ready' : ''} onclick="event.stopPropagation();${td6cFn(fn)}">${e(ready ? label : v491TodayActionLabel(x, a, label))}</button>`;
     const when = td6bWhen(x), ticket = x._vs2Ticket;
     const short = v2 ? focusTodayDoDetail(x, a) : td6cWords(a.detail, a.dtN || 4);
-    const desc = ticket && (!v2 || (a.k !== 'fill' && a.ex2 !== 'decide')) ? ticket.metrics : `<span class="td6d-f">${e(short)}</span><span class="td6d-s">${e(short.replace(/^buy /, ''))}</span>`;
-    const tone = a.k === 'stop-near' ? 'amber' : v2 && [11, 13].includes(a.dn) ? 'green' : 'blue';
+    const desc = hit ? levLive.renderEvent(hit) : ticket && (!v2 || (a.k !== 'fill' && a.ex2 !== 'decide')) ? ticket.metrics : `<span class="td6d-f">${e(short)}</span><span class="td6d-s">${e(short.replace(/^buy /, ''))}</span>`;
+    const tone = hit || a.k === 'stop-near' ? 'amber' : v2 && [11, 13].includes(a.dn) ? 'green' : 'blue';
     const icon = broker ? '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="m9 12 2 2 4-4"/>' :
       a.k === 'stop-near' ? '<path d="M12 4 3 20h18zM12 10v4m0 3h.01"/>' :
       a.k === 'place' ? '<path d="M9 7h11M9 12h11M9 17h11M4 7h1M4 12h1M4 17h1"/>' :
       '<path d="m7 17 10-10M7 7h10v10"/>';
     return `<div class="td6b-di v491-action row ${x.port}${lead ? ' v49-do-first' : ''}${a.k === 'stop-near' ? ' v491-stop' : ''}" data-td6b-di="${e(x.key)}"${todayOwner(x.it)}${v2 ? ` onclick="if(!event.target.closest('button,details')) this.querySelector('[data-td6c-doact]').click()"` : ''}>
       <span class="v491-action-icon circle ${tone}" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${icon}</svg></span>
-      <span class="pc v491-action-text grow"><b><span class="v491-action-number idx" aria-hidden="true">${i + 1}</span>${e(x.sym)}${side ? ' ' + v491Side(side) : ''}</b>${v2&&!broker?todayRoute(x):""}<small class="m">${desc}</small></span>
+      <span class="pc v491-action-text grow"><b><span class="v491-action-number idx" aria-hidden="true">${offset + i + 1}</span>${e(x.sym)}${side ? ' ' + v491Side(side) : ''}</b>${v2&&!broker?todayRoute(x):""}<small class="m">${desc}</small></span>
       ${btn}${broker ? '' : v491RowDisclosure(x.sym, `<span class="v491-deadline">Deadline · <span class="pill pn">${e(when)}</span></span>`, 'today.orderDeadline')}
     </div>`;
   }).join('');
+  const grid=(list,offset=0)=>list.length?`<div class="td6c-dg v491-actions actions" data-td6c-dg style="--rows:${Math.max(1,list.length-1)}">${group(list,offset)}</div>`:'';
+  const separate=pins.length||rest[0]?.key==='ex2:broker';
+  const top=separate?grid(first):'';
+  const rows=separate?grid(rest,first.length):grid(first.concat(rest));
   const state = EX2.brokerStatus;
   const checked = v2 && state?.t && !state.n && state.at && ex2Day(state.at) === thaiToday();
   const brokerLine = checked ? `<div class="v491-focus-broker between"><small>✓ ${e(lr2AcctWord(td6bAccts()))} · ${e(ex2Hm(state.at))}</small><button type="button" class="td6b-lk" data-ex2-checked onclick="ex2BrokerOpen()">Check broker ›</button></div>` : '';
-  queueMicrotask(levLive.paint);
-  const empty = pins.length ? '' : '<div data-lev-empty class="m">ไม่มีงานเร่งด่วน <button type="button" class="td6b-lk" onclick="switchTab(\'plan\')">Plan ›</button></div>';
-  return `<section class="td6b-bar td6b-do v491-card card gap" data-td6b-do${v2 ? ' data-focus-do' : ''}>${heading}<div class="lev-live" data-lev-live="${e(activeAccount||'')}">${levLive.html(activeAccount)}</div>${pins.map(x=>focusTodaySetupHtml(x, true, false, pins.length === 1)).join('')}${rows ? `<div class="td6c-dg v491-actions actions" data-td6c-dg style="--rows:${Math.max(1, doNow.length - 1)}">${rows}</div>` : empty}${brokerLine}</section>`;
+
+  const empty = top || pins.length ? '' : '<div data-lev-empty class="m">ไม่มีงานเร่งด่วน <button type="button" class="td6b-lk" onclick="switchTab(\'plan\')">Plan ›</button></div>';
+  return `<section class="td6b-bar td6b-do v491-card card gap" data-td6b-do${v2 ? ' data-focus-do' : ''}>${heading}${top}<div class="lev-live" data-lev-live="${e(activeAccount||'')}"${v2?' data-lev-signature="'+e(levLive.signature(hits))+'"':''}>${levLive.html(activeAccount)}</div>${pins.map(x=>focusTodaySetupHtml(x, true, false, pins.length === 1)).join('')}${rows || empty}${brokerLine}</section>`;
 }
 /* ═══ TD6c — To do line (one line under the cards): Comp homework 4 › · living-thesis 6 › · News 0 › + Exec 2/2 ✓ · groups open a small list under the line ═══ */
 function td6cNewsN(){ try{ const d = stkLatest(); if(d && !stkIsRead(d.id)){ const rc = stkReadCount(d); return rc[1] - rc[0]; } }catch(e){} return 0; }
@@ -17475,7 +17483,7 @@ function td6bDailyHtml(M){
       <strong class="risk-title">Momentum</strong>
       <div class="risk-accounts">${model.accounts.map(id=>mpHeaderHtml(id, true, false, true)).join('')}</div>
     </section>`;
-  return `${td6bDoNowHtml(model.actions, model.account, model.pins)}${risk}
+  return `${td6bDoNowHtml(model.actions, model.account, model.pins, model.items)}${risk}
     <div class="td6b-cards v491-board board" data-td6b-cards>${cards}</div>${td6bMarketHtml(M)}${todo}`;
 }
 /* single-line head: full form when it fits, else the short one (never wraps, never cut) */
@@ -45817,17 +45825,10 @@ html body #mainWrap #tabFlow .v491-agenda-row.upcoming{background:#edf5ff;border
 </style>
 <!-- Foreground Lev quotes. Read-only: never acknowledge a zone, order or fill. -->
 <style>
-.lev-live:empty,.lev-live:has(.lev-event) ~ [data-lev-empty]{display:none}
-#tabToday [data-focus-do] .qTop:has([data-lev-inline]){flex-wrap:wrap}
-#tabToday [data-lev-inline]{grid-column:1/-1;flex:0 0 100%;min-width:0}
-#tabToday .lev-event{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:3px 10px;width:100%;font-size:13px;line-height:1.55;color:var(--muted);padding:5px 0;border-bottom:1px solid var(--line)}
-#tabToday .lev-inline{border:0;padding:0}
-#tabToday .lev-event b{font-size:14px;color:var(--text)}
-#tabToday .lev-event strong{color:#a45b00}
-#tabToday .lev-event>div:last-child{display:flex;margin-left:auto;gap:12px}
-#tabToday .lev-event button{background:none;color:var(--muted);font:inherit;min-height:36px;padding:0 4px;cursor:pointer;border:0}
-#tabToday .lev-event button:first-child:not(:only-child){color:#0869c8;font-weight:600}
-
+.lev-live:empty{display:none}
+#tabToday .lev-event{color:#a45b00;font-weight:600}
+#tabToday [data-focus-do] .v491-action-text small:has([data-lev-key]){display:block!important;white-space:normal!important;overflow:visible!important;line-height:1.5!important}
+#tabToday [data-focus-do] button[data-lev-key]{color:var(--muted);background:transparent;font:inherit;border:0;min-height:28px;padding:2px 4px;cursor:pointer}
 .lev-live:not(:empty){display:flex;flex-wrap:wrap;gap:4px 16px;margin:6px 0;font-size:12px;line-height:1.6;color:var(--muted,#596779);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 #td3Toast.lev-notice [data-td3-toasttxt]{white-space:pre-line;overflow:visible;line-height:1.5}
 #td3Toast.lev-notice{box-sizing:border-box;overflow-wrap:anywhere;width:max-content;max-width:min(92vw,480px);bottom:calc(92px + env(safe-area-inset-bottom,0px));pointer-events:none}

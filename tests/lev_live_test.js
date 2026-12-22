@@ -31,7 +31,7 @@ const env={
       {price:gold,symbol:'XAU',currency:'USD',updatedAt:iso()}:{price:String(btc),time:iso()}};
   }
 };
-vm.runInNewContext(helpers+'\n'+src.replace('return {html,schedule,reset,act,paint}', 'return {html,schedule,reset,act,paint,quote,target,observe,tick,plans,read,renderEvent}')+'\nthis.live=levLive',env);
+vm.runInNewContext(helpers+'\n'+src.replace('return {html,schedule,reset,act,paint,priority,signature,renderEvent}', 'return {html,schedule,reset,act,paint,priority,quote,target,observe,tick,plans,read,renderEvent}')+'\nthis.live=levLive',env);
 const live=env.live;
 const zone={v3:true,id:'one',pb_acct:'main',asset:'XAUUSD',bias:'Long',sx1:true,sx1_zone:'3,600–3,590'};
 const entry={v3:true,id:'two',pb_acct:'fam',asset:'BTC',bias:'Long',entry:44000,sx1_method:'Pivot'};
@@ -102,16 +102,41 @@ async function step(ms=30000){now+=ms;live.tick();await new Promise(setImmediate
  assert.equal(first.price,3598);
  const ack=()=>live.act({dataset:{levKey:main.key,at:String(first.at)}},true);
  gold=3620;await step();await step();
- assert.match(live.renderEvent(main,live.read(main),false),/นอก Zone แล้ว/);
+ assert.match(live.renderEvent(live.priority('main')[0]),/นอก Zone แล้ว/);
  assert.equal(live.read(main).at,first.at);
  const freshEnv={...env,sessionStorage:{getItem:()=>null,setItem(){}}};
- vm.runInNewContext(helpers+'\n'+src.replace('return {html,schedule,reset,act,paint}', 'return {html,schedule,reset,act,paint,tick,read}')+'\nthis.live=levLive',freshEnv);
+ vm.runInNewContext(helpers+'\n'+src.replace('return {html,schedule,reset,act,paint,priority,signature,renderEvent}', 'return {html,schedule,reset,act,paint,tick,read}')+'\nthis.live=levLive',freshEnv);
  freshEnv.live.tick();await new Promise(setImmediate);
  assert.equal(freshEnv.live.read(main).price,3598);
- ack();assert(live.read(main).seen);assert(!live.read(fam).seen);
+ assert.equal(live.priority().length,2);ack();assert.equal(live.priority().length,1);assert(live.read(main).seen);assert(!live.read(fam).seen);
  gold=3597;await step();assert(!live.read(main).seen);
  ack();assert(!live.read(main).seen);
  assert.equal(live.read(live.target({...zone,id:'persist',sx1_zone:'3700'},'main')),null);
  env.satIdeasList=[];await step();assert.equal(live.plans().length,0);
  console.log('PASS Do now survives restart and exit, scoped acknowledgement, re-entry, changed levels and cancellation');
 })().catch(e=>{console.error(e);process.exitCode=1});
+
+// Render the real Do now template with pinned, already listed and ordinary plans.
+{
+ const start=html.indexOf('function td6bDoNowHtml(');
+ const template=html.slice(start,html.indexOf('\n}',start)+2);
+ const row=id=>({key:'b:'+id,sym:id,port:'sat',it:{kind:'sat',id,acct:'main'}});
+ const zone=row('XAU'),entry=row('BTC'),other=row('other');
+ const stub=()=>'',identity=x=>x;
+ let hits=[zone,entry].map(x=>({p:{id:x.sym,acct:'main',kind:x===zone?'Zone':'Entry'},status:''}));
+ const ctx={td6bE:identity,td6bAccts:()=>['main'],lr2AcctWord:stub,focusLegacy:()=>false,
+  au2ChipHtml:stub,levLive:{priority:()=>hits,signature:stub,html:stub,renderEvent:()=>'<em>trigger</em>'},
+  lr2AcctOf:it=>it.acct,td6cAct:x=>({label:'Step',fn:'step'+x.sym+'()',k:'zone'}),
+  focusTodayReady:()=>false,td6cQ:identity,td6cFn:identity,vs2Direction:stub,v491TodayActionLabel:(x,a,l)=>l,
+  td6bWhen:stub,focusTodayDoDetail:stub,todayOwner:stub,todayRoute:stub,v491RowDisclosure:stub,
+  focusTodaySetupHtml:()=>'<i>pinned</i>',EX2:{}};
+ vm.runInNewContext(template,ctx);
+ const draw=()=>ctx.td6bDoNowHtml([other,entry],null,[zone],[other,zone,entry]);
+ const rendered=draw();
+ assert.deepEqual([...rendered.matchAll(/data-td6b-di="b:(.*?)"/g)].map(x=>x[1]),['XAU','BTC','other']);
+ assert(!rendered.includes('pinned'));
+ assert.match(rendered,/stepXAU\(\)/);assert.match(rendered,/stepBTC\(\)/);
+ hits[0].status='นอก Zone แล้ว';assert(!draw().includes('stepXAU()'));assert.match(draw(),/bdOpen/);
+ hits=[];assert.match(draw(),/pinned/);assert(!draw().includes('trigger'));
+ console.log('PASS Do now alert order, pin restoration, original actions and out-of-zone review');
+}
