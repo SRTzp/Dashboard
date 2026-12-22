@@ -51,6 +51,9 @@ def check(pw, width, engine):
         card=watch.locator('.wr:visible')
         expect(card).to_have_count(1)
         first_view(page,card,'momentum',engine,width)
+        expect(card.locator('.wr-stats b').first).to_have_text('99')
+        if width>=1024:
+            expect(watch.locator('[data-v491-watch-stock][data-sym="NVDA"]:visible')).to_contain_text('RS 99')
         expect(card).to_contain_text('35%')
         expect(card).to_contain_text('+35%')
         expect(card).to_contain_text('Q3 FY26')
@@ -89,6 +92,7 @@ def check(pw, width, engine):
         expect(core).to_contain_text('Core draft')
         first_view(page,watch.locator('.wr:visible'),'core',engine,width)
         expect(core.locator('[data-series="0"]')).to_be_visible()
+        expect(core.locator('[data-series="0"] thead')).to_contain_text('FY2024 – FY2025')
         expect(core).to_contain_text('+20% YoY')
         core.locator('[data-series="0"] .wr-trend button').first.click()
         expect(core.locator('.wr-values:visible')).to_contain_text('2024-12-31')

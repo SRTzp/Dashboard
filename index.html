@@ -38293,7 +38293,7 @@ function wrPeriods(rows,years,annual){
     if(!Number.isFinite(time)) return '—';
     for(const a of anchors){
       const days=(time-Date.parse(a.end))/86400000, step=Math.round(days/91.31);
-      if(Math.abs(days-step*91.31)>14 || (annual && step%4)) continue;
+      if(Math.abs(days-step*91.31)>14 || (annual && step!==0)) continue;
       const span=label?(Date.parse(a.end)-Date.parse(label.end))/86400000:NaN;
       const offset=Math.round(span/365.25);
       const year=Math.abs(span-offset*365.25)<15?label.fyLabel+offset:null;
@@ -38335,7 +38335,7 @@ function wrTable(rows,annual=false,years=[],core=false){
       const change=annual&&days>=350&&days<=380&&Number.isFinite(latest)&&Number.isFinite(base)?
         (k==='margin'?fmt(latest-base,' pp',true):base>0?fmt((latest/base-1)*100,'% YoY',true):''):'';
       const delta=change?'<span class="wr-delta '+(latest<base?'down':'')+'">'+change+'</span>':'';
-      return '<tr><th><button type="button" aria-expanded="false" onclick="wrExpand(this)">'+name+' ›</button></th>'+
+      return '<tr><th><button type="button" aria-expanded="false" onclick="wrExpand(this)">'+name+'&nbsp;›</button></th>'+
         (core?spark+'<td><b>'+text.at(-1)+'</b>'+delta+'</td>':text.map((s,i)=>'<td title="'+e(rows[i].end)+'">'+(i===v.length-1?'<b>'+s+'</b>':s)+'</td>').join('')+spark)+
         '</tr><tr hidden><td colspan="'+head.length+'"><div class="wr-values">'+rows.map((r,i)=>'<div>'+e(labels[i])+'<b>'+text[i]+'</b>'+e(r.end)+'</div>').join('')+'</div></td></tr>';
     }).join('')+'</tbody></table></div>';
@@ -38400,6 +38400,10 @@ function wrSuggest(it,k){
   const text=wrData(it)?.analysis?.core?.[({why:'thesis',exit:'breaker'})[k]];
   return text?'<details><summary>ดูร่าง AI</summary><p class="wr-draft">'+escHtml(text)+'</p><button type="button" class="hw1-lnk" onclick="wrApply(this)">ใช้ร่างเมื่อช่องว่าง · บันทึกอัตโนมัติ</button></details>':'';
 }
+function wrDisplayRs(it,rs){
+  if(rs.ok) return rs.rating;
+  return it.market==='TH' ? '—' : (hw2ScreenRow(it)?.r ?? '—');
+}
 function wrCard(it,readOnly=false,actions=''){
   const d=wrData(it); if(!d) return actions;
   const snapshot=wrSnapshot(it,d);
@@ -38411,8 +38415,7 @@ function wrCard(it,readOnly=false,actions=''){
   const link=(url,label)=>/^https:\/\//i.test(String(url))?'<a target="_blank" rel="noopener noreferrer" href="'+e(url)+'">'+e(label)+' ↗</a>':e(label);
   const earn=hw2EarnOf(it,hw2ScreenRow(it))?.nx || (market.earnings>=thaiToday()?market.earnings:'');
   const rs=wl5RsOf(it), sec=wl5Sec(it), quadrant=sec && WL5_QUAD[sec.quad];
-  const screen=it.market==='TH' ? null : hw2ScreenRow(it);
-  const stats=[['RS',rs.ok?rs.rating:(screen?.r??'—')],['RRG',quadrant?.[2]||'—'],['Vol / 50D',Number.isFinite(market.relativeVolume)?market.relativeVolume+'×':'—'],['งบถัดไป',earn?lr5Day(earn):'—']];
+  const stats=[['RS',wrDisplayRs(it,rs)],['RRG',quadrant?.[2]||'—'],['Vol / 50D',Number.isFinite(market.relativeVolume)?market.relativeVolume+'×':'—'],['งบถัดไป',earn?lr5Day(earn):'—']];
   const chip=(key,x,on)=>'<button type="button" data-'+key+'="'+e(x)+'" onclick="wrChoose(this)" aria-pressed="'+!!on+'">'+e(x)+'</button>';
   const primary=WR_TAGS.filter((x,i)=>i<3||o.tags?.includes(x));
   const more=WR_TAGS.filter(x=>!primary.includes(x));
@@ -38477,7 +38480,7 @@ function v491WatchStocks(host, rows, selected, archived, error){
     const warning = core ? wc2Earn(it) : wc3Earn(it);
     const earn = warning && (core || warning.held) ? warning.txt : '';
     const conviction=wrView(it).level;
-    const title = escHtml(wl1Bare(sym)) + '　' + v491WatchTag('RS ' + (rs.ok ? rs.rating : '—'));
+    const title = escHtml(wl1Bare(sym)) + '　' + v491WatchTag('RS ' + (wrData(it)?wrDisplayRs(it,rs):(rs.ok?rs.rating:'—')));
     const hw = done ? '✓' : `${req.length - wl1HwMissing(it).length}/${req.length}`;
     return `<div class="stock${selected?.sym === sym ? ' choice' : ''}" data-v491-watch-stock data-sym="${escHtml(sym)}">${v491WatchFocus(it)}
       ${v491WatchRow(title, [status.label, conviction && 'มั่นใจ'+conviction, reason.trigger].filter(Boolean).join(' · '),
