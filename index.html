@@ -10962,7 +10962,7 @@ const levLive = (()=>{
   }
   function text(p,s){
     const level=fmt(p.lo)+(p.lo===p.hi?'':'–'+fmt(p.hi));
-    return lr2AcctWord([p.acct])+' · '+p.asset+' '+p.side+' · '+s.message+' '+level+' · '+fmt(s.price);
+    return lr2AcctWord([p.acct])+' · '+p.asset+' '+p.side+' · '+s.message+' '+level+'\nราคา '+fmt(s.price);
   }
   function html(account){
     // Prices belong in trigger notifications only. Reserve Do now for outages.
@@ -13148,6 +13148,8 @@ function td3ToastShow(msg, undo){
 setInterval(()=>{ try{
   const t = document.getElementById('td3Toast'); if(!t || t.style.display === 'none' || !td3SheetUp()) return;
   const m = t.querySelector('[data-td3-toasttxt]'); t.style.display = 'none'; clearTimeout(td3ToastT);
+  // A delivered quote must not be replayed as a generic toast after a long edit.
+  if(t.classList.contains('lev-notice'))return;
   if(m) td3ToastShow(m.textContent, !!t.querySelector('[data-td3-undo]'));
 }catch(e){} }, 120);
 /* ═══ TD4a — Candidate pipeline: Today New Cand · Delete/dismiss · Back in Ideas · Candidate → Watchlist x/5 ═══
@@ -45739,7 +45741,8 @@ html body #mainWrap #tabFlow .v491-agenda-row.upcoming{background:#edf5ff;border
 <style>
 .lev-live:empty{display:none}
 .lev-live:not(:empty){display:flex;flex-wrap:wrap;gap:4px 16px;margin:6px 0;font-size:12px;line-height:1.6;color:var(--muted,#596779);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
-#td3Toast.lev-notice{white-space:pre-line;overflow-wrap:anywhere;width:max-content;max-width:min(92vw,480px);bottom:calc(92px + env(safe-area-inset-bottom,0px));pointer-events:none}
+#td3Toast.lev-notice [data-td3-toasttxt]{white-space:pre-line;overflow:visible;line-height:1.5}
+#td3Toast.lev-notice{box-sizing:border-box;overflow-wrap:anywhere;width:max-content;max-width:min(92vw,480px);bottom:calc(92px + env(safe-area-inset-bottom,0px));pointer-events:none}
 </style>
 
 </body>

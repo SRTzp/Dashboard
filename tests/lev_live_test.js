@@ -64,9 +64,9 @@ async function step(ms=30000){now+=ms;live.tick();await new Promise(setImmediate
  assert.equal(received.length,0);assert.equal(urls.length,4);
  blocked=false;await step(3000);await step(3000);await step(3000);
  assert.equal(new Set(received).size,3);assert.equal(urls.length,4);
- assert(received.some(m=>/^Main .*XAUUSD .*เข้า Zone .*3,595/.test(m)));
- assert(received.some(m=>/^Family .*XAUUSD .*เข้า Zone .*3,595/.test(m)));
- assert(received.some(m=>/^Family .*BTCUSD .*ถึง Entry .*44,001/.test(m)));
+ assert(received.some(m=>/^Main .*XAUUSD .*เข้า Zone .*\nราคา 3,595/.test(m)));
+ assert(received.some(m=>/^Family .*XAUUSD .*เข้า Zone .*\nราคา 3,595/.test(m)));
+ assert(received.some(m=>/^Family .*BTCUSD .*ถึง Entry .*\nราคา 44,001/.test(m)));
  assert(!received.some(m=>/^Main .*BTCUSD/.test(m)));
  await step();assert.equal(received.length,3);assert.equal(live.html(),'');
  live.reset();await step();assert.equal(received.length,3);
