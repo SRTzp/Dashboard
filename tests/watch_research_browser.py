@@ -25,17 +25,33 @@ def first_view(page, card, name, engine, width):
     print('PASS first view',name,engine,width)
 
 
+def check_snapshot(card):
+    box=card.locator('.wr-summary')
+    link=box.locator('.wr-business summary')
+    for expanded in [False,True,False]:
+        if box.locator('.wr-business').evaluate('el=>el.open') != expanded:
+            link.click()
+        assert box.locator('.wr-business').evaluate('el=>el.open') == expanded
+        assert box.evaluate("""box=>box.scrollWidth<=box.clientWidth+1 &&
+            [...box.querySelectorAll('.wr-breakdown>div')].every(row=>{
+                const [label,pct]=row.children;
+                return !row.offsetWidth || (label.getBoundingClientRect().right<=pct.getBoundingClientRect().left+1 &&
+                    pct.getBoundingClientRect().right<=box.getBoundingClientRect().right+1)
+            })""")
+        assert card.evaluate('()=>document.documentElement.scrollWidth<=innerWidth+1')
+
+
 def check(pw, width, engine):
     quarters=[dict(end='2026-'+month+'-30',salesYoY=n,epsYoY=n+5,margin=60)
               for month,n in [('03',10),('06',20),('09',30)]]
     data=dict(symbol='NVDA',version=1,market=dict(asOf='2026-10-01',relativeVolume=1.3),
               financial=dict(quarters=quarters,years=[dict(end='2025-12-31',fyLabel=2025)],
-              mix=dict(fy=2025,basis='Segments',parts=[dict(name='Cloud',pct=60),dict(name='Tools',pct=40)])),news=dict(items=[dict(title='Sample headline',date='2026-09-30',url='https://example.org/news')]),
+              mix=dict(fy=2025,basis='Segments',products=[dict(name='Product',pct=80),dict(name='Service',pct=20)],parts=[dict(name='Cloud',pct=60),dict(name='Tools',pct=40)])),news=dict(items=[dict(title='Sample headline',date='2026-09-30',url='https://example.org/news')]),
               analysis=dict(business='ออกแบบชิปประมวลผล'),
-              profile=dict(description='<img src=x> literal'))
+              profile=dict(description='<img src=x> literal '+('LongEnglishBusinessDescription'*12)))
     wl=[dict(t='NVDA', x=dict(archived=True,note='keep',watchResearch=data,ladder_watch=False,
                               hw=dict(trigger='keep'),watchOpinions=dict(momentum=dict(level='สูง',at='2025-01-01'))))]
-    research=dict(data,symbol='COST',analysis=dict(core=dict(thesis='Core draft',moat='<img src=x> test',
+    research=dict(data,symbol='COST',analysis=dict(business='ธุรกิจตัวอย่าง',core=dict(thesis='Core draft',moat='<img src=x> test',
                   breaker='Review condition')),financial=dict(quarters=quarters,years=[dict(end='2024-12-31',sales=10000000),dict(end='2025-12-31',sales=12000000,fyLabel=2025)]))
     wl.append(dict(t='COST',x=dict(ladder_watch=True,ladder_watch_set=True,watchResearch=research)))
     device=make_pw(pw,engine,width,844) if engine=='webkit' else pw
@@ -54,6 +70,8 @@ def check(pw, width, engine):
         expect(card.locator('.wr-stats b').first).to_have_text('99')
         if width>=1024:
             expect(watch.locator('[data-v491-watch-stock][data-sym="NVDA"]:visible')).to_contain_text('RS 99')
+        check_snapshot(card)
+        expect(card.locator('.wr-business')).to_contain_text('80%')
         expect(card).to_contain_text('35%')
         expect(card).to_contain_text('+35%')
         expect(card).to_contain_text('Q3 FY26')
@@ -91,6 +109,7 @@ def check(pw, width, engine):
         core=watch.locator('.wr-core:visible')
         expect(core).to_contain_text('Core draft')
         first_view(page,watch.locator('.wr:visible'),'core',engine,width)
+        check_snapshot(watch.locator('.wr:visible'))
         expect(core.locator('[data-series="0"]')).to_be_visible()
         expect(core.locator('[data-series="0"] thead')).to_contain_text('FY2024 – FY2025')
         expect(core).to_contain_text('+20% YoY')

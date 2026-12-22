@@ -96,7 +96,7 @@ def sec_rows(payload):
 
 
 def filing_mix(xml, annual):
-    """Accept one annual USD breakdown only. Never combine axes or nested subtotals."""
+    """Reconcile annual USD breakdowns independently, preferring external segment revenue."""
     import xml.etree.ElementTree as ET
     if len(xml)>25_000_000 or b'<!DOCTYPE' in xml.upper():
         raise ValueError('Unsupported XML')
@@ -115,7 +115,7 @@ def filing_mix(xml, annual):
             continue
         axes={m.get('dimension').split(':')[-1]:m.text.split(':')[-1] for m in c.findall('.//{*}explicitMember')}
         contexts[c.get('id')]=axes
-    groups={}
+    groups,eliminations={},{}
     total=annual.get('sales')
     if not total or total<=0:
         return int(fy),None
@@ -126,15 +126,26 @@ def filing_mix(xml, annual):
         axes=contexts.get(x.get('contextRef'))
         if not axes or x.get('unitRef') not in units or number(x.text) is None:
             continue
+        if len(axes)==2 and 'StatementBusinessSegmentsAxis' in axes and axes.get('ConsolidationItemsAxis')=='IntersegmentEliminationMember':
+            eliminations.setdefault(tag,{}).setdefault(axes['StatementBusinessSegmentsAxis'],set()).add(float(x.text))
         for axis in ('StatementBusinessSegmentsAxis','ProductOrServiceAxis'):
             if axis not in axes or not (len(axes)==1 or (len(axes)==2 and axes.get('ConsolidationItemsAxis')=='OperatingSegmentsMember')):
                 continue
             key=axis,tag,len(axes)
             groups.setdefault(key,{}).setdefault(axes[axis],set()).add(float(x.text))
-    for (axis,_,_),rows in sorted(groups.items(),key=lambda r:r[0][0]!='StatementBusinessSegmentsAxis'):
+    result=None
+    for (axis,tag,depth),rows in sorted(groups.items(),key=lambda r:r[0][0]!='StatementBusinessSegmentsAxis'):
         if len(rows)<2 or any(len(v)!=1 or min(v)<0 for v in rows.values()):
             continue
         values={k:min(v) for k,v in rows.items()}
+        net=False
+        if axis=='StatementBusinessSegmentsAxis' and depth==2 and sum(values.values())>total:
+            # Require a unique, nonnegative intercompany amount for every segment.
+            cuts=eliminations.get(tag,{})
+            if cuts.keys()==values.keys() and all(len(v)==1 and 0<=min(v)<=values[k] for k,v in cuts.items()):
+                external={k:v-min(cuts[k]) for k,v in values.items()}
+                if abs(sum(external.values())-total)<.01:
+                    values,net=external,True
         delta=total-sum(values.values())
         if abs(delta)>total*.001:
             continue
@@ -143,8 +154,14 @@ def filing_mix(xml, annual):
         parts=[dict(name=label(k),pct=round(v*100/total,2)) for k,v in sorted(values.items(),key=lambda p:-p[1])]
         if delta:
             parts.append(dict(name='ส่วนต่างจากยอดรวม',pct=round(delta*100/total,2)))
-        return int(fy),dict(parts=parts,basis='Segments' if axis.startswith('Statement') else 'Products & services',end=end)
-    return int(fy),None
+        if result is None:
+            result=dict(parts=parts,basis='Segments' if axis.startswith('Statement') else 'Products & services',end=end)
+            if net:
+                result['externalOnly']=True
+        elif axis=='ProductOrServiceAxis' and result['basis']=='Segments':
+            result['products']=parts
+            break
+    return int(fy),result
 
 
 def enrich_filing(cik, rows):
@@ -379,7 +396,7 @@ CORE_FIELDS = ('thesis','model','moat','runway','monitor','capital','valuation',
 def summarize(db, kind, public):
     business = kind == 'business'
     fields = {'business':{'type':'string'}} if business else {'impact':{'type':'string'},'source':{'type':'integer'}}
-    task = ('business: one short sentence describing the products or services, paying customers and how the company earns revenue. No percentages or forecasts. Empty when unknown.'
+    task = ('business: two concise Thai sentences, up to 320 characters total. Name key products or services and what they do, then describe paying customers and how revenue is earned. Use only supplied facts. Omit missing details. No percentages or forecasts. Empty when unknown.'
             if business else
             'source: zero-based index of one directly relevant reported company event with potential impact '
             'over 1-6 months. Ignore commentary, stock price moves and unrelated headlines. impact: one short '

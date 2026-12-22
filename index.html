@@ -38350,8 +38350,8 @@ function wrSnapshot(it,d){
   const fact=fs?.deal?.text||'', th=t=>/[ก-๙]/.test(t||'');
   const choices=[[fact,'Fact Sheet'],[d.analysis?.business,'AI'],[d.analysis?.core?.model,'AI'],[raw,'Yahoo Finance']];
   const [full,origin]=choices.find(([t])=>th(t))||choices.find(([t])=>t)||['',''];
-  const brief=full===raw&&!th(full)?full.split(/(?<=\.)\s+(?=[A-Z])/)[0]:String(full);
-  const text=brief.length>220?brief.slice(0,217).trimEnd()+'…':brief;
+  const brief=String(full).trim();
+  const text=brief.length>360?brief.slice(0,357).trimEnd()+'…':brief;
   const valid=a=>Array.isArray(a)&&a.length>0&&a.every(p=>p.name&&Number.isFinite(p.pct));
   const sec=valid(mix?.parts), items=sec?mix.parts:valid(fs?.streams)?fs.streams:[];
   const source=sec?'FY'+mix.fy+' · '+mix.basis:fs?.streamsBasis||'Fact Sheet';
@@ -38359,9 +38359,15 @@ function wrSnapshot(it,d){
   const originals=[...new Map(choices.filter(([t])=>t&&t!==text).map(([t,label])=>[t,label]))];
   const extra=originals.map(([t,label])=>'<p><b>'+e(label)+'</b> · '+e(t)+'</p>').join('')+
     (url?'<p><a target="_blank" rel="noopener noreferrer" href="'+e(url)+'">SEC 10-K ↗</a></p>':'');
-  const summary='<div class="wr-summary"><b>Business snapshot</b>'+(origin==='AI'?' <span>สรุปโดย AI</span>':'')+
+  const rows=a=>a.map(p=>'<div><span>'+e(p.name)+'</span><b>'+e(String(p.pct))+'%</b></div>').join('');
+  const more=(items.length>4?'<div class="wr-breakdown">'+rows(items.slice(4))+'</div>':'')+
+    (sec&&valid(mix.products)?'<b>Products & services · FY'+e(String(mix.fy))+'</b><div class="wr-breakdown">'+rows(mix.products)+'</div>':'')+
+    (sec&&mix.externalOnly?'<small>หักยอดขายระหว่างกลุ่มธุรกิจแล้ว</small>':'')+
+    originals.map(([t,label])=>'<p><b>'+e(label)+'</b> · '+e(t)+'</p>').join('');
+  const summary='<div class="wr-summary"><b>Business snapshot</b>'+(origin?' <span>'+e(origin==='AI'?'สรุปโดย AI':origin)+'</span>':'')+
     '<p>'+e(text||'ยังไม่มีคำอธิบายธุรกิจ')+'</p>'+
-    (items.length?'<div class="wr-mix">'+items.map(p=>'<span>'+e(p.name)+' <b>'+e(String(p.pct))+'%</b></span>').join('')+'</div><small>สัดส่วนรายได้ · '+e(source)+'</small>':'<small>ยังไม่มีสัดส่วนรายได้ที่ตรวจสอบได้</small>')+'</div>';
+    (items.length?'<small>สัดส่วนรายได้ · '+e(source)+'</small><div class="wr-mix wr-breakdown">'+rows(items.slice(0,4))+'</div>':'<small>ยังไม่มีสัดส่วนรายได้ที่ตรวจสอบได้</small>')+
+    (more?'<details class="wr-business"><summary>รายละเอียดธุรกิจ'+(items.length>4?' · อีก '+(items.length-4)+' รายการ':'')+'</summary>'+more+'</details>':'')+'</div>';
   return {summary,extra};
 }
 function wrCoreResearch(it,d,ys,qs,date){
@@ -45453,6 +45459,17 @@ html body #mainWrap #tabFlow .v491-agenda-row.upcoming{background:#edf5ff;border
 .wr .wr-summary>span{font-size:12px;color:#536581}
 .wr .wr-mix,.wr .wr-values{display:flex;gap:6px 16px;flex-wrap:wrap;margin:7px 0;text-align:left}
 .wr .wr-mix span{font-size:13px;color:#36465c}
+.wr .wr-summary .wr-breakdown{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:4px 20px;margin:5px 0}
+.wr .wr-breakdown>div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:baseline;font-size:13px;overflow-wrap:anywhere}
+.wr .wr-breakdown b{color:#163862;font-variant-numeric:tabular-nums;white-space:nowrap}
+.wr .wr-summary .wr-business{margin:0}
+.wr .wr-business summary{color:#22558b;font-size:13px}
+.wr .wr-summary p{white-space:normal;overflow-wrap:anywhere}
+@media(max-width:540px){
+ .wr .wr-business summary{min-height:44px;line-height:32px;box-sizing:border-box}
+ .wr .wr-summary>p{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+ .wr .wr-summary:has(.wr-business[open])>p,.wr .wr-summary:not(:has(.wr-business))>p{display:block}
+}
 .wr .wr-values>div{display:grid;color:#55637a;font-size:12px}
 .wr .wr-values b,.wr .wr-mix b{color:#163862;font-size:14px}
 .wr .wr-spark{display:block;width:100%;min-width:50px;max-width:130px;height:31px;margin-left:auto}
