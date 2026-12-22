@@ -38337,21 +38337,29 @@ function wrExpand(btn){
 }
 function wrSnapshot(it,d){
   const e=escHtml,fs=typeof ltFs==='function'?ltFs(it):null, mix=d.financial?.mix;
-  const ai=d.analysis?.business||d.analysis?.core?.model, raw=d.profile?.description||'';
-  const text=fs?.deal?.text||ai||raw.split(/(?<=\.)\s+(?=[A-Z])/).slice(0,2).join(' ')||'ยังไม่มีคำอธิบายธุรกิจ';
+  const raw=String(d.profile?.description||'');
+  const fact=fs?.deal?.text||'', th=t=>/[ก-๙]/.test(t||'');
+  const choices=[[fact,'Fact Sheet'],[d.analysis?.business,'AI'],[d.analysis?.core?.model,'AI'],[raw,'Yahoo Finance']];
+  const [full,origin]=choices.find(([t])=>th(t))||choices.find(([t])=>t)||['',''];
+  const brief=full===raw&&!th(full)?full.split(/(?<=\.)\s+(?=[A-Z])/)[0]:String(full);
+  const text=brief.length>220?brief.slice(0,217).trimEnd()+'…':brief;
   const valid=a=>Array.isArray(a)&&a.length>0&&a.every(p=>p.name&&Number.isFinite(p.pct));
   const sec=valid(mix?.parts), items=sec?mix.parts:valid(fs?.streams)?fs.streams:[];
   const source=sec?'FY'+mix.fy+' · '+mix.basis:fs?.streamsBasis||'Fact Sheet';
   const url=sec&&/^https:\/\/www\.sec\.gov\/Archives\//.test(mix.url)?mix.url:null;
-  return '<div class="wr-summary"><b>Business snapshot</b> <span>'+(fs?.deal?.text?'Fact Sheet':ai?'AI':'Yahoo Finance')+'</span><p>'+e(text)+'</p>'+
-    (items.length?'<div class="wr-mix">'+items.map(p=>'<span>'+e(p.name)+' <b>'+e(String(p.pct))+'%</b></span>').join('')+'</div><small>สัดส่วนรายได้ · '+e(source)+(url?' · <a target="_blank" rel="noopener noreferrer" href="'+e(url)+'">SEC 10-K ↗</a>':'')+'</small>':'<small>ยังไม่มีสัดส่วนรายได้ที่ตรวจสอบได้</small>')+
-    (raw&&raw!==text?'<details><summary>รายละเอียดธุรกิจ</summary><p>'+e(raw)+'</p></details>':'')+'</div>';
+  const originals=[...new Map(choices.filter(([t])=>t&&t!==text).map(([t,label])=>[t,label]))];
+  const extra=originals.map(([t,label])=>'<p><b>'+e(label)+'</b> · '+e(t)+'</p>').join('')+
+    (url?'<p><a target="_blank" rel="noopener noreferrer" href="'+e(url)+'">SEC 10-K ↗</a></p>':'');
+  const summary='<div class="wr-summary"><b>Business snapshot</b>'+(origin==='AI'?' <span>สรุปโดย AI</span>':'')+
+    '<p>'+e(text||'ยังไม่มีคำอธิบายธุรกิจ')+'</p>'+
+    (items.length?'<div class="wr-mix">'+items.map(p=>'<span>'+e(p.name)+' <b>'+e(String(p.pct))+'%</b></span>').join('')+'</div><small>สัดส่วนรายได้ · '+e(source)+'</small>':'<small>ยังไม่มีสัดส่วนรายได้ที่ตรวจสอบได้</small>')+'</div>';
+  return {summary,extra};
 }
 function wrCoreResearch(it,d,ys,qs,date){
   const e=escHtml, ai=d.analysis?.core||{}, mine=it.my_thesis||{}, profile=d.profile||{};
   const pe=Number.isFinite(profile.forwardPE)&&profile.forwardPE>0 ? ' · Forward P/E '+profile.forwardPE.toFixed(1)+'×' : '';
   const line=(k,question)=>ai[k]?'<p><small>ร่าง AI</small> '+e(ai[k])+'</p>':'<p>'+question+'</p>';
-  const group=(label,content)=>'<details><summary>'+e(label)+'</summary>'+content+'</details>';
+  const group=(label,content)=>'<div class="wr-topic"><b>'+e(label)+'</b>'+content+'</div>';
   return '<div class="wr-core"><div class="wr-brief"><b>Investment thesis</b>'+
     (ai.thesis?'<small> · ร่าง AI · '+date('core')+'</small><p>'+e(ai.thesis)+'</p>':'<p>'+e(mine.why||'ธุรกิจนี้จะเติบโตต่อได้เพราะอะไร?')+'</p>')+
     '<b>ต้องติดตาม</b> '+e(mine.evidence||ai.monitor||'เลือกตัวเลขที่พิสูจน์สมมติฐานได้')+
@@ -38359,11 +38367,11 @@ function wrCoreResearch(it,d,ys,qs,date){
     '<div class="wr-chips"><b>Financial trend</b>'+['5 ปี','8 ไตรมาส'].map((label,i)=>'<button type="button" data-period="'+i+'" aria-pressed="'+(i===Number(!ys.length))+'" onclick="wrPeriod(this)">'+label+'</button>').join('')+'</div>'+
     '<div data-series="0" '+(!ys.length?'hidden':'')+'><small>'+e(profile.currency||'ไม่ระบุสกุลเงิน')+' · M = ล้าน · '+ys.length+' ปี</small>'+wrTable(ys,true,ys,true)+'</div>'+
     '<div data-series="1" '+(ys.length?'hidden':'')+'><small>'+qs.length+' ไตรมาส</small>'+wrTable(qs,false,ys,true)+'</div>'+
-    group('Business & Moat',(ai.model?line('model',''):'<p>'+e(profile.description||'ลูกค้าคือใคร รายได้มาจากไหน?')+'</p>')+line('moat','อะไรทำให้ลูกค้าเปลี่ยนไปหาคู่แข่งได้ยาก และมีหลักฐานอะไร?'))+
+    '<details><summary>เจาะลึกธุรกิจ · Moat · การเติบโต · มูลค่า'+e(pe)+'</summary>'+group('Business & Moat',(ai.model?line('model',''):'<p>'+e(profile.description||'ลูกค้าคือใคร รายได้มาจากไหน?')+'</p>')+line('moat','อะไรทำให้ลูกค้าเปลี่ยนไปหาคู่แข่งได้ยาก และมีหลักฐานอะไร?'))+
     group('Growth & Monitoring',line('runway','ยังขยายฐานลูกค้าหรือเพิ่มรายได้ต่อลูกค้าได้แค่ไหน?')+line('monitor','ตัวเลขไหนควรดีขึ้นในงบถัดไป?'))+
     group('Management & Capital allocation',line('capital','ตรวจ FCF เทียบการลงทุน การซื้อหุ้นคืน และหนี้')+'<small>ตรวจผลจริงเทียบสิ่งที่ผู้บริหารเคยให้ไว้</small>')+
     group('Valuation'+pe,'<small>Yahoo Finance · '+date('profile')+'</small>'+line('valuation','การเติบโตที่คาดไว้รองรับราคาปัจจุบันหรือไม่?'))+
-    group('Bear case · เงื่อนไขทบทวน',line('breaker','ถ้าอะไรเปลี่ยนไป เหตุผลที่ถือจะไม่จริงอีกต่อไป?')+(mine.exit?'<p><b>ของคุณ</b> '+e(mine.exit)+'</p>':''))+'</div>';
+    group('Bear case · เงื่อนไขทบทวน',line('breaker','ถ้าอะไรเปลี่ยนไป เหตุผลที่ถือจะไม่จริงอีกต่อไป?')+(mine.exit?'<p><b>ของคุณ</b> '+e(mine.exit)+'</p>':''))+'</details></div>';
 }
 function wrPeriod(btn){
   const root=btn.closest('.wr-core');
@@ -38383,12 +38391,13 @@ function wrSuggest(it,k){
   const text=wrData(it)?.analysis?.core?.[({why:'thesis',exit:'breaker'})[k]];
   return text?'<details><summary>ดูร่าง AI</summary><p class="wr-draft">'+escHtml(text)+'</p><button type="button" class="hw1-lnk" onclick="wrApply(this)">ใช้ร่างเมื่อช่องว่าง · บันทึกอัตโนมัติ</button></details>':'';
 }
-function wrCard(it,readOnly=false){
-  const d=wrData(it); if(!d) return '';
+function wrCard(it,readOnly=false,actions=''){
+  const d=wrData(it); if(!d) return actions;
+  const snapshot=wrSnapshot(it,d);
   const e=escHtml, core=wl1TrkOf(it)==='ladder', o=wrView(it), f=d.financial||{}, market=d.market||{};
   const qs=Array.isArray(f.quarters)?f.quarters:[], ys=Array.isArray(f.years)?f.years:[];
   const news=Array.isArray(d.news?.items)?d.news.items:[], ai=d.analysis||{}, hit=news[ai.source];
-  const fresh=hit && Date.now()-Date.parse(hit.date)<90*86400000 && Date.now()/1000-d.checked?.news<14*86400;
+  const fresh=hit && Date.parse(hit.date)<=Date.now() && Date.now()-Date.parse(hit.date)<90*86400000 && Date.now()/1000-d.checked?.news<14*86400;
   const date=k=>Number.isFinite(d.checked?.[k])?new Date(d.checked[k]*1000).toISOString().slice(0,10):'—';
   const link=(url,label)=>/^https:\/\//i.test(String(url))?'<a target="_blank" rel="noopener noreferrer" href="'+e(url)+'">'+e(label)+' ↗</a>':e(label);
   const earn=hw2EarnOf(it,hw2ScreenRow(it))?.nx || (market.earnings>=thaiToday()?market.earnings:'');
@@ -38396,8 +38405,11 @@ function wrCard(it,readOnly=false){
   const screen=it.market==='TH' ? null : hw2ScreenRow(it);
   const stats=[['RS',rs.ok?rs.rating:(screen?.r??'—')],['RRG',quadrant?.[2]||'—'],['Vol / 50D',Number.isFinite(market.relativeVolume)?market.relativeVolume+'×':'—'],['งบถัดไป',earn?lr5Day(earn):'—']];
   const chip=(key,x,on)=>'<button type="button" data-'+key+'="'+e(x)+'" onclick="wrChoose(this)" aria-pressed="'+!!on+'">'+e(x)+'</button>';
-  const choice=readOnly?'':`<div class="wr-chips">${core?'':WR_TAGS.slice(0,3).map(x=>chip('tag',x,o.tags?.includes(x))).join('')}</div>
-    ${core?'':'<details '+(WR_TAGS.slice(3).some(x=>o.tags?.includes(x))?'open':'')+'><summary>+ เพิ่ม Catalyst</summary><div class="wr-chips">'+WR_TAGS.slice(3).map(x=>chip('tag',x,o.tags?.includes(x))).join('')+'</div></details>'}
+  const primary=WR_TAGS.filter((x,i)=>i<3||o.tags?.includes(x));
+  const more=WR_TAGS.filter(x=>!primary.includes(x));
+  const tag=x=>chip('tag',x,o.tags?.includes(x));
+  const choice=readOnly?'':`${core?'':'<div class="wr-chips wr-tags"><b>Catalyst</b>'+primary.map(tag).join('')+
+    (more.length?'<details><summary>+ เพิ่ม Catalyst</summary><div class="wr-chips">'+more.map(tag).join('')+'</div></details>':'')+'</div>'}
     <div class="wr-chips"><b>Conviction</b>${['ต่ำ','ปานกลาง','สูง'].map(x=>chip('level',x,o.level===x)).join('')}</div>
     <details><summary>Note${o.note?' •':''}</summary><textarea maxlength="500" aria-label="Research note">${e(o.note||'')}</textarea></details>
     ${!core&&it.watchRestored&&(it.watchOpinions?.previousMomentum||(!o.at&&it.watchOpinions?.momentum))?wrPrevious(it,o):''}
@@ -38409,15 +38421,16 @@ function wrCard(it,readOnly=false){
   return `<section class="wr" ${v491WatchKey(it.ticker)} data-track="${wl1TrkOf(it)}">
     <div class="wr-stats">${stats.map(([k,v])=>'<div><small>'+e(k)+'</small><b>'+e(String(v))+'</b></div>').join('')}</div>
     <small>Volume · ${e(market.asOf||'—')} ${stale?' · ข้อมูลบางส่วนเก่าหรือไม่ครบ':''}</small>
+    ${snapshot.summary}
     ${core?wrCoreResearch(it,d,ys,qs,date):wrTable(qs.slice(-3),false,ys)}
-    ${wrSnapshot(it,d)}
-    ${!fresh && news.length?'<p><b>ข่าวล่าสุด · '+e(news[0].date)+'</b> '+link(news[0].url,news[0].title)+'</p>':''}
-    ${fresh?'<b>Catalyst · '+e(hit.date)+'</b><p>'+link(hit.url,hit.title)+'</p>'+(ai.impact?'<p><b>Business impact · AI</b> '+e(ai.impact)+'</p>':''):''}
-    <details><summary>ข่าวที่เกี่ยวข้อง · ${news.length} / แหล่งข้อมูล</summary>
-    ${news.filter((x,i)=>fresh?x!==hit:i>0).map(x=>'<p>'+e(x.date)+' · '+link(x.url,x.title)+'</p>').join('')}
+    ${fresh?'<p class="wr-impact"><b>Catalyst · '+e(hit.date)+'</b> '+e(hit.title)+(ai.impact?'<br><b>Business impact · AI</b> '+e(ai.impact):'')+'</p>':''}
+    ${choice}</section>${actions}
+    <details class="wr-sources"><summary>ข่าวและแหล่งข้อมูล · ${news.length} ข่าว</summary>
+    ${news.map(x=>'<p>'+e(x.date)+' · '+link(x.url,x.title)+'</p>').join('')}
+    ${snapshot.extra}
     <small>Yahoo Finance · ธุรกิจ ${date('profile')} · ข่าว ${date('news')} · ตรวจงบ ${date('financial')}
-    ${f.sec==='ok'?' · '+link('https://www.sec.gov/edgar/browse/?CIK='+encodeURIComponent(f.cik),'SEC EDGAR'):' · งบจาก Yahoo เมื่อมีข้อมูล'} · — ไม่มีข้อมูลหรือฐานเปรียบเทียบไม่เหมาะสม</small></details>
-    ${choice}</section>`;
+    ${f.sec==='ok'?' · '+link('https://www.sec.gov/edgar/browse/?CIK='+encodeURIComponent(f.cik),'SEC EDGAR'):' · งบจาก Yahoo เมื่อมีข้อมูล'} · — ไม่มีข้อมูลหรือฐานเปรียบเทียบไม่เหมาะสม</small></details>`;
+
 }
 // End Watch research
 function v491WatchStockCard(it){
@@ -38430,19 +38443,19 @@ function v491WatchStockCard(it){
   const req = wl1HwReq(it), left = wl1HwMissing(it).length;
   const hw = done ? '✓' : `${req.length - left}/${req.length}`;
   const heading = v491WatchTitle(`${escHtml(sym)} ${v491WatchSmall([sector?.name, status.label].filter(Boolean).join(' · '))}`,
-    v491WatchTag('RS ' + (rs.ok ? rs.rating : '—'), 'blue'));
+    wrData(it)?'':v491WatchTag('RS ' + (rs.ok ? rs.rating : '—'), 'blue'));
   return heading + (wrData(it) && !core && !warning ? '' : v491WatchRow(core ? '40-wk / 10-wk' : 'Sector vs SPY',
     core ? trend : [sector?.etf || sector?.name, quadrant?.[2]].filter(Boolean).join(' · '),
     earn ? `<span${warning && (core || warning.held) ? ' class="amber" role="status"' : ''}>Earnings ${escHtml(lr5Day(earn.nx))}</span>` : '')
-    ) + wrCard(it)
-    + v491WatchNote(`<b>Fact Sheet</b><p>${escHtml(reason.why || '—')}</p>${reason.exit ? v491WatchSmall('ติดตาม · ' + reason.exit) : ''}
+    ) + wrCard(it,false,
+      v491WatchNote(`<b>Fact Sheet</b>${reason.why?'<p>'+escHtml(reason.why)+'</p>':''}${reason.exit ? v491WatchSmall('ติดตาม · ' + reason.exit) : ''}
       ${v491WatchBtn('Business · Results · AI thesis ›', "hwGo(this.dataset.key);hw1SegSet(this.dataset.key,'business')", 'link', tag)}`)
     + v491WatchRow('Investment thesis', mine.why || 'เพิ่มเหตุผล หลักฐาน และสิ่งที่ทำให้เปลี่ยนใจ',
       v491WatchNav(done ? 'Edit' : hw), 'hwGo(this.dataset.key)', tag)
     + v491WatchRow('Entry setup', reason.trigger || '—', escHtml(rel?.zone ? cp1Z(rel.zone) : ''))
     + v491WatchBetween(v491WatchBtn('Archive', 'wlArchiveOpen(this.dataset.key)', 'link desk45', tag),
       v491WatchBtn((status.k === 'none' ? 'สร้างแผน · ' : 'เปิดแผน · ') + escHtml(lr2AcctWord([acctActive])),
-        status.k === 'none' ? 'wlOpenCorePlan(this.dataset.key)' : 'wl5OpenPlan(this.dataset.key)', 'pill', tag), 'tight');
+        status.k === 'none' ? 'wlOpenCorePlan(this.dataset.key)' : 'wl5OpenPlan(this.dataset.key)', 'pill', tag), 'tight'));
 }
 function v491WatchStocks(host, rows, selected, archived, error){
   const core = wl1Trk === 'ladder', label = core ? 'Core' : 'Momentum Stock';
@@ -38452,7 +38465,9 @@ function v491WatchStocks(host, rows, selected, archived, error){
     const rs = wl5RsOf(it), status = wl5Status(it), reason = wl5Why(it), done = wl1HwDone(it), req = wl1HwReq(it);
     const warning = core ? wc2Earn(it) : wc3Earn(it);
     const earn = warning && (core || warning.held) ? warning.txt : '';
-    const title = escHtml(wl1Bare(sym)) + '　' + v491WatchTag('RS ' + (rs.ok ? rs.rating : '—'));
+    const conviction=wrView(it).level;
+    const title = escHtml(wl1Bare(sym)) + '　' + v491WatchTag('RS ' + (rs.ok ? rs.rating : '—'))+
+      (conviction?'<small class="wr-level"> · มั่นใจ'+escHtml(conviction)+'</small>':'');
     const hw = done ? '✓' : `${req.length - wl1HwMissing(it).length}/${req.length}`;
     return `<div class="stock${selected?.sym === sym ? ' choice' : ''}" data-v491-watch-stock data-sym="${escHtml(sym)}">${v491WatchFocus(it)}
       ${v491WatchRow(title, [status.label, reason.trigger].filter(Boolean).join(' · '),
@@ -45386,6 +45401,15 @@ html body #mainWrap #tabFlow .v491-agenda-row.upcoming{background:#edf5ff;border
 .wr-core details{border-top:1px solid #8492ad30;margin:0;padding:4px 0}
 .wr-core .wr-scroll th:first-child{position:sticky;left:0;background:var(--surface,#fff)}
 .wr-core .wr-chips b{margin-right:auto}
+.wr-sources{margin:14px 0 6px;border-top:1px solid #8492ad38;font-size:13px;line-height:1.55;color:#536581;overflow-wrap:anywhere}
+.wr-sources summary{padding:12px 0;cursor:pointer;font-weight:600}
+.wr-sources a{color:var(--blue,#0767cc)}
+.wr .wr-tags details{margin:0;color:#315076}
+.wr .wr-tags details[open]{flex-basis:100%}
+.wr .wr-topic{padding:10px 0;border-top:1px solid #8492ad25}
+.wr .wr-topic p{margin:3px 0}
+.wr .wr-impact{border-left:3px solid #188875;padding-left:10px}
+.wr-level{font-size:12px;font-weight:500;color:#536581}
 .wr .wr-summary{background:#f3f7fc;border-radius:12px;padding:12px 14px;margin:10px 0}
 .wr .wr-summary>span{font-size:12px;color:#536581}
 .wr .wr-mix,.wr .wr-values{display:flex;gap:6px 16px;flex-wrap:wrap;margin:7px 0;text-align:left}

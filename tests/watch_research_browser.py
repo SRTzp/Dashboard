@@ -11,7 +11,8 @@ def check(pw, width, engine):
               for month,n in [('03',10),('06',20),('09',30)]]
     data=dict(symbol='NVDA',version=1,market=dict(asOf='2026-10-01',relativeVolume=1.3),
               financial=dict(quarters=quarters,years=[dict(end='2025-12-31',fyLabel=2025)],
-              mix=dict(fy=2025,basis='Segments',parts=[dict(name='Cloud',pct=60),dict(name='Tools',pct=40)])),news=dict(items=[]),
+              mix=dict(fy=2025,basis='Segments',parts=[dict(name='Cloud',pct=60),dict(name='Tools',pct=40)])),news=dict(items=[dict(title='Sample headline',date='2026-09-30',url='https://example.org/news')]),
+              analysis=dict(business='ออกแบบชิปประมวลผล'),
               profile=dict(description='<img src=x> literal'))
     wl=[dict(t='NVDA', x=dict(archived=True,note='keep',watchResearch=data,ladder_watch=False,
                               hw=dict(trigger='keep'),watchOpinions=dict(momentum=dict(level='สูง',at='2025-01-01'))))]
@@ -33,6 +34,16 @@ def check(pw, width, engine):
         expect(card).to_contain_text('35%')
         expect(card).to_contain_text('+35%')
         expect(card).to_contain_text('Q3 FY26')
+        expect(card.locator('.wr-summary')).to_contain_text('ออกแบบชิปประมวลผล')
+        expect(card).not_to_contain_text('Sample headline')
+        sources=watch.locator('.wr-sources:visible')
+        expect(sources).to_have_count(1)
+        expect(sources.locator('a').first).to_be_hidden()
+        sources.locator('summary').click()
+        expect(sources).to_contain_text('Sample headline')
+        expect(sources).to_contain_text('<img src=x> literal')
+        assert not sources.locator('img').count()
+        sources.locator('summary').click()
         expect(card.locator('.wr-mix')).to_contain_text('60%')
         expect(card.locator('.wr-spark')).to_have_count(3)
         assert not card.locator('img,[data-level][aria-pressed=true]').count()
