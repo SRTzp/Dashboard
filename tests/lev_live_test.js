@@ -1,0 +1,87 @@
+// Run with node tests/lev_live_test.js. Exercise the shipped code offline.
+const assert=require('node:assert/strict'), vm=require('node:vm');
+const html=require('node:fs').readFileSync(require('node:path').join(__dirname,'../index.html'),'utf8');
+const src=html.match(/const levLive = \(\(\)=>\{[\s\S]*?\n\}\)\(\);/)[0];
+const helpers=['function sx1ZoneParse(t){','function sx1Bias(i){','const SX1_METHODS ='].map(prefix=>{
+  const pos=html.indexOf(prefix);
+  assert(pos>0);
+  return html.slice(pos,html.indexOf(prefix.includes('ZoneParse')?'\n}':'\n',pos)+(prefix.includes('ZoneParse')?2:0));
+}).join('\n');
+const listeners={},received=[],urls=[],store=new Map();
+let now=Date.now(), gold=3595,btc=44001,blocked=false;
+const iso=()=>new Date(now).toISOString();
+const env={
+  Date:class extends Date { static now(){return now} }, AbortController,
+  setTimeout:()=>1,clearTimeout(){},window:{addEventListener(){}},
+  document:{addEventListener(k,fn){listeners[k]=fn},querySelectorAll:()=>[],querySelector:()=>null,getElementById:()=>null},
+  navigator:{onLine:true},sessionStorage:{getItem:k=>store.get(k),setItem:(k,v)=>store.set(k,v)},
+  uid:'u',satUnsubUid:'u',satErr:null,serverConfirmed:true,stateFromServer:true,
+  hf8BooksReady:()=>true,sat7dAccts:()=>[{id:'main'},{id:'fam'}],
+  bdMissed:()=>false,satV3ClosedKind:()=>null,satV3PlanRowState:i=>i.stage||'draft',
+  hf8Ordered:i=>i.ordered,pb2AcctOf:i=>i.pb_acct,
+  lr2AcctWord:([id])=>id==='fam'?'Family':'Main',td6bE:String,td3SheetUp:()=>blocked,
+  td3ToastQ:null,td3ToastShow:m=>received.push(m),satIdeasList:[],
+  fetch:async(url,opts)=>{
+    urls.push(url);
+    assert.equal(opts.credentials,'omit');
+    assert.equal(opts.referrerPolicy,'no-referrer');
+    return {ok:true,json:async()=>url.includes('gold-api')?
+      {price:gold,symbol:'XAU',currency:'USD',updatedAt:iso()}:{price:String(btc),time:iso()}};
+  }
+};
+vm.runInNewContext(helpers+'\n'+src.replace('return {html,schedule,reset}', 'return {html,schedule,reset,quote,target,observe,tick,plans}')+'\nthis.live=levLive',env);
+const live=env.live;
+const zone={v3:true,id:'one',pb_acct:'main',asset:'XAUUSD',bias:'Long',sx1:true,sx1_zone:'3,600–3,590'};
+const entry={v3:true,id:'two',pb_acct:'fam',asset:'BTC',bias:'Long',entry:44000,sx1_method:'Pivot'};
+const z=live.target(zone,'main');
+assert.equal(z.lo,3590);assert.equal(z.hi,3600);
+for(const price of [3590,3595,3600])assert(live.observe(z,{price,at:now}).notify);
+for(const sx1_zone of ['','0-100','1-2-3','invalid','3,59'])assert(!live.target({...zone,sx1_zone},'main'));
+assert(!live.target({...zone,sx1_in_zone:true},'main'));
+assert(!live.target({...zone,asset:'BTCUSDT'},'main'));
+assert.equal(live.observe(z,{price:3610,at:now},{price:3580,at:now-30000}).message,'ข้าม Zone');
+assert(!live.observe(z,{price:3610,at:now},{price:3580,at:now-100000}).notify);
+for(const [bias,method,sign] of [['Long','Signal',-1],['Short','Signal',1],['Long','Pivot',1],['Short','Pivot',-1]]){
+ const p=live.target({...entry,bias,sx1_method:method},'fam');
+ assert(live.observe(p,{at:now,price:44000}).notify);
+ assert(live.observe(p,{at:now,price:44000+sign}).notify);
+ assert(!live.observe(p,{at:now,price:44000-sign}).notify);
+}
+for(const price of [NaN,Infinity,0,-3,'bad',null,true])assert(!live.quote('BTCUSD',{price,time:iso()},now));
+for(const delta of [-91000,11000])assert(!live.quote('BTCUSD',{price:1,time:new Date(now+delta).toISOString()},now));
+assert(!live.quote('XAUUSD',{symbol:'XAG',currency:'USD',price:1,updatedAt:iso()},now));
+console.log('PASS quote validation, zones, gaps, long and short limit/stop');
+async function step(ms=30000){now+=ms;live.tick();await new Promise(setImmediate)}
+(async()=>{
+ env.satIdeasList=[{...zone,status:'cancelled'},{...zone,stage:'open'},{...entry,status:'closed'},{...entry,wrongSide:true}];
+ await step();assert.equal(urls.length,0);
+ env.satIdeasList=[Object.freeze(zone),Object.freeze(entry),{...zone,id:'other',pb_acct:'fam'}];
+ blocked=true;await step();assert.equal(urls.length,2);assert.equal(received.length,0);
+ assert.match(live.html('main'),/เข้า Zone/);assert(!live.html('main').includes('BTCUSD'));
+ assert.match(live.html('fam'),/ถึง Entry/);
+ env.document.hidden=true;listeners.visibilitychange();await step();
+ assert.equal(urls.length,2);assert.equal(live.html(),'');
+ env.document.hidden=false;listeners.visibilitychange();await step();
+ assert.equal(received.length,0);assert.equal(urls.length,4);
+ blocked=false;await step(3000);await step(3000);await step(3000);
+ assert.equal(new Set(received).size,3);assert.equal(urls.length,4);
+ await step();assert.equal(received.length,3);
+ live.reset();await step();assert.equal(received.length,3);
+ gold=3580;await step();await step();gold=3595;await step();await step(3000);
+ assert.equal(received.length,5);
+ console.log('PASS Main + Family, two requests for three plans, queue, dedup and re-entry');
+ // Once the trigger has cleared, do not deliver a queued alert on return.
+ env.satIdeasList=[{...zone,id:'withdrawn'}];blocked=true;await step();
+ env.document.hidden=true;listeners.visibilitychange();gold=3620;blocked=false;
+ env.document.hidden=false;listeners.visibilitychange();await step();
+ assert.equal(received.length,5);assert(!live.html().includes('เข้า Zone'));
+ console.log('PASS suspend and resume, revalidate queued alerts and discard expired conditions');
+ env.navigator.onLine=false;await step();assert.match(live.html(),/พักเตือน/);
+ env.navigator.onLine=true;env.satIdeasList=[{...entry,id:'late'}];
+ let resolve;env.fetch=()=>new Promise(r=>resolve=r);await step();
+ env.satIdeasList=[];resolve({ok:true,json:async()=>({price:'45000',time:iso()})});await new Promise(setImmediate);
+ assert.equal(received.length,5);assert.equal(live.html(),'');
+ env.satIdeasList=[zone];env.fetch=async()=>{throw Error('offline')};await step();
+ assert.match(live.html(),/พักเตือน/);live.reset();assert.equal(live.html(),'');
+ console.log('PASS offline, stale request after cancellation, network failure, session cleanup');
+})().catch(e=>{console.error(e);process.exitCode=1});

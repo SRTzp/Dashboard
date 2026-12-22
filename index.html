@@ -10873,6 +10873,196 @@ const DEFAULT_SCORE_CRITERIA = 'ตัวอย่าง (แก้ไขเป�
 
 let state = null;
 let uid = null;
+// Foreground Lev quotes are advisory only. Do not mutate plans, fills, or risk.
+const levLive = (()=>{
+  const feeds = {
+    XAUUSD: ['Gold API','https://api.gold-api.com/price/XAU'],
+    BTCUSD: ['Coinbase','https://api.exchange.coinbase.com/products/BTC-USD/ticker']
+  };
+  const maxAge=90000, interval=30000;
+  const quotes=new Map(), requests=new Map(), states=new Map(), pending=new Map();
+  let owner=null, timer, wake, generation=0, noticeText='';
+  const fmt=n=>n.toLocaleString('en-US',{maximumFractionDigits:2});
+  function quote(asset,json,now){
+    if(!json||!Object.hasOwn(feeds,asset))return null;
+    const gold=asset==='XAUUSD';
+    if(gold && (json.symbol!=='XAU'||json.currency!=='USD')) return null;
+    const at=Date.parse(gold?json.updatedAt:json.time), price=Number(json.price);
+    if(!['number','string'].includes(typeof json.price)||!Number.isFinite(price)||price<=0||
+       !Number.isFinite(at)||at>now+10000||now-at>maxAge) return null;
+    return {at,price};
+  }
+  function target(i,acct){
+    const asset=({XAU:'XAUUSD',XAUUSD:'XAUUSD',BTC:'BTCUSD',BTCUSD:'BTCUSD'})[i.asset];
+    if(!Object.hasOwn(feeds,asset)||!acct||!i.id||!['Long','Short'].includes(i.bias))return;
+    let kind,lo,hi,up;
+    if(sx1Bias(i)){
+      if(i.sx1_in_zone||i.ln4?.placedAt)return;
+      const raw=String(i.sx1_zone||'').trim();
+      // Free-form notes with extra numbers must not become a price range.
+      if(!/^\$?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?(?:\s*(?:[-–—~]|ถึง)\s*\$?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?)?$/.test(raw))return;
+      if(raw.match(/[\d.,]+/g)?.some(v=>!(Number(v.replaceAll(',',''))>0)))return;
+      const z=sx1ZoneParse(raw); if(!z||!Number.isFinite(z.hi))return;
+      kind='Zone';lo=z.lo;hi=z.hi;
+    }else{
+      if(!(Number.isFinite(+i.entry)&&+i.entry>0))return;
+      kind='Entry';lo=hi=+i.entry;
+      const type=i.sx1_order_type||SX1_METHODS[i.sx1_method]||'Limit';
+      if(!['Stop','Limit'].includes(type))return;
+      up=(type==='Stop')===(i.bias==='Long');
+    }
+    const key=JSON.stringify([i.id,acct,asset,i.bias,kind,lo,hi,up]);
+    return {key,asset,acct,kind,lo,hi,up,side:i.bias};
+  }
+  function plans(){
+    const out=[];
+    if(!uid||uid!==satUnsubUid||satErr||!serverConfirmed||!stateFromServer||!hf8BooksReady())return out;
+    const accounts=sat7dAccts().map(a=>a.id);
+    for(const i of satIdeasList){
+      if(!i?.v3||i.wrongSide||i.archived||!['XAU','XAUUSD','BTC','BTCUSD'].includes(i.asset)||['closed','cancelled'].includes(i.status)||
+         bdMissed(i.id)||satV3ClosedKind(i)!=null||satV3PlanRowState(i)==='open')continue;
+      const placed=!!i.ln4?.placedAt;
+      if(placed&&!hf8Ordered(i))continue;
+      const acct=placed?pb2AcctOf(i):i.pb_acct;
+      const ids=acct?[acct]:accounts.filter(id=>i.accts?.[id]?.skip===false||i.accts?.[id]?.trade_id);
+      for(const id of ids){
+        if(!accounts.includes(id)||i.accts?.[id]?.skip===true)continue;
+        const p=target(i,id);if(p)out.push(p);
+      }
+    }
+    return out;
+  }
+  // Stay latched until two distinct fresh observations outside the trigger.
+  function observe(p,q,prior={}){
+    if(prior.at>=q.at)return prior;
+    const v=q.price, zone=p.kind==='Zone';
+    const inside=zone?v>=p.lo&&v<=p.hi:p.up?v>=p.lo:v<=p.lo;
+    const crossed=zone&&!inside&&q.at-prior.at<=maxAge&&
+      ((prior.price<p.lo&&v>p.hi)||(prior.price>p.hi&&v<p.lo));
+    const hit=inside||crossed, outside=hit?0:(prior.outside||0)+1;
+    return {...q,outside,latched:hit||!!prior.latched&&outside<2,
+      message:crossed?'ข้าม Zone':inside?(zone?'เข้า Zone':'ถึง Entry'):'',notify:hit&&!prior.latched};
+  }
+  function keyFor(p){return 'lev.notice.v1:'+owner+':'+p.key}
+  function remember(p,s){
+    states.set(p.key,s);
+    try{sessionStorage.setItem(keyFor(p),JSON.stringify(s))}catch{}
+  }
+  function update(p,q){
+    let prev=states.get(p.key);
+    if(!prev)try{prev=JSON.parse(sessionStorage.getItem(keyFor(p)))||undefined}catch{}
+    if(prev?.at>q.at)return;
+    const next=observe(p,q,prev);
+    // Only mark delivered after showing the toast. On resume a fresh
+    // quote must still match before we restore a pending notice.
+    if(next!==prev && prev?.notify && next.message)next.notify=true;
+    if(next.notify)pending.set(p.key,next);
+    else pending.delete(p.key);
+    if(next!==prev||!states.has(p.key))remember(p,next);
+  }
+  function text(p,s){
+    const level=fmt(p.lo)+(p.lo===p.hi?'':'–'+fmt(p.hi));
+    return lr2AcctWord([p.acct])+' · '+p.asset+' '+p.side+' · '+s.message+' '+level+' · '+fmt(s.price);
+  }
+  function html(account){
+    const lines=[];
+    if(owner&&owner===uid&&serverConfirmed&&stateFromServer)for(const [asset,q] of quotes){
+      const list=q.targets.filter(p=>!account||p.acct===account);
+      if(!list.length)continue;
+      const stale=navigator.onLine===false||!q.price||Date.now()-q.at>maxAge;
+      const hits=stale?[]:list.filter(p=>states.get(p.key)?.message);
+      const time=q.at?new Date(q.at).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'}):'';
+      const label=stale?asset+' · '+(q.loading?'กำลังโหลด':'ราคาไม่พร้อม · พักเตือน'):
+        asset+' '+fmt(q.price)+' · '+time;
+      lines.push('<span><strong>'+td6bE(label)+'</strong> · '+feeds[asset][0]+hits.map(p=>
+        ' <b class="lev-hit">'+td6bE(lr2AcctWord([p.acct])+' '+p.side+' · '+states.get(p.key).message+' '+fmt(p.lo)+(p.hi===p.lo?'':'–'+fmt(p.hi)))+'</b>').join('')+'</span>');
+    }
+    return lines.join('');
+  }
+  function paint(){
+    for(const el of document.querySelectorAll('[data-lev-live]')){
+      const value=html(el.dataset.levLive);if(el.innerHTML!==value)el.innerHTML=value;
+    }
+  }
+  function flush(list){
+    if(!pending.size||navigator.onLine===false||document.hidden||td3SheetUp()||td3ToastQ||document.querySelector('dialog[open]'))return;
+    const toast=document.getElementById('td3Toast');
+    if(toast&&toast.style.display!=='none')return;
+    for(const p of list){
+      const s=pending.get(p.key);if(!s)continue;
+      pending.delete(p.key);
+      if(Date.now()-s.at>maxAge)continue;
+      noticeText=text(p,s)+' · '+feeds[p.asset][0];
+      td3ToastShow(noticeText);
+      remember(p,{...s,notify:false});
+      document.getElementById('td3Toast')?.classList.add('lev-notice');
+      break;
+    }
+  }
+  function reset(){
+    generation++;owner=null;clearTimeout(timer);clearTimeout(wake);
+    for(const r of requests.values())r.abort();
+    requests.clear();quotes.clear();states.clear();pending.clear();
+    const el=document.getElementById('td3Toast');
+    if(el?.classList.contains('lev-notice'))el.style.display='none';
+    if(td3ToastQ?.[0]===noticeText)td3ToastQ=null;
+    paint();
+  }
+  async function load(asset,token){
+    const control=new AbortController();requests.set(asset,control);
+    const timeout=setTimeout(()=>control.abort(),9000);
+    let q=null;
+    try{
+      const res=await fetch(feeds[asset][1],{cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',signal:control.signal});
+      if(res.ok)q=quote(asset,await res.json(),Date.now());
+    }catch{}finally{clearTimeout(timeout)}
+    if(token!==generation||requests.get(asset)!==control)return;
+    requests.delete(asset);
+    if(document.hidden||owner!==uid||navigator.onLine===false)return;
+    const slot=quotes.get(asset);if(!slot)return;
+    slot.loading=false;
+    if(q&&(!slot.at||q.at>=slot.at)){
+      Object.assign(slot,q);
+      // A plan may have changed while the request was in flight.
+      const list=plans();
+      slot.targets=list.filter(p=>p.asset===asset);
+      for(const p of slot.targets)update(p,q);
+      flush(list);
+    }
+    paint();
+  }
+  function tick(){
+    clearTimeout(timer);
+    if(owner!==uid)reset();
+    if(!uid||uid!==satUnsubUid||document.hidden)return;
+    owner=uid;
+    timer=setTimeout(tick,satIdeasList.length?3000:15000);
+    const list=plans(),keys=new Set(list.map(p=>p.key));
+    for(const key of states.keys())if(!keys.has(key)){states.delete(key);pending.delete(key)}
+    for(const asset of Object.keys(feeds)){
+      const targets=list.filter(p=>p.asset===asset);
+      if(!targets.length){quotes.delete(asset);requests.get(asset)?.abort();requests.delete(asset);continue}
+      const slot=quotes.get(asset)||{next:0};
+      const added=targets.some(p=>!slot.targets?.some(old=>old.key===p.key));
+      if(added)slot.next=0;
+      slot.targets=targets;quotes.set(asset,slot);
+      if(navigator.onLine===false){slot.price=null;slot.loading=false;slot.next=0;pending.clear();continue}
+      if(!requests.has(asset)&&Date.now()>=slot.next){
+        slot.next=Date.now()+interval;slot.loading=!slot.price;load(asset,generation);
+      }
+    }
+    paint();flush(list);
+  }
+  function schedule(){clearTimeout(wake);wake=setTimeout(tick,150)}
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)reset();else schedule()});
+  window.addEventListener('online',schedule);
+  window.addEventListener('offline',schedule);
+  window.addEventListener('pagehide',reset);
+  window.addEventListener('pageshow',schedule);
+  schedule();
+  return {html,schedule,reset};
+})();
+
 let unsubDoc = null;
 /* ★ 30 ส.ค. 2026 — เดิมเป็น posTier ('2x' = ไม้ base · 'std' = ไม้ต่อ) ตามโครงบันไดไม้
    ตอนนี้บันไดไม้ถูกยกเลิก เหลือ "Setup" ของไม้เดียว: 'acc' = Acc/Dist · 'pp' = Primary Pivot */
@@ -12952,6 +13142,7 @@ function td3ToastShow(msg, undo){
   }
   let el = document.getElementById('td3Toast');
   if(!el){ el = document.createElement('div'); el.id = 'td3Toast'; el.className = 'td3-toast'; el.setAttribute('role', 'status'); document.body.appendChild(el); }
+  el.classList.remove('lev-notice');
   el.innerHTML = `<span data-td3-toasttxt>${td3E(msg)}</span>${undo ? `<button type="button" data-td3-undo onclick="td3UndoDo()">Undo</button>` : ''}`;
   el.style.display = 'flex'; clearTimeout(td3ToastT);
   td3ToastT = uiPopArm(el, ()=>{ el.style.display = 'none'; td3Undo = null; }, 5000);
@@ -17011,7 +17202,7 @@ function td6bDoNowHtml(doNow, activeAccount, pins){
   const checked = v2 && state?.t && !state.n && state.at && ex2Day(state.at) === thaiToday();
   const brokerLine = checked ? `<div class="v491-focus-broker between"><small>✓ ${e(lr2AcctWord(td6bAccts()))} · ${e(ex2Hm(state.at))}</small><button type="button" class="td6b-lk" data-ex2-checked onclick="ex2BrokerOpen()">Check broker ›</button></div>` : '';
   const empty = pins.length ? '' : '<div class="m">ไม่มีงานเร่งด่วน <button type="button" class="td6b-lk" onclick="switchTab(\'plan\')">Plan ›</button></div>';
-  return `<section class="td6b-bar td6b-do v491-card card gap" data-td6b-do${v2 ? ' data-focus-do' : ''}>${heading}${pins.map(x=>focusTodaySetupHtml(x, true, false, pins.length === 1)).join('')}${rows ? `<div class="td6c-dg v491-actions actions" data-td6c-dg style="--rows:${Math.max(1, doNow.length - 1)}">${rows}</div>` : empty}${brokerLine}</section>`;
+  return `<section class="td6b-bar td6b-do v491-card card gap" data-td6b-do${v2 ? ' data-focus-do' : ''}>${heading}<div class="lev-live" data-lev-live="${e(activeAccount||'')}">${levLive.html(activeAccount)}</div>${pins.map(x=>focusTodaySetupHtml(x, true, false, pins.length === 1)).join('')}${rows ? `<div class="td6c-dg v491-actions actions" data-td6c-dg style="--rows:${Math.max(1, doNow.length - 1)}">${rows}</div>` : empty}${brokerLine}</section>`;
 }
 /* ═══ TD6c — To do line (one line under the cards): Comp homework 4 › · living-thesis 6 › · News 0 › + Exec 2/2 ✓ · groups open a small list under the line ═══ */
 function td6cNewsN(){ try{ const d = stkLatest(); if(d && !stkIsRead(d.id)){ const rc = stkReadCount(d); return rc[1] - rc[0]; } }catch(e){} return 0; }
@@ -27853,6 +28044,7 @@ function sat7dStart(){
       try{ hf6RepairSlots(); }catch(e){ console.warn('hf6 repair', e); }
       hf8Repair();
       satErr = null; sat7dRefresh();
+      levLive.schedule();
       try{ setTimeout(tva1Apply, 0); }catch(e){}   /* TVA1 — a plan created after the alert can still match it */
       try{ renderJournalCond(); }catch(e){ console.warn('journal cond:', e); }   /* 7F — พาเนลCancelled conditions (อ่านอย่างเดียว) */
     }, err=>{ console.warn('satIdeas listener:', err); satErr = sat7dErrText(err); sat7dRefresh(); }));
@@ -27869,6 +28061,7 @@ function sat7dStart(){
   try{ stkStart(); }catch(e){ console.warn('stkStart:', e); }   /* SN1 */
 }
 function sat7dStop(){
+  levLive.reset();
   satUnsubs.forEach(f=>{ try{ f(); }catch(e){} });
   satUnsubs = []; satUnsubUid = null; satIdeasList = []; satWeekMap = {}; satWeekLoaded = false; satErr = null; satWeekErr = null;
   try{ tva1Stop(); }catch(e){}   /* TVA1 */
@@ -45546,5 +45739,14 @@ html body #mainWrap #tabFlow .v491-agenda-row.upcoming{background:#edf5ff;border
 .wr textarea{width:100%;font-size:16px}
 @media(max-width:540px){.wr .wr-stats{grid-template-columns:1fr 1fr}:is(#tabWatch,.hw1-facts) .wr .wr-chips button{min-height:44px}.wr table{font-size:12px}}
 </style>
+<!-- Foreground Lev quotes. Read-only: never acknowledge a zone, order or fill. -->
+<style>
+.lev-live:empty{display:none}
+.lev-live:not(:empty){display:flex;flex-wrap:wrap;gap:4px 16px;margin:6px 0;font-size:12px;line-height:1.6;color:var(--muted,#596779);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.lev-live strong{color:var(--text);font-weight:600}
+.lev-live .lev-hit{color:#a45b00}
+#td3Toast.lev-notice{white-space:pre-line;overflow-wrap:anywhere;width:max-content;max-width:min(92vw,480px);bottom:calc(92px + env(safe-area-inset-bottom,0px));pointer-events:none}
+</style>
+
 </body>
 </html>
