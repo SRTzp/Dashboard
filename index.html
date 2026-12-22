@@ -10965,19 +10965,15 @@ const levLive = (()=>{
     return lr2AcctWord([p.acct])+' · '+p.asset+' '+p.side+' · '+s.message+' '+level+' · '+fmt(s.price);
   }
   function html(account){
-    const lines=[];
-    if(owner&&owner===uid&&serverConfirmed&&stateFromServer)for(const [asset,q] of quotes){
-      const list=q.targets.filter(p=>!account||p.acct===account);
-      if(!list.length)continue;
-      const stale=navigator.onLine===false||!q.price||Date.now()-q.at>maxAge;
-      const hits=stale?[]:list.filter(p=>states.get(p.key)?.message);
-      const time=q.at?new Date(q.at).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'}):'';
-      const label=stale?asset+' · '+(q.loading?'กำลังโหลด':'ราคาไม่พร้อม · พักเตือน'):
-        asset+' '+fmt(q.price)+' · '+time;
-      lines.push('<span><strong>'+td6bE(label)+'</strong> · '+feeds[asset][0]+hits.map(p=>
-        ' <b class="lev-hit">'+td6bE(lr2AcctWord([p.acct])+' '+p.side+' · '+states.get(p.key).message+' '+fmt(p.lo)+(p.hi===p.lo?'':'–'+fmt(p.hi)))+'</b>').join('')+'</span>');
+    // Prices belong in trigger notifications only. Reserve Do now for outages.
+    if(!owner||owner!==uid||!serverConfirmed||!stateFromServer)return '';
+    const paused=[];
+    for(const [asset,q] of quotes){
+      if(!q.targets.some(p=>!account||p.acct===account))continue;
+      if(navigator.onLine===false||(!q.loading&&!q.price)||(q.price&&Date.now()-q.at>maxAge))
+        paused.push(asset);
     }
-    return lines.join('');
+    return paused.length?'<span>'+td6bE(paused.join(' · '))+' · ราคาไม่พร้อม · พักเตือน</span>':'';
   }
   function paint(){
     for(const el of document.querySelectorAll('[data-lev-live]')){
@@ -45743,8 +45739,6 @@ html body #mainWrap #tabFlow .v491-agenda-row.upcoming{background:#edf5ff;border
 <style>
 .lev-live:empty{display:none}
 .lev-live:not(:empty){display:flex;flex-wrap:wrap;gap:4px 16px;margin:6px 0;font-size:12px;line-height:1.6;color:var(--muted,#596779);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
-.lev-live strong{color:var(--text);font-weight:600}
-.lev-live .lev-hit{color:#a45b00}
 #td3Toast.lev-notice{white-space:pre-line;overflow-wrap:anywhere;width:max-content;max-width:min(92vw,480px);bottom:calc(92px + env(safe-area-inset-bottom,0px));pointer-events:none}
 </style>
 
