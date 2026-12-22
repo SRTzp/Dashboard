@@ -10911,8 +10911,8 @@ const levLive = (()=>{
       if(!['Stop','Limit'].includes(type))return;
       up=(type==='Stop')===(i.bias==='Long');
     }
-    const key=JSON.stringify([i.id,acct,asset,i.bias,kind,lo,hi,up]);
-    return {key,asset,acct,kind,lo,hi,up,side:i.bias};
+    const key=JSON.stringify([i.id,acct,asset,i.bias,kind,lo,hi,up,i.ln4?.placedAt||null]);
+    return {key,id:i.id,asset,acct,kind,lo,hi,up,side:i.bias,placed:!!i.ln4?.placedAt};
   }
   function plans(){
     const out=[];
@@ -10943,29 +10943,84 @@ const levLive = (()=>{
     return {...q,outside,latched:hit||!!prior.latched&&outside<2,
       message:crossed?'ข้าม Zone':inside?(zone?'เข้า Zone':'ถึง Entry'):'',notify:hit&&!prior.latched};
   }
-  function keyFor(p){return 'lev.notice.v1:'+owner+':'+p.key}
+  // Device-local inbox. Keep one event per account and plan, never a trading write.
+  const inbox=new Map();
+  function keyFor(p){return 'lev.inbox.v1:'+JSON.stringify([owner,p.acct,p.id])}
+  function read(p){
+    const k=keyFor(p);
+    if(!inbox.has(k)){
+      try{
+        const item=JSON.parse(localStorage.getItem(k));
+        if(item?.key===p.key&&item.placed===p.placed&&Number.isFinite(item.at)&&Number.isFinite(item.price))
+          inbox.set(k,item);
+      }catch{}
+    }
+    const item=inbox.get(k);
+    return item?.key===p.key&&item.placed===p.placed?item:null;
+  }
+  function save(p,item){
+    const k=keyFor(p);
+    inbox.set(k,item);
+    try{localStorage.setItem(k,JSON.stringify(item))}catch{}
+  }
   function remember(p,s){
     states.set(p.key,s);
-    try{sessionStorage.setItem(keyFor(p),JSON.stringify(s))}catch{}
+    try{sessionStorage.setItem('lev.notice.v1:'+owner+':'+p.key,JSON.stringify(s))}catch{}
   }
   function update(p,q){
     let prev=states.get(p.key);
-    if(!prev)try{prev=JSON.parse(sessionStorage.getItem(keyFor(p)))||undefined}catch{}
+    const event=read(p);
+    if(!prev)try{prev=JSON.parse(sessionStorage.getItem('lev.notice.v1:'+owner+':'+p.key))||undefined}catch{}
+    if(!prev&&event?.latched)prev={at:event.at,price:event.price,latched:true,message:event.message};
     if(prev?.at>q.at)return;
     const next=observe(p,q,prev);
-    // Only mark delivered after showing the toast. On resume a fresh
-    // quote must still match before we restore a pending notice.
+    if(next.notify&&next!==prev){
+      save(p,{key:p.key,placed:p.placed,price:q.price,at:q.at,message:next.message,latched:true});
+    }else if(event?.latched&&!next.latched){
+      save(p,{...event,latched:false});
+    }
     if(next!==prev && prev?.notify && next.message)next.notify=true;
+    if(event?.seen&&event.at>=q.at)next.notify=false;
     if(next.notify)pending.set(p.key,next);
     else pending.delete(p.key);
     if(next!==prev||!states.has(p.key))remember(p,next);
+  }
+  function act(button,ack){
+    const p=plans().find(x=>x.key===button.dataset.levKey);
+    if(!p||owner!==uid)return;
+    const event=read(p);
+    if(!event||event.at!==Number(button.dataset.at))return;
+    if(ack){
+      save(p,{...event,seen:true});
+      pending.delete(p.key);
+      const state=states.get(p.key);
+      if(state)remember(p,{...state,notify:false});
+      paint();
+      return;
+    }
+    const valid=()=>{const it=bdById(p.id);return it?.kind==='sat'&&lr2AcctOf(it)===p.acct};
+    if(!valid())return re1Toast('แผนหรือบัญชีเปลี่ยนแล้ว กรุณาตรวจสอบใน Plan');
+    if(acctActive!==p.acct)acctSwitch(p.acct);
+    if(acctActive===p.acct&&valid())bdOpen(p.id);
+  }
+  function renderEvent(p,event,inline){
+    const e=td6bE, now=Date.now(), state=states.get(p.key);
+    const date=new Date(event.at);
+    const day=d=>d.toLocaleDateString('en-GB',{timeZone:'Asia/Bangkok',day:'numeric',month:'short',year:'numeric'});
+    const time=(day(date)===day(new Date(now))?'':day(date)+' ')+date.toLocaleTimeString('en-GB',{timeZone:'Asia/Bangkok',hour:'2-digit',minute:'2-digit'});
+    const fresh=navigator.onLine!==false&&quotes.get(p.asset)?.price&&state&&now-state.at<=maxAge;
+    const status=!fresh?' · รอตรวจราคา':state.message?'':p.kind==='Zone'?' · นอก Zone แล้ว':' · พ้นระดับแล้ว';
+    const key='data-lev-key="'+e(p.key)+'" data-at="'+event.at+'"';
+    const title=inline?'':'<b>'+e(p.asset)+' · '+e(lr2AcctWord([p.acct]))+'</b> <span>Momentum Lev · '+e(p.side)+'</span><br>';
+    const review=inline?'':'<button type="button" '+key+' onclick="levLive.act(this,false)">ตรวจสอบ ›</button>';
+    return '<div class="lev-event'+(inline?' lev-inline':'')+'"><div>'+title+'<strong>'+e(event.message)+' · '+fmt(event.price)+'</strong> · '+e(time)+' ICT'+status+'</div><div>'+review+'<button type="button" '+key+' onclick="levLive.act(this,true)">รับทราบ</button></div></div>';
   }
   function text(p,s){
     const level=fmt(p.lo)+(p.lo===p.hi?'':'–'+fmt(p.hi));
     return lr2AcctWord([p.acct])+' · '+p.asset+' '+p.side+' · '+s.message+' '+level+'\nราคา '+fmt(s.price);
   }
   function html(account){
-    // Prices belong in trigger notifications only. Reserve Do now for outages.
+    // No ticker strip. Only show unavailable feeds here.
     if(!owner||owner!==uid||!serverConfirmed||!stateFromServer)return '';
     const paused=[];
     for(const [asset,q] of quotes){
@@ -10977,7 +11032,26 @@ const levLive = (()=>{
   }
   function paint(){
     for(const el of document.querySelectorAll('[data-lev-live]')){
-      const value=html(el.dataset.levLive);if(el.innerHTML!==value)el.innerHTML=value;
+      const account=el.dataset.levLive, host=el.parentElement;
+      let value=html(account);
+      const rows=[...host.querySelectorAll('[data-today-id]')], used=new Set();
+      if(owner&&owner===uid)for(const p of plans()){
+        if(account&&p.acct!==account)continue;
+        const event=read(p);
+        if(!event||event.seen)continue;
+        const match=rows.find(r=>r.dataset.todayId===p.id&&r.dataset.todayOwner===p.acct);
+        if(!match){value+=renderEvent(p,event,false);continue}
+        let slot=match.querySelector('[data-lev-inline]');
+        if(!slot){
+          slot=document.createElement('div');slot.dataset.levInline='';
+          match.appendChild(slot);
+        }
+        const line=renderEvent(p,event,true);
+        if(slot._line!==line){slot.innerHTML=line;slot._line=line}
+        used.add(slot);
+      }
+      for(const slot of host.querySelectorAll('[data-lev-inline]'))if(!used.has(slot))slot.remove();
+      if(el._line!==value){el.innerHTML=value;el._line=value}
     }
   }
   function flush(list){
@@ -11051,12 +11125,15 @@ const levLive = (()=>{
   }
   function schedule(){clearTimeout(wake);wake=setTimeout(tick,150)}
   document.addEventListener('visibilitychange',()=>{if(document.hidden)reset();else schedule()});
+  window.addEventListener('storage',e=>{
+    if(e.key?.startsWith('lev.inbox.v1:')){inbox.delete(e.key);paint()}
+  });
   window.addEventListener('online',schedule);
   window.addEventListener('offline',schedule);
   window.addEventListener('pagehide',reset);
   window.addEventListener('pageshow',schedule);
   schedule();
-  return {html,schedule,reset};
+  return {html,schedule,reset,act,paint};
 })();
 
 let unsubDoc = null;
@@ -17136,7 +17213,7 @@ function todayOwner(it){
 document.addEventListener('click', event=>{
   const row = event.target.closest?.('#tabToday [data-today-owner]');
   const action = event.target.closest?.('[onclick]');
-  if(!row || !action || !row.contains(action) || event.target.closest('details')) return;
+  if(!row || !action || !row.contains(action) || event.target.closest('details,[data-lev-inline]')) return;
   const {todayOwner:owner, todayId:id} = row.dataset;
   const valid = ()=>{
     const it = bdById(id);
@@ -17199,7 +17276,8 @@ function td6bDoNowHtml(doNow, activeAccount, pins){
   const state = EX2.brokerStatus;
   const checked = v2 && state?.t && !state.n && state.at && ex2Day(state.at) === thaiToday();
   const brokerLine = checked ? `<div class="v491-focus-broker between"><small>✓ ${e(lr2AcctWord(td6bAccts()))} · ${e(ex2Hm(state.at))}</small><button type="button" class="td6b-lk" data-ex2-checked onclick="ex2BrokerOpen()">Check broker ›</button></div>` : '';
-  const empty = pins.length ? '' : '<div class="m">ไม่มีงานเร่งด่วน <button type="button" class="td6b-lk" onclick="switchTab(\'plan\')">Plan ›</button></div>';
+  queueMicrotask(levLive.paint);
+  const empty = pins.length ? '' : '<div data-lev-empty class="m">ไม่มีงานเร่งด่วน <button type="button" class="td6b-lk" onclick="switchTab(\'plan\')">Plan ›</button></div>';
   return `<section class="td6b-bar td6b-do v491-card card gap" data-td6b-do${v2 ? ' data-focus-do' : ''}>${heading}<div class="lev-live" data-lev-live="${e(activeAccount||'')}">${levLive.html(activeAccount)}</div>${pins.map(x=>focusTodaySetupHtml(x, true, false, pins.length === 1)).join('')}${rows ? `<div class="td6c-dg v491-actions actions" data-td6c-dg style="--rows:${Math.max(1, doNow.length - 1)}">${rows}</div>` : empty}${brokerLine}</section>`;
 }
 /* ═══ TD6c — To do line (one line under the cards): Comp homework 4 › · living-thesis 6 › · News 0 › + Exec 2/2 ✓ · groups open a small list under the line ═══ */
@@ -45739,7 +45817,17 @@ html body #mainWrap #tabFlow .v491-agenda-row.upcoming{background:#edf5ff;border
 </style>
 <!-- Foreground Lev quotes. Read-only: never acknowledge a zone, order or fill. -->
 <style>
-.lev-live:empty{display:none}
+.lev-live:empty,.lev-live:has(.lev-event) ~ [data-lev-empty]{display:none}
+#tabToday [data-focus-do] .qTop:has([data-lev-inline]){flex-wrap:wrap}
+#tabToday [data-lev-inline]{grid-column:1/-1;flex:0 0 100%;min-width:0}
+#tabToday .lev-event{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:3px 10px;width:100%;font-size:13px;line-height:1.55;color:var(--muted);padding:5px 0;border-bottom:1px solid var(--line)}
+#tabToday .lev-inline{border:0;padding:0}
+#tabToday .lev-event b{font-size:14px;color:var(--text)}
+#tabToday .lev-event strong{color:#a45b00}
+#tabToday .lev-event>div:last-child{display:flex;margin-left:auto;gap:12px}
+#tabToday .lev-event button{background:none;color:var(--muted);font:inherit;min-height:36px;padding:0 4px;cursor:pointer;border:0}
+#tabToday .lev-event button:first-child:not(:only-child){color:#0869c8;font-weight:600}
+
 .lev-live:not(:empty){display:flex;flex-wrap:wrap;gap:4px 16px;margin:6px 0;font-size:12px;line-height:1.6;color:var(--muted,#596779);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 #td3Toast.lev-notice [data-td3-toasttxt]{white-space:pre-line;overflow:visible;line-height:1.5}
 #td3Toast.lev-notice{box-sizing:border-box;overflow-wrap:anywhere;width:max-content;max-width:min(92vw,480px);bottom:calc(92px + env(safe-area-inset-bottom,0px));pointer-events:none}

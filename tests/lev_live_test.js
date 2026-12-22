@@ -10,7 +10,9 @@ const helpers=['function sx1ZoneParse(t){','function sx1Bias(i){','const SX1_MET
 const listeners={},received=[],urls=[],store=new Map();
 let now=Date.now(), gold=3595,btc=44001,blocked=false;
 const iso=()=>new Date(now).toISOString();
+const local=new Map();
 const env={
+  localStorage:{getItem:k=>local.get(k),setItem:(k,v)=>local.set(k,v)},
   Date:class extends Date { static now(){return now} }, AbortController,
   setTimeout:()=>1,clearTimeout(){},window:{addEventListener(){}},
   document:{addEventListener(k,fn){listeners[k]=fn},querySelectorAll:()=>[],querySelector:()=>null,getElementById:()=>null},
@@ -29,7 +31,7 @@ const env={
       {price:gold,symbol:'XAU',currency:'USD',updatedAt:iso()}:{price:String(btc),time:iso()}};
   }
 };
-vm.runInNewContext(helpers+'\n'+src.replace('return {html,schedule,reset}', 'return {html,schedule,reset,quote,target,observe,tick,plans}')+'\nthis.live=levLive',env);
+vm.runInNewContext(helpers+'\n'+src.replace('return {html,schedule,reset,act,paint}', 'return {html,schedule,reset,act,paint,quote,target,observe,tick,plans,read,renderEvent}')+'\nthis.live=levLive',env);
 const live=env.live;
 const zone={v3:true,id:'one',pb_acct:'main',asset:'XAUUSD',bias:'Long',sx1:true,sx1_zone:'3,600–3,590'};
 const entry={v3:true,id:'two',pb_acct:'fam',asset:'BTC',bias:'Long',entry:44000,sx1_method:'Pivot'};
@@ -91,4 +93,25 @@ async function step(ms=30000){now+=ms;live.tick();await new Promise(setImmediate
  env.satIdeasList=[zone];env.fetch=async()=>{throw Error('offline')};await step();
  assert.match(live.html(),/พักเตือน/);live.reset();assert.equal(live.html(),'');
  console.log('PASS offline, stale request after cancellation, network failure, session cleanup');
+ const poll=async()=>({ok:true,json:async()=>({price:gold,symbol:'XAU',currency:'USD',updatedAt:iso()})});
+ env.fetch=poll;gold=3598;
+ env.satIdeasList=[{...zone,id:'persist'},{...zone,id:'family',pb_acct:'fam'}];
+ const [main,fam]=live.plans();
+ await step();
+ const first=live.read(main);
+ assert.equal(first.price,3598);
+ const ack=()=>live.act({dataset:{levKey:main.key,at:String(first.at)}},true);
+ gold=3620;await step();await step();
+ assert.match(live.renderEvent(main,live.read(main),false),/นอก Zone แล้ว/);
+ assert.equal(live.read(main).at,first.at);
+ const freshEnv={...env,sessionStorage:{getItem:()=>null,setItem(){}}};
+ vm.runInNewContext(helpers+'\n'+src.replace('return {html,schedule,reset,act,paint}', 'return {html,schedule,reset,act,paint,tick,read}')+'\nthis.live=levLive',freshEnv);
+ freshEnv.live.tick();await new Promise(setImmediate);
+ assert.equal(freshEnv.live.read(main).price,3598);
+ ack();assert(live.read(main).seen);assert(!live.read(fam).seen);
+ gold=3597;await step();assert(!live.read(main).seen);
+ ack();assert(!live.read(main).seen);
+ assert.equal(live.read(live.target({...zone,id:'persist',sx1_zone:'3700'},'main')),null);
+ env.satIdeasList=[];await step();assert.equal(live.plans().length,0);
+ console.log('PASS Do now survives restart and exit, scoped acknowledgement, re-entry, changed levels and cancellation');
 })().catch(e=>{console.error(e);process.exitCode=1});
