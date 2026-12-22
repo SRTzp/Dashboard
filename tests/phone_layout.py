@@ -52,9 +52,18 @@ def check_new_plan(page, phone, name):
           }
           const dy=matchMedia('(orientation: portrait)').matches?-60:60;
           send('touchstart',clientY);
+          const hint=document.getElementById('planPullHint');
+          if(dy<0){
+            send('touchmove',clientY-16);
+            const box=hint.getBoundingClientRect();
+            if(hint.dataset.state!=='pull' || !box.width || box.bottom>r.top ||
+               getComputedStyle(hint).pointerEvents!=='none') throw Error('Missing or obstructive Plan hint');
+          }
           send('touchmove',clientY+dy);
           if(dy<0){
-            await new Promise(resolve=>setTimeout(resolve,330));
+            if(hint.dataset.state!=='ready') throw Error('Missing ready cue');
+            await new Promise(resolve=>setTimeout(resolve,220));
+            if(hint.getBoundingClientRect().width) throw Error('Plan hint remained open');
             if(!document.querySelector('#bdPop [data-pb2-step="type"]')) throw Error('Pull did not open before release');
           }
           send('touchend',clientY+dy);

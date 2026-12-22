@@ -6897,8 +6897,29 @@ dialog.entrySheet{box-sizing:border-box;max-height:90dvh;overflow:auto;overscrol
 .entrySheet .entryPrimary{width:100%;background:#122945;color:white;margin-top:14px;border-radius:12px}.entrySheet button:disabled{opacity:.5;cursor:default}.entrySheet input{width:100%;font:inherit;font-size:16px;border:1px solid #dbe2eb;border-radius:10px;padding:10px;box-sizing:border-box}
 @media(prefers-reduced-motion:no-preference){.entrySheet[open]{animation:entryReveal .16s ease-out}@keyframes entryReveal{from{opacity:.2;transform:translateY(5px)}}}
 </style>
+<style>
+#planPullHint{display:none}
+@media (orientation:portrait) and (max-width:900px){
+  #planPullHint[data-state]{
+    display:flex;align-items:center;gap:7px;position:fixed;z-index:1000;
+    bottom:calc(98px + env(safe-area-inset-bottom,0px));left:50%;
+    transform:translate(-50%,8px);padding:8px 15px;border-radius:24px;
+    color:white;background:#192e50;font:600 14px/20px system-ui;
+    box-shadow:0 4px 16px #10284a30;pointer-events:none;user-select:none;
+    transition:transform 90ms ease-out,background-color 90ms ease-out
+  }
+  #planPullHint[data-state="ready"]{transform:translate(-50%,-8px);background:#086acb}
+  #planPullHint svg{transition:transform 90ms ease-out}
+  #planPullHint[data-state="ready"] svg{transform:translateY(-2px)}
+}
+@media (prefers-reduced-motion:reduce){
+  #planPullHint[data-state],#planPullHint[data-state] svg{transition:none;transform:none}
+  #planPullHint[data-state]{transform:translateX(-50%)}
+}
+</style>
 </head>
 <body>
+<div id="planPullHint" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 14V2M3 7l5-5 5 5"/></svg>New Plan</div>
 
 <!-- ===== Auth screen ===== -->
 <div class="authwrap" id="authScreen">
@@ -18216,7 +18237,13 @@ const suppressSwipeClick=(()=>{
   let sx=0, sy=0, tracking=false;
   // Portrait bottom bar: pull up and pause. Landscape retains Plan pull-down.
   let pull=null, timer=0;
-  const disarm=()=>{clearTimeout(timer);timer=0;};
+  const hint=document.getElementById('planPullHint');
+  const cue=state=>{
+    if(!hint || hint.dataset.state===state) return;
+    if(state) hint.dataset.state=state;
+    else delete hint.dataset.state;
+  };
+  const disarm=()=>{clearTimeout(timer);timer=0;cue();};
   const cancel=()=>{disarm();tracking=false;pull=null;};
   const blocked=()=>!kbAppReady() || bdPopOpen() || bdSheetsOpen() || document.querySelector('dialog[open]') || document.querySelector('.overlay.show');
   const valid=g=>activeTab===g.tab && acctActive===g.acct && !blocked();
@@ -18228,18 +18255,24 @@ const suppressSwipeClick=(()=>{
     const t=e.touches[0], dy=(t.clientY-sy)*g.sign, dx=Math.abs(t.clientX-sx);
     if(dy < -12 || (dx>18 && dx>dy)){disarm();pull=null;return;}
     if(g.sign>0) return;
-    if(dy<36 || dy<dx*1.5){disarm();return;}
+    if(dy<10 || dy<dx*1.5){disarm();return;}
+    if(dy<32){
+      if(timer) disarm();
+      cue('pull');
+      return;
+    }
     g.pulled=true;
-    if(timer && Math.hypot(t.clientX-g.x,t.clientY-g.y)<=12) return;
-    disarm();
-    g.x=t.clientX;g.y=t.clientY;
+    // Count from crossing the threshold, even if the thumb continues upward.
+    if(timer) return;
+    cue('ready');
     timer=setTimeout(()=>{
       timer=0;
+      cue();
       if(tracking && pull===g && valid(g)){
         g.opened=true;
         pb2OpenType();
       }
-    },250);
+    },120);
   },{passive:true});
   document.addEventListener('touchcancel',cancel);
   window.addEventListener('blur',cancel);
@@ -18261,7 +18294,7 @@ const suppressSwipeClick=(()=>{
     cancel();
     if(!t || e.touches.length) return;
     const dx=t.clientX-sx,dy=t.clientY-sy;
-    if(gesture?.opened || (gesture?.sign===-1 && (gesture.pulled || (dy<=-36 && -dy>=Math.abs(dx)*1.5)))){
+    if(gesture?.opened || (gesture?.sign===-1 && (gesture.pulled || (dy<=-32 && -dy>=Math.abs(dx)*1.5)))){
       if(e.cancelable) e.preventDefault();
       suppressSwipeClick(gesture.source);
       return;
