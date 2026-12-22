@@ -6,6 +6,25 @@ from run_tests_phase363 import make_pw
 import rs2a_common as C
 
 
+def first_view(page, card, name, engine, width):
+    # Capture before any click or auto-scrolling locator action.
+    if os.getenv('WATCH_SHOTS'):
+        page.screenshot(path=str(Path(os.environ['WATCH_SHOTS'])/f'first-{name}-{engine}-{width}.png'), scale='css')
+    result=card.evaluate("""root=>{
+        const visible=selector=>{
+            const r=root.querySelector(selector).getBoundingClientRect();
+            return r.width>0 && r.top>=0 && r.bottom<=innerHeight &&
+              r.left>=-1 && r.right<=innerWidth+1 &&
+              root.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2));
+        };
+        return {market:visible('.wr-stats'), business:visible('.wr-summary'),
+            trend:visible(':scope > .wr-scroll tbody tr:first-child, .wr-core [data-series]:not([hidden]) tbody tr:first-child'),
+            fits:root.scrollWidth<=root.clientWidth+1};
+    }""")
+    assert all(result.values()), (name,engine,width,result)
+    print('PASS first view',name,engine,width)
+
+
 def check(pw, width, engine):
     quarters=[dict(end='2026-'+month+'-30',salesYoY=n,epsYoY=n+5,margin=60)
               for month,n in [('03',10),('06',20),('09',30)]]
@@ -31,6 +50,7 @@ def check(pw, width, engine):
         page.evaluate("()=>{rs2.sheet=false;wlSetView('wl');wl1TrkSet('winner');v491WatchStockOpen('NVDA')}")
         card=watch.locator('.wr:visible')
         expect(card).to_have_count(1)
+        first_view(page,card,'momentum',engine,width)
         expect(card).to_contain_text('35%')
         expect(card).to_contain_text('+35%')
         expect(card).to_contain_text('Q3 FY26')
@@ -50,15 +70,24 @@ def check(pw, width, engine):
         assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
         if os.getenv('WATCH_SHOTS'):
             page.screenshot(path=str(Path(os.environ['WATCH_SHOTS'])/f'{engine}-{width}.png'))
+        notes=card.locator('.wr-notes details').first
+        notes.locator('summary').click()
+        notes.locator('textarea').fill('Review next quarter')
+        expect(card.locator('[role=status]')).to_contain_text('ยังไม่บันทึก')
+        notes.locator('summary').click()
         card.locator('[data-tag="Guidance Up"]').click()
+        expect(card.locator('[data-tag="Guidance Up"]')).to_have_attribute('aria-pressed','true')
         card.locator('[data-level="ต่ำ"]').click()
         card.locator('.wr-save').click()
         page.wait_for_function("()=>wlItemOf('NVDA').watchOpinions?.momentum?.level==='ต่ำ'")
         assert page.evaluate("""()=>{const x=wlItemOf('NVDA');return x.watchOpinions.momentum.tags.includes('Guidance Up')
-            && x.watchOpinions.previousMomentum.level==='สูง' && x.hw.trigger==='keep' && !wl1HwDone(x)}""")
+            && x.watchOpinions.momentum.note==='Review next quarter' && x.watchOpinions.previousMomentum.level==='สูง' && x.hw.trigger==='keep' && !wl1HwDone(x)}""")
+        if width>=1024:
+            page.evaluate("window.scrollTo(0,document.documentElement.scrollHeight)")
         page.evaluate("()=>{wl1TrkSet('ladder');v491WatchStockOpen('COST')}")
         core=watch.locator('.wr-core:visible')
         expect(core).to_contain_text('Core draft')
+        first_view(page,watch.locator('.wr:visible'),'core',engine,width)
         expect(core.locator('[data-series="0"]')).to_be_visible()
         expect(core).to_contain_text('+20% YoY')
         core.locator('[data-series="0"] .wr-trend button').first.click()
