@@ -127,6 +127,7 @@ THAI = r"""()=>{ const approved = [
   const out=[]; const w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT); let n;
   while(n=w.nextNode()){ const p=n.parentElement; if(!p||/^(SCRIPT|STYLE|NOSCRIPT|TEMPLATE)$/.test(p.tagName)) continue; const t=n.nodeValue.replace(/\s+/g,' ').trim(); if(t && TH.test(strip(t)) && vis(p) && !approved.some(([pattern, selector])=>p.matches(selector) && (pattern.test(t) || pattern.test(strip(t).trim()))) && !dataLabels.some(([selector, label])=>p.matches(selector) && t === label)) out.push(t); }
   const approvedAria = [
+    [/^เลื่อนไปดู Momentum Stock และ Momentum Lev$/, '#tabToday button.today-momentum-jump'],
     [/^ปิด$/, '.uHead button.uX'],
     [/^ตรวจ SL [A-Z0-9.:-]+ · (?:Main|Family) · (?:SAT|COMP|Stock) · Holding$/, '#bdDrawer, #bdDr'],
     [/^จัดการคำสั่ง [A-Z0-9.:-]+ · (?:Main|Family) · (?:SAT|COMP|Stock) · Placed$/, '#bdDrawer, #bdDr'],

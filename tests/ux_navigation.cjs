@@ -10,7 +10,7 @@ function section(a,b){
 const listeners={}, timers=new Map(), opens=[];
 let now=1000,id=0,modal=false;
 const nodes={};
-const el=k=>nodes[k]??={dataset:{},classList:{toggle(key,v){this[key]=v}},
+const el=k=>nodes[k]??={dataset:{},style:{setProperty(k,v){this[k]=v}},classList:{add(k){this[k]=true},toggle(key,v){this[key]=v}},
   setAttribute(key,v){this[key]=v},scrollIntoView(){},querySelector:t=>el(k+' '+t)};
 const document={
   addEventListener(k,f){(listeners[k]??=new Set()).add(f)},
@@ -57,8 +57,11 @@ for(const vertical of [true,false]) for(const tab of tabs) for(const acct of ['m
   const dy=vertical?-1:1;
   fire('touchstart');fire('touchmove',125,1,700+dy*25);
   if(vertical){
-    fire('touchmove',125,1,650);advance(249);assert.equal(opens.length,0);
-    advance(1);assert.equal(opens.length,1);advance(500);
+    assert.equal(el('planPullHint').dataset.state,'pull');
+    const lift=parseFloat(el('planPullHint').style['--lift']);
+    fire('touchmove',125,1,650);assert.equal(el('planPullHint').dataset.state,'ready');advance(159);assert.equal(opens.length,0);
+    assert(parseFloat(el('planPullHint').style['--lift'])<lift);
+    advance(1);assert.equal(el('planPullHint').dataset.state,undefined);assert.equal(opens.length,1);advance(500);
   }
   assert(fire('touchend',125,1,700+dy*50));
   assert.deepEqual(opens.splice(0),[[tab,acct,'main']]);
@@ -77,14 +80,14 @@ for(const vertical of [true,false]) for(const tab of tabs) for(const acct of ['m
 }
 portrait=true;
 for(const x of [30,90,155,220,285,345]){
-  fire('touchstart',x,1,700,false);fire('touchmove',x,1,660,false);advance(180);
-  fire('touchmove',x,1,630,false);advance(249);assert.equal(opens.length,0);
+  fire('touchstart',x,1,700,false);fire('touchmove',x,1,668,false);advance(60);
+  fire('touchmove',x,1,630,false);advance(99);assert.equal(opens.length,0);
   advance(1);assert.equal(opens.splice(0).length,1);
   assert(fire('touchend',x,1,630,false));assert(fire('click'));
 }
 for(const target of [true,false,null]){
   fire('touchstart',310,1,700,target);fire('touchmove',310,1,650,target);
-  advance(target===null?500:180);fire('touchend',310,1,650,target);
+  advance(target===null?500:150);fire('touchend',310,1,650,target);
   advance(300);assert.equal(opens.length,0);
 }
 ctx.acctList=[{id:'fam'}];ctx.pb2OpenType();assert.equal(opens.pop()[2],'fam');
@@ -97,7 +100,7 @@ for(const abort of ['touchmove','touchcancel','blur','orientationchange','visibi
   else if(abort==='account') ctx.acctActive='main';
   else if(abort==='tab') ctx.activeTab='flow';
   else fire(abort,144);
-  advance(500);assert.equal(opens.length,0,abort);fire('touchend',120,1,640);assert.equal(opens.length,0,abort);modal=false;
+  advance(500);assert.equal(el('planPullHint').dataset.state,undefined);assert.equal(opens.length,0,abort);fire('touchend',120,1,640);assert.equal(opens.length,0,abort);modal=false;
 }
 for(const fresh of [false,true]){
   ctx.activeTab='today';fire('touchstart');fire('touchmove',30);advance(500);fire('touchend',30);

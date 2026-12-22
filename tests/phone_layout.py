@@ -32,6 +32,38 @@ def seed():
     return doc, {'held': held, 'abc': D.plan_card('ABC', 70, 64, px=70, ready=True, track='ladder')}
 
 
+def check_momentum_jump(page, phone):
+    buttons=page.locator('#tabToday .today-momentum-jump:visible')
+    if not phone:
+        assert not buttons.count()
+        return
+    assert buttons.count()==2
+    original=page.locator('#acSw [aria-pressed=true]').get_attribute('data-acsw')
+    positions=[]
+    for i in range(2):
+        row=page.locator('#tabToday .today-risk-pair [data-mp-for]').nth(i)
+        page.evaluate('window.scrollTo(0,0)')
+        row.locator('.v491-risk-link').tap()
+        page.locator('#td4RiskSheet').wait_for(state='visible')
+        assert row.locator('strong span').last.inner_text() in page.locator('#td4RiskSheet .v491-risk-sheet-context').inner_text()
+        page.locator('[data-td4-rsheet-x]').tap()
+        page.locator('#td4RiskSheet').wait_for(state='detached')
+        buttons.nth(i).tap()
+        page.wait_for_function("""()=>{const el=document.querySelector('#tabToday [data-td6b-card="mom"]');
+          return el.getBoundingClientRect().top<document.querySelector('#tabsMain').getBoundingClientRect().top-30 && scrollY>0}""")
+        page.wait_for_timeout(600)
+        stock=page.locator('#tabToday [data-td6b-card="mom"]').bounding_box()
+        lev=page.locator('#tabToday [data-td6b-card="sat"]').bounding_box()
+        assert 0<=stock['y']<lev['y'], (stock,lev)
+        positions.append(stock['y'])
+        assert not page.locator('#td4RiskSheet').count()
+        assert page.locator('#tabToday').is_visible()
+        assert page.locator('#acSw [aria-pressed=true]').get_attribute('data-acsw')==original
+    assert abs(positions[0]-positions[1])<=2, positions
+    page.evaluate('window.scrollTo(0,0)')
+    print('PASS Today shared Momentum jump and Risk isolation')
+
+
 def check_new_plan(page, phone, name):
     # Pull up and pause anywhere on the bottom bar. Send the gesture to
     # the real hit target and simulate the trailing compatibility click.
@@ -52,9 +84,18 @@ def check_new_plan(page, phone, name):
           }
           const dy=matchMedia('(orientation: portrait)').matches?-60:60;
           send('touchstart',clientY);
+          const hint=document.getElementById('planPullHint');
+          if(dy<0){
+            send('touchmove',clientY-16);
+            const box=hint.getBoundingClientRect();
+            if(hint.dataset.state!=='pull' || !box.width || box.bottom>r.top ||
+               getComputedStyle(hint).pointerEvents!=='none') throw Error('Missing or obstructive Plan hint');
+          }
           send('touchmove',clientY+dy);
           if(dy<0){
-            await new Promise(resolve=>setTimeout(resolve,330));
+            if(hint.dataset.state!=='ready') throw Error('Missing ready cue');
+            await new Promise(resolve=>setTimeout(resolve,220));
+            if(hint.getBoundingClientRect().width) throw Error('Plan hint remained open');
             if(!document.querySelector('#bdPop [data-pb2-step="type"]')) throw Error('Pull did not open before release');
           }
           send('touchend',clientY+dy);
@@ -64,6 +105,21 @@ def check_new_plan(page, phone, name):
         page.keyboard.press('n')
     picker = page.locator('#bdPop [data-pb2-step="type"]')
     picker.wait_for(state='visible')
+    if phone and page.evaluate("matchMedia('(orientation:portrait) and (max-width:600px)').matches"):
+        picker.evaluate("""panel=>{
+          const body=panel.closest('#pb2Body');
+          if(!panel.closest('#bdPop.planPull')) throw Error('Missing Plan pull class');
+          if(body.scrollWidth>body.clientWidth+1) throw Error('Plan picker overflow');
+          const colors={S:'rgb(8, 106, 206)',D:'rgb(7, 133, 102)',F:'rgb(136, 93, 199)'};
+          const options=panel.querySelectorAll('[data-bd-opt]');
+          if(!options.length) throw Error('No strategies');
+          for(const b of options){
+            const dot=getComputedStyle(b,'::before');
+            if(dot.backgroundColor!==colors[b.dataset.bdOpt] || dot.height!=='8px')
+              throw Error('Strategy color missing '+b.dataset.bdOpt);
+            if(!b.querySelector('.bd-m').getBoundingClientRect().height) throw Error('Hidden risk detail');
+          }
+        }""")
     account = page.locator('#acSw [data-acsw][aria-pressed=true]').get_attribute('data-acsw')
     assert account == initial
     assert picker.locator('[data-lr-nacct][aria-pressed=true]').get_attribute('data-lr-nacct') == 'main'
@@ -138,6 +194,7 @@ def run(pw, w, h, top, bottom, engine='webkit'):
                         page.locator(f'#acSw [data-acsw="{account}"][aria-pressed=true]').wait_for()
                         check_new_plan(page, phone, name)
                 if name == 'Today':
+                    check_momentum_jump(page, phone)
                     btn = page.locator('#tabToday button.entryDots[data-entry-id="held"]:visible')
                     more = page.locator('[data-td6d-head="comp"]:visible')
                     if not btn.count() and more.count():

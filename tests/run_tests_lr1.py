@@ -164,7 +164,10 @@ def run(pw, w, h):
         js(page, "()=>{ acctSwitch('main'); }"); page.wait_for_timeout(450)
         js(page, "()=>pb2OpenType()"); page.wait_for_timeout(250)
         st = js(page, "()=>({row:[...document.querySelectorAll('[data-lr-nacct]')].map(b=>b.dataset.lrNacct+':'+b.classList.contains('on')+':'+b.innerText.replace(/\\s+/g,' ').trim()), opts:[...document.querySelectorAll('[data-pb2-step=type] [data-bd-opt]')].map(b=>b.dataset.bdOpt), sat:(document.querySelector('[data-pb2-step=type] [data-bd-opt=F] .bd-m')||{}).innerText})")
-        check(f"{tag} 3: chooser has an account row 'M Main · F Family', default = active account (Main), keys 1 / 2", st["row"] == ["main:true:M Main 1", "fam:false:F Family 2"], st)
+        expected = ["main:true:Main", "fam:false:Family"] if w == 390 else ["main:true:M Main 1", "fam:false:F Family 2"]
+        check(f"{tag} 3: New plan shows Main selected and Family, shortcut hints on desktop", st["row"] == expected, st)
+        hints = js(page, "()=>[...document.querySelectorAll('[data-lr-nacct]')].map(b=>[b.querySelector('[data-lr-acc]').textContent.trim(),b.querySelector('kbd').textContent.trim()])")
+        check(f"{tag} 3: account initials and shortcut mapping", hints == [["M","1"],["F","2"]], hints)
         check(f"{tag} 3: Main → 3 ports (Momentum · Compounder · Satellite) with Main's SAT products", st["opts"] == ["S", "D", "F"] and st["sat"].startswith("XAU · BTC · S50 · Brent"), st)
         first = js(page, "()=>{ const r=document.querySelector('[data-lr-nacct-row]').getBoundingClientRect(), o=document.querySelector('[data-pb2-step=type] [data-bd-opt]').getBoundingClientRect(); return r.bottom<=o.top+1 && r.width>0; }")
         check(f"{tag} 3: account row sits at the top, above the port list", first)

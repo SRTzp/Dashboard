@@ -201,6 +201,32 @@ class TestWatch(unittest.TestCase):
         self.assertIsNone(w.filing_mix(filing(90),year)[1])
         self.assertRaises(ValueError,w.filing_mix,filing(40),dict(year,end='2024-12-31'))
 
+    def test_external_segments(self):
+        def filing(cuts):
+            xml='<root><DocumentPeriodEndDate>2025-12-31</DocumentPeriodEndDate><DocumentFiscalYearFocus>2025</DocumentFiscalYearFocus><unit id="u"><measure>USD</measure></unit>'
+            def row(name,value,kind=None):
+                nonlocal xml
+                key=f'{name}{kind}{value}'
+                axis='StatementBusinessSegmentsAxis' if kind else 'ProductOrServiceAxis'
+                xml+=f'<context id="{key}"><startDate>2025-01-01</startDate><endDate>2025-12-31</endDate><explicitMember dimension="{axis}">{name}Member</explicitMember>'
+                if kind:
+                    xml+=f'<explicitMember dimension="ConsolidationItemsAxis">{kind}Member</explicitMember>'
+                xml+=f'</context><Revenues unitRef="u" contextRef="{key}">{value}</Revenues>'
+            row('Product',80)
+            row('Service',20)
+            row('Cloud',65,'OperatingSegments')
+            row('Hardware',43,'OperatingSegments')
+            for name,value in cuts:
+                row(name,value,'IntersegmentElimination')
+            return w.filing_mix((xml+'</root>').encode(),dict(sales=100,end='2025-12-31'))[1]
+        cuts=[('Cloud',5),('Hardware',3)]
+        mix=filing(cuts)
+        self.assertTrue(mix['externalOnly'])
+        self.assertEqual([p['pct'] for p in mix['parts']],[60,40])
+        self.assertEqual([p['pct'] for p in mix['products']],[80,20])
+        for invalid in [cuts[:1],cuts+[('Cloud',7)],[('Cloud',4),('Hardware',3)]]:
+            self.assertEqual(filing(invalid)['basis'],'Products & services')
+
     def test_inputs(self):
         self.assertEqual(w.symbol({'ticker':'PTT','market':'TH'}),'PTT.BK')
         self.assertEqual(w.symbol({'ticker':'BRK.B'}),'BRK-B')
