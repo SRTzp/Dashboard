@@ -73,6 +73,21 @@ def check_new_plan(page, phone, name):
         page.keyboard.press('n')
     picker = page.locator('#bdPop [data-pb2-step="type"]')
     picker.wait_for(state='visible')
+    if phone and page.evaluate("matchMedia('(orientation:portrait) and (max-width:600px)').matches"):
+        picker.evaluate("""panel=>{
+          const body=panel.closest('#pb2Body');
+          if(!panel.closest('#bdPop.planPull')) throw Error('Missing Plan pull class');
+          if(body.scrollWidth>body.clientWidth+1) throw Error('Plan picker overflow');
+          const colors={S:'rgb(8, 106, 206)',D:'rgb(7, 133, 102)',F:'rgb(136, 93, 199)'};
+          const options=panel.querySelectorAll('[data-bd-opt]');
+          if(!options.length) throw Error('No strategies');
+          for(const b of options){
+            const dot=getComputedStyle(b,'::before');
+            if(dot.backgroundColor!==colors[b.dataset.bdOpt] || dot.height!=='8px')
+              throw Error('Strategy color missing '+b.dataset.bdOpt);
+            if(!b.querySelector('.bd-m').getBoundingClientRect().height) throw Error('Hidden risk detail');
+          }
+        }""")
     account = page.locator('#acSw [data-acsw][aria-pressed=true]').get_attribute('data-acsw')
     assert account == initial
     assert picker.locator('[data-lr-nacct][aria-pressed=true]').get_attribute('data-lr-nacct') == 'main'
