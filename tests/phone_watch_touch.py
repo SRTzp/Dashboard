@@ -60,6 +60,14 @@ def journey(pw,w,h,top,bottom):
                       const a=el.firstElementChild.getBoundingClientRect(),b=el.lastElementChild.getBoundingClientRect();
                       if(a.width && a.right>b.left+1) issues.push('revenue overlap');
                     }
+                    for(const cell of d.querySelectorAll('.wr-trend tbody td[title]')){
+                      if(!cell.offsetWidth) continue;
+                      const range=document.createRange();
+                      range.selectNodeContents(cell.querySelector('b') || cell);
+                      const lines=Array.from(range.getClientRects(),r=>Math.round(r.top));
+                      if(new Set(lines).size>1 || cell.scrollWidth>cell.clientWidth+1)
+                        issues.push(['split or clipped metric',cell.textContent]);
+                    }
                     for(const el of d.querySelectorAll('.wr-direction')){
                       if(el.offsetWidth && (el.children.length!==1 || !el.querySelector('.wr-spark')))
                         issues.push('trend');
