@@ -91,6 +91,10 @@ def journey(pw,w,h,top,bottom):
                 if track=='ladder':
                     dialog.locator('[data-period="1"]').tap()
                     expect(dialog.locator('[data-series="1"]')).to_be_visible()
+                    page.evaluate('renderWatchlist()')
+                    expect(dialog.locator('[data-period="1"]')).to_have_attribute('aria-pressed','true')
+                    expect(dialog.locator('[data-series="1"]')).to_be_visible()
+                    expect(dialog.locator('[data-series="0"]')).to_be_hidden()
                 metric=dialog.locator('.wr-trend button:visible').first
                 metric.tap()
                 expect(dialog.locator('.wr-explain:visible')).to_contain_text('+8.64')

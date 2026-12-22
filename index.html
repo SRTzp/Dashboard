@@ -38213,8 +38213,22 @@ function v491WatchHeader(mode){
     </div></div>`;
 }
 function v491WatchMount(host, mode, list, detail, dialog = '', attrs = ''){
+  // Preserve the active research view across data refreshes for this stock only.
+  const previous = mode === 'wl' && (host.querySelector('.v491-watch-dialog .wr') || host.querySelector('aside.desktop .wr'));
   host.innerHTML = `<div class="v491-watch-reference" data-lr5 ${attrs}>${v491WatchHeader(mode)}
     <div class="grid g2"><section class="card">${list}</section>${detail ? `<aside class="card desktop">${detail}</aside>` : ''}</div>${dialog}</div>`;
+  if(previous){
+    const period = previous.querySelector('[data-period][aria-pressed="true"]')?.dataset.period;
+    for(const next of host.querySelectorAll('.wr')){
+      if(next.dataset.key !== previous.dataset.key || next.dataset.track !== previous.dataset.track) continue;
+      const business = next.querySelector('.wr-business');
+      if(business && previous.querySelector('.wr-business[open]')) business.open = true;
+      if(period === '0' || period === '1'){
+        const btn = next.querySelector('[data-period="'+period+'"]');
+        if(btn && next.querySelector('[data-series="'+period+'"] .wr-trend')) wrPeriod(btn);
+      }
+    }
+  }
   v491WatchShowDialog(host);
 }
 function v491WatchFind(mode){
