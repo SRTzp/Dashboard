@@ -113,7 +113,9 @@ def edit(pw, w, h):
         # persists after reload (the mock book is blank after a reload, so this reads the localStorage mirror; on a real device settings are re-read first)
         page.click("[data-rs2ed-cancel]") if False else page.keyboard.press("Escape")
         js(page, "()=>{ localStorage.setItem('dash.rs2Presets', JSON.stringify({leaders:{rs12Min:90}})); }")
-        page.reload(); page.wait_for_timeout(1200)
+        page.reload()
+        page.wait_for_timeout(1200)
+        print(tag, "reload mirror and settings", js(page, "()=>[localStorage.getItem('dash.rs2Presets'),tdSettings().rs2Presets]"))
         check(f"{tag} 6 persists after reload (read path: settings → mirror)", js(page, PR)["leaders"]["rs12Min"] == 90 and js(page, PR)["emerging"] == DEF["emerging"], js(page, PR))
         check(f"{tag} page errors none", not pe, pe[:2])
     finally:

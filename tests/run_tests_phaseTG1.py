@@ -53,6 +53,8 @@ def run(pw, w):
         check(f"{t} a fresh order is not 'waiting' yet (same rule as NG1)", d2["counts"]["ordersWaiting"] == 0, d2["counts"])
         # ── updates after the broker check
         js(page, "()=>{ ex2BrokerOpen(); ex2BcRows().forEach(g=>g.rows.forEach(it=>{ if(!g.ids.has(it.id)) ex2Tick(g.acct, it.id); })); todayRefresh(true); }")   # BL1: MP2 only accepts a tick against the list the user is looking at (the sheet must be open)
+        # Wait for the scheduled mock write, not just the previous digest document.
+        page.wait_for_function("()=>("+DOC+")()?.counts?.brokerUnchecked === 0", timeout=8000)
         d3 = wait_digest(page)
         check(f"{t} after Check broker is complete today the digest has brokerUnchecked 0 and no broker item", d3["counts"]["brokerUnchecked"] == 0 and not any(i["kind"] == "brokerUnchecked" for i in d3["items"]), d3["counts"])
         # ── near stop / target hit: same rule as Do now
