@@ -32,6 +32,32 @@ def seed():
     return doc, {'held': held, 'abc': D.plan_card('ABC', 70, 64, px=70, ready=True, track='ladder')}
 
 
+def check_momentum_jump(page, phone):
+    buttons=page.locator('#tabToday .today-momentum-jump:visible')
+    if not phone:
+        assert not buttons.count()
+        return
+    assert buttons.count()==2
+    original=page.locator('#acSw [aria-pressed=true]').get_attribute('data-acsw')
+    for i in range(2):
+        row=page.locator('#tabToday .today-risk-pair [data-mp-for]').nth(i)
+        page.evaluate('window.scrollTo(0,0)')
+        row.locator('.v491-risk-link').tap()
+        page.locator('#td4RiskSheet').wait_for(state='visible')
+        assert row.locator('strong span').last.inner_text() in page.locator('#td4RiskSheet .v491-risk-sheet-context').inner_text()
+        page.locator('[data-td4-rsheet-x]').tap()
+        page.locator('#td4RiskSheet').wait_for(state='detached')
+        buttons.nth(i).tap()
+        page.wait_for_function("""()=>{const el=document.querySelector('#tabToday [data-td6b-card="mom"]');
+          return el.getBoundingClientRect().top<document.querySelector('#tabsMain').getBoundingClientRect().top-30 && scrollY>0}""")
+        page.wait_for_timeout(600)
+        assert not page.locator('#td4RiskSheet').count()
+        assert page.locator('#tabToday').is_visible()
+        assert page.locator('#acSw [aria-pressed=true]').get_attribute('data-acsw')==original
+    page.evaluate('window.scrollTo(0,0)')
+    print('PASS Today Momentum jump and Risk isolation')
+
+
 def check_new_plan(page, phone, name):
     # Pull up and pause anywhere on the bottom bar. Send the gesture to
     # the real hit target and simulate the trailing compatibility click.
@@ -162,6 +188,7 @@ def run(pw, w, h, top, bottom, engine='webkit'):
                         page.locator(f'#acSw [data-acsw="{account}"][aria-pressed=true]').wait_for()
                         check_new_plan(page, phone, name)
                 if name == 'Today':
+                    check_momentum_jump(page, phone)
                     btn = page.locator('#tabToday button.entryDots[data-entry-id="held"]:visible')
                     more = page.locator('[data-td6d-head="comp"]:visible')
                     if not btn.count() and more.count():

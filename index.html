@@ -17206,7 +17206,7 @@ function td6bDailyHtml(M){
   const risk = model.account ? mpHeaderHtml(undefined, true) : `
     <section class="today-risk-pair" aria-label="Momentum Risk">
       <strong class="risk-title">Momentum</strong>
-      <div class="risk-accounts">${model.accounts.map(id=>mpHeaderHtml(id, true)).join('')}</div>
+      <div class="risk-accounts">${model.accounts.map(id=>mpHeaderHtml(id, true, false, true)).join('')}</div>
     </section>`;
   return `${td6bDoNowHtml(model.actions, model.account, model.pins)}${risk}
     <div class="td6b-cards v491-board board" data-td6b-cards>${cards}</div>${td6bMarketHtml(M)}${todo}`;
@@ -19537,7 +19537,21 @@ function mpRowState(it){ try{ return mpWeekLocked(lr2AcctOf(it) || tdHome(), it 
 function mpSelAcct(){ const ids = (()=>{ try{ return td6bAccts(); }catch(e){ return []; } })(); if(!mpAcctSel){ try{ mpAcctSel = localStorage.getItem('dash.mpAcct') || null; }catch(e){} } return mpAcctSel && ids.includes(mpAcctSel) ? mpAcctSel : (ids[0] || tdHome()); }
 function mpPick(id){ mpAcctSel = id; try{ localStorage.setItem('dash.mpAcct', id); }catch(e){} try{ if(document.querySelector('[data-wk2-grid]') && !document.querySelector('.v491-week')) wk2Redraw(); else todayRefresh(true); }catch(e){} }
 /* the strip over the two Momentum cards (Today + Weekend): week −x/1.2% · today n/2 · entries n/6 · open n/3 (two per type) · [Streak] — numbers only from mpRules */
-function mpHeaderHtml(account, compact = false, weekend = false){
+function todayMomentumJump(button){
+  const row=button.closest('[data-mp-for]');
+  const today=row?.closest('#tabToday');
+  if(!today) return;
+  const cards=['mom','sat'].map(key=>today.querySelector('[data-td6b-card="'+key+'"]')).filter(Boolean);
+  const owns=el=>el.dataset.todayOwner===row.dataset.mpFor;
+  const card=cards.find(c=>[...c.querySelectorAll('[data-today-owner]')].some(owns)) || cards[0];
+  if(!card) return;
+  const item=[...card.querySelectorAll('[data-today-owner]')].find(el=>owns(el)&&el.getClientRects().length);
+  const target=item||card;
+  const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  target.scrollIntoView({block:item?'center':'start',behavior:reduce?'instant':'smooth'});
+  if(item && !reduce) item.animate?.([{backgroundColor:'#dceeff'},{backgroundColor:'transparent'}],{delay:300,duration:950});
+}
+function mpHeaderHtml(account, compact = false, weekend = false, jump = false){
   let r; try{ r = mpRules(account || mpSelAcct()); }catch(e){ return ''; }
   const k = r && r.counters; if(!k) return '';
   const e = escHtml, n1 = v=>v == null ? '—' : (Math.round(v * 1000) / 1000).toString(), used = k.unknownRisk.length ? 'Exposure unknown' : k.weekPct == null ? '—' : (k.weekPct > 0.00049 ? '−' + n1(k.weekPct) : '0');
@@ -19560,7 +19574,7 @@ function mpHeaderHtml(account, compact = false, weekend = false){
     const meter = !k.unknownRisk.length && k.weekPct != null && k.weekLimitPct > 0
       ? `<span class="bar" aria-hidden="true"><i style="width:${Math.max(0,Math.min(100,100*k.weekPct/k.weekLimitPct))}%"></i></span>` : '';
     return `<div class="v491-risk riskline"${weekend ? ' data-v491-park="weekend.risk"' : ''} data-mp-mom data-mp-hdr data-mp-for="${e(r.acct)}">
-      <strong><span class="mp-nm">Momentum${pill ? ' · ' : ''}</span>${pill}</strong>
+      <strong><span class="mp-nm">Momentum${pill ? ' · ' : ''}</span>${pill}${jump ? `<button type="button" class="today-momentum-jump" aria-label="เลื่อนไปดู Momentum · ${e(re1Name(r.acct))}" onclick="todayMomentumJump(this)"></button>` : ''}</strong>
       <span class="flex" data-mp-week>Week ${week}${meter}</span>
       <span data-mp-day>Today <b${capMark(dayLimit, block === 'day' ? reason : 'Daily entry limit reached')}>${k.entriesDay}/${k.perDay}</b></span>
       <span data-mp-entries>Entries <b${capMark(entriesLimit, 'Weekly entry limit reached. New entries reopen Monday.', !weekLimit)}>${k.entriesWeek}/${k.perWeek}</b></span>
@@ -45107,6 +45121,18 @@ html body #mainWrap #tabToday .today-account {
   font:500 11px/17px var(--v491-font-stack-1);padding:0 5px;background:#eff5fc;color:#345f8c
 }
 html body #mainWrap #tabToday .today-account.family {background:#f6f2fd;color:#70518f}
+#tabToday .today-momentum-jump{display:none}
+@media(max-width:600px) and (orientation:portrait){
+ #tabToday .today-risk-pair .riskline{position:relative;isolation:isolate}
+ #tabToday .today-risk-pair .riskline>strong{position:static}
+ html body #mainWrap #tabToday .today-risk-pair button.today-momentum-jump{
+   display:block;position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;border:0;
+   border-radius:12px;background:transparent;box-shadow:none;z-index:1;cursor:pointer
+ }
+ #tabToday .today-risk-pair .riskline .v491-risk-link{position:relative;z-index:2}
+ #tabToday .today-risk-pair .riskline .v491-risk-status{position:relative;z-index:2}
+ #tabToday [data-td6b-card]{scroll-margin-top:calc(10px + env(safe-area-inset-top,0px))}
+}
 /* Reuse the single-account strip, with one background around both rows. */
 html body #mainWrap #tabToday .v491-today.page .today-risk-pair {
   background:var(--v491-background-5);border-radius:16px;margin-bottom:10px;
@@ -45468,7 +45494,7 @@ html body #mainWrap #tabFlow .v491-agenda-row.upcoming{background:#edf5ff;border
   #tabWatch .wr .wr-tags>b{flex-basis:100%}
   #tabWatch .wr .wr-tags button[data-tag]{font-size:13px;padding:6px 9px}
   #tabWatch .wr .wr-tags summary,#tabWatch .wr .wr-notes summary{min-height:44px;box-sizing:border-box;line-height:32px}
-  #tabWatch .wr .wr-conviction{justify-content:space-between}
+  #tabWatch .wr .wr-conviction{justify-content:space-between;padding-inline-end:4px;box-sizing:border-box}
   #tabWatch .wr .wr-conviction button{padding-inline:10px}
   #tabWatch .wr .wr-spark{max-width:64px}
 }
