@@ -39,6 +39,7 @@ def check_momentum_jump(page, phone):
         return
     assert buttons.count()==2
     original=page.locator('#acSw [aria-pressed=true]').get_attribute('data-acsw')
+    positions=[]
     for i in range(2):
         row=page.locator('#tabToday .today-risk-pair [data-mp-for]').nth(i)
         page.evaluate('window.scrollTo(0,0)')
@@ -51,11 +52,16 @@ def check_momentum_jump(page, phone):
         page.wait_for_function("""()=>{const el=document.querySelector('#tabToday [data-td6b-card="mom"]');
           return el.getBoundingClientRect().top<document.querySelector('#tabsMain').getBoundingClientRect().top-30 && scrollY>0}""")
         page.wait_for_timeout(600)
+        stock=page.locator('#tabToday [data-td6b-card="mom"]').bounding_box()
+        lev=page.locator('#tabToday [data-td6b-card="sat"]').bounding_box()
+        assert 0<=stock['y']<lev['y'], (stock,lev)
+        positions.append(stock['y'])
         assert not page.locator('#td4RiskSheet').count()
         assert page.locator('#tabToday').is_visible()
         assert page.locator('#acSw [aria-pressed=true]').get_attribute('data-acsw')==original
+    assert abs(positions[0]-positions[1])<=2, positions
     page.evaluate('window.scrollTo(0,0)')
-    print('PASS Today Momentum jump and Risk isolation')
+    print('PASS Today shared Momentum jump and Risk isolation')
 
 
 def check_new_plan(page, phone, name):

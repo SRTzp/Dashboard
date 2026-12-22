@@ -19538,18 +19538,9 @@ function mpSelAcct(){ const ids = (()=>{ try{ return td6bAccts(); }catch(e){ ret
 function mpPick(id){ mpAcctSel = id; try{ localStorage.setItem('dash.mpAcct', id); }catch(e){} try{ if(document.querySelector('[data-wk2-grid]') && !document.querySelector('.v491-week')) wk2Redraw(); else todayRefresh(true); }catch(e){} }
 /* the strip over the two Momentum cards (Today + Weekend): week −x/1.2% · today n/2 · entries n/6 · open n/3 (two per type) · [Streak] — numbers only from mpRules */
 function todayMomentumJump(button){
-  const row=button.closest('[data-mp-for]');
-  const today=row?.closest('#tabToday');
-  if(!today) return;
-  const cards=['mom','sat'].map(key=>today.querySelector('[data-td6b-card="'+key+'"]')).filter(Boolean);
-  const owns=el=>el.dataset.todayOwner===row.dataset.mpFor;
-  const card=cards.find(c=>[...c.querySelectorAll('[data-today-owner]')].some(owns)) || cards[0];
-  if(!card) return;
-  const item=[...card.querySelectorAll('[data-today-owner]')].find(el=>owns(el)&&el.getClientRects().length);
-  const target=item||card;
-  const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
-  target.scrollIntoView({block:item?'center':'start',behavior:reduce?'instant':'smooth'});
-  if(item && !reduce) item.animate?.([{backgroundColor:'#dceeff'},{backgroundColor:'transparent'}],{delay:300,duration:950});
+  const today=button.closest('#tabToday');
+  const start=today?.querySelector('[data-td6b-card="mom"]') || today?.querySelector('[data-td6b-card="sat"]');
+  start?.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
 }
 function mpHeaderHtml(account, compact = false, weekend = false, jump = false){
   let r; try{ r = mpRules(account || mpSelAcct()); }catch(e){ return ''; }
@@ -19574,7 +19565,7 @@ function mpHeaderHtml(account, compact = false, weekend = false, jump = false){
     const meter = !k.unknownRisk.length && k.weekPct != null && k.weekLimitPct > 0
       ? `<span class="bar" aria-hidden="true"><i style="width:${Math.max(0,Math.min(100,100*k.weekPct/k.weekLimitPct))}%"></i></span>` : '';
     return `<div class="v491-risk riskline"${weekend ? ' data-v491-park="weekend.risk"' : ''} data-mp-mom data-mp-hdr data-mp-for="${e(r.acct)}">
-      <strong><span class="mp-nm">Momentum${pill ? ' · ' : ''}</span>${pill}${jump ? `<button type="button" class="today-momentum-jump" aria-label="เลื่อนไปดู Momentum · ${e(re1Name(r.acct))}" onclick="todayMomentumJump(this)"></button>` : ''}</strong>
+      <strong><span class="mp-nm">Momentum${pill ? ' · ' : ''}</span>${pill}${jump ? `<button type="button" class="today-momentum-jump" aria-label="เลื่อนไปดู Momentum Stock และ Momentum Lev" onclick="todayMomentumJump(this)"></button>` : ''}</strong>
       <span class="flex" data-mp-week>Week ${week}${meter}</span>
       <span data-mp-day>Today <b${capMark(dayLimit, block === 'day' ? reason : 'Daily entry limit reached')}>${k.entriesDay}/${k.perDay}</b></span>
       <span data-mp-entries>Entries <b${capMark(entriesLimit, 'Weekly entry limit reached. New entries reopen Monday.', !weekLimit)}>${k.entriesWeek}/${k.perWeek}</b></span>
