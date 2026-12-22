@@ -90,6 +90,8 @@ THAI = r"""()=>{ const approved = [
     [/^รอ Zone · (?:[0-9,.]+(?:–[0-9,.]+)?|—)(?: · (?:Main|Family))?$/, '[data-focus-setup] .name41 small'],
     [/^ตรวจสอบ ›$/, '[data-td6c-doact="ex2:broker"]'],
     [/^(?:ดูคำสั่ง|ดูเหตุผล|ตรวจ SL|ขาย ⅓) ›$/, '#tabToday [data-td6b-act], #tabToday [data-td6d-sact], #tabToday [data-td6c-doact]'],
+    [/^(?:BTCUSD|XAUUSD|BTCUSD · XAUUSD|XAUUSD · BTCUSD) · ราคาไม่พร้อม · พักเตือน$/, '#tabToday [data-lev-live] > span'],
+    [/^ตรวจราคาเบื้องหลังล่าช้า$/, '#tabToday [data-lev-live] > span'],
     [/^ไม่มีงานเร่งด่วน$/, '[data-td6b-do] .m'],
     [/^วางแผนสัปดาห์$/, '.v491-week-hero .key'],
     [/^ทำแล้ว [0-9]+ จาก [0-9]+ งาน$/, '.v491-week [data-td3-wkcnt]'],

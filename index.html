@@ -10873,6 +10873,360 @@ const DEFAULT_SCORE_CRITERIA = 'ตัวอย่าง (แก้ไขเป�
 
 let state = null;
 let uid = null;
+// Foreground Lev quotes are advisory only. Do not mutate plans, fills, or risk.
+const levLive = (()=>{
+  const feeds = {
+    XAUUSD: ['Gold API','https://api.gold-api.com/price/XAU'],
+    BTCUSD: ['Coinbase','https://api.exchange.coinbase.com/products/BTC-USD/ticker']
+  };
+  const maxAge=90000, interval=30000;
+  const quotes=new Map(), requests=new Map(), states=new Map(), pending=new Map();
+  let owner=null, timer, wake, generation=0, noticeText='';
+  const fmt=n=>n.toLocaleString('en-US',{maximumFractionDigits:2});
+  function quote(asset,json,now){
+    if(!json||!Object.hasOwn(feeds,asset))return null;
+    const gold=asset==='XAUUSD';
+    if(gold && (json.symbol!=='XAU'||json.currency!=='USD')) return null;
+    const at=Date.parse(gold?json.updatedAt:json.time), price=Number(json.price);
+    if(!['number','string'].includes(typeof json.price)||!Number.isFinite(price)||price<=0||
+       !Number.isFinite(at)||at>now+10000||now-at>maxAge) return null;
+    return {at,price};
+  }
+  function target(i,acct){
+    const asset=({XAU:'XAUUSD',XAUUSD:'XAUUSD',BTC:'BTCUSD',BTCUSD:'BTCUSD'})[i.asset];
+    if(!Object.hasOwn(feeds,asset)||!acct||!i.id||!['Long','Short'].includes(i.bias))return;
+    let kind,lo,hi,up;
+    if(sx1Bias(i)){
+      if(i.sx1_in_zone||i.ln4?.placedAt)return;
+      const raw=String(i.sx1_zone||'').trim();
+      // Free-form notes with extra numbers must not become a price range.
+      if(!/^\$?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?(?:\s*(?:[-–—~]|ถึง)\s*\$?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?)?$/.test(raw))return;
+      if(raw.match(/[\d.,]+/g)?.some(v=>!(Number(v.replaceAll(',',''))>0)))return;
+      const z=sx1ZoneParse(raw); if(!z||!Number.isFinite(z.hi))return;
+      kind='Zone';lo=z.lo;hi=z.hi;
+    }else{
+      if(!(Number.isFinite(+i.entry)&&+i.entry>0))return;
+      kind='Entry';lo=hi=+i.entry;
+      const type=i.sx1_order_type||SX1_METHODS[i.sx1_method]||'Limit';
+      if(!['Stop','Limit'].includes(type))return;
+      up=(type==='Stop')===(i.bias==='Long');
+    }
+    const key=JSON.stringify([i.id,acct,asset,i.bias,kind,lo,hi,up,i.ln4?.placedAt||null]);
+    return {key,id:i.id,asset,acct,kind,lo,hi,up,side:i.bias,placed:!!i.ln4?.placedAt};
+  }
+  function plans(){
+    const out=[];
+    if(!uid||uid!==satUnsubUid||satErr||!serverConfirmed||!stateFromServer||!hf8BooksReady())return out;
+    const accounts=sat7dAccts().map(a=>a.id);
+    for(const i of satIdeasList){
+      if(!i?.v3||i.wrongSide||i.archived||!['XAU','XAUUSD','BTC','BTCUSD'].includes(i.asset)||['closed','cancelled'].includes(i.status)||
+         bdMissed(i.id)||satV3ClosedKind(i)!=null||satV3PlanRowState(i)==='open')continue;
+      const placed=!!i.ln4?.placedAt;
+      if(placed&&!hf8Ordered(i))continue;
+      const acct=placed?pb2AcctOf(i):i.pb_acct;
+      const ids=acct?[acct]:accounts.filter(id=>i.accts?.[id]?.skip===false||i.accts?.[id]?.trade_id);
+      for(const id of ids){
+        if(!accounts.includes(id)||i.accts?.[id]?.skip===true)continue;
+        const p=target(i,id);if(p)out.push(p);
+      }
+    }
+    return out;
+  }
+  // Stay latched until two distinct fresh observations outside the trigger.
+  function observe(p,q,prior={}){
+    if(prior.at>=q.at)return prior;
+    const v=q.price, zone=p.kind==='Zone';
+    const inside=zone?v>=p.lo&&v<=p.hi:p.up?v>=p.lo:v<=p.lo;
+    const crossed=zone&&!inside&&q.at-prior.at<=maxAge&&
+      ((prior.price<p.lo&&v>p.hi)||(prior.price>p.hi&&v<p.lo));
+    const hit=inside||crossed, outside=hit?0:(prior.outside||0)+1;
+    return {...q,outside,latched:hit||!!prior.latched&&outside<2,
+      message:crossed?'ข้าม Zone':inside?(zone?'เข้า Zone':'ถึง Entry'):'',notify:hit&&!prior.latched};
+  }
+  // Enabled only by installLevMonitor. No app-side document creation or portfolio writes.
+  let channel=null, satConfirmed=false;
+  function monitorData(snap){
+    if(!snap?.exists)return null;
+    const d=JSON.parse(snap.data().payload);
+    if(d.version!==1||!Array.isArray(d.rows))throw Error('Unsupported Lev monitor document');
+    return d.enabled?d:null;
+  }
+  function connect(id,ref){
+    const c=channel={id,ref,data:null,ready:false,running:false,retry:0,error:false};
+    return ref.onSnapshot({includeMetadataChanges:true},snap=>{
+      if(channel!==c||uid!==id||snap.metadata?.hasPendingWrites||snap.metadata?.fromCache)return;
+      try{
+        c.data=monitorData(snap);c.ready=true;c.error=false;
+        if(c.data){syncMonitor();schedule()}else c.published=null
+      }catch(err){c.error=true;c.ready=false;console.warn('Lev monitor data unavailable')}
+    },()=>{if(channel===c){c.error=true;c.ready=false;console.warn('Lev monitor unavailable')}});
+  }
+  function satReady(ready){satConfirmed=ready}
+  function disconnect(){channel=null;satConfirmed=false;reset()}
+  function canSync(c){
+    return c&&c===channel&&c.id===uid&&owner===uid&&uid===satUnsubUid&&c.ready&&c.data&&
+      satConfirmed&&!satErr&&serverConfirmed&&stateFromServer&&hf8BooksReady()&&navigator.onLine!==false;
+  }
+  function sharedPlan(p){
+    const {key,asset,kind,lo,hi,up}=p;
+    return {key,asset,kind,lo,hi,up:!!up};
+  }
+  function mergeMonitor(data,list,now,receive){
+    const rows=list.map(p=>{
+      const old=data.rows.find(r=>r.plan.key===p.key);
+      const row=old?{...old}:{plan:sharedPlan(p),armedAt:now,last:null,event:null};
+      const local=read(p), remote=row.event;
+      const state=states.get(p.key);
+      if(remote&&(!Number.isFinite(remote.at)||remote.at>now+10000||!Number.isFinite(remote.price)||remote.price<=0||
+          !['เข้า Zone','ข้าม Zone','ถึง Entry'].includes(remote.message)))throw Error('Invalid shared event');
+      // A newer observation within the same continuous hit isn't a new event.
+      const same=remote&&local&&(local.at===remote.at||
+        (row.last?.latched&&local.latched&&local.at>remote.at&&state?.latched&&local.at<=row.last.at+maxAge));
+      if(remote&&(!local||remote.at>=local.at||same)){
+        const seen=!!(remote.seen||(same&&local.seen));
+        if(seen&&!remote.seen)row.event={...remote,seen:true};
+        if(receive){
+          const event={...remote,key:p.key,placed:p.placed,latched:!!row.last?.latched,seen};
+          if(!local||local.at!==event.at||!!local.seen!==seen||local.latched!==event.latched)save(p,event);
+          if(seen){pending.delete(p.key);if(state?.notify)remember(p,{...state,notify:false})}
+          if(row.last&&(!state||row.last.at>state.at)){
+            const current={...row.last,notify:false};
+            remember(p,current);
+            if(!seen&&(!local||remote.at>local.at)&&now-remote.at<=maxAge&&current.message)
+              pending.set(p.key,{...remote,notify:true});
+          }
+        }
+      }else if(local&&(!old||local.at>=row.armedAt)&&(!row.last||local.at>row.last.at)){
+        const {at,price,message,seen}=local;
+        row.event={at,price,message,seen:!!seen};
+        row.last=state?{...state,notify:false}:{at,price,message,latched:local.latched,outside:0};
+      }
+      if(state&&row.last&&state.at>row.last.at&&state.latched!==row.last.latched)
+        row.last={...state,notify:false};
+      return row;
+    });
+    return {...data,rows};
+  }
+  // Once published, only local plan changes may replace the target set.
+  // A second device can receive the monitor snapshot before its plan snapshot.
+  function reconcileMonitor(c,data,list,receive){
+    const signature=JSON.stringify(list.map(p=>p.key));
+    const next=mergeMonitor(data,list,Date.now(),receive);
+    if(c.published===signature){
+      const byKey=new Map(next.rows.map(r=>[r.plan.key,r]));
+      next.rows=data.rows.map(r=>byKey.get(r.plan.key)||r);
+    }
+    return {signature,next};
+  }
+  function syncMonitor(){
+    const c=channel;
+    if(!canSync(c)||c.running||Date.now()<c.retry)return;
+    const list=plans().sort((a,b)=>a.key.localeCompare(b.key));
+    let proposed,signature;
+    try{({next:proposed,signature}=reconcileMonitor(c,c.data,list,true))}
+    catch(e){c.error=true;return}
+    if(JSON.stringify(proposed)===JSON.stringify(c.data)){c.published=signature;return}
+    c.running=true;
+    db.runTransaction(async tx=>{
+      const snapshot=await tx.get(c.ref), data=monitorData(snapshot);
+      if(!canSync(c)||!data)return;
+      const current=plans().sort((a,b)=>a.key.localeCompare(b.key));
+      const {next,signature}=reconcileMonitor(c,data,current,false);
+      if(JSON.stringify(next)!==JSON.stringify(data))tx.set(c.ref,{payload:JSON.stringify(next)});
+      return signature;
+    }).then(key=>{if(key)c.published=key;c.error=false},()=>{c.error=true;c.retry=Date.now()+30000})
+      .finally(()=>{c.running=false;if(channel===c)schedule()});
+  }
+  // Local fallback for each user, account and plan.
+  const inbox=new Map();
+  function keyFor(p){return 'lev.inbox.v1:'+JSON.stringify([owner,p.acct,p.id])}
+  function read(p){
+    const k=keyFor(p);
+    if(!inbox.has(k)){
+      try{
+        const item=JSON.parse(localStorage.getItem(k));
+        if(item?.key===p.key&&item.placed===p.placed&&Number.isFinite(item.at)&&Number.isFinite(item.price))
+          inbox.set(k,item);
+      }catch{}
+    }
+    const item=inbox.get(k);
+    return item?.key===p.key&&item.placed===p.placed?item:null;
+  }
+  function save(p,item){
+    const k=keyFor(p);
+    inbox.set(k,item);
+    try{localStorage.setItem(k,JSON.stringify(item))}catch{}
+  }
+  function remember(p,s){
+    states.set(p.key,s);
+    try{sessionStorage.setItem('lev.notice.v1:'+owner+':'+p.key,JSON.stringify(s))}catch{}
+  }
+  function update(p,q){
+    let prev=states.get(p.key);
+    const event=read(p);
+    if(!prev)try{prev=JSON.parse(sessionStorage.getItem('lev.notice.v1:'+owner+':'+p.key))||undefined}catch{}
+    if(!prev&&event?.latched)prev={at:event.at,price:event.price,latched:true,message:event.message};
+    if(prev?.at>q.at)return;
+    const next=observe(p,q,prev);
+    if(next.notify&&next!==prev){
+      save(p,{key:p.key,placed:p.placed,price:q.price,at:q.at,message:next.message,latched:true});
+    }else if(event?.latched&&!next.latched){
+      save(p,{...event,latched:false});
+    }
+    if(next!==prev && prev?.notify && next.message)next.notify=true;
+    if(event?.seen&&event.at>=q.at)next.notify=false;
+    if(next.notify)pending.set(p.key,next);
+    else pending.delete(p.key);
+    if(next!==prev||!states.has(p.key))remember(p,next);
+  }
+  function act(button){
+    const p=plans().find(x=>x.key===button.dataset.levKey);
+    if(!p||owner!==uid)return;
+    const event=read(p);
+    if(!event||event.at!==Number(button.dataset.at))return;
+    save(p,{...event,seen:true});
+    pending.delete(p.key);
+    const state=states.get(p.key);
+    if(state)remember(p,{...state,notify:false});
+    syncMonitor();paint();
+  }
+  function priority(account){
+    if(!owner||owner!==uid)return [];
+    const hits=[];
+    for(const p of plans()){
+      if(account&&p.acct!==account)continue;
+      const event=read(p);
+      if(!event||event.seen)continue;
+      const state=states.get(p.key);
+      const fresh=navigator.onLine!==false&&quotes.get(p.asset)?.price&&state&&Date.now()-state.at<=maxAge;
+      const status=!fresh?'รอตรวจราคา':state.message==='ข้าม Zone'?'นอก Zone แล้ว':state.message?'':p.kind==='Zone'?'นอก Zone แล้ว':'พ้นระดับแล้ว';
+      hits.push({p,event,status});
+    }
+    return hits.sort((a,b)=>b.event.at-a.event.at);
+  }
+  function renderEvent({p,event,status}){
+    const e=td6bE, date=new Date(event.at), tz={timeZone:'Asia/Bangkok'};
+    const day=d=>d.toLocaleDateString('en-GB',{...tz,day:'numeric',month:'short',year:'numeric'});
+    const time=(day(date)===day(new Date(Date.now()))?'':day(date)+' ')+date.toLocaleTimeString('en-GB',{...tz,hour:'2-digit',minute:'2-digit'});
+    return '<span class="lev-event">'+e(event.message)+' '+fmt(event.price)+'</span> · '+e(time)+' ICT'+(status?' · '+e(status):'')+
+      ' <button type="button" data-lev-key="'+e(p.key)+'" data-at="'+event.at+'" onclick="event.stopPropagation();levLive.act(this)">รับทราบ</button>';
+  }
+  function text(p,s){
+    const level=fmt(p.lo)+(p.lo===p.hi?'':'–'+fmt(p.hi));
+    return lr2AcctWord([p.acct])+' · '+p.asset+' '+p.side+' · '+s.message+' '+level+'\nราคา '+fmt(s.price);
+  }
+  function html(account){
+    // No ticker strip. Only show unavailable feeds here.
+    if(!owner||owner!==uid||!serverConfirmed||!stateFromServer)return '';
+    const paused=[];
+    for(const [asset,q] of quotes){
+      if(!q.targets.some(p=>!account||p.acct===account))continue;
+      if(navigator.onLine===false||(!q.loading&&!q.price)||(q.price&&Date.now()-q.at>maxAge))
+        paused.push(asset);
+    }
+    const c=channel;
+    const warning=c?.id===uid&&c.data&&quotes.size&&(c.error||Date.now()-c.data.checkedAt>12*60000||c.data.unavailable?.some(a=>quotes.has(a)));
+    return (paused.length?'<span>'+td6bE(paused.join(' · '))+' · ราคาไม่พร้อม · พักเตือน</span>':'')+
+      (warning?'<span>ตรวจราคาเบื้องหลังล่าช้า</span>':'');
+  }
+  function signature(hits){
+    return JSON.stringify(hits.map(({p,event,status})=>[p.key,event.at,status]));
+  }
+  function paint(){
+    for(const el of document.querySelectorAll('[data-lev-live]')){
+      const account=el.dataset.levLive, value=html(account);
+      if(el.innerHTML!==value)el.innerHTML=value;
+      if(!el.hasAttribute('data-lev-signature')||document.hidden||!owner||owner!==uid)continue;
+      if(el.dataset.levSignature===signature(priority(account)))continue;
+      // Rebuild only Do now, from current plan actions, never the whole Today screen.
+      const model=v491DailyModel({today:thaiToday()});
+      el.parentElement.outerHTML=td6bDoNowHtml(model.actions,model.account,model.pins,model.items);
+    }
+  }
+  function flush(list){
+    if(!pending.size||navigator.onLine===false||document.hidden||td3SheetUp()||td3ToastQ||document.querySelector('dialog[open]'))return;
+    const toast=document.getElementById('td3Toast');
+    if(toast&&toast.style.display!=='none')return;
+    for(const p of list){
+      const s=pending.get(p.key);if(!s)continue;
+      pending.delete(p.key);
+      if(Date.now()-s.at>maxAge)continue;
+      noticeText=text(p,s)+' · '+feeds[p.asset][0];
+      td3ToastShow(noticeText);
+      remember(p,{...s,notify:false});
+      document.getElementById('td3Toast')?.classList.add('lev-notice');
+      break;
+    }
+  }
+  function reset(){
+    generation++;owner=null;clearTimeout(timer);clearTimeout(wake);
+    for(const r of requests.values())r.abort();
+    requests.clear();quotes.clear();states.clear();pending.clear();
+    const el=document.getElementById('td3Toast');
+    if(el?.classList.contains('lev-notice'))el.style.display='none';
+    if(td3ToastQ?.[0]===noticeText)td3ToastQ=null;
+    paint();
+  }
+  async function load(asset,token){
+    const control=new AbortController();requests.set(asset,control);
+    const timeout=setTimeout(()=>control.abort(),9000);
+    let q=null;
+    try{
+      const res=await fetch(feeds[asset][1],{cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',signal:control.signal});
+      if(res.ok)q=quote(asset,await res.json(),Date.now());
+    }catch{}finally{clearTimeout(timeout)}
+    if(token!==generation||requests.get(asset)!==control)return;
+    requests.delete(asset);
+    if(document.hidden||owner!==uid||navigator.onLine===false)return;
+    const slot=quotes.get(asset);if(!slot)return;
+    slot.loading=false;
+    if(q&&(!slot.at||q.at>=slot.at)){
+      Object.assign(slot,q);
+      // A plan may have changed while the request was in flight.
+      const list=plans();
+      slot.targets=list.filter(p=>p.asset===asset);
+      for(const p of slot.targets)update(p,q);
+      syncMonitor();
+      flush(list);
+    }
+    paint();
+  }
+  function tick(){
+    clearTimeout(timer);
+    if(owner!==uid)reset();
+    if(!uid||uid!==satUnsubUid||document.hidden)return;
+    owner=uid;
+    timer=setTimeout(tick,satIdeasList.length?3000:15000);
+    syncMonitor();
+    const list=plans(),keys=new Set(list.map(p=>p.key));
+    for(const key of states.keys())if(!keys.has(key)){states.delete(key);pending.delete(key)}
+    for(const asset of Object.keys(feeds)){
+      const targets=list.filter(p=>p.asset===asset);
+      if(!targets.length){quotes.delete(asset);requests.get(asset)?.abort();requests.delete(asset);continue}
+      const slot=quotes.get(asset)||{next:0};
+      const added=targets.some(p=>!slot.targets?.some(old=>old.key===p.key));
+      if(added)slot.next=0;
+      slot.targets=targets;quotes.set(asset,slot);
+      if(navigator.onLine===false){slot.price=null;slot.loading=false;slot.next=0;pending.clear();continue}
+      if(!requests.has(asset)&&Date.now()>=slot.next){
+        slot.next=Date.now()+interval;slot.loading=!slot.price;load(asset,generation);
+      }
+    }
+    paint();flush(list);
+  }
+  function schedule(){clearTimeout(wake);wake=setTimeout(tick,150)}
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)reset();else schedule()});
+  window.addEventListener('storage',e=>{
+    if(e.key?.startsWith('lev.inbox.v1:')){inbox.delete(e.key);paint()}
+  });
+  window.addEventListener('online',schedule);
+  window.addEventListener('offline',schedule);
+  window.addEventListener('pagehide',reset);
+  window.addEventListener('pageshow',schedule);
+  schedule();
+  return {html,schedule,reset,act,paint,priority,signature,renderEvent,connect,satReady,disconnect};
+})();
+
 let unsubDoc = null;
 /* ★ 30 ส.ค. 2026 — เดิมเป็น posTier ('2x' = ไม้ base · 'std' = ไม้ต่อ) ตามโครงบันไดไม้
    ตอนนี้บันไดไม้ถูกยกเลิก เหลือ "Setup" ของไม้เดียว: 'acc' = Acc/Dist · 'pp' = Primary Pivot */
@@ -12952,6 +13306,7 @@ function td3ToastShow(msg, undo){
   }
   let el = document.getElementById('td3Toast');
   if(!el){ el = document.createElement('div'); el.id = 'td3Toast'; el.className = 'td3-toast'; el.setAttribute('role', 'status'); document.body.appendChild(el); }
+  el.classList.remove('lev-notice');
   el.innerHTML = `<span data-td3-toasttxt>${td3E(msg)}</span>${undo ? `<button type="button" data-td3-undo onclick="td3UndoDo()">Undo</button>` : ''}`;
   el.style.display = 'flex'; clearTimeout(td3ToastT);
   td3ToastT = uiPopArm(el, ()=>{ el.style.display = 'none'; td3Undo = null; }, 5000);
@@ -12961,6 +13316,8 @@ function td3ToastShow(msg, undo){
 setInterval(()=>{ try{
   const t = document.getElementById('td3Toast'); if(!t || t.style.display === 'none' || !td3SheetUp()) return;
   const m = t.querySelector('[data-td3-toasttxt]'); t.style.display = 'none'; clearTimeout(td3ToastT);
+  // A delivered quote must not be replayed as a generic toast after a long edit.
+  if(t.classList.contains('lev-notice'))return;
   if(m) td3ToastShow(m.textContent, !!t.querySelector('[data-td3-undo]'));
 }catch(e){} }, 120);
 /* ═══ TD4a — Candidate pipeline: Today New Cand · Delete/dismiss · Back in Ideas · Candidate → Watchlist x/5 ═══
@@ -16947,7 +17304,7 @@ function todayOwner(it){
 document.addEventListener('click', event=>{
   const row = event.target.closest?.('#tabToday [data-today-owner]');
   const action = event.target.closest?.('[onclick]');
-  if(!row || !action || !row.contains(action) || event.target.closest('details')) return;
+  if(!row || !action || !row.contains(action) || event.target.closest('details,[data-lev-key]')) return;
   const {todayOwner:owner, todayId:id} = row.dataset;
   const valid = ()=>{
     const it = bdById(id);
@@ -16982,36 +17339,53 @@ function focusTodayDoDetail(x, a){
   if(a.dn < 20 && x.it?.status === 'hold') return `${a.detail}`;
   return td6cWords(a.detail, a.dtN || 6);
 }
-function td6bDoNowHtml(doNow, activeAccount, pins){
+function td6bDoNowHtml(doNow, activeAccount, pins, items){
   const e = td6bE, accts = activeAccount ? [activeAccount] : td6bAccts(), account = lr2AcctWord(accts);
   let ideas = 0; try{ ideas = nt1bDueAll().length; }catch(err){}
   const v2 = !focusLegacy();
   const due = ideas ? `<button type="button" class="v491-due due45" onclick="nt1bAll()">Ideas · ${ideas}</button>` : '';
   const heading = `<div class="v491-do-head between"><h2 class="v49-do-title">Do now${account ? ' · ' + e(account) : ''}</h2><div class="v491-do-links flex">${due}${au2ChipHtml(accts, true, activeAccount)}</div></div>`;
-  const rows = doNow.map((x, i)=>{
+  const hits=v2?levLive.priority(activeAccount):[];
+  const first=[], events=new Map();
+  for(const hit of hits){
+    const row=items.find(x=>x.it?.kind==='sat'&&x.it.id===hit.p.id&&lr2AcctOf(x.it)===hit.p.acct);
+    if(!row||events.has(row.key))continue;
+    events.set(row.key,hit);
+    first.push(row);
+  }
+  pins=pins.filter(x=>!events.has(x.key));
+  const rest=doNow.filter(x=>!events.has(x.key));
+  const group=(list,offset)=>list.map((x, i)=>{
+    const hit=events.get(x.key);
     const base = td6cAct(x), ready = v2 && focusTodayReady(x.it), a = ready ? focusTodayReadyAction(x.it, base) : base;
-    const label = a.doLabel || a.label, fn = v2 && a.k === 'place' ? a.fn : a.doFn || a.fn;
+    const reviewZone=hit?.p.kind==='Zone'&&hit.status;
+    const label = reviewZone?'ดูแผน ›':a.doLabel || a.label, fn = reviewZone?`bdOpen('${td6cQ(x.it.id)}')`:v2 && a.k === 'place' ? a.fn : a.doFn || a.fn;
     const lead = i === 0, broker = x.key === 'ex2:broker', side = vs2Direction(x);
     const btn = `<button type="button" class="td6b-lk td6c-dl right" data-td6c-doact="${e(x.key)}"${ready ? ' data-focus-ready' : ''} onclick="event.stopPropagation();${td6cFn(fn)}">${e(ready ? label : v491TodayActionLabel(x, a, label))}</button>`;
     const when = td6bWhen(x), ticket = x._vs2Ticket;
     const short = v2 ? focusTodayDoDetail(x, a) : td6cWords(a.detail, a.dtN || 4);
-    const desc = ticket && (!v2 || (a.k !== 'fill' && a.ex2 !== 'decide')) ? ticket.metrics : `<span class="td6d-f">${e(short)}</span><span class="td6d-s">${e(short.replace(/^buy /, ''))}</span>`;
-    const tone = a.k === 'stop-near' ? 'amber' : v2 && [11, 13].includes(a.dn) ? 'green' : 'blue';
+    const desc = hit ? levLive.renderEvent(hit) : ticket && (!v2 || (a.k !== 'fill' && a.ex2 !== 'decide')) ? ticket.metrics : `<span class="td6d-f">${e(short)}</span><span class="td6d-s">${e(short.replace(/^buy /, ''))}</span>`;
+    const tone = hit || a.k === 'stop-near' ? 'amber' : v2 && [11, 13].includes(a.dn) ? 'green' : 'blue';
     const icon = broker ? '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="m9 12 2 2 4-4"/>' :
       a.k === 'stop-near' ? '<path d="M12 4 3 20h18zM12 10v4m0 3h.01"/>' :
       a.k === 'place' ? '<path d="M9 7h11M9 12h11M9 17h11M4 7h1M4 12h1M4 17h1"/>' :
       '<path d="m7 17 10-10M7 7h10v10"/>';
     return `<div class="td6b-di v491-action row ${x.port}${lead ? ' v49-do-first' : ''}${a.k === 'stop-near' ? ' v491-stop' : ''}" data-td6b-di="${e(x.key)}"${todayOwner(x.it)}${v2 ? ` onclick="if(!event.target.closest('button,details')) this.querySelector('[data-td6c-doact]').click()"` : ''}>
       <span class="v491-action-icon circle ${tone}" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${icon}</svg></span>
-      <span class="pc v491-action-text grow"><b><span class="v491-action-number idx" aria-hidden="true">${i + 1}</span>${e(x.sym)}${side ? ' ' + v491Side(side) : ''}</b>${v2&&!broker?todayRoute(x):""}<small class="m">${desc}</small></span>
+      <span class="pc v491-action-text grow"><b><span class="v491-action-number idx" aria-hidden="true">${offset + i + 1}</span>${e(x.sym)}${side ? ' ' + v491Side(side) : ''}</b>${v2&&!broker?todayRoute(x):""}<small class="m">${desc}</small></span>
       ${btn}${broker ? '' : v491RowDisclosure(x.sym, `<span class="v491-deadline">Deadline · <span class="pill pn">${e(when)}</span></span>`, 'today.orderDeadline')}
     </div>`;
   }).join('');
+  const grid=(list,offset=0)=>list.length?`<div class="td6c-dg v491-actions actions" data-td6c-dg style="--rows:${Math.max(1,list.length-1)}">${group(list,offset)}</div>`:'';
+  const separate=pins.length||rest[0]?.key==='ex2:broker';
+  const top=separate?grid(first):'';
+  const rows=separate?grid(rest,first.length):grid(first.concat(rest));
   const state = EX2.brokerStatus;
   const checked = v2 && state?.t && !state.n && state.at && ex2Day(state.at) === thaiToday();
   const brokerLine = checked ? `<div class="v491-focus-broker between"><small>✓ ${e(lr2AcctWord(td6bAccts()))} · ${e(ex2Hm(state.at))}</small><button type="button" class="td6b-lk" data-ex2-checked onclick="ex2BrokerOpen()">Check broker ›</button></div>` : '';
-  const empty = pins.length ? '' : '<div class="m">ไม่มีงานเร่งด่วน <button type="button" class="td6b-lk" onclick="switchTab(\'plan\')">Plan ›</button></div>';
-  return `<section class="td6b-bar td6b-do v491-card card gap" data-td6b-do${v2 ? ' data-focus-do' : ''}>${heading}${pins.map(x=>focusTodaySetupHtml(x, true, false, pins.length === 1)).join('')}${rows ? `<div class="td6c-dg v491-actions actions" data-td6c-dg style="--rows:${Math.max(1, doNow.length - 1)}">${rows}</div>` : empty}${brokerLine}</section>`;
+
+  const empty = top || pins.length ? '' : '<div data-lev-empty class="m">ไม่มีงานเร่งด่วน <button type="button" class="td6b-lk" onclick="switchTab(\'plan\')">Plan ›</button></div>';
+  return `<section class="td6b-bar td6b-do v491-card card gap" data-td6b-do${v2 ? ' data-focus-do' : ''}>${heading}${top}<div class="lev-live" data-lev-live="${e(activeAccount||'')}"${v2?' data-lev-signature="'+e(levLive.signature(hits))+'"':''}>${levLive.html(activeAccount)}</div>${pins.map(x=>focusTodaySetupHtml(x, true, false, pins.length === 1)).join('')}${rows || empty}${brokerLine}</section>`;
 }
 /* ═══ TD6c — To do line (one line under the cards): Comp homework 4 › · living-thesis 6 › · News 0 › + Exec 2/2 ✓ · groups open a small list under the line ═══ */
 function td6cNewsN(){ try{ const d = stkLatest(); if(d && !stkIsRead(d.id)){ const rc = stkReadCount(d); return rc[1] - rc[0]; } }catch(e){} return 0; }
@@ -17208,7 +17582,7 @@ function td6bDailyHtml(M){
       <strong class="risk-title">Momentum</strong>
       <div class="risk-accounts">${model.accounts.map(id=>mpHeaderHtml(id, true, false, true)).join('')}</div>
     </section>`;
-  return `${td6bDoNowHtml(model.actions, model.account, model.pins)}${risk}
+  return `${td6bDoNowHtml(model.actions, model.account, model.pins, model.items)}${risk}
     <div class="td6b-cards v491-board board" data-td6b-cards>${cards}</div>${td6bMarketHtml(M)}${todo}`;
 }
 /* single-line head: full form when it fits, else the short one (never wraps, never cut) */
@@ -27848,11 +28222,13 @@ function sat7dStart(){
   /* ★ handler อ่านอย่างเดียว: เก็บข้อมูล + วาดแผงนี้ใหม่ — ไม่มีการเขียนกลับ (กันลูป snapshot→write→snapshot) */
   const c1 = sat7dCol('satIdeas'), c2 = sat7dCol('satWeek');
   try{
-    satUnsubs.push(c1.onSnapshot(snap=>{
+    satUnsubs.push(c1.onSnapshot({includeMetadataChanges:true},snap=>{
+      levLive.satReady(!snap.metadata?.fromCache&&!snap.metadata?.hasPendingWrites);
       satIdeasList = snap.docs.map(d=>({...(d.data()||{}), id:d.id}));
       try{ hf6RepairSlots(); }catch(e){ console.warn('hf6 repair', e); }
       hf8Repair();
       satErr = null; sat7dRefresh();
+      levLive.schedule();
       try{ setTimeout(tva1Apply, 0); }catch(e){}   /* TVA1 — a plan created after the alert can still match it */
       try{ renderJournalCond(); }catch(e){ console.warn('journal cond:', e); }   /* 7F — พาเนลCancelled conditions (อ่านอย่างเดียว) */
     }, err=>{ console.warn('satIdeas listener:', err); satErr = sat7dErrText(err); sat7dRefresh(); }));
@@ -27863,12 +28239,14 @@ function sat7dStart(){
       satWeekMap = m; satWeekErr = null; satWeekLoaded = true; sat7dRefresh();
     }, err=>{ console.warn('satWeek listener:', err); satWeekErr = sat7dErrText(err); sat7dRefresh(); }));
   }catch(e){ satWeekErr = sat7dErrText(e); }
+  try{satUnsubs.push(levLive.connect(uid,sat7dCol('digest').doc('levMonitor')))}catch(e){console.warn('Lev monitor listener unavailable')}
   try{ tva1Start(); }catch(e){ console.warn('tva1Start:', e); }   /* TVA1 */
   try{ tg1Load(); }catch(e){}   /* TG1 */
   try{ wiStart(); }catch(e){ console.warn('wiStart:', e); }   /* WM1 */
   try{ stkStart(); }catch(e){ console.warn('stkStart:', e); }   /* SN1 */
 }
 function sat7dStop(){
+  levLive.disconnect();
   satUnsubs.forEach(f=>{ try{ f(); }catch(e){} });
   satUnsubs = []; satUnsubUid = null; satIdeasList = []; satWeekMap = {}; satWeekLoaded = false; satErr = null; satWeekErr = null;
   try{ tva1Stop(); }catch(e){}   /* TVA1 */
@@ -45546,5 +45924,16 @@ html body #mainWrap #tabFlow .v491-agenda-row.upcoming{background:#edf5ff;border
 .wr textarea{width:100%;font-size:16px}
 @media(max-width:540px){.wr .wr-stats{grid-template-columns:1fr 1fr}:is(#tabWatch,.hw1-facts) .wr .wr-chips button{min-height:44px}.wr table{font-size:12px}}
 </style>
+<!-- Foreground Lev quotes. Read-only: never acknowledge a zone, order or fill. -->
+<style>
+.lev-live:empty{display:none}
+#tabToday .lev-event{color:#a45b00;font-weight:600}
+#tabToday [data-focus-do] .v491-action-text small:has([data-lev-key]){display:block!important;white-space:normal!important;overflow:visible!important;line-height:1.5!important}
+#tabToday [data-focus-do] button[data-lev-key]{color:var(--muted);background:transparent;font:inherit;border:0;min-height:28px;padding:2px 4px;cursor:pointer}
+.lev-live:not(:empty){display:flex;flex-wrap:wrap;gap:4px 16px;margin:6px 0;font-size:12px;line-height:1.6;color:var(--muted,#596779);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#td3Toast.lev-notice [data-td3-toasttxt]{white-space:pre-line;overflow:visible;line-height:1.5}
+#td3Toast.lev-notice{box-sizing:border-box;overflow-wrap:anywhere;width:max-content;max-width:min(92vw,480px);bottom:calc(92px + env(safe-area-inset-bottom,0px));pointer-events:none}
+</style>
+
 </body>
 </html>
