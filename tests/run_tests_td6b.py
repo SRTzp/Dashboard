@@ -175,7 +175,12 @@ def plan_states(pw):
         # 10-wk line hidden until data exists
         setplan(page, comp="riskon")
         check(f"{t} Comp Add-on / Run: the '10wk' line stays hidden while there is no 10-wk average (no made-up number)", "10wk ·" not in js(page, "()=>document.querySelector('[data-td6b-card=comp]').innerText"), "")
-        js(page, "()=>{ const it = {ticker:'ZZZZ', market:'US'}; pxAuto[pxYSym({ticker:it.ticker, market:it.market})] = {rs:{last:110, ma200:100, ma50:108, vsMa50:0.0185}}; td6bItems = ()=>[{port:'comp', sec:'ideas', it:null, w:it, o:null, lvl:5, dist:1, sym:it.ticker, key:'w:x'}]; todayRefresh(true); }")
+        # Persist the test quote in mock Firestore so pending snapshots cannot erase it.
+        js(page, """()=>{const sym=pxYSym({ticker:'ZZZZ',market:'US'});
+          return firebase.__mockDb.collection('users').doc(uid).collection('prices').doc(sym)
+            .set({rs:{last:110,ma200:100,ma50:108,vsMa50:0.0185}})}""")
+        page.wait_for_function("()=>cp1Rel({ticker:'ZZZZ',market:'US'}).vs10===0.0185",timeout=10000)
+        js(page, "()=>{ const it = {ticker:'ZZZZ', market:'US'}; td6bItems = ()=>[{port:'comp', sec:'ideas', it:null, w:it, o:null, lvl:5, dist:1, sym:it.ticker, key:'w:x'}]; todayRefresh(true); }")
         check(f"{t} …and shows 'wk · SYM +n%' once the job wrote ma50", "10wk · " in js(page, "()=>document.querySelector('[data-td6b-card=comp]').innerText"), js(page, "()=>document.querySelector('[data-td6b-card=comp]').innerText.slice(0, 200)"))
         check(f"{t} no page errors", not pe, pe[:3])
     finally:
