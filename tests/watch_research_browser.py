@@ -87,22 +87,22 @@ def check(pw, width, engine):
         sources.locator('summary').click()
         expect(card.locator('.wr-mix')).to_contain_text('60%')
         expect(card.locator('.wr-spark')).to_have_count(3)
-        expect(card.locator('.wr-direction').first).to_have_attribute('title','ขึ้นแรง · +10 จุดเปอร์เซ็นต์ จากไตรมาสก่อน')
-        expect(card.locator('.wr-direction').last).to_have_attribute('title','ออกข้าง · 0 จุดเปอร์เซ็นต์ จากไตรมาสก่อน')
+        expect(card.locator('.wr-direction').first).to_have_attribute('title','+10 จุดเปอร์เซ็นต์ จากไตรมาสก่อน')
+        expect(card.locator('.wr-direction').last).to_have_attribute('title','0 จุดเปอร์เซ็นต์ จากไตรมาสก่อน')
         assert card.evaluate("""el=>[...el.querySelectorAll('.wr-direction')].every(x=>{
-            const a=x.firstElementChild.getBoundingClientRect(), b=x.lastElementChild.getBoundingClientRect();
-            return a.width>0 && a.right<=b.left+1 && b.right<=innerWidth+1;
+            const a=x.firstElementChild.getBoundingClientRect();
+            return x.childElementCount===1 && a.width>0 && a.right<=innerWidth+1;
         })""")
         assert page.evaluate("""()=> {
             const q=[{end:'2025-03-31'},{end:'2025-06-30'}];
-            const angles=[-8,-3,-0.5,0,0.5,3,8].map(d=>wrSlope([20,20+d],q,false,'salesYoY').angle);
+            const deltas=[-8,-3,-0.5,0,0.5,3,8].map(d=>wrSlope([20,20+d],q,false,'salesYoY').delta);
             const y=[{end:'2024-12-31'},{end:'2025-12-31'}];
-            return angles.join(',')==='-58,-36,-18,0,18,36,58' &&
-                wrSlope([60,60.12],q,false,'margin').angle===0 &&
-                wrSlope([100,125],y,true,'sales').angle===58 &&
-                wrSlope([-2,1],y,true,'eps').angle==null &&
-                wrSlope([10,null],q,false,'salesYoY').angle==null &&
-                wrSlope([10,20],y,false,'salesYoY').angle==null;
+            return deltas.join(',')==='-8,-3,-0.5,0,0.5,3,8' &&
+                wrSlope([60,60.12],q,false,'margin').delta===0.12 &&
+                wrSlope([100,125],y,true,'sales').delta===25 &&
+                wrSlope([-2,1],y,true,'eps').delta==null &&
+                wrSlope([10,null],q,false,'salesYoY').delta==null &&
+                wrSlope([10,20],y,false,'salesYoY').delta==null;
         }""")
         assert not card.locator('img,[data-level][aria-pressed=true]').count()
         assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
