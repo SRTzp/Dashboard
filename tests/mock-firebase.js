@@ -211,7 +211,8 @@
       orderBy(){ return ref; },   // no-op chain — order not needed for these tests
       limit(){ return ref; },
       where(){ return ref; },
-      onSnapshot(cb, err){
+      onSnapshot(cb, err, onError){
+        if(typeof cb!=='function'){cb=err;err=onError;} // Firestore options overload
         if (isDenied(path)) {
           setTimeout(()=>{ try{ if (err) err(denyErr()); }catch(e){ console.error(e); } }, 0);
           return ()=>{};

@@ -31,7 +31,7 @@ const env={
       {price:gold,symbol:'XAU',currency:'USD',updatedAt:iso()}:{price:String(btc),time:iso()}};
   }
 };
-vm.runInNewContext(helpers+'\n'+src.replace('return {html,schedule,reset,act,paint,priority,signature,renderEvent}', 'return {html,schedule,reset,act,paint,priority,quote,target,observe,tick,plans,read,renderEvent}')+'\nthis.live=levLive',env);
+vm.runInNewContext(helpers+'\n'+src.replace('return {html,schedule,reset,act,paint,priority,signature,renderEvent,connect,satReady,disconnect}', 'return {html,schedule,reset,act,paint,priority,quote,target,observe,tick,plans,read,renderEvent}')+'\nthis.live=levLive',env);
 const live=env.live;
 const zone={v3:true,id:'one',pb_acct:'main',asset:'XAUUSD',bias:'Long',sx1:true,sx1_zone:'3,600–3,590'};
 const entry={v3:true,id:'two',pb_acct:'fam',asset:'BTC',bias:'Long',entry:44000,sx1_method:'Pivot'};
@@ -105,7 +105,7 @@ async function step(ms=30000){now+=ms;live.tick();await new Promise(setImmediate
  assert.match(live.renderEvent(live.priority('main')[0]),/นอก Zone แล้ว/);
  assert.equal(live.read(main).at,first.at);
  const freshEnv={...env,sessionStorage:{getItem:()=>null,setItem(){}}};
- vm.runInNewContext(helpers+'\n'+src.replace('return {html,schedule,reset,act,paint,priority,signature,renderEvent}', 'return {html,schedule,reset,act,paint,tick,read}')+'\nthis.live=levLive',freshEnv);
+ vm.runInNewContext(helpers+'\n'+src.replace('return {html,schedule,reset,act,paint,priority,signature,renderEvent,connect,satReady,disconnect}', 'return {html,schedule,reset,act,paint,tick,read}')+'\nthis.live=levLive',freshEnv);
  freshEnv.live.tick();await new Promise(setImmediate);
  assert.equal(freshEnv.live.read(main).price,3598);
  assert.equal(live.priority().length,2);ack();assert.equal(live.priority().length,1);assert(live.read(main).seen);assert(!live.read(fam).seen);

@@ -10943,7 +10943,101 @@ const levLive = (()=>{
     return {...q,outside,latched:hit||!!prior.latched&&outside<2,
       message:crossed?'ข้าม Zone':inside?(zone?'เข้า Zone':'ถึง Entry'):'',notify:hit&&!prior.latched};
   }
-  // Device-local inbox. Keep one event per account and plan, never a trading write.
+  // Enabled only by installLevMonitor. No app-side document creation or portfolio writes.
+  let channel=null, satConfirmed=false;
+  function monitorData(snap){
+    if(!snap?.exists)return null;
+    const d=JSON.parse(snap.data().payload);
+    if(d.version!==1||!Array.isArray(d.rows))throw Error('Unsupported Lev monitor document');
+    return d.enabled?d:null;
+  }
+  function connect(id,ref){
+    const c=channel={id,ref,data:null,ready:false,running:false,retry:0,error:false};
+    return ref.onSnapshot({includeMetadataChanges:true},snap=>{
+      if(channel!==c||uid!==id||snap.metadata?.hasPendingWrites||snap.metadata?.fromCache)return;
+      try{
+        c.data=monitorData(snap);c.ready=true;c.error=false;
+        if(c.data){syncMonitor();schedule()}else c.published=null
+      }catch(err){c.error=true;c.ready=false;console.warn('Lev monitor data unavailable')}
+    },()=>{if(channel===c){c.error=true;c.ready=false;console.warn('Lev monitor unavailable')}});
+  }
+  function satReady(ready){satConfirmed=ready}
+  function disconnect(){channel=null;satConfirmed=false;reset()}
+  function canSync(c){
+    return c&&c===channel&&c.id===uid&&owner===uid&&uid===satUnsubUid&&c.ready&&c.data&&
+      satConfirmed&&!satErr&&serverConfirmed&&stateFromServer&&hf8BooksReady()&&navigator.onLine!==false;
+  }
+  function sharedPlan(p){
+    const {key,asset,kind,lo,hi,up}=p;
+    return {key,asset,kind,lo,hi,up:!!up};
+  }
+  function mergeMonitor(data,list,now,receive){
+    const rows=list.map(p=>{
+      const old=data.rows.find(r=>r.plan.key===p.key);
+      const row=old?{...old}:{plan:sharedPlan(p),armedAt:now,last:null,event:null};
+      const local=read(p), remote=row.event;
+      const state=states.get(p.key);
+      if(remote&&(!Number.isFinite(remote.at)||remote.at>now+10000||!Number.isFinite(remote.price)||remote.price<=0||
+          !['เข้า Zone','ข้าม Zone','ถึง Entry'].includes(remote.message)))throw Error('Invalid shared event');
+      // A newer observation within the same continuous hit isn't a new event.
+      const same=remote&&local&&(local.at===remote.at||
+        (row.last?.latched&&local.latched&&local.at>remote.at&&state?.latched&&local.at<=row.last.at+maxAge));
+      if(remote&&(!local||remote.at>=local.at||same)){
+        const seen=!!(remote.seen||(same&&local.seen));
+        if(seen&&!remote.seen)row.event={...remote,seen:true};
+        if(receive){
+          const event={...remote,key:p.key,placed:p.placed,latched:!!row.last?.latched,seen};
+          if(!local||local.at!==event.at||!!local.seen!==seen||local.latched!==event.latched)save(p,event);
+          if(seen){pending.delete(p.key);if(state?.notify)remember(p,{...state,notify:false})}
+          if(row.last&&(!state||row.last.at>state.at)){
+            const current={...row.last,notify:false};
+            remember(p,current);
+            if(!seen&&(!local||remote.at>local.at)&&now-remote.at<=maxAge&&current.message)
+              pending.set(p.key,{...remote,notify:true});
+          }
+        }
+      }else if(local&&(!old||local.at>=row.armedAt)&&(!row.last||local.at>row.last.at)){
+        const {at,price,message,seen}=local;
+        row.event={at,price,message,seen:!!seen};
+        row.last=state?{...state,notify:false}:{at,price,message,latched:local.latched,outside:0};
+      }
+      if(state&&row.last&&state.at>row.last.at&&state.latched!==row.last.latched)
+        row.last={...state,notify:false};
+      return row;
+    });
+    return {...data,rows};
+  }
+  // Once published, only local plan changes may replace the target set.
+  // A second device can receive the monitor snapshot before its plan snapshot.
+  function reconcileMonitor(c,data,list,receive){
+    const signature=JSON.stringify(list.map(p=>p.key));
+    const next=mergeMonitor(data,list,Date.now(),receive);
+    if(c.published===signature){
+      const byKey=new Map(next.rows.map(r=>[r.plan.key,r]));
+      next.rows=data.rows.map(r=>byKey.get(r.plan.key)||r);
+    }
+    return {signature,next};
+  }
+  function syncMonitor(){
+    const c=channel;
+    if(!canSync(c)||c.running||Date.now()<c.retry)return;
+    const list=plans().sort((a,b)=>a.key.localeCompare(b.key));
+    let proposed,signature;
+    try{({next:proposed,signature}=reconcileMonitor(c,c.data,list,true))}
+    catch(e){c.error=true;return}
+    if(JSON.stringify(proposed)===JSON.stringify(c.data)){c.published=signature;return}
+    c.running=true;
+    db.runTransaction(async tx=>{
+      const snapshot=await tx.get(c.ref), data=monitorData(snapshot);
+      if(!canSync(c)||!data)return;
+      const current=plans().sort((a,b)=>a.key.localeCompare(b.key));
+      const {next,signature}=reconcileMonitor(c,data,current,false);
+      if(JSON.stringify(next)!==JSON.stringify(data))tx.set(c.ref,{payload:JSON.stringify(next)});
+      return signature;
+    }).then(key=>{if(key)c.published=key;c.error=false},()=>{c.error=true;c.retry=Date.now()+30000})
+      .finally(()=>{c.running=false;if(channel===c)schedule()});
+  }
+  // Local fallback for each user, account and plan.
   const inbox=new Map();
   function keyFor(p){return 'lev.inbox.v1:'+JSON.stringify([owner,p.acct,p.id])}
   function read(p){
@@ -10994,7 +11088,7 @@ const levLive = (()=>{
     pending.delete(p.key);
     const state=states.get(p.key);
     if(state)remember(p,{...state,notify:false});
-    paint();
+    syncMonitor();paint();
   }
   function priority(account){
     if(!owner||owner!==uid)return [];
@@ -11030,7 +11124,10 @@ const levLive = (()=>{
       if(navigator.onLine===false||(!q.loading&&!q.price)||(q.price&&Date.now()-q.at>maxAge))
         paused.push(asset);
     }
-    return paused.length?'<span>'+td6bE(paused.join(' · '))+' · ราคาไม่พร้อม · พักเตือน</span>':'';
+    const c=channel;
+    const warning=c?.id===uid&&c.data&&quotes.size&&(c.error||Date.now()-c.data.checkedAt>12*60000||c.data.unavailable?.some(a=>quotes.has(a)));
+    return (paused.length?'<span>'+td6bE(paused.join(' · '))+' · ราคาไม่พร้อม · พักเตือน</span>':'')+
+      (warning?'<span>ตรวจราคาเบื้องหลังล่าช้า</span>':'');
   }
   function signature(hits){
     return JSON.stringify(hits.map(({p,event,status})=>[p.key,event.at,status]));
@@ -11089,6 +11186,7 @@ const levLive = (()=>{
       const list=plans();
       slot.targets=list.filter(p=>p.asset===asset);
       for(const p of slot.targets)update(p,q);
+      syncMonitor();
       flush(list);
     }
     paint();
@@ -11099,6 +11197,7 @@ const levLive = (()=>{
     if(!uid||uid!==satUnsubUid||document.hidden)return;
     owner=uid;
     timer=setTimeout(tick,satIdeasList.length?3000:15000);
+    syncMonitor();
     const list=plans(),keys=new Set(list.map(p=>p.key));
     for(const key of states.keys())if(!keys.has(key)){states.delete(key);pending.delete(key)}
     for(const asset of Object.keys(feeds)){
@@ -11125,7 +11224,7 @@ const levLive = (()=>{
   window.addEventListener('pagehide',reset);
   window.addEventListener('pageshow',schedule);
   schedule();
-  return {html,schedule,reset,act,paint,priority,signature,renderEvent};
+  return {html,schedule,reset,act,paint,priority,signature,renderEvent,connect,satReady,disconnect};
 })();
 
 let unsubDoc = null;
@@ -28123,7 +28222,8 @@ function sat7dStart(){
   /* ★ handler อ่านอย่างเดียว: เก็บข้อมูล + วาดแผงนี้ใหม่ — ไม่มีการเขียนกลับ (กันลูป snapshot→write→snapshot) */
   const c1 = sat7dCol('satIdeas'), c2 = sat7dCol('satWeek');
   try{
-    satUnsubs.push(c1.onSnapshot(snap=>{
+    satUnsubs.push(c1.onSnapshot({includeMetadataChanges:true},snap=>{
+      levLive.satReady(!snap.metadata?.fromCache&&!snap.metadata?.hasPendingWrites);
       satIdeasList = snap.docs.map(d=>({...(d.data()||{}), id:d.id}));
       try{ hf6RepairSlots(); }catch(e){ console.warn('hf6 repair', e); }
       hf8Repair();
@@ -28139,13 +28239,14 @@ function sat7dStart(){
       satWeekMap = m; satWeekErr = null; satWeekLoaded = true; sat7dRefresh();
     }, err=>{ console.warn('satWeek listener:', err); satWeekErr = sat7dErrText(err); sat7dRefresh(); }));
   }catch(e){ satWeekErr = sat7dErrText(e); }
+  try{satUnsubs.push(levLive.connect(uid,sat7dCol('digest').doc('levMonitor')))}catch(e){console.warn('Lev monitor listener unavailable')}
   try{ tva1Start(); }catch(e){ console.warn('tva1Start:', e); }   /* TVA1 */
   try{ tg1Load(); }catch(e){}   /* TG1 */
   try{ wiStart(); }catch(e){ console.warn('wiStart:', e); }   /* WM1 */
   try{ stkStart(); }catch(e){ console.warn('stkStart:', e); }   /* SN1 */
 }
 function sat7dStop(){
-  levLive.reset();
+  levLive.disconnect();
   satUnsubs.forEach(f=>{ try{ f(); }catch(e){} });
   satUnsubs = []; satUnsubUid = null; satIdeasList = []; satWeekMap = {}; satWeekLoaded = false; satErr = null; satWeekErr = null;
   try{ tva1Stop(); }catch(e){}   /* TVA1 */
