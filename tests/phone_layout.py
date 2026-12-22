@@ -33,35 +33,43 @@ def seed():
 
 
 def check_new_plan(page, phone, name):
-    # Playwright cannot hold a touchscreen contact. Send the touch pair to
+    # Pull up and pause anywhere on the bottom bar. Send the gesture to
     # the real hit target and simulate the trailing compatibility click.
     initial = page.locator('#acSw [data-acsw][aria-pressed=true]').get_attribute('data-acsw')
     if phone:
-        plan = page.locator('#tabBtnPlan')
-        plan.evaluate("""b=>{
+        target_name = dict(Today='Mix',Mix='Journal',Journal='Watch',Watch='Flow',Flow='Plan',Plan='Today')[name] if page.evaluate("matchMedia('(orientation: portrait)').matches") else 'Plan'
+        plan = page.locator('#tabBtn'+target_name)
+        plan.evaluate("""async b=>{
           const r=b.getBoundingClientRect(), clientX=r.x+r.width/2, clientY=r.y+r.height/2;
           const target=document.elementFromPoint(clientX,clientY);
-          if(!b.contains(target)) throw Error('Plan covered');
+          if(!b.contains(target)) throw Error('Tab covered: '+b.id);
           const t={clientX,clientY};
-          window.endHold=()=>{
-            const e=new Event('touchend',{bubbles:true,cancelable:true});
-            Object.assign(e,{touches:[],changedTouches:[t]});
+          function send(type,y){
+            const e=new Event(type,{bubbles:true,cancelable:true});
+            const point={clientX,clientY:y};
+            Object.assign(e,{touches:type==='touchend'?[]:[point],changedTouches:[point]});
             target.dispatchEvent(e);
-            b.click();
-          };
-          const e=new Event('touchstart',{bubbles:true});
-          Object.assign(e,{touches:[t],changedTouches:[t]});
-          target.dispatchEvent(e);
+          }
+          const dy=matchMedia('(orientation: portrait)').matches?-60:60;
+          send('touchstart',clientY);
+          send('touchmove',clientY+dy);
+          if(dy<0){
+            await new Promise(resolve=>setTimeout(resolve,330));
+            if(!document.querySelector('#bdPop [data-pb2-step="type"]')) throw Error('Pull did not open before release');
+          }
+          send('touchend',clientY+dy);
+          b.click();
         }""")
-        page.wait_for_timeout(550)
-        page.evaluate('endHold()')
     else:
         page.keyboard.press('n')
     picker = page.locator('#bdPop [data-pb2-step="type"]')
     picker.wait_for(state='visible')
     account = page.locator('#acSw [data-acsw][aria-pressed=true]').get_attribute('data-acsw')
     assert account == initial
-    assert picker.locator('[data-lr-nacct][aria-pressed=true]').get_attribute('data-lr-nacct') == account
+    assert picker.locator('[data-lr-nacct][aria-pressed=true]').get_attribute('data-lr-nacct') == 'main'
+    if initial != 'main':
+        picker.locator(f'[data-lr-nacct="{initial}"]').click()
+        assert picker.locator('[data-lr-nacct][aria-pressed=true]').get_attribute('data-lr-nacct') == initial
     assert page.locator('#tab'+name).is_visible()
     if name == 'Watch':
         picker.locator('[data-bd-opt="F"]').click()

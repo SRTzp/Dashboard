@@ -33,29 +33,71 @@ function advance(ms){
   now+=ms;
   for(const [key,[at,f]] of timers) if(at<=now){timers.delete(key);f()}
 }
-function fire(type,x=120,n=1){
-  const point={clientX:x,clientY:700};
-  const e={target:{closest:s=>['#tabsMain','#tabBtnPlan'].includes(s)},cancelable:true,
-    touches:Array(n).fill(point),changedTouches:[point],preventDefault(){this.prevented=true},
+run(section('function pb2OpenType()', 'function pb2OpenAsset('));
+Object.assign(ctx,{acctList:[{id:'main'},{id:'fam'}],closeMoreMenu(){},bdChip:'all',
+  pb2Render(){opens.push([ctx.activeTab,ctx.acctActive,ctx.pb2.nacct])}});
+ctx.pb2HoldT=0;
+el('bdPop').remove=()=>{};
+run(section('bdPopClose = function(){ pb2 = null;', 'bdNewOpen = function(){ pb2OpenType();'));
+let portrait=true;
+ctx.window.matchMedia=()=>({matches:portrait});
+function fire(type,x=120,n=1,y=700,plan=true,button='source'){
+  const point={clientX:x,clientY:y};
+  const e={target:{closest:s=>s===".tabbtn" && plan!==null ? el(button) : plan!==null&&(s==='#tabsMain'||s==='.topbar'||(plan&&s==='#tabBtnPlan'))},cancelable:true,
+    touches:type==='touchend'?[]:Array(n).fill(point),changedTouches:[point],preventDefault(){this.prevented=true},
     stopImmediatePropagation(){},stopPropagation(){}};
   for(const f of [...listeners[type]||[]]) f(e);
   return !!e.prevented;
 }
-for(const tab of tabs) for(const acct of ['main','fam']){
+for(const vertical of [true,false]) for(const tab of tabs) for(const acct of ['main','fam']){
+  portrait=vertical;
   ctx.activeTab=tab;ctx.acctActive=acct;fire('touchstart');advance(449);assert.equal(opens.length,0);
-  advance(1);advance(500);assert.deepEqual(opens.splice(0),[[tab,acct]]);
-  assert(fire('touchend',40));assert(fire('click'));assert.equal(ctx.activeTab,tab);
+  advance(1);advance(500);assert.equal(opens.length,0);
+  fire('touchend');assert(!fire('click'));
+  const dy=vertical?-1:1;
+  fire('touchstart');fire('touchmove',125,1,700+dy*25);
+  if(vertical){
+    fire('touchmove',125,1,650);advance(249);assert.equal(opens.length,0);
+    advance(1);assert.equal(opens.length,1);advance(500);
+  }
+  assert(fire('touchend',125,1,700+dy*50));
+  assert.deepEqual(opens.splice(0),[[tab,acct,'main']]);
+  assert(fire('click'));
+  assert(!fire('click',120,1,240,null),'Immediate dialog close must reach the picker');
+  assert(fire('click'),'Second compatibility click on the bar is still swallowed');
+  assert(!fire('click',120,1,700,false,'flow'),'Guard must only cover the initiating button');
+  ctx.bdPopClose();
+  assert(!fire('click'),'Closing the picker must release the source button immediately');
+  assert.equal(ctx.activeTab,tab);assert.equal(ctx.acctActive,acct);
   fire('touchstart');fire('touchend');assert(!fire('click'));
+  for(const shift of [30,-60]){
+    fire('touchstart');fire('touchend',120,1,700+dy*shift);assert.equal(opens.length,0);
+  }
+  fire('touchstart',120,1,700,false);fire('touchend',120,1,700+dy*60);assert.equal(opens.length,0);
 }
+portrait=true;
+for(const x of [30,90,155,220,285,345]){
+  fire('touchstart',x,1,700,false);fire('touchmove',x,1,660,false);advance(180);
+  fire('touchmove',x,1,630,false);advance(249);assert.equal(opens.length,0);
+  advance(1);assert.equal(opens.splice(0).length,1);
+  assert(fire('touchend',x,1,630,false));assert(fire('click'));
+}
+for(const target of [true,false,null]){
+  fire('touchstart',310,1,700,target);fire('touchmove',310,1,650,target);
+  advance(target===null?500:180);fire('touchend',310,1,650,target);
+  advance(300);assert.equal(opens.length,0);
+}
+ctx.acctList=[{id:'fam'}];ctx.pb2OpenType();assert.equal(opens.pop()[2],'fam');
+ctx.acctList.push({id:'main'});
 ctx.activeTab='today';
 for(const abort of ['touchmove','touchcancel','blur','orientationchange','visibilitychange','multi','modal','account','tab']){
-  fire('touchstart');
+  ctx.activeTab='today';ctx.acctActive='fam';fire('touchstart');fire('touchmove',120,1,650);
   if(abort==='modal') modal=true;
   else if(abort==='multi') fire('touchstart',120,2);
   else if(abort==='account') ctx.acctActive='main';
   else if(abort==='tab') ctx.activeTab='flow';
   else fire(abort,144);
-  advance(500);assert.equal(opens.length,0,abort);fire('touchend');modal=false;
+  advance(500);assert.equal(opens.length,0,abort);fire('touchend',120,1,640);assert.equal(opens.length,0,abort);modal=false;
 }
 for(const fresh of [false,true]){
   ctx.activeTab='today';fire('touchstart');fire('touchmove',30);advance(500);fire('touchend',30);
@@ -66,7 +108,7 @@ for(const fresh of [false,true]){
   else advance(401);
   assert(!fire('click'));
 }
-console.log('PASS six tabs, two accounts, tap, hold, cancellation, swipe and rapid next tap');
+console.log('PASS six tabs, two accounts, tap, vertical pull, Main default, no hold, cancellation, swipe and rapid next tap');
 run("let lr4Tab='cal';"+section('function lr4CalRender()', 'function lr4CalGo()'));
 for(const name of ['td4MacroGo','lr4ShowPlaybook','pvOpenPlaybook','ideaGoAsset']){
   const start=html.indexOf('function '+name+'(');

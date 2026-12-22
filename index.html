@@ -6943,7 +6943,7 @@ dialog.entrySheet{box-sizing:border-box;max-height:90dvh;overflow:auto;overscrol
   </div>
 
   <div class="topMid" id="topMid">
-  <div class="tabs" id="tabsMain">
+  <div class="tabs" id="tabsMain" aria-description="แนวตั้ง ดึงแถบขึ้นแล้วค้างเพื่อสร้างแผนใหม่ · แนวนอน ปัดลงจาก Plan">
     <button type="button" class="tabbtn on" id="tabBtnToday" title="Today · 1" data-t="Today" onclick="switchTab('today')">Today<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6a2 2 0 012-2h14a2 2 0 012 2v13a2 2 0 01-2 2H5a2 2 0 01-2-2ZM3 9h18M8 2v4m8-4v4M8 15l3 3 5-6"></path></svg><span class="tdBadge" id="tabBadgeToday" style="display:none"></span> <span class="kbdhint">1</span></button>
     <button type="button" class="tabbtn" id="tabBtnPlan" title="Plan · 2" data-t="แผน" onclick="switchTab('plan')">Plan <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h4v4H4zM12 7h8M4 15h4v4H4zM12 17h8"></path></svg><span class="kbdhint">2</span></button>
     <button type="button" class="tabbtn" id="tabBtnFlow" title="Flow · 3" data-t="Flow" onclick="switchTab('flow')">Flow <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 13h5l3-9 4 16 3-10 2 3h3"></path></svg><span class="kbdhint">3</span></button>
@@ -18185,68 +18185,93 @@ function swipeStartOk(e, t){
   }catch(err){ return false; }
 }
 // Suppress the compatibility click only until a new touch starts.
+function pullSource(target){
+  return target?.closest?.('.tabbtn') || target?.closest?.('#tabsMain');
+}
 const suppressSwipeClick=(()=>{
-  let timer;
+  let timer,source;
   const clear=()=>{
+    source=null;
     clearTimeout(timer);
     document.removeEventListener('click', eat, true);
     document.removeEventListener('touchstart', clear, true);
   };
   // One swipe may emit multiple clicks. A fresh touch always ends the guard.
-  const eat=e=>{ e.stopPropagation(); e.preventDefault(); };
-  return ()=>{
+  const eat=e=>{
+    // A Plan pull can open a dialog before release. Guard only its initiating tab.
+    if(source && pullSource(e.target)!==source) return;
+    e.stopPropagation(); e.preventDefault();
+  };
+  const guard=(origin=null)=>{
     clear();
+    source=origin;
     document.addEventListener('click', eat, true);
     document.addEventListener('touchstart', clear, {capture:true,passive:true});
     timer=setTimeout(clear,400);
   };
+  guard.releasePlan=()=>{if(source) clear();};
+  return guard;
 })();
 (function(){
   let sx=0, sy=0, tracking=false;
-  // Share the navigation gesture so a hold and a swipe cannot both fire.
-  let timer, held=false, suppressUntil=0;
-  const stopHold=()=>{ clearTimeout(timer); timer=0; };
-  const cancel=()=>{ stopHold(); tracking=false; held=false; };
-  const blocked=()=>!kbAppReady() || bdPopOpen() || bdSheetsOpen() || document.querySelector('dialog[open]');
-  document.addEventListener('touchmove', e=>{
-    const t=e.touches[0];
-    if(timer && (e.touches.length!==1 || Math.hypot(t.clientX-sx,t.clientY-sy)>10)) stopHold();
-  }, {passive:true});
+  // Portrait bottom bar: pull up and pause. Landscape retains Plan pull-down.
+  let pull=null, timer=0;
+  const disarm=()=>{clearTimeout(timer);timer=0;};
+  const cancel=()=>{disarm();tracking=false;pull=null;};
+  const blocked=()=>!kbAppReady() || bdPopOpen() || bdSheetsOpen() || document.querySelector('dialog[open]') || document.querySelector('.overlay.show');
+  const valid=g=>activeTab===g.tab && acctActive===g.acct && !blocked();
+  document.addEventListener('touchmove',e=>{
+    if(!tracking) return;
+    if(e.touches.length!==1){cancel();return;}
+    const g=pull;
+    if(!g || g.opened) return;
+    const t=e.touches[0], dy=(t.clientY-sy)*g.sign, dx=Math.abs(t.clientX-sx);
+    if(dy < -12 || (dx>18 && dx>dy)){disarm();pull=null;return;}
+    if(g.sign>0) return;
+    if(dy<36 || dy<dx*1.5){disarm();return;}
+    g.pulled=true;
+    if(timer && Math.hypot(t.clientX-g.x,t.clientY-g.y)<=12) return;
+    disarm();
+    g.x=t.clientX;g.y=t.clientY;
+    timer=setTimeout(()=>{
+      timer=0;
+      if(tracking && pull===g && valid(g)){
+        g.opened=true;
+        pb2OpenType();
+      }
+    },250);
+  },{passive:true});
   document.addEventListener('touchcancel',cancel);
   window.addEventListener('blur',cancel);
   window.addEventListener('orientationchange',cancel);
   document.addEventListener('visibilitychange',cancel);
-  document.addEventListener('click',e=>{
-    if((held || Date.now()<suppressUntil) && e.target.closest?.('#tabBtnPlan')){
-      e.preventDefault(); e.stopImmediatePropagation();
+  document.addEventListener('touchstart',e=>{
+    cancel();
+    const t=e.touches[0];
+    if(!t || e.touches.length!==1 || !swipeStartOk(e,t)) return;
+    sx=t.clientX;sy=t.clientY;tracking=true;
+    const portrait=window.matchMedia('(orientation: portrait)').matches;
+    if((portrait ? window.matchMedia('(max-width:900px)').matches : e.target.closest('#tabBtnPlan')) && !blocked()){
+      pull={source:pullSource(e.target),tab:activeTab,acct:acctActive,sign:portrait?-1:1};
     }
-  },true);
-  document.addEventListener('touchstart', (e)=>{
-    cancel(); suppressUntil=0;
-    const t = e.touches[0];
-    if(!t || e.touches.length > 1 || !swipeStartOk(e, t)) { tracking=false; return; }
-    sx = t.clientX; sy = t.clientY; tracking = true;
-    if(e.target.closest('#tabBtnPlan') && !blocked()){
-      const tab=activeTab, acct=acctActive;
-      timer=setTimeout(()=>{
-        timer=0;
-        if(!tracking || activeTab!==tab || acctActive!==acct || blocked()) return;
-        tracking=false; held=true;
-        pb2OpenType();
-      },450);
-    }
-  }, {passive:true});
-  document.addEventListener('touchend', (e)=>{
-    stopHold();
-    if(held){
-      held=false; suppressUntil=Date.now()+500;
+  },{passive:true});
+  document.addEventListener('touchend',e=>{
+    if(!tracking) return;
+    const gesture=pull,t=e.changedTouches[0];
+    cancel();
+    if(!t || e.touches.length) return;
+    const dx=t.clientX-sx,dy=t.clientY-sy;
+    if(gesture?.opened || (gesture?.sign===-1 && (gesture.pulled || (dy<=-36 && -dy>=Math.abs(dx)*1.5)))){
       if(e.cancelable) e.preventDefault();
+      suppressSwipeClick(gesture.source);
       return;
     }
-    if(!tracking) return;
-    tracking = false;
-    const t = e.changedTouches[0];
-    const dx = t.clientX - sx, dy = t.clientY - sy;
+    if(gesture?.sign===1 && dy>=44 && dy>=Math.abs(dx)*1.5){
+      if(e.cancelable) e.preventDefault();
+      suppressSwipeClick(gesture.source);
+      if(valid(gesture)) pb2OpenType();
+      return;
+    }
     if(Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy)*1.5) return; // ต้องปัดแนวนอนชัดเจน
     const ord = visibleTabs();
     const i = ord.indexOf(activeTab);
@@ -35597,8 +35622,9 @@ function pb2Label(a){ return sat7dLabel(a); }
 function pb2OpenType(){
   if(bdPopOpen() || bdSheetsOpen()) return;
   closeMoreMenu(); bdPopSel = 0;
-  if(activeTab === 'plan' && bdChip !== 'all'){ const i = lrBdNew().findIndex(x=>x[2] === bdChip); if(i >= 0) bdPopSel = i; }
-  pb2 = {step:0, nacct:acctActive}; pb2Render();
+  const nacct=acctList.some(a=>a.id==='main')?'main':acctActive;
+  if(activeTab === 'plan' && bdChip !== 'all'){ const i = lrBdNew(nacct).findIndex(x=>x[2] === bdChip); if(i >= 0) bdPopSel = i; }
+  pb2 = {step:0, nacct}; pb2Render();
 }
 function pb2OpenAsset(key, opt){   /* create (or edit when a plan exists) for one asset — straight to the form */
   const acct = !focusLegacy() && sat7dAccts().some(x=>x.id === acctActive) ? acctActive : pb2AcctOf(null);
@@ -35621,7 +35647,7 @@ function pb2Back(){
   if(s === 0 || s === 'place' || s === 'cplace' || (s === 2 && pb2.direct)){ bdPopClose(); return; }
   pb2.step = s - 1; pb2Render();
 }
-bdPopClose = function(){ pb2 = null; clearTimeout(pb2HoldT); pb2HoldT = 0; const p = document.getElementById('bdPop'); if(p) p.remove(); };
+bdPopClose = function(){ pb2 = null; suppressSwipeClick.releasePlan(); clearTimeout(pb2HoldT); pb2HoldT = 0; const p = document.getElementById('bdPop'); if(p) p.remove(); };
 bdNewOpen = function(){ pb2OpenType(); };   /* RE-D §6 — the ＋ button always opens; the review lock is checked in the form, against the selected account */
 bdNewPick = function(k){
   const na = lrNewAcct0();   /* LR1 — the account chosen in the chooser goes into the form */
@@ -38171,12 +38197,76 @@ async function wrSave(btn){
   }catch(e){status.textContent='บันทึกไม่สำเร็จ ลองอีกครั้ง';}
   finally{btn.disabled=false;}
 }
-function wrTable(rows,annual=false){
-  const esc=escHtml, val=(x,pct)=>Number.isFinite(x)?x.toLocaleString('en-US',{maximumFractionDigits:2})+(pct?'%':''):'—';
-  const metrics=annual?[['Sales (M)','sales'],['EPS','eps'],['GM','margin'],['FCF (M)','fcf']]:[['EPS YoY','epsYoY'],['Sales YoY','salesYoY'],['Gross margin','margin']];
+function wrPeriods(rows,years,annual){
+  const anchors=years.filter(r=>Number.isFinite(Date.parse(r.end))).slice().reverse();
+  const label=anchors.find(x=>Number.isInteger(x.fyLabel));
+  return rows.map(row=>{
+    const time=Date.parse(row.end);
+    if(!Number.isFinite(time)) return '—';
+    for(const a of anchors){
+      const days=(time-Date.parse(a.end))/86400000, step=Math.round(days/91.31);
+      if(Math.abs(days-step*91.31)>14 || (annual && step%4)) continue;
+      const span=label?(Date.parse(a.end)-Date.parse(label.end))/86400000:NaN;
+      const offset=Math.round(span/365.25);
+      const year=Math.abs(span-offset*365.25)<15?label.fyLabel+offset:null;
+      if(annual) return year?'FY'+year:row.end.slice(0,7);
+      const q=((step+3)%4+4)%4+1;
+      return 'Q'+q+(year?' FY'+String(year+Math.ceil(step/4)).slice(-2):' · '+row.end.slice(0,7));
+    }
+    return String(row.end||'—').slice(0,7);
+  });
+}
+function wrSpark(v,rows,annual){
+  const valid=v.filter(Number.isFinite);
+  if(valid.length<2) return '—';
+  const lo=Math.min(...valid),hi=Math.max(...valid);
+  let prev='',dots='',lines='',gap=valid.length!==v.length;
+  v.forEach((n,i)=>{
+    if(!Number.isFinite(n)){prev='';return;}
+    const x=4+92*i/(v.length-1),y=hi===lo?15:25-20*(n-lo)/(hi-lo);
+    const days=i?(Date.parse(rows[i].end)-Date.parse(rows[i-1].end))/86400000:0;
+    if(i && !(annual?days>=350&&days<=380:days>=77&&days<=105)){gap=true;prev='';}
+    lines+=(prev?'L':'M')+x+' '+y;prev='x';
+    dots+='<circle cx="'+x+'" cy="'+y+'" r="'+(i===v.length-1?3:2)+'"/>';
+  });
+  const dir=gap?'ข้อมูลไม่ครบ':v.at(-1)>v[0]?'เพิ่มขึ้น':v.at(-1)<v[0]?'ลดลง':'คงที่';
+  return '<svg class="wr-spark" viewBox="0 0 100 30" role="img" aria-label="'+dir+'" style="color:'+(gap||v.at(-1)===v[0]?'#64748b':v.at(-1)>v[0]?'#087e70':'#b74755')+'"><path d="'+lines+'" stroke="currentColor" fill="none" stroke-width="2"/><g fill="currentColor">'+dots+'</g></svg>';
+}
+function wrTable(rows,annual=false,years=[],core=false){
   if(!rows.length) return '<small>ยังไม่มีงบที่ตรวจสอบได้</small>';
-  return '<div class="wr-scroll"><table><thead><tr><th>งวดสิ้นสุด</th>'+rows.map(r=>'<th>'+esc(String(r.end).slice(0,7))+'</th>').join('')+'</tr></thead><tbody>'+
-    metrics.map(([label,k])=>'<tr><th>'+label+'</th>'+rows.map(r=>'<td>'+val(label.includes('(M)')?(r[k]??NaN)/1e6:r[k],!annual||k==='margin')+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
+  const e=escHtml, labels=wrPeriods(rows,years,annual);
+  const metrics=annual?[['Sales (M)','sales'],['EPS','eps'],['Gross margin','margin'],['FCF (M)','fcf']]:[['EPS YoY','epsYoY'],['Sales YoY','salesYoY'],['Gross margin','margin']];
+  const fmt=(n,unit='',sign=false)=>Number.isFinite(n)?(sign&&n>0?'+':'')+n.toLocaleString('en-US',{maximumFractionDigits:2})+unit:'—';
+  const head=core?['ตัวชี้วัด',labels[0]+' – '+labels.at(-1),'ล่าสุด']:['ตัวชี้วัด',...labels,'Trend'];
+  return '<div class="wr-scroll"><table class="wr-trend"><thead><tr>'+head.map(h=>'<th>'+e(h)+'</th>').join('')+'</tr></thead><tbody>'+
+    metrics.map(([name,k])=>{
+      const v=rows.map(r=>Number.isFinite(r[k])?r[k]/(name.includes('(M)')?1e6:1):null);
+      const text=v.map(n=>fmt(n,!annual||k==='margin'?'%':'',!annual&&k!=='margin'));
+      const spark='<td>'+wrSpark(v,rows,annual)+'</td>';
+      const latest=v.at(-1),base=v.at(-2), days=(Date.parse(rows.at(-1).end)-Date.parse(rows.at(-2)?.end))/86400000;
+      const change=annual&&days>=350&&days<=380&&Number.isFinite(latest)&&Number.isFinite(base)?
+        (k==='margin'?fmt(latest-base,' pp',true):base>0?fmt((latest/base-1)*100,'% YoY',true):''):'';
+      const delta=change?'<span class="wr-delta '+(latest<base?'down':'')+'">'+change+'</span>':'';
+      return '<tr><th><button type="button" aria-expanded="false" onclick="wrExpand(this)">'+name+' ›</button></th>'+
+        (core?spark+'<td><b>'+text.at(-1)+'</b>'+delta+'</td>':text.map((s,i)=>'<td title="'+e(rows[i].end)+'">'+(i===v.length-1?'<b>'+s+'</b>':s)+'</td>').join('')+spark)+
+        '</tr><tr hidden><td colspan="'+head.length+'"><div class="wr-values">'+rows.map((r,i)=>'<div>'+e(labels[i])+'<b>'+text[i]+'</b>'+e(r.end)+'</div>').join('')+'</div></td></tr>';
+    }).join('')+'</tbody></table></div>';
+}
+function wrExpand(btn){
+  const row=btn.closest('tr').nextElementSibling;
+  row.hidden=!row.hidden;btn.setAttribute('aria-expanded',String(!row.hidden));
+}
+function wrSnapshot(it,d){
+  const e=escHtml,fs=typeof ltFs==='function'?ltFs(it):null, mix=d.financial?.mix;
+  const ai=d.analysis?.business||d.analysis?.core?.model, raw=d.profile?.description||'';
+  const text=fs?.deal?.text||ai||raw.split(/(?<=\.)\s+(?=[A-Z])/).slice(0,2).join(' ')||'ยังไม่มีคำอธิบายธุรกิจ';
+  const valid=a=>Array.isArray(a)&&a.length>0&&a.every(p=>p.name&&Number.isFinite(p.pct));
+  const sec=valid(mix?.parts), items=sec?mix.parts:valid(fs?.streams)?fs.streams:[];
+  const source=sec?'FY'+mix.fy+' · '+mix.basis:fs?.streamsBasis||'Fact Sheet';
+  const url=sec&&/^https:\/\/www\.sec\.gov\/Archives\//.test(mix.url)?mix.url:null;
+  return '<div class="wr-summary"><b>Business snapshot</b> <span>'+(fs?.deal?.text?'Fact Sheet':ai?'AI':'Yahoo Finance')+'</span><p>'+e(text)+'</p>'+
+    (items.length?'<div class="wr-mix">'+items.map(p=>'<span>'+e(p.name)+' <b>'+e(String(p.pct))+'%</b></span>').join('')+'</div><small>สัดส่วนรายได้ · '+e(source)+(url?' · <a target="_blank" rel="noopener noreferrer" href="'+e(url)+'">SEC 10-K ↗</a>':'')+'</small>':'<small>ยังไม่มีสัดส่วนรายได้ที่ตรวจสอบได้</small>')+
+    (raw&&raw!==text?'<details><summary>รายละเอียดธุรกิจ</summary><p>'+e(raw)+'</p></details>':'')+'</div>';
 }
 function wrCoreResearch(it,d,ys,qs,date){
   const e=escHtml, ai=d.analysis?.core||{}, mine=it.my_thesis||{}, profile=d.profile||{};
@@ -38188,8 +38278,8 @@ function wrCoreResearch(it,d,ys,qs,date){
     '<b>ต้องติดตาม</b> '+e(mine.evidence||ai.monitor||'เลือกตัวเลขที่พิสูจน์สมมติฐานได้')+
     (ai.monitor&&!mine.evidence?' <small>· AI</small>':'')+'</div>'+
     '<div class="wr-chips"><b>Financial trend</b>'+['5 ปี','8 ไตรมาส'].map((label,i)=>'<button type="button" data-period="'+i+'" aria-pressed="'+(i===Number(!ys.length))+'" onclick="wrPeriod(this)">'+label+'</button>').join('')+'</div>'+
-    '<div data-series="0" '+(!ys.length?'hidden':'')+'><small>'+e(profile.currency||'ไม่ระบุสกุลเงิน')+' · M = ล้าน · '+ys.length+' ปี</small>'+wrTable(ys,true)+'</div>'+
-    '<div data-series="1" '+(ys.length?'hidden':'')+'><small>'+qs.length+' ไตรมาส</small>'+wrTable(qs)+'</div>'+
+    '<div data-series="0" '+(!ys.length?'hidden':'')+'><small>'+e(profile.currency||'ไม่ระบุสกุลเงิน')+' · M = ล้าน · '+ys.length+' ปี</small>'+wrTable(ys,true,ys,true)+'</div>'+
+    '<div data-series="1" '+(ys.length?'hidden':'')+'><small>'+qs.length+' ไตรมาส</small>'+wrTable(qs,false,ys,true)+'</div>'+
     group('Business & Moat',(ai.model?line('model',''):'<p>'+e(profile.description||'ลูกค้าคือใคร รายได้มาจากไหน?')+'</p>')+line('moat','อะไรทำให้ลูกค้าเปลี่ยนไปหาคู่แข่งได้ยาก และมีหลักฐานอะไร?'))+
     group('Growth & Monitoring',line('runway','ยังขยายฐานลูกค้าหรือเพิ่มรายได้ต่อลูกค้าได้แค่ไหน?')+line('monitor','ตัวเลขไหนควรดีขึ้นในงบถัดไป?'))+
     group('Management & Capital allocation',line('capital','ตรวจ FCF เทียบการลงทุน การซื้อหุ้นคืน และหนี้')+'<small>ตรวจผลจริงเทียบสิ่งที่ผู้บริหารเคยให้ไว้</small>')+
@@ -38234,14 +38324,14 @@ function wrCard(it,readOnly=false){
     ${!core&&it.watchRestored&&(it.watchOpinions?.previousMomentum||(!o.at&&it.watchOpinions?.momentum))?wrPrevious(it,o):''}
     <div class="wr-chips"><small role="status">${o.at?'บันทึก '+e(String(o.at).slice(0,10)):it.watchRestored&&!core?'ประเมิน Setup ใหม่':'แยกจาก Homework และ Size'}</small>
     <button type="button" class="wr-save" onclick="wrSave(this)">บันทึกมุมมอง</button></div>`;
-  const biz=ai.business||d.profile?.description||'';
+
   const stale=Object.keys(d.retry||{}).length>0 || Date.now()/1000-(d.checked?.market||0)>4*86400 ||
     Date.now()/1000-(d.checked?.financial||0)>14*86400;
   return `<section class="wr" ${v491WatchKey(it.ticker)} data-track="${wl1TrkOf(it)}">
     <div class="wr-stats">${stats.map(([k,v])=>'<div><small>'+e(k)+'</small><b>'+e(String(v))+'</b></div>').join('')}</div>
     <small>Volume · ${e(market.asOf||'—')} ${stale?' · ข้อมูลบางส่วนเก่าหรือไม่ครบ':''}</small>
-    ${core?wrCoreResearch(it,d,ys,qs,date):wrTable(qs.slice(-3))}
-    ${!core&&biz?'<details '+(ai.business?'open':'')+'><summary>Business snapshot'+(ai.business?' · AI':'')+'</summary><p>'+e(biz)+'</p></details>':''}
+    ${core?wrCoreResearch(it,d,ys,qs,date):wrTable(qs.slice(-3),false,ys)}
+    ${wrSnapshot(it,d)}
     ${!fresh && news.length?'<p><b>ข่าวล่าสุด · '+e(news[0].date)+'</b> '+link(news[0].url,news[0].title)+'</p>':''}
     ${fresh?'<b>Catalyst · '+e(hit.date)+'</b><p>'+link(hit.url,hit.title)+'</p>'+(ai.impact?'<p><b>Business impact · AI</b> '+e(ai.impact)+'</p>':''):''}
     <details><summary>ข่าวที่เกี่ยวข้อง · ${news.length} / แหล่งข้อมูล</summary>
@@ -42426,7 +42516,10 @@ html body #bdBoard [data-bd-status="plan"] .pc2-nx button.go.pc2-b.p {
 /* Shared mockup values are declared in the v491 token block. */
 #mainWrap header.topbar #hdrPlanBtn {display:none}
 @media (pointer:coarse){
-  #tabBtnPlan{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+  @media (max-width:900px) and (orientation:portrait){
+    #tabsMain,#tabsMain .tabbtn{touch-action:pan-x pinch-zoom;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+  }
+  #tabBtnPlan{touch-action:pan-x pinch-zoom;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 }
 #mainWrap #moreMenu .v491-new-plan {display:flex}
 #mainWrap :is(#tabPlan,#tabFlow,#tabWatch,#tabJournal,#tabMix) {
@@ -45206,16 +45299,36 @@ html body #mainWrap #tabFlow .v491-agenda-row.upcoming{background:#edf5ff;border
 .wr :is(th,td){padding:6px 5px;white-space:nowrap;text-align:right;border-bottom:1px solid #8492ad38}
 .wr th:first-child{text-align:left}
 .wr .wr-chips{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:8px 0}
-.wr .wr-chips button{background:#eff3fa;color:#315076;border-radius:14px;border:none;padding:8px 12px;min-height:36px;font:inherit;cursor:pointer}
-.wr .wr-chips button[aria-pressed=true]{background:#dff6ee;color:#006751;font-weight:600}
-.wr .wr-chips .wr-save{background:#152e51;color:#fff;margin-left:auto}
+:is(#tabWatch,.hw1-facts) .wr .wr-chips button{background:#eff3fa;color:#315076;border-radius:14px;border:none;padding:8px 12px;min-height:36px;font:inherit;cursor:pointer}
+:is(#tabWatch,.hw1-facts) .wr .wr-chips button[aria-pressed=true]{background:#dff6ee;color:#006751;font-weight:600}
+:is(#tabWatch,.hw1-facts) .wr .wr-chips .wr-save{background:#152e51;color:#fff;margin-left:auto}
 .wr-core [hidden]{display:none!important}
 .wr-core .wr-brief{background:#edf6f5;padding:12px 14px;border-radius:12px;margin:10px 0;overflow-wrap:anywhere}
 .wr-core details{border-top:1px solid #8492ad30;margin:0;padding:4px 0}
 .wr-core .wr-scroll th:first-child{position:sticky;left:0;background:var(--surface,#fff)}
 .wr-core .wr-chips b{margin-right:auto}
+.wr .wr-summary{background:#f3f7fc;border-radius:12px;padding:12px 14px;margin:10px 0}
+.wr .wr-summary>span{font-size:12px;color:#536581}
+.wr .wr-mix,.wr .wr-values{display:flex;gap:6px 16px;flex-wrap:wrap;margin:7px 0;text-align:left}
+.wr .wr-mix span{font-size:13px;color:#36465c}
+.wr .wr-values>div{display:grid;color:#55637a;font-size:12px}
+.wr .wr-values b,.wr .wr-mix b{color:#163862;font-size:14px}
+.wr .wr-spark{display:block;width:100%;min-width:50px;max-width:130px;height:31px;margin-left:auto}
+.wr .wr-delta{display:block;color:#077364;font-size:12px}
+.wr .wr-delta.down{color:#b63445}
+.wr .wr-trend tr[hidden]{display:none!important}
+#tabWatch .wr .wr-trend th,.wr .wr-trend th{letter-spacing:0;text-transform:none;color:#52647c}
+#tabWatch .wr .wr-trend button,.wr .wr-trend button{font:inherit;color:#233f63;min-height:36px;background:transparent;border:0;padding:0}
+#tabWatch .wr .wr-stats small{color:#dfedfa!important}
+#tabWatch .wr .wr-summary p{margin:6px 0}
+@media(max-width:540px){
+ .wr .wr-trend :is(th,td){padding:4px 3px;font-size:12px}
+ .wr .wr-trend th{white-space:normal}
+ .wr .wr-spark{min-width:36px}
+ .wr .wr-trend td:first-child{white-space:normal}
+}
 .wr textarea{width:100%;font-size:16px}
-@media(max-width:540px){.wr .wr-stats{grid-template-columns:1fr 1fr}.wr .wr-chips button{min-height:44px}.wr table{font-size:12px}}
+@media(max-width:540px){.wr .wr-stats{grid-template-columns:1fr 1fr}:is(#tabWatch,.hw1-facts) .wr .wr-chips button{min-height:44px}.wr table{font-size:12px}}
 </style>
 </body>
 </html>

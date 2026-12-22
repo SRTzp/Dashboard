@@ -30,3 +30,9 @@ References
 Core follows the explicit Watch track and otherwise uses active ladder cards. The job reads ticker, track, strategy and status for this fallback. A separately cached Core draft uses only the public symbol, business profile, currency and up to five annual and eight quarterly periods. It shares the same monthly AI budget. The draft is a hypothesis. Empty sections use research questions. Forward P/E is dated to the profile refresh. Verify assumptions and management claims independently.
 
 The author can insert a draft into an empty thesis or breaker field in Homework. Inserting uses the existing autosave. Evidence and explicit confirmation remain the author's responsibility. The worker cannot mark Homework complete or change position sizing.
+
+## Financial trends
+
+Momentum shows signed quarterly YoY rates and gross margin levels. Core compares the latest annual values to the previous fiscal year, with margin changes in percentage points. Select a metric to inspect every observation. Gaps interrupt charts. Quarter labels follow the annual reporting boundary. A dated period is used when the fiscal label cannot be established.
+
+For SEC issuers the worker checks the latest matching 10-K XBRL instance. It uses a single USD segment or product/service breakdown, rejecting overlapping totals and mismatches beyond 0.1%. Smaller residuals are displayed separately. If no breakdown qualifies, the UI uses existing Fact Sheet streams or explicitly shows missing coverage. The first enabled SEC refresh rechecks older cached financial blocks.

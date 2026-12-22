@@ -31,13 +31,21 @@ def observe_startup(page):
     }""")
 
 
-def open_plan(page, asset, zone):
+def open_plan(page, asset, zone, *, target="main"):
     new = page.locator("#hdrPlanBtn")
     if new.is_visible():
         new.click()
     else:
         page.locator("#hdrMoreBtn").click()
         page.locator("#moreMenu").get_by_role("menuitem", name="New plan").click()
+    # New plans start in Main even when viewing Family.
+    picker = page.locator('#bdPop [data-pb2-step="type"]')
+    selected = picker.locator('[data-lr-nacct][aria-pressed="true"]')
+    expect(selected).to_have_attribute("data-lr-nacct", "main")
+    if target != "main":
+        picker.locator(f'[data-lr-nacct="{target}"]').click()
+        expect(selected).to_have_attribute("data-lr-nacct", target)
+    expect(page.locator(f'#acSw [data-acsw="{target}"]')).to_have_attribute("aria-pressed", "true")
     page.locator('#bdPop [data-bd-opt="F"]').click()
     page.locator(f'#bdPop [data-pb2-asset="{asset}"]').click()
     form = page.locator("[data-sx1-form]")
@@ -286,7 +294,7 @@ def run(playwright, width):
         go(page, "Today")
         account(page, "fam")
         expect(focus).to_have_count(0)
-        family_id = open_plan(page, "BTCUSD", "89500–90500")
+        family_id = open_plan(page, "BTCUSD", "89500–90500", target="fam")
         go(page, "Plan")
         stage(page, "setup")
         family = page.locator(f'#bdBoard [data-sx2-row="{family_id}"]')

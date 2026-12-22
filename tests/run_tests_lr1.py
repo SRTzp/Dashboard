@@ -150,8 +150,11 @@ def run(pw, w, h):
         js(page, "()=>document.querySelector('[data-lr-mkt=US]').click()"); page.wait_for_timeout(150)
         check(f"{tag} C: Family can still pick US (default, not a lock)", js(page, "()=>[...document.querySelectorAll('[data-lr-mkt].on')].map(b=>b.dataset.lrMkt)") == ["US"])
         js(page, "()=>coreSheetClose()")
-        # Family type chooser: no Momentum option
+        # A new plan starts on Main even when the dashboard is on Family.
         js(page, "()=>pb2OpenType()"); page.wait_for_timeout(250)
+        check(f"{tag} C: Main selected without changing active Family", js(page, "()=>acctActive==='fam' && lrNewAcct0()==='main' && !!document.querySelector('[data-lr-nacct=main].on')"))
+        page.locator('[data-lr-nacct=fam]').click()
+        check(f"{tag} C: choosing Family leaves dashboard on Family", js(page, "()=>acctActive==='fam' && lrNewAcct0()==='fam'"))
         opts = js(page, "()=>[...document.querySelectorAll('[data-pb2-step=type] [data-bd-opt]')].map(b=>b.dataset.bdOpt)")
         check(f"{tag} C: Family new-plan chooser hides Momentum (S), keeps Compounder + Satellite", opts == ["D", "F"], opts)
         js(page, "()=>bdNewPick('S')"); page.wait_for_timeout(350)
@@ -196,7 +199,7 @@ def run(pw, w, h):
         js(page, "()=>bdPopClose()")
         js(page, "()=>{ acctSwitch('fam'); }"); page.wait_for_timeout(450)
         # Sat product order
-        js(page, "()=>pb2OpenType(); bdNewPick('F')"); page.wait_for_timeout(250)
+        js(page, "()=>{ pb2OpenType(); lrNewAcct('fam'); bdNewPick('F'); }"); page.wait_for_timeout(250)
         # hidden port line
         hp = sp(js(page, "()=>{const e=document.querySelector('[data-lr-hidden-port]');return e&&e.style.display!=='none'?e.innerText:''}"))
         js(page, "()=>bdPopClose()")

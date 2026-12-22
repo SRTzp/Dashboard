@@ -187,6 +187,20 @@ class TestWatch(unittest.TestCase):
             self.assertEqual(w.summarize(None,'core',{'symbol':'ABC'}),{'core':data})
             self.assertEqual(call.call_args.args[1]['model'],w.MODEL)
 
+    def test_segments(self):
+        def filing(second):
+            xml='<root xmlns:x="urn:x"><DocumentPeriodEndDate>2025-12-31</DocumentPeriodEndDate><DocumentFiscalYearFocus>2025</DocumentFiscalYearFocus><unit id="u"><measure>iso4217:USD</measure></unit>'
+            for key,v in [('CloudMember',60),('HardwareMember',second)]:
+                xml+=f'<context id="{key}"><startDate>2025-01-01</startDate><endDate>2025-12-31</endDate><explicitMember dimension="x:StatementBusinessSegmentsAxis">{key}</explicitMember></context>'
+                xml+=f'<Revenues unitRef="u" contextRef="{key}">{v}</Revenues>'*2
+            return (xml+'</root>').encode()
+        year={'sales':100,'end':'2025-12-31'}
+        fy,mix=w.filing_mix(filing(40),year)
+        self.assertEqual(fy,2025)
+        self.assertEqual([p['pct'] for p in mix['parts']],[60,40])
+        self.assertIsNone(w.filing_mix(filing(90),year)[1])
+        self.assertRaises(ValueError,w.filing_mix,filing(40),dict(year,end='2024-12-31'))
+
     def test_inputs(self):
         self.assertEqual(w.symbol({'ticker':'PTT','market':'TH'}),'PTT.BK')
         self.assertEqual(w.symbol({'ticker':'BRK.B'}),'BRK-B')
