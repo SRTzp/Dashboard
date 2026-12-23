@@ -202,8 +202,13 @@ def part_dangling(pw):
     try:
         # repair on load: a dangling slot with the book built
         C5.mk(page, "hf6e", "XAUUSD", "Short")
-        js(page, "()=>{ const i = sat7dIdea('hf6e'); i.accts = {main:{lot:0.11, trade_id:'t_gone'}}; hf6RepairSlots(); }")
-        r = js(page, "()=>(sat7dIdea('hf6e').accts.main||{})")
+        # Read the repaired slot before a mock snapshot can replace the fixture.
+        r = js(page, """()=>{
+            const i = sat7dIdea('hf6e');
+            i.accts = {main:{lot:0.11, trade_id:'t_gone'}};
+            hf6RepairSlots();
+            return sat7dIdea('hf6e').accts.main || {};
+        }""")
         check("[dangling] load repair clears trade_id, keeps lot", "trade_id" not in r and r.get("lot") == 0.11, r)
         # Filled never returns silently
         js(page, "()=>{ window.__toast = []; const o = sdToast; window.sdToast = m=>{ window.__toast.push(m); }; pb2Filled('nope'); }")

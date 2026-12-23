@@ -89,12 +89,19 @@ def seed(page, with_ideas=False):
     rows = items()
     px = {k: {"rs": v, "close": 100.0, "closeDate": "2026-11-18", **SECT.get(k, {})} for k, v in RS.items()}
     px["PLTR"] = {"name": "watchlist-only ticker: no close, no rs"}   # a price doc without close (must not break the listener or show a 0 price)
-    # __seedDoc is silent. Seed the complete price map before the watchlist
-    # writes notify listeners, then wait for the application to consume it.
-    page.evaluate("""px=>Object.entries(px).forEach(([k,v])=>
-        window.firebase.__mockDb.__seedDoc(['users','testuid','prices',k], v))""", px)
+    # Deliver prices before the many Watch writes. A silent seed alone has no
+    # notification, so publish the last document through the normal mock setter.
+    page.wait_for_function("()=>pxUnsubUid==='testuid' && !!pxUnsub", timeout=15000)
+    page.evaluate("""async px=>{
+        const docs=Object.entries(px), [last,value]=docs.pop();
+        for(const [k,v] of docs)
+            window.firebase.__mockDb.__seedDoc(['users','testuid','prices',k],v);
+        await firebase.firestore().collection('users').doc('testuid').collection('prices').doc(last).set(value);
+    }""", px)
+    page.wait_for_function("keys=>keys.every(k=>Object.hasOwn(pxAuto,k))", arg=list(px), timeout=15000)
     js(page, WL_JS, [rows, px])
-    page.wait_for_function("keys=>keys.every(k=>Object.hasOwn(pxAuto,k))", arg=list(px), timeout=5000)
+    page.wait_for_function("keys=>keys.every(k=>wlItems.some(it=>it.ticker===k))",
+                           arg=[row["t"] for row in rows], timeout=15000)
     js(page, FIX_JS, [px])
     page.wait_for_timeout(300)
 

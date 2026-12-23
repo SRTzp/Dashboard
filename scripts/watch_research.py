@@ -269,6 +269,12 @@ class Sources:
         if not pairs:
             raise ValueError('history')
         rec=dict(asOf=pairs[-1][0].isoformat(),relativeVolume=volume_ratio(pairs))
+        # Reuse completed sessions from the volume request. Never plot an intraday close.
+        if 'Close' in df:
+            closes = [(d.date(), float(v)) for d,v in df['Close'].items()
+                      if d.date() <= pairs[-1][0] and math.isfinite(v) and v > 0]
+            if len(closes) >= 2 and closes[-1][0] == pairs[-1][0]:
+                rec['closes'] = [round(v, 6) for _,v in closes[-90:]]
         try:
             dates=(self.y.calendar or {}).get('Earnings Date',[])
             rec['earnings']=min((d.isoformat() for d in dates if d>=local.date()),default=None)
@@ -584,6 +590,37 @@ def commit(db,snap,data):
     snap.reference.update({'watchResearch':data},option=db.write_option(last_update_time=snap.update_time))
 
 
+def partial_reasons(data):
+    # Public CI: only fixed categories. Never emit symbols, payloads or exceptions.
+    reasons=set()
+    for key in data.get('retry',{}):
+        reasons.add(key if key in PERIODS or key in ('business','core','catalyst') else 'other')
+    financial=data.get('financial') or {}
+    if financial.get('sec')=='unavailable':
+        reasons.add('SEC')
+    if financial.get('mixStatus')=='unavailable':
+        reasons.add('revenue-mix')
+    return reasons
+
+
+def has_research(data):
+    # Metadata and retry timestamps alone do not represent usable data.
+    financial=data.get('financial') or {}
+    return bool((data.get('market') or {}).get('asOf') or
+                (data.get('profile') or {}).get('description') or
+                (data.get('news') or {}).get('items') or
+                financial.get('quarters') or financial.get('years'))
+
+
+def refresh_exit(missing_key,errors,saved,partial,usable,reasons):
+    if partial:
+        print('::warning::Watch research: incomplete saved records',partial,
+              'of',saved,'| affected:',', '.join(sorted(reasons)))
+    if saved and not usable:
+        print('::error::Watch research: no usable research across saved records')
+    return int(missing_key or errors>0 or (saved>0 and not usable))
+
+
 def sync(now,limit):
     import firebase_admin
     from firebase_admin import credentials,firestore
@@ -615,7 +652,8 @@ def sync(now,limit):
                 pending.append((old.get('attempt',0),snap,item))
         except Exception:
             errors+=1
-    saved=partial=0
+    saved=partial=usable=0
+    reasons=set()
     started=time.monotonic()
     for _,snap,item in sorted(pending,key=lambda x:x[0])[:limit]:
         if time.monotonic()-started>900:
@@ -626,11 +664,14 @@ def sync(now,limit):
                 data['attempt']=int(now.timestamp())
                 commit(db,snap,data)
                 saved+=1
-                partial+=bool(data['retry'] or data.get('financial',{}).get('sec')=='unavailable')
+                issues=partial_reasons(data)
+                partial+=bool(issues)
+                reasons.update(issues)
+                usable+=has_research(data)
         except Exception:
             errors+=1
     print('Watch refresh: queued',len(pending),'saved',saved,'partial',partial,'conflicts/errors',errors)
-    return int(missing_key or errors>0 or (saved>0 and saved==partial))
+    return refresh_exit(missing_key,errors,saved,partial,usable,reasons)
 
 
 if __name__=='__main__':

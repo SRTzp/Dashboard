@@ -11443,6 +11443,8 @@ auth.onAuthStateChanged(user=>{
     document.getElementById('authedAs').textContent = user.email||'';
     startListening();
   } else {
+    document.querySelectorAll('dialog.br-modal').forEach(d=>d.close());
+    todaySingle=false;
     uid = null;
     fxAutoDone = false;
     serverConfirmed = false;
@@ -14851,7 +14853,7 @@ function lr2Mood(r){
 function tdRegimeVerdict(opt){   /* legacy entry point (kept) — the compact mood button, same rule as the glance card */
   const E = rm1Eff(), r = E.r, M = lr2Mood(r), e = escHtml;
   const full = `${M.label} · New entries ${E.pc}%`;
-  const view = opt?.mockHeading ? `<span class="v491-market-label">Market · </span><b>${e(M.label)} ${E.pc}% ›</b>` :
+  const view = opt?.mockHeading ? `<span class="v491-market-label">Market · </span><b>${e(M.label)} <span class="day-risk">Mom ${E.pc}% · Core ${Math.round(RiskEngine.compFactor(r,E.eF)*100)}%</span> ›</b>` :
     `<span class="t"><span class="rg-f">${e(full)}</span><span class="rg-s">${e(M.label)}</span></span>`;
   return `<button type="button" class="td3-rg${opt?.mockHeading ? ' market46' : ''}" data-td3-rg data-rg-state="${M.st}" data-rg-label="${M.label}" data-rg-stale="${M.old?1:0}" data-rm1-pc="${E.pc}" aria-label="Regime: ${e(full)} · ${E.sma}${M.old?' · data '+r.ageDays+'d old':''}" onclick="tdRegimeGo()"><span class="d"></span>${view}</button>`;
 }
@@ -17227,9 +17229,33 @@ function td6dShortRow(x, compact=false){
   const sxB = it && it.sx1b;
   return `<div class="td6d-sr${v ? ' '+v.cls : ''}" data-td6d-sr="${e(x.key)}" data-td6d-sec="${x.sec}"${todayOwner(it)}${sxB ? ` data-re2-id="${e(it.id)}" role="button" tabindex="0" onclick="sx2Edit('${td6cQ(it.id)}')"` : ''}><i class="td6d-dot ${TD6D_DOT[x.sec]}" data-td6d-dot="${TD6D_DOT[x.sec]}" aria-hidden="true"></i><b class="sym">${e(x.sym)}</b>${todayTag(it)}${side}${todayDots(it)}${v ? v.qty : ''}<span class="st${a.st && a.st.tone === 'a' ? ' ex2-st a' : ''}" data-td6d-st${visible ? '' : ' hidden'}>${visible ? e(t) : ''}</span><button type="button" class="td6c-act ${a.tone === 'a' ? 'a' : 'g'}" data-td6d-sact="${e(x.key)}" data-td6d-sk="${e(a.k || '')}"${a !== orig ? ' data-focus-ready' : ''} onclick="event.stopPropagation();${td6cFn(a.fn)}">${e(compact ? a.label : v491TodayActionLabel(x,a))}</button>${sxB ? sx2MoreBtn(it.id, 'today') : ''}${v491RowDisclosure(x.sym, context)}${v ? v.metrics : ''}${sxB ? `<span class="v491-zone">Zone ${e(sx1ZoneTxt(it.ref) || '—')} · In Zone —</span>` : ''}</div>`;
 }
+// Render each original action exactly once. Placed orders remain pending, never holdings.
+function todayPhases(items,doKeys){
+  const groups=[[],[],[]], ideas=[];
+  for(const x of items){
+    if(x.sec==='ideas'){ideas.push(x);continue}
+    const phase=x.sec==='hold'?2:x.it&&bdSetup(x.it)?0:1;
+    groups[phase].push(x);
+  }
+  const names=['Setup','เตรียมเข้า','Holding'];
+  const counts=groups.map((g,i)=>names[i]+' '+g.length).join(' · ');
+  const grid=groups.map((g,i)=>{
+    const rows=['ord','plan','hold'].map(sec=>{
+      const list=td6cSort(items[0]?.port,sec,g.filter(x=>x.sec===sec));
+      return list.length?'<div class="td6b-sec" data-td6b-sec="'+sec+'">'+
+        (sec==='ord'?'<small>ส่งแล้ว · รอ Fill</small>':'')+
+        list.map(x=>td6bItemHtml(x,doKeys.has(x.key))).join('')+'</div>':'';
+    }).join('');
+    return '<div class="day-stage"><strong>'+names[i]+' · '+g.length+'</strong>'+(rows||'<span class="day-empty">—</span>')+'</div>';
+  }).join('');
+  const extra=ideas.length?'<details class="day-ideas"><summary>Watch · '+ideas.length+'</summary><div class="td6b-sec" data-td6b-sec="ideas">'+ideas.map(x=>td6bItemHtml(x,doKeys.has(x.key))).join('')+'</div></details>':'';
+  const add=groups.every(g=>!g.length)?'<button type="button" class="td6b-lk" onclick="goPlanTop()">＋ Plan</button>':'';
+  return {counts,html:grid+extra+add};
+}
 function td6bCardHtml(port, items, doKeys, P, accts, warnTitle, focus){
   const e = td6bE, mine = items.filter(x=>x.port === port);
-  const secs = TD6C_SEC.map(s=>{   /* SRTp priority: Planned → Holding → Ordered → Ideas · empty sections are hidden */
+  const phases=focusLegacy()?null:todayPhases(mine,doKeys);
+  const secs = phases ? phases.html : TD6C_SEC.map(s=>{   /* SRTp priority: Planned → Holding → Ordered → Ideas · empty sections are hidden */
     const L = td6cSort(port, s, mine.filter(x=>x.sec === s)); if(!L.length) return '';
     const all = td6bSecAll[port + s] || (!focusLegacy() && accts.length > 1 && s !== 'ideas'), shown = all ? L : L.slice(0, TD6B_MAX), more = L.length - shown.length;
     return `<div class="td6b-sec" data-td6b-sec="${s}"><span class="lab" data-td6d-lab><i class="td6d-dot ${TD6D_DOT[s]}" data-td6d-dot="${TD6D_DOT[s]}" aria-hidden="true"></i>${TD6B_SEC_LBL[s]} <span class="m">· ${L.length}</span></span>${shown.map(x=>td6bItemHtml(x, doKeys.has(x.key))).join('')}${more > 0 ? `<button type="button" class="td6b-lk td6b-more" data-td6b-more="${port}${s}" onclick="td6bMore('${port}${s}')">+${more} ›</button>` : ''}</div>`;
@@ -17239,7 +17265,7 @@ function td6bCardHtml(port, items, doKeys, P, accts, warnTitle, focus){
   const tone = {comp:'green',mom:'blue',sat:'purple'}[port];   /* MP1b — the room line stays on Core only (Stock + Lev share the header numbers) */   /* TD6d — folded by default on the phone; open/closed remembered per card */
   const limited = room.includes('class="td6b-a"');
   const head = td6bHead(port, mine, P, limited ? '' : room), sum = td6dHeadSum;
-  const ph = `<div class="td6d-ph" data-td6d-head="${port}" role="button" tabindex="0" aria-expanded="${open}" aria-label="${TD6B_NAME[port]}" onclick="td6bFold('${port}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();td6bFold('${port}')}"><span class="td6d-p1"><b class="td6d-nm">${title}</b><span class="td6d-chev" data-td6d-chev aria-hidden="true">${open ? '▴' : '▾'}</span></span><span class="td6d-p2" data-td6d-sum>${sum}</span>${warnTitle ? `<span class="td6d-p3">${warnTitle}</span>` : ''}</div>${room.includes('class="td6b-a"') ? `<div class="td6d-room" data-td6d-room>${room}</div>` : ''}`;
+  const ph = `<div class="td6d-ph" data-td6d-head="${port}" role="button" tabindex="0" aria-expanded="${open}" aria-label="${TD6B_NAME[port]}" onclick="td6bFold('${port}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();td6bFold('${port}')}"><span class="td6d-p1"><b class="td6d-nm">${title}</b><span class="td6d-chev" data-td6d-chev aria-hidden="true">${open ? '▴' : '▾'}</span></span><span class="td6d-p2" data-td6d-sum>${sum}</span>${phases?'<span class="day-count">'+phases.counts+'</span>':''}${warnTitle ? `<span class="td6d-p3">${warnTitle}</span>` : ''}</div>${room.includes('class="td6b-a"') ? `<div class="td6d-room" data-td6d-room>${room}</div>` : ''}`;
   const sr = TD6C_SEC.filter(s=>s !== 'ideas').map(s=>td6cSort(port, s, mine.filter(x=>x.sec === s))).reduce((a, b)=>a.concat(b), []), nId = mine.filter(x=>x.sec === 'ideas').length;
   const idl = nId ? `<button type="button" class="td6b-lk td6d-idn" data-td6d-ideas="${port}" onclick="event.stopPropagation();td6bFold('${port}')">Ideas ${nId} ›</button>` : '';
   const short = `<div class="td6d-short" data-td6d-short="${port}">${sr.length ? sr.map(x=>td6dShortRow(x)).join('') + (idl ? `<div class="td6d-sr td6d-sri">${idl}</div>` : '') : `<div class="td6d-sr td6d-sre" data-td6d-empty><span class="st">nothing planned or open</span>${idl ? ' · ' + idl : ''}</div>`}</div>`;
@@ -17465,9 +17491,30 @@ function td6cTitleHtml(parts = false){
   const alerts = visibleLimit || nop || exec ? `<span class="td6c-tr" data-td6c-title>${visibleLimit}${nop}${exec}</span>` : '';
   return parts ? {risk:rtxt, notices:alerts} : `<span class="td6c-tr" data-td6c-title>${rtxt}${au2ChipHtml(accts)}${lim}${nop}${exec}</span>`;
 }
+// Both is a view. Editing still goes through the normal account switch and sync guard.
+let todaySingle=false;
+function todayBookSelect(id){
+  if(id && id!==acctActive){
+    acctSwitch(id);
+    if(acctActive!==id)return;
+  }
+  todaySingle=!!id;
+  todayRefresh(true);
+}
+function todayBooks(){
+  const ids=td6bAccts();
+  if(ids.length<2||focusLegacy()||v491Parking.has('today.compactLayout'))return '';
+  const pick=todaySingle&&ids.includes(acctActive)?acctActive:'';
+  return '<div class="today-books" role="group" aria-label="Today accounts">'+['',...ids].map(id=>
+    '<button type="button" value="'+escHtml(id)+'" onclick="todayBookSelect(this.value)" aria-pressed="'+(pick===id)+'">'+
+    (id?escHtml(lr2AcctWord([id])):'Both')+'</button>').join('')+'</div>';
+}
 function v491DailyModel(M){
   re2SameMap = null; td6cHot = null;
-  const accounts = td6bAccts(), items = td6bItems(), account = acctActive;
+  const allBooks=td6bAccts(), account=acctActive;
+  const single=todaySingle && allBooks.includes(account) && !focusLegacy() && !v491Parking.has('today.compactLayout');
+  const accounts=single?[account]:allBooks;
+  const items=td6bItems().filter(x=>!single || !x.it || lr2AcctOf(x.it)===account);
   const combined = !focusLegacy() && !v491Parking.has('today.compactLayout') && accounts.length > 1;
   // Keep priority across books and add shared broker reconciliation only once.
   const actions = td6bDoNow(items.filter(row=>row.it && (combined || lr2AcctOf(row.it) === account)));
@@ -17480,7 +17527,7 @@ function v491TodayHeading(M, wk, mode, market, phone){
   return `<header class="v491-heading heading between" data-ln4-status>
     <div class="v491-title"><h1 class="lr2-h1" data-lr2-title>Today</h1><details class="v491-heading-details">
       <summary aria-label="Today details">⌄</summary><div class="v491-context" data-td6d-stat>${lr2DateHtml(phone)}${alerts.risk}${nt1bGoal(M)}</div></details></div>
-    <div class="v491-heading-controls top46">${wk ? '' : market}${mode}</div>
+    <div class="v491-heading-controls top46">${wk ? '' : market+todayBooks()}${mode}</div>
     ${alerts.notices ? `<div class="v491-notice" data-v491-park="today.notices" data-td6d-stat>${alerts.notices}</div>` : ''}
   </header>`;
 }
@@ -17901,7 +17948,12 @@ function todayRefresh(force){
       const h = tdHtml(tdLast);
       if(host._rrHtml===h && host.firstChild){ tdBalance(); try{ splitFit(TD_SPLIT); }catch(e){} return; }   /* RR1 — HTML เหมือนเดิมทุกตัวอักษร = ไม่แตะ DOM (PF3: แค่ตรวจสมดุลคอลัมน์ซ้ำ — ไม่ย้ายถ้าอยู่ถูกที่แล้ว) */
       const sy = (activeTab==='today' && !cl2aGateOn) ? (window.pageYOffset || document.documentElement.scrollTop || 0) : null;   /* TD4c — วาดใหม่แล้วอยู่ตำแหน่งเดิม (กด Change/US-TH/Next batch ฯลฯ ไม่เด้งขึ้นบน) */
+      const offsets = new Map(Array.from(host.querySelectorAll('.v491-strategy[data-td6b-card]'),card=>[card.dataset.td6bCard,card.scrollTop]));
       const sn5 = td5Snap(); host.innerHTML = h; host._rrHtml = h; td5Restore(sn5);
+      for(const card of host.querySelectorAll('.v491-strategy[data-td6b-card]')){
+        const y = offsets.get(card.dataset.td6bCard);
+        if(y)card.scrollTop=y;
+      }
       rxFitMarks(host);
       if(sy != null && sy > 0){ tdFocusFit(); tdBalance(); try{ splitFit(TD_SPLIT); }catch(e){} const ny = window.pageYOffset || document.documentElement.scrollTop || 0; if(Math.abs(ny - sy) > 1) window.scrollTo(0, sy); return; }
     }catch(e){ console.warn('today html:', e); }
@@ -18549,7 +18601,7 @@ function visibleTabs(){
 }
 function switchTab(t){
   if(!TAB_MAP[t]) return;
-  if(t!=='watch' && activeTab==='watch') rs2.flowEtf='';
+  if(t!=='watch' && activeTab==='watch'){rs2.flowEtf='';document.querySelector('.br-modal[open]')?.close();}
   if(t!=='watch' && wlResearchExpanded){
     wlResearchExpanded=false;
     requestAnimationFrame(()=>window.scrollTo(0,wlResearchScroll));
@@ -30631,6 +30683,11 @@ function rrgBuildRows(def, got, benchMap){
   const m = wk.partial ? wk.dates.length-1 : wk.dates.length;
   const wRow = rrgCompute(wk.closes.slice(0,m), wk.highs.slice(0,m), wkB.closes.slice(0,m), 'W', {lastObs: wk.lastObs[m-1]});
   const w = Object.assign({}, base, {date: wk.lastObs[m-1]}, wRow);
+  // Difference in percentage points over matched closes, excluding partial weeks.
+  const relative5=(a,b,n)=>n>=6 && [a[n-1],a[n-6],b[n-1],b[n-6]].every(v=>Number.isFinite(v)&&v>0)
+    ? 100*(a[n-1]/a[n-6]-b[n-1]/b[n-6]) : null;
+  d.relative5=relative5(closes,bench,closes.length);
+  w.relative5=relative5(wk.closes,wkB.closes,m);
   if(wk.partial && !wRow.err){
     const pv = rrgCompute(wk.closes, wk.highs, wkB.closes, 'W', {lastObs: wk.lastObs[wk.lastObs.length-1]});
     if(!pv.err) w.preview = {asOf:wk.lastObs[wk.lastObs.length-1], quad:pv.quad, rsTrend:pv.rsTrend, rawChg:pv.rawChg, close:pv.close};
@@ -34726,24 +34783,16 @@ function flowLayout(){
   if(!card || !root.offsetWidth || document.fullscreenElement)return;
   const desktop=innerWidth>900 && !['legacyGlance','rotationDetails','inlineCalendar','assetTiles'].some(k=>v491Parking.has('flow.'+k));
   root.classList.toggle('flowAdaptive',desktop);
-  const focus=document.getElementById('v491Industry'), fig=card.querySelector('.lr4-fig');
-  const rows=Array.from(focus.querySelectorAll('.v491-industry-row'));
-  let count=Math.min(rows.length,desktop ? flowFocusLimit(innerHeight) : 2);
-  rows.forEach((row,i)=>row.hidden=i>=count);
+  const fig=card.querySelector('.lr4-fig');
   if(!desktop){
     if(fig?.dataset.fit)fig.outerHTML=lr4ChartHtml(bdRrgRows(),lr4Phone());
     return;
   }
   const room=Math.floor(innerHeight-card.getBoundingClientRect().top-scrollY-16);
   const gap=parseFloat(getComputedStyle(root).rowGap)||0;
-  const size=()=>card.style.setProperty('--flow-height',Math.max(370,room-focus.offsetHeight-gap)+'px');
-  size();
+  card.style.setProperty('--flow-height',Math.min(540,Math.max(345,room-205-gap))+'px');
   if(!fig)return;
   const box=fig.querySelector('.box');
-  while(count>1 && box.clientHeight<252){
-    rows[--count].hidden=true;
-    size();
-  }
   // Recompute the coordinates and collision boxes together, without stretching labels.
   const w=box.clientWidth,h=box.clientHeight;
   if(w<100 || h<100 || fig.dataset.fit===w+'x'+h)return;
@@ -34783,6 +34832,33 @@ function flowTraceFocus(sym){
     n.classList.toggle('rrgMuted',(n.dataset.lr4Sec || n.dataset.lr4Lbl)!==sym);
   }
 }
+let flowRankBy='D';
+function flowRankChange(period){
+  flowRankBy=period;
+  document.getElementById('v491Industry').innerHTML=flowRanking();
+}
+function flowRanking(){
+  const r=ffState().rrg||{}, groups=new Map(), e=bdE;
+  for(const period of ['D','W']){
+    for(const x of r['rows'+period]||[]){
+      if(!x||x.err||!x.sym||rrgWaiting(x))continue;
+      if(!groups.has(x.sym))groups.set(x.sym,{sym:x.sym});
+      groups.get(x.sym)[period]=x;
+    }
+  }
+  const score=x=>Number.isFinite(x[flowRankBy]?.relative5)?x[flowRankBy].relative5:-Infinity;
+  const sorted=[...groups.values()].sort((a,b)=>score(b)-score(a)||a.sym.localeCompare(b.sym));
+  const cell=x=>{
+    const n=x?.relative5;
+    return '<span title="'+e(x?.date||'')+'" class="'+(n>0?'up':n<0?'dn':'')+'">'+(Number.isFinite(n)?(n>0?'+':'')+n.toFixed(2):'—')+'</span>';
+  };
+  const sort=k=>'<button type="button" aria-pressed="'+(k===flowRankBy)+'" onclick="flowRankChange(this.value)" value="'+k+'">5'+k+(k===flowRankBy?' ↓':'')+'</button>';
+  return '<div class="v491-industry-head"><h2>Group Ranking</h2><small>vs SPY · pp</small></div>'+
+    '<div class="rank-line"><span>Group</span>'+sort('D')+sort('W')+'<span></span></div><div class="rank-scroll">'+
+    (sorted.map(x=>'<div class="rank-line"><button type="button" data-v491-industry-sector="'+e(x.sym)+'">'+e(x.sym)+'<small>'+e(tw1Name(x.sym)||lr4Name(x.sym))+'</small></button>'+
+      cell(x.D)+cell(x.W)+'<button type="button" value="'+e(x.sym)+'" onclick="flowScreen(this.value)">Screen ›</button></div>').join('')||'<small>ยังไม่มีข้อมูล RRG</small>')+
+    '</div>'+(!sorted.some(x=>Number.isFinite(score(x)))?'<small>รอข้อมูลราคา 5 ช่วงจากการอัปเดต RRG</small>':'');
+}
 function v491IndustryHtml(){
   const rows = typeof ln4HotSectors === 'function' ? ln4HotSectors().slice(0, 3) : [];
   const quadrants = {lead:'Leading',imp:'Improving',weak:'Weakening',lag:'Lagging',flat:'Neutral'};
@@ -34808,7 +34884,7 @@ function bdFlowTopRender(){
     }
     bdRowsInit();
   }catch(e){ console.warn('bd wi host:', e); }
-  try{ lr4CalRender(); const focus = document.getElementById('v491Industry'); if(focus) focus.innerHTML = v491IndustryHtml(); flowSchedule(); }catch(e){ console.warn('lr4 cal:', e); }
+  try{ lr4CalRender(); const focus = document.getElementById('v491Industry'); if(focus){const top=focus.querySelector(".rank-scroll")?.scrollTop||0;focus.innerHTML=flowRanking();focus.querySelector(".rank-scroll").scrollTop=top;} flowSchedule(); }catch(e){ console.warn('lr4 cal:', e); }
 }
 /* PB1d §2 — More rows: closed by default · open state remembered per device · deep links open the right row */
 const BD_ROWKEY = 'dash.bdRows';
@@ -38574,7 +38650,7 @@ function v491WatchLeaveDialog(button){
 }
 function v491WatchShowDialog(host){
   const dialog = host.querySelector('.v491-watch-dialog');
-  if(dialog && !dialog.open) dialog.showModal();
+  if(dialog && !dialog.open && !document.querySelector('.br-modal[open]')) dialog.showModal();
 }
 function v491WatchHeader(mode){
   const isIdeas = mode === 'idea';
@@ -38592,6 +38668,7 @@ function v491WatchHeader(mode){
 }
 function v491WatchMount(host, mode, list, detail, dialog = '', attrs = ''){
   // Preserve the active research view across data refreshes for this stock only.
+  const listTop=host.querySelector('#wlListBody')?.scrollTop||0;
   const previous = mode === 'wl' && (host.querySelector('.v491-watch-dialog .wr') || host.querySelector('aside.desktop .wr'));
   host.innerHTML = `<div class="v491-watch-reference" data-lr5 ${attrs}>${v491WatchHeader(mode)}
     <div class="grid g2"><section class="card">${list}</section>${detail ? `<aside class="card desktop">${detail}</aside>` : ''}</div>${dialog}</div>`;
@@ -38607,6 +38684,8 @@ function v491WatchMount(host, mode, list, detail, dialog = '', attrs = ''){
       }
     }
   }
+  const nextList=host.querySelector('#wlListBody');
+  if(nextList && listTop)nextList.scrollTop=listTop;
   v491WatchShowDialog(host);
 }
 function v491WatchFind(mode){
@@ -38646,6 +38725,112 @@ function v491WatchFocus(it, placeholder = false){
 }
 // Watch research is advisory. It never writes hw, thesis, trades or risk policy.
 const WR_TAGS=['Earnings Beat','Guidance Up','New Contract','New Product','Industry Tailwind','Cost Reduction','Regulatory Change','Turnaround'];
+// Browser-local research only. Never merge imported text with provider figures.
+function wrValidateReview(x,sym){
+  const str=(v,max=4000)=>typeof v==='string' && v.trim().length>0 && v.length<=max;
+  const tuples=(a,n,min,max,limit)=>Array.isArray(a)&&a.length>=min&&a.length<=max&&
+    a.every(t=>Array.isArray(t)&&t.length===n&&t.every(v=>str(v,limit)));
+  if(x?.ticker!==sym) throw Error('ไฟล์ต้องเป็น '+sym);
+  if(!str(x.period,60)||!str(x.asOf,10)||!/^\d{4}-\d\d-\d\d$/.test(x.asOf)||
+      !Number.isFinite(Date.parse(x.asOf))||new Date(x.asOf).toISOString().slice(0,10)!==x.asOf||x.asOf>thaiToday())
+    throw Error('ตรวจสอบ period และ asOf');
+  for(const name of ['momentum','core']){
+    const v=x[name];
+    if(!str(v?.headline,300)||!str(v.analysis)||!tuples(v.snapshot,3,4,4,300))
+      throw Error('ตรวจสอบ '+name+' · ต้องมี 4 หัวข้อ');
+  }
+  if(!tuples(x.sections,2,6,6,5000)||!tuples(x.sources,2,1,20,2000)||
+      !x.sources.every(([,s])=>{try{const u=new URL(s);return u.protocol==='https:'&&!u.username&&!u.password}catch{return false}}))
+    throw Error('ต้องมี 6 ส่วนและแหล่งอ้างอิง HTTPS');
+  return x;
+}
+function wrReviewKey(sym){return 'watch.review.v1.'+JSON.stringify([uid,sym])}
+function wrReadReview(sym){
+  if(!uid)return null;
+  try{return wrValidateReview(JSON.parse(localStorage.getItem(wrReviewKey(sym))),sym)}catch{return null}
+}
+function wrReviewGrid(v){
+  const e=escHtml;
+  return '<div class="br-grid">'+v.snapshot.map(([k,t,b])=>'<div><small>'+e(k)+'</small><strong>'+e(t)+'</strong>'+e(b)+'</div>').join('')+'</div>';
+}
+function wrReviewHeader(it,x=wrReadReview(it.ticker)){
+  const core=wl1TrkOf(it)==='ladder', e=escHtml;
+  return '<div class="br-head" '+v491WatchKey(it.ticker)+'><strong>Business Snapshot</strong>'+
+    '<button type="button" onclick="wrReviewOpen(this,false)">AI Business Review ›</button>'+
+    '<button type="button" onclick="wrReviewOpen(this,true)">Import JSON</button></div>'+
+    (x?'<small>AI · '+e(x.period)+' · '+e(x.asOf)+'</small>'+wrReviewGrid(core?x.core:x.momentum):'');
+}
+function wrReviewOpen(btn,editing){
+  const sym=btn.parentElement.dataset.key, user=uid, it=wlItemOf(sym);
+  if(!it||!user)return;
+  const modal=document.createElement('dialog'), e=escHtml;
+  modal.className='br-modal';
+  document.body.append(modal);
+  modal.onclose=()=>{
+    modal.remove();
+    if(activeTab==='watch' && uid===user)v491WatchShowDialog(document.getElementById('tabWatch'));
+  };
+  function show(mode){
+    if(user!==uid)return modal.close();
+    const x=wrReadReview(sym), v=x?.[mode];
+    modal.setAttribute('aria-label',sym+' Business Review');
+    modal.innerHTML='<div class="br-head"><strong>'+e(sym)+' · Business Review</strong><button type="button" aria-label="ปิด">ปิด ×</button></div>';
+    modal.querySelector('button').onclick=()=>modal.close();
+    const body=document.createElement('div');modal.append(body);
+    if(v){
+      body.innerHTML='<div class="br-head">'+['momentum','core'].map(k=>'<button aria-pressed="'+(mode===k)+'" data-mode="'+k+'">'+(k==='core'?'Core':'Momentum')+'</button>').join('')+
+        '<small>AI · '+e(x.period)+' · '+e(x.asOf)+'</small><button data-mode="edit">Import JSON</button></div>'+
+        '<h3>'+e(v.headline)+'</h3><p>'+e(v.analysis)+'</p>'+wrReviewGrid(v)+
+        '<div class="br-sections">'+x.sections.map(([t,b])=>'<section><strong>'+e(t)+'</strong><p>'+e(b)+'</p></section>').join('')+'</div>'+
+        x.sources.map(([label,url],i)=>'<a target="_blank" rel="noopener noreferrer" href="'+e(url)+'">['+(i+1)+'] '+e(label)+' ↗</a> ').join('');
+      body.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>show(b.dataset.mode));
+    }else{
+      const prompt='วิเคราะห์ธุรกิจ '+sym+' ภาษาไทย จากงบและเอกสารบริษัทล่าสุด ระบุข้อเท็จจริงและข้อสมมติ แยก Momentum (growth, catalyst, earnings, risk) และ Core (รายได้, moat, FCF, thesis risk) อ้างอิง [เลข] ทุกข้อ ห้ามแต่งข้อมูล ส่ง JSON เท่านั้น '+JSON.stringify({
+        ticker:sym,period:'งวดล่าสุด',asOf:'YYYY-MM-DD',...Object.fromEntries(['momentum','core'].map(k=>[k,{headline:'สรุป',analysis:'วิเคราะห์',snapshot:Array(4).fill(['หัวข้อ','ประเด็นสั้น','รายละเอียดสั้น'])}])),
+        sections:['ธุรกิจ','รายได้','การแข่งขัน','กำไร','กระแสเงินสด','ความเสี่ยง'].map(k=>[k,'วิเคราะห์']),sources:[['ชื่อ','https://...']]});
+      body.innerHTML='<p>ไฟล์เดียวสำหรับ Momentum และ Core · เก็บในเบราว์เซอร์นี้เท่านั้น</p><button id="brCopy">คัดลอก AI Prompt</button> <input type="file" accept=".json,application/json"><textarea aria-label="Business Review JSON" placeholder="Paste JSON"></textarea><p role="status"></p><button id="brSave">นำเข้า'+(x?'แทนฉบับ '+e(x.asOf):'')+'</button>';
+      const area=body.querySelector('textarea'), status=body.querySelector('p[role]');
+      body.querySelector('#brCopy').onclick=async()=>{try{await navigator.clipboard.writeText(prompt);status.textContent='คัดลอกแล้ว'}catch{status.textContent=prompt}};
+      body.querySelector('input').onchange=async ev=>{
+        const file=ev.target.files[0];if(!file)return;
+        area.value='';
+        try{if(file.size>200000)throw Error();area.value=await file.text();status.textContent=''}catch{status.textContent='อ่านไฟล์ไม่ได้ · ไม่เกิน 200 KB'}
+      };
+      body.querySelector('#brSave').onclick=()=>{
+        try{
+          if(user!==uid||!modal.open)return;
+          if(new Blob([area.value]).size>200000)throw Error('ไฟล์เกิน 200 KB');
+          const data=wrValidateReview(JSON.parse(area.value),sym);
+          if(data.asOf<wrReadReview(sym)?.asOf)throw Error('ข้อมูลเก่ากว่าฉบับปัจจุบัน');
+          localStorage.setItem(wrReviewKey(sym),JSON.stringify(data));
+        }catch(err){status.textContent=err instanceof SyntaxError?'JSON ไม่ถูกต้อง':err.message;return}
+        modal.close();renderWatchlist();
+      };
+    }
+    modal.scrollTop=0;
+  }
+  show(editing?'edit':wl1TrkOf(it)==='ladder'?'core':'momentum');
+  modal.showModal();
+}
+function wrRange(btn){
+  const it=wlItemOf(btn.closest('.wr').dataset.key);
+  if(it)btn.closest('.br-price').outerHTML=wrPrice(it,false,Number(btn.value));
+}
+function wrPrice(it,mini,range=0){
+  const m=wrData(it)?.market,history=m?.closes;
+  if(!Array.isArray(history)||history.length>90)return '';
+  const a=range?history.slice(-range):history;
+  if(a.length<2||!history.every(n=>Number.isFinite(n)&&n>0))return '';
+  let ema=history[0];
+  const avg=history.map(n=>ema+=(n-ema)*2/21).slice(-a.length);
+  const low=Math.min(...a,...avg), spread=Math.max(...a,...avg)-low||1;
+  const controls=mini||history.length<=20?'':'<span class="br-range">'+[20,60,0].filter(n=>n<history.length).map(n=>'<button type="button" value="'+n+'" aria-pressed="'+(range===n)+'" onclick="wrRange(this)">'+(n?n+'D':'All')+'</button>').join('')+'</span>';
+  const line=(data,color)=>'<polyline fill="none" stroke="'+color+'" stroke-width="1.6" vector-effect="non-scaling-stroke" points="'+data.map((n,i)=>i*240/(a.length-1)+','+(88-84*(n-low)/spread)).join(' ')+'"/>';
+  return '<span class="'+(mini?'br-mini':'br-price')+'" title="'+escHtml(m.asOf||'')+'">'+
+    '<svg viewBox="0 0 240 92" role="img" aria-label="Close"><title>'+escHtml(m.asOf||'')+'</title>'+line(a,a.at(-1)>=a[0]?'#008568':'#c75855')+(a.length>=20?line(avg,'#cb9233'):'')+'</svg>'+
+    (mini?'':'Close · ')+a.at(-1).toLocaleString('en-US',{maximumFractionDigits:4})+
+    (mini?'':' · '+escHtml(m.asOf||'')+(a.length>=20?' · EMA 20':''))+controls+'</span>';
+}
 function wrData(it){
   const x=it.watchResearch, key=pxYSym(it);
   return x?.version===1 && x.symbol===(key.endsWith('.BK')?key:key.replaceAll('.','-')) ? x : null;
@@ -38754,6 +38939,12 @@ function wrTable(rows,annual=false,years=[],core=false){
         '</tr><tr hidden><td colspan="'+head.length+'"><div class="wr-explain">'+e(slope.label)+'</div><div class="wr-values">'+rows.map((r,i)=>'<div>'+e(labels[i])+'<b>'+text[i]+'</b>'+e(r.end)+'</div>').join('')+'</div></td></tr>';
     }).join('')+'</tbody></table></div>';
 }
+function wrAnnual(box){
+  if(!box.open||box.querySelector('table'))return;
+  const item=wlItemOf(box.closest('.wr').dataset.key);
+  const years=item && wrData(item)?.financial?.years;
+  if(Array.isArray(years))box.insertAdjacentHTML('beforeend',wrTable(years,true,years,true));
+}
 function wrExpand(btn){
   const row=btn.closest('tr').nextElementSibling;
   row.hidden=!row.hidden;btn.setAttribute('aria-expanded',String(!row.hidden));
@@ -38778,10 +38969,12 @@ function wrSnapshot(it,d){
     (sec&&valid(mix.products)?'<b>Products & services · FY'+e(String(mix.fy))+'</b><div class="wr-breakdown">'+rows(mix.products)+'</div>':'')+
     (sec&&mix.externalOnly?'<small>หักยอดขายระหว่างกลุ่มธุรกิจแล้ว</small>':'')+
     originals.map(([t,label])=>'<p><b>'+e(label)+'</b> · '+e(t)+'</p>').join('');
-  const summary='<div class="wr-summary"><b>Business snapshot</b>'+(origin?' <span>'+e(origin==='AI'?'สรุปโดย AI':origin)+'</span>':'')+
+  const provider=(origin?' <span>'+e(origin==='AI'?'สรุปโดย AI':origin)+'</span>':'')+
     '<p>'+e(text||'ยังไม่มีคำอธิบายธุรกิจ')+'</p>'+
-    (items.length?'<small>สัดส่วนรายได้ · '+e(source)+'</small><div class="wr-mix wr-breakdown">'+rows(items.slice(0,4))+'</div>':'<small>ยังไม่มีสัดส่วนรายได้ที่ตรวจสอบได้</small>')+
-    (more?'<details class="wr-business"><summary>รายละเอียดธุรกิจ'+(items.length>4?' · อีก '+(items.length-4)+' รายการ':'')+'</summary>'+more+'</details>':'')+'</div>';
+    (items.length?'<small>สัดส่วนรายได้ · '+e(source)+'</small><div class="wr-mix wr-breakdown">'+rows(items.slice(0,4))+'</div>':'<small>ยังไม่มีสัดส่วนรายได้ที่ตรวจสอบได้</small>');
+  const imported=wrReadReview(it.ticker);
+  const summary='<div class="wr-summary">'+wrReviewHeader(it,imported)+(imported?'':provider)+
+    (more||imported?'<details class="wr-business"><summary>รายละเอียดธุรกิจ'+(!imported&&items.length>4?' · อีก '+(items.length-4)+' รายการ':'')+'</summary>'+(imported?provider:'')+more+'</details>':'')+'</div>';
   return {summary,extra};
 }
 function wrCoreResearch(it,d,ys,qs,date){
@@ -38825,7 +39018,8 @@ function wrDisplayRs(it,rs){
   return it.market==='TH' ? '—' : (hw2ScreenRow(it)?.r ?? '—');
 }
 function wrCard(it,readOnly=false,actions=''){
-  const d=wrData(it); if(!d) return actions;
+  const d=wrData(it);
+  if(!d)return (readOnly?'':'<div class="wr"><div class="wr-summary">'+wrReviewHeader(it)+'</div></div>')+actions;
   const snapshot=wrSnapshot(it,d);
   const e=escHtml, core=wl1TrkOf(it)==='ladder', o=wrView(it), f=d.financial||{}, market=d.market||{};
   const qs=Array.isArray(f.quarters)?f.quarters:[], ys=Array.isArray(f.years)?f.years:[];
@@ -38853,8 +39047,9 @@ function wrCard(it,readOnly=false,actions=''){
   return `<section class="wr" ${v491WatchKey(it.ticker)} data-track="${wl1TrkOf(it)}">
     <div class="wr-stats">${stats.map(([k,v])=>'<div><small>'+e(k)+'</small><b>'+e(String(v))+'</b></div>').join('')}</div>
     <small>Volume · ${e(market.asOf||'—')} ${stale?' · ข้อมูลบางส่วนเก่าหรือไม่ครบ':''}</small>
-    ${snapshot.summary}
+    ${snapshot.summary}${wrPrice(it,false)}
     ${core?wrCoreResearch(it,d,ys,qs,date):wrTable(qs.slice(-3),false,ys)}
+    ${!core&&ys.length?'<details class="br-annual" ontoggle="wrAnnual(this)"><summary>Annual · '+ys.length+' ปี</summary></details>':''}
     ${fresh?'<p class="wr-impact"><b>Catalyst · '+e(hit.date)+'</b> '+e(hit.title)+(ai.impact?'<br><b>Business impact · AI</b> '+e(ai.impact):'')+'</p>':''}
     ${choice}</section>${actions}
     <details class="wr-sources"><summary>ข่าวและแหล่งข้อมูล · ${news.length} ข่าว</summary>
@@ -38904,7 +39099,7 @@ function v491WatchStocks(host, rows, selected, archived, error){
     const hw = done ? '✓' : `${req.length - wl1HwMissing(it).length}/${req.length}`;
     return `<div class="stock${selected?.sym === sym ? ' choice' : ''}" data-v491-watch-stock data-sym="${escHtml(sym)}">${v491WatchFocus(it)}
       ${v491WatchRow(title, [status.label, conviction && 'มั่นใจ'+conviction, reason.trigger].filter(Boolean).join(' · '),
-        (earn ? `<span class="amber" role="status">${escHtml(earn)}</span> ` : '') + v491WatchNav(hw),
+        (earn ? `<span class="amber" role="status">${escHtml(earn)}</span> ` : '') + wrPrice(it,true) + v491WatchNav(hw),
         'v491WatchStockOpen(this.dataset.key)', v491WatchKey(sym))}</div>`;
   }).join('');
   const archive = v491WatchBtn(`Archive ${archived.length} ›`, 'v491WatchArchive=true;renderWatchlist()');
@@ -45933,6 +46128,113 @@ html body #mainWrap #tabFlow .v491-agenda-row.upcoming{background:#edf5ff;border
 .lev-live:not(:empty){display:flex;flex-wrap:wrap;gap:4px 16px;margin:6px 0;font-size:12px;line-height:1.6;color:var(--muted,#596779);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 #td3Toast.lev-notice [data-td3-toasttxt]{white-space:pre-line;overflow:visible;line-height:1.5}
 #td3Toast.lev-notice{box-sizing:border-box;overflow-wrap:anywhere;width:max-content;max-width:min(92vw,480px);bottom:calc(92px + env(safe-area-inset-bottom,0px));pointer-events:none}
+.br-head{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.br-head strong{margin-right:auto;font-size:16.5px}
+#tabWatch .br-head button,.br-modal button{background:#fff;color:#125991;border:1px solid #d5e3f0;border-radius:20px;padding:6px 10px;font:600 13px system-ui;cursor:pointer}
+.br-modal button[aria-pressed=true],.br-modal #brSave{background:#173959;color:#fff}
+.br-modal{width:min(890px,94vw);box-sizing:border-box;max-height:90dvh;overflow:auto;overscroll-behavior:contain;border:0;border-radius:18px;padding:20px;color:#18324d;background:white;font:15px/1.55 system-ui;overflow-wrap:anywhere}
+.br-modal::backdrop{background:#10233e80}
+.br-modal textarea{box-sizing:border-box;width:100%;height:32vh;margin-top:12px}
+.br-modal input{max-width:100%}
+.br-modal .br-head{margin-bottom:12px}
+.br-sections,.br-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:12px 0}
+.br-grid{grid-template-columns:repeat(4,minmax(0,1fr));font-size:13.5px;line-height:1.45;overflow-wrap:anywhere;color:#51647a}
+.br-grid strong,.br-grid small{display:block}
+.br-grid strong{font-size:15.5px;color:#182e48;margin:4px 0}
+#tabWatch .br-grid small,.br-modal .br-grid small{font-size:13px;color:#17659b}
+.br-mini,.br-price{display:block;font-variant-numeric:tabular-nums;font-size:12px;text-align:center}
+.br-mini{width:60px}
+.br-range{display:flex;justify-content:center;gap:4px}
+#tabWatch .br-range button{cursor:pointer;font-size:12px;min-width:40px;border:0;background:transparent;color:#486383;border-radius:10px;padding:5px}
+#tabWatch .br-range button[aria-pressed=true]{background:#e4f1ff;color:#1465b3}
+#tabWatch .br-annual{overflow:auto}
+#tabWatch .br-annual summary{cursor:pointer;padding:6px 0}
+@media(max-width:760px){#tabWatch .br-range button{min-height:44px}}
+.br-price{margin:6px auto;width:min(100%,340px)}
+.br-mini svg,.br-price svg{width:100%;display:block}
+#tabWatch .wr-summary>p{font-size:15.5px;overflow-wrap:anywhere}
+#tabToday .today-books{display:flex;gap:2px;padding:3px;background:#edf2f8;border-radius:20px}
+#tabToday .today-books button{border:0;background:transparent;font:600 13px system-ui;padding:6px 10px;color:#4e6279;border-radius:18px;cursor:pointer}
+#tabToday .today-books button[aria-pressed=true]{background:white;color:#145c9c;box-shadow:0 1px 3px #13294619}
+#tabToday .day-risk{font-size:12px;font-weight:500}
+html body #mainWrap #tabToday .v491-today .v491-heading:has(.today-books),html body #mainWrap #tabToday .v491-today .v491-heading-controls:has(.today-books){flex-wrap:wrap;height:auto;gap:6px}
+@media(max-width:740px){
+ html body #mainWrap #tabToday .v491-today .v491-heading-controls:has(.today-books){display:flex;max-width:100%;justify-content:flex-start}
+ #tabToday .today-books button{min-height:38px}
+ #tabToday .day-risk{display:block}
+}
+#tabToday .day-count{display:block}
+#tabWatch .wr .br-mini{flex-shrink:0}
+#tabWatch .wr-summary .br-grid>div{min-width:0}
+.br-modal .br-grid>div,.br-modal .br-sections>section{min-width:0}
+.br-modal .br-sections>section{border-top:1px solid #dae4ef;padding-top:10px}
+.br-modal .br-grid{padding:12px;background:#f3f7fc;border-radius:12px}
+@media(min-width:1024px){
+ #tabWatch .v491-watch-reference .g2:has([data-v491-watch-stock]){grid-template-columns:clamp(292px,24vw,350px) minmax(0,1fr)}
+ #tabWatch #wlListBody:has([data-v491-watch-stock]){max-height:max(270px,calc(100dvh - 360px));overflow:auto;overscroll-behavior:contain}
+ #tabWatch .wr>.br-price{float:left;width:30%;margin:4px 14px 4px 0}
+ #tabWatch .wr>.br-price~:is(.wr-chips,.wr-impact,.wr-notes){clear:both}
+ #tabWatch .wr>.br-price+.wr-core{overflow:auto}
+}
+@media(max-width:1000px){.br-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){
+ .br-sections{grid-template-columns:1fr}
+ .br-modal{padding:14px}
+ #tabWatch .br-head button,.br-modal button{min-height:44px}
+ #tabWatch .br-head strong{width:100%}
+}
+#tabToday .day-stage{min-width:0;overflow-wrap:anywhere}
+#tabToday .day-stage>strong,#tabToday .day-count{font-size:13px;color:#516780}
+#tabToday .day-empty{display:block;color:#a1b0c5;padding-top:8px}
+#tabToday .day-ideas{grid-column:1/-1;font-size:13px}
+#tabToday .day-ideas summary{cursor:pointer;padding:6px 0}
+@media(min-width:1024px){
+ html body #mainWrap #tabToday .v491-today .v491-board:has(.day-stage){grid-template-columns:1fr!important;gap:10px}
+ html body #mainWrap #tabToday .v491-today .v491-board .v491-strategy:has(.day-stage){display:grid!important;grid-template-columns:minmax(172px,19%) minmax(0,1fr);grid-template-rows:auto auto 1fr;column-gap:12px;align-items:start;padding:12px 16px}
+ #tabToday .v491-strategy:has(.day-stage)>*{grid-column:1;min-width:0}
+ html body #mainWrap #tabToday .v491-today .v491-board .td6b-body:has(.day-stage){grid-column:2;grid-row:1/5;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+ #tabToday .day-stage{padding-left:12px;border-left:1px solid #e2e8f1}
+ #tabToday .v491-strategy:has(.day-stage)>.v491-focus{grid-column:1/-1}
+}
+@media(max-width:1023px){
+ #tabToday .day-count{display:block}
+ #tabToday .day-stage:has(.day-empty){display:none}
+ #tabToday .day-stage{padding-top:10px}
+}
+#tabFlow .rank-line{display:grid;grid-template-columns:minmax(0,1fr) 50px 50px 62px;gap:4px;align-items:center;border-bottom:1px solid #e3e9f1;padding:4px 0;font-size:13px;font-variant-numeric:tabular-nums;text-align:right}
+#tabFlow .rank-line>:first-child{text-align:left;overflow-wrap:anywhere}
+#tabFlow .rank-line button{min-height:40px;background:transparent;color:#155f9d;border:0;padding:0;cursor:pointer;font:inherit}
+#tabFlow .rank-line small{display:block;color:#596980}
+#tabFlow .rank-line .up{color:#087c63}
+#tabFlow .rank-line .dn{color:#ba454c}
+#tabFlow .rank-scroll{max-height:360px;overflow:auto}
+@media(min-width:901px){
+ html body #mainWrap #tabFlow.flowAdaptive #v491Industry{grid-column:2;grid-row:3;display:flex;flex-direction:column;contain:size;align-self:stretch}
+ #tabFlow.flowAdaptive .rank-scroll{max-height:none;min-height:0}
+ html body #mainWrap #tabFlow.flowAdaptive #lr4Cal{grid-column:1/-1;grid-row:4;contain:none;max-height:340px}
+ html body #mainWrap #tabFlow.flowAdaptive[style*="display: block"]{grid-template-columns:minmax(0,60fr) minmax(345px,40fr)!important}
+}
+@media(max-width:900px){
+ #tabFlow #v491Industry{order:0}
+ #tabFlow #lr4Cal{order:1}
+}
+
+/* Release the old side-by-side cards from their shared grid row. */
+@media(min-width:1024px){
+ html body #mainWrap #tabToday .v491-today .v491-board:has(.day-stage){
+   grid-template-columns:minmax(0,1fr)!important;grid-auto-rows:minmax(0,1fr);
+   gap:8px;max-height:max(372px,calc(100dvh - 500px));
+ }
+ html body #mainWrap #tabToday .v491-today .v491-board .v491-strategy:has(.day-stage){
+   grid-column:1;grid-row:auto;min-height:0;overflow:auto;scrollbar-width:thin;
+   padding-block:9px;align-content:start;
+ }
+ html body #mainWrap #tabToday .v491-today .v491-board .day-stage .td6b-it{padding-block:5px}
+ #tabToday .day-stage>strong{display:block;position:sticky;top:-9px;z-index:1;background:white;padding-block:3px}
+ #tabToday .day-stage :is(button,[tabindex]){scroll-margin-top:32px}
+}
+html body #mainWrap #tabWatch .v491-watch-reference :is(.between button.link,.br-head button,.br-range button),
+dialog.br-modal button{min-width:44px!important;min-height:44px!important}
 </style>
 
 </body>

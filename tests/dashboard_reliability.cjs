@@ -104,10 +104,17 @@ const route = new Function('options', `
   const bdById=()=>({acct:options.mismatch?'main':owner}), lr2AcctOf=x=>x.acct;
   const acctSwitch=account=>{if(!options.unsynced) acctActive=account;};
   ${section('// Switch through the normal sync guard', 'function todayRoute(')}
-  listen({target:{closest:s=>s==='details'?null:s==='[onclick]'?action:row},
+  listen({target:{closest:s=>{
+    if(s==='#tabToday [data-today-owner]')return row;
+    if(s==='[onclick]')return action;
+    if(s==='details,[data-lev-key]')return options.details||options.lev?row:null;
+    throw Error('Unexpected selector '+s);
+  }},
     preventDefault(){stopped=true},stopImmediatePropagation(){}});
   return [acctActive,stopped,clicked];
 `);
+eq(route({details:true}),['main',false,0]);
+eq(route({lev:true}),['main',false,0]);
 eq(route({}),['fam',true,1]);
 eq(route({mismatch:true}),['main',true,0]);
 eq(route({unsynced:true}),['main',true,0]);
