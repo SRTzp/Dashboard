@@ -234,4 +234,65 @@ class TestWatch(unittest.TestCase):
         self.assertRaises(ValueError,w.symbol,{'ticker':'../foo'})
         self.assertNotIn('analysis',w.refresh({'ticker':'ABC'},NOW,Fake))
 
+    def run_sync(self,records,write_error=False,missing_key=False):
+        from contextlib import redirect_stdout
+        from io import StringIO
+        admin=Mock()
+        col=admin.firestore.client.return_value.collection.return_value.document.return_value.collection.return_value
+        docs=[]
+        for _ in records:
+            doc=Mock()
+            doc.to_dict.return_value={'ticker':'PRIVATE'}
+            if write_error:
+                doc.reference.update.side_effect=RuntimeError('PRIVATE write failure')
+            docs.append(doc)
+        col.stream.return_value=docs
+        out=StringIO()
+        env={'FIREBASE_SA':'{}','FIREBASE_UID':'PRIVATE','WATCH_AI':'1' if missing_key else '0'}
+        with patch.dict(sys.modules,{'firebase_admin':admin}),patch.dict(w.os.environ,env,clear=True), \
+             patch.object(w,'refresh',side_effect=records),redirect_stdout(out):
+            status=w.sync(NOW,10)
+        self.assertNotIn('PRIVATE',out.getvalue())
+        return status,out.getvalue()
+
+    def test_single_partial_warning_no_private_fields(self):
+        status,log=self.run_sync([{'market':{'asOf':'2026-12-19'},'retry':{'financial':1,'PRIVATE':1}}])
+        self.assertEqual(status,0)
+        self.assertIn('saved 1 partial 1 conflicts/errors 0',log)
+        self.assertIn('::warning::',log)
+        self.assertIn('financial',log)
+
+    def test_mixed_partial_and_fallback(self):
+        records=[dict(market={'asOf':'2026-12-19'}) for _ in range(5)]
+        records.append(dict(financial={'sec':'unavailable','quarters':[{'sales':50}]}))
+        status,log=self.run_sync(records)
+        self.assertEqual(status,0)
+        self.assertIn('saved 6 partial 1',log)
+        self.assertIn('SEC',log)
+
+    def test_no_usable_result_fails(self):
+        for rec in [{'retry':{'market':1}}, {'financial':{'sec':'unavailable'},'news':{'items':[]}}]:
+            status,log=self.run_sync([rec])
+            self.assertEqual(status,1)
+            self.assertIn('::error::',log)
+
+    def test_write_errors_and_missing_keys_fail(self):
+        for args in [{'write_error':True},{'missing_key':True}]:
+            self.assertEqual(self.run_sync([{'profile':{'description':'ok'}}],**args)[0],1)
+
+    def test_empty_queue_and_full_success(self):
+        for records in [[],[{'profile':{'description':'ok'}}]]:
+            status,log=self.run_sync(records)
+            self.assertEqual(status,0)
+            self.assertNotIn('::warning::',log)
+
+    def test_retry_keeps_old_market(self):
+        class Timeout(Fake):
+            def market(self): raise TimeoutError('PRIVATE')
+        later=NOW+dt.timedelta(days=1)
+        refreshed=w.refresh(self.item,later,Timeout)
+        self.assertEqual(refreshed['market'],self.first['market'])
+        self.assertEqual(refreshed['retry']['market'],int(later.timestamp())+21600)
+        self.assertEqual(w.partial_reasons(refreshed),{'market'})
+
 if __name__=='__main__': unittest.main()
