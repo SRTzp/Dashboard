@@ -17948,7 +17948,12 @@ function todayRefresh(force){
       const h = tdHtml(tdLast);
       if(host._rrHtml===h && host.firstChild){ tdBalance(); try{ splitFit(TD_SPLIT); }catch(e){} return; }   /* RR1 — HTML เหมือนเดิมทุกตัวอักษร = ไม่แตะ DOM (PF3: แค่ตรวจสมดุลคอลัมน์ซ้ำ — ไม่ย้ายถ้าอยู่ถูกที่แล้ว) */
       const sy = (activeTab==='today' && !cl2aGateOn) ? (window.pageYOffset || document.documentElement.scrollTop || 0) : null;   /* TD4c — วาดใหม่แล้วอยู่ตำแหน่งเดิม (กด Change/US-TH/Next batch ฯลฯ ไม่เด้งขึ้นบน) */
+      const offsets = new Map(Array.from(host.querySelectorAll('.v491-strategy[data-td6b-card]'),card=>[card.dataset.td6bCard,card.scrollTop]));
       const sn5 = td5Snap(); host.innerHTML = h; host._rrHtml = h; td5Restore(sn5);
+      for(const card of host.querySelectorAll('.v491-strategy[data-td6b-card]')){
+        const y = offsets.get(card.dataset.td6bCard);
+        if(y)card.scrollTop=y;
+      }
       rxFitMarks(host);
       if(sy != null && sy > 0){ tdFocusFit(); tdBalance(); try{ splitFit(TD_SPLIT); }catch(e){} const ny = window.pageYOffset || document.documentElement.scrollTop || 0; if(Math.abs(ny - sy) > 1) window.scrollTo(0, sy); return; }
     }catch(e){ console.warn('today html:', e); }
@@ -38783,7 +38788,7 @@ function wrReviewOpen(btn,editing){
       const prompt='วิเคราะห์ธุรกิจ '+sym+' ภาษาไทย จากงบและเอกสารบริษัทล่าสุด ระบุข้อเท็จจริงและข้อสมมติ แยก Momentum (growth, catalyst, earnings, risk) และ Core (รายได้, moat, FCF, thesis risk) อ้างอิง [เลข] ทุกข้อ ห้ามแต่งข้อมูล ส่ง JSON เท่านั้น '+JSON.stringify({
         ticker:sym,period:'งวดล่าสุด',asOf:'YYYY-MM-DD',...Object.fromEntries(['momentum','core'].map(k=>[k,{headline:'สรุป',analysis:'วิเคราะห์',snapshot:Array(4).fill(['หัวข้อ','ประเด็นสั้น','รายละเอียดสั้น'])}])),
         sections:['ธุรกิจ','รายได้','การแข่งขัน','กำไร','กระแสเงินสด','ความเสี่ยง'].map(k=>[k,'วิเคราะห์']),sources:[['ชื่อ','https://...']]});
-      body.innerHTML='<p>ไฟล์เดียวสำหรับ Momentum และ Core · เก็บในเบราว์เซอร์นี้เท่านั้น</p><button id="brCopy">คัดลอก AI Prompt</button> <input type="file" accept=".json,application/json"><textarea aria-label="วาง JSON" placeholder="วาง JSON ที่นี่"></textarea><p role="status"></p><button id="brSave">นำเข้า'+(x?'แทนฉบับ '+e(x.asOf):'')+'</button>';
+      body.innerHTML='<p>ไฟล์เดียวสำหรับ Momentum และ Core · เก็บในเบราว์เซอร์นี้เท่านั้น</p><button id="brCopy">คัดลอก AI Prompt</button> <input type="file" accept=".json,application/json"><textarea aria-label="Business Review JSON" placeholder="Paste JSON"></textarea><p role="status"></p><button id="brSave">นำเข้า'+(x?'แทนฉบับ '+e(x.asOf):'')+'</button>';
       const area=body.querySelector('textarea'), status=body.querySelector('p[role]');
       body.querySelector('#brCopy').onclick=async()=>{try{await navigator.clipboard.writeText(prompt);status.textContent='คัดลอกแล้ว'}catch{status.textContent=prompt}};
       body.querySelector('input').onchange=async ev=>{
@@ -46213,6 +46218,23 @@ html body #mainWrap #tabToday .v491-today .v491-heading:has(.today-books),html b
  #tabFlow #v491Industry{order:0}
  #tabFlow #lr4Cal{order:1}
 }
+
+/* Release the old side-by-side cards from their shared grid row. */
+@media(min-width:1024px){
+ html body #mainWrap #tabToday .v491-today .v491-board:has(.day-stage){
+   grid-template-columns:minmax(0,1fr)!important;grid-auto-rows:minmax(0,1fr);
+   gap:8px;max-height:max(372px,calc(100dvh - 500px));
+ }
+ html body #mainWrap #tabToday .v491-today .v491-board .v491-strategy:has(.day-stage){
+   grid-column:1;grid-row:auto;min-height:0;overflow:auto;scrollbar-width:thin;
+   padding-block:9px;align-content:start;
+ }
+ html body #mainWrap #tabToday .v491-today .v491-board .day-stage .td6b-it{padding-block:5px}
+ #tabToday .day-stage>strong{display:block;position:sticky;top:-9px;z-index:1;background:white;padding-block:3px}
+ #tabToday .day-stage :is(button,[tabindex]){scroll-margin-top:32px}
+}
+html body #mainWrap #tabWatch .v491-watch-reference :is(.between button.link,.br-head button,.br-range button),
+dialog.br-modal button{min-width:44px!important;min-height:44px!important}
 </style>
 
 </body>

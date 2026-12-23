@@ -21,6 +21,15 @@ STATE = "()=>({mut:window.__e2.mut, warns:window.__e2.warns.length, ov:document.
 # CL2 owner decision, 19 Dec 2026: use the exact approved Trading-V4.9.html labels,
 # including its Thai and English mix. Keep scanning every visited screen and sheet.
 THAI = r"""()=>{ const approved = [
+    [/^เตรียมเข้า · \d+$/, '#tabToday .day-stage > strong'],
+    [/^ส่งแล้ว · รอ Fill$/, '#tabToday .day-stage > .td6b-sec[data-td6b-sec="ord"] > small'],
+    [/^Setup \d+ · เตรียมเข้า \d+ · Holding \d+$/, '#tabToday .td6d-ph .day-count'],
+    [/^ยังไม่มีข้อมูล RRG$/, '#tabFlow #v491Industry .rank-scroll > small'],
+    [/^รอข้อมูลราคา 5 ช่วงจากการอัปเดต RRG$/, '#tabFlow #v491Industry > small'],
+    [/^ปิด ×$/, 'dialog.br-modal > .br-head > button'],
+    [/^ไฟล์เดียวสำหรับ Momentum และ Core · เก็บในเบราว์เซอร์นี้เท่านั้น$/, 'dialog.br-modal > div > p'],
+    [/^คัดลอก AI Prompt$/, 'dialog.br-modal #brCopy'],
+    [/^นำเข้า$/, 'dialog.br-modal #brSave'],
     [/^แบ่งไม้$/, '#tabToday button.entryDots[data-entry-id]'],
     [/^ยังไม่มีกลุ่มเด่น$/, '#tabFlow .v491-industry > small'],
     [/^วันนี้$/, '#tabFlow .agendaDate > .todayMark'],
@@ -129,6 +138,7 @@ THAI = r"""()=>{ const approved = [
   const out=[]; const w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT); let n;
   while(n=w.nextNode()){ const p=n.parentElement; if(!p||/^(SCRIPT|STYLE|NOSCRIPT|TEMPLATE)$/.test(p.tagName)) continue; const t=n.nodeValue.replace(/\s+/g,' ').trim(); if(t && TH.test(strip(t)) && vis(p) && !approved.some(([pattern, selector])=>p.matches(selector) && (pattern.test(t) || pattern.test(strip(t).trim()))) && !dataLabels.some(([selector, label])=>p.matches(selector) && t === label)) out.push(t); }
   const approvedAria = [
+    [/^ปิด$/, 'dialog.br-modal > .br-head > button'],
     [/^เลื่อนไปดู Momentum Stock และ Momentum Lev$/, '#tabToday button.today-momentum-jump'],
     [/^ปิด$/, '.uHead button.uX'],
     [/^ตรวจ SL [A-Z0-9.:-]+ · (?:Main|Family) · (?:SAT|COMP|Stock) · Holding$/, '#bdDrawer, #bdDr'],

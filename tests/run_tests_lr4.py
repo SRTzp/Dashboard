@@ -158,6 +158,7 @@ def run(pw, w, h):
             "ของปกติ", "ขยาย", "@aria-label ขยาย", "ทุกกลุ่ม ›", "RS-Ratio · แข็งกว่า SPY →",
             "แตะชื่อกลุ่มเพื่อดูทิศทาง", "จุดเก่า → ลูกศรล่าสุด · 5 วัน",
         }
+        required.add("รอข้อมูลราคา 5 ช่วงจากการอัปเดต RRG")
         bad = [label for label in th if label not in required]
         check(f"{tag} C: exact approved Flow copy (Details open)", not bad and required <= set(th), (bad, sorted(required - set(th))))
         check(f"{tag} no horizontal overflow", ov() <= 0, ov())
