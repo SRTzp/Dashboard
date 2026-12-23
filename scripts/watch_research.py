@@ -269,6 +269,12 @@ class Sources:
         if not pairs:
             raise ValueError('history')
         rec=dict(asOf=pairs[-1][0].isoformat(),relativeVolume=volume_ratio(pairs))
+        # Reuse completed sessions from the volume request. Never plot an intraday close.
+        if 'Close' in df:
+            closes = [(d.date(), float(v)) for d,v in df['Close'].items()
+                      if d.date() <= pairs[-1][0] and math.isfinite(v) and v > 0]
+            if len(closes) >= 2 and closes[-1][0] == pairs[-1][0]:
+                rec['closes'] = [round(v, 6) for _,v in closes[-90:]]
         try:
             dates=(self.y.calendar or {}).get('Earnings Date',[])
             rec['earnings']=min((d.isoformat() for d in dates if d>=local.date()),default=None)

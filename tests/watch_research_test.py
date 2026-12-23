@@ -25,6 +25,20 @@ class TestWatch(unittest.TestCase):
         self.first=w.refresh(self.item,NOW,Fake,self.ai)
         self.item['watchResearch']=self.first
 
+    def test_chart_uses_only_completed_sessions(self):
+        src=w.Sources.__new__(w.Sources)
+        src.t='ABC'
+        src.now=dt.datetime(2026,12,21,16,tzinfo=w.UTC)
+        days=[dt.datetime(2026,12,d) for d in (17,18,21)]
+        src.y=Mock()
+        src.y.calendar={}
+        src.y.history.return_value={'Volume':dict.fromkeys(days,100),
+                                    'Close':dict(zip(days,[101,102,999]))}
+        with patch.object(w,'volume_ratio',return_value=None):
+            market=src.market()
+        self.assertEqual(market['asOf'],'2026-12-18')
+        self.assertEqual(market['closes'],[101,102])
+
     def test_daily(self):
         self.assertEqual(['market'],w.due(self.item,NOW+dt.timedelta(days=1)))
         self.assertEqual(w.due(self.item,NOW+dt.timedelta(days=8)),['market','financial','news'])
