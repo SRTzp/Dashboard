@@ -307,8 +307,17 @@ def move_stop_ui(page, sym, v, j):
 
 
 def close_ui(page, sym, exit_px, j, frac=None):
-    ok = click(page, manage_row(page, sym).locator(".l1"), f"{sym} Manage row", j)[0]
-    ok &= click(page, "[data-bd-close]", f"{sym} Close trade", j)[0]
+    # The middle of .l1 can hit an unrelated action. Click the symbol that
+    # bubbles to the row and require each panel to open before continuing.
+    symbol = manage_row(page, sym).locator(".l1 > b").first
+    symbol.wait_for(state="visible")
+    ok, reason = click(page, symbol, f"{sym} Manage row", j)
+    assert ok, (sym, reason, DEAD[-1:])
+    close_button = page.locator("#bdDr [data-bd-close]")
+    close_button.wait_for(state="visible")
+    ok, reason = click(page, close_button, f"{sym} Close trade", j)
+    assert ok, (sym, reason, DEAD[-1:])
+    page.locator("#closePosOverlay.show #cpExitPrice").wait_for(state="visible")
     if frac: ok &= click(page, f'#closePosOverlay [onclick="cpSetFraction({frac})"]', f"close {frac}", j)[0]
     page.locator("#cpExitPrice").fill(str(exit_px)); page.wait_for_timeout(150)
     ok &= click(page, "#cpConfirmBtn", f"{sym} Confirm close", j)[0]
