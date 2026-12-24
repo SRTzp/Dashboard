@@ -59,6 +59,7 @@ def stxt(page): return [x["t"] for x in _sk(page) if x["id"] != "lt+"]
 def tests(pw, w, h):
     tag = f"[{ENGINE}/{w}]"
     b, page, ce, pe = T.launch(pw, w, h, iso=THU, picks=(), weekly=False)
+    page.evaluate("flags=>{flags.forEach(k=>v491Parking.set(k));todayRefresh(true)}", ['orders.legacy'])
     try:
         today_ok = lambda: js(page, "()=>activeTab")
         # --- Skills due rules ---
@@ -132,6 +133,7 @@ def tests(pw, w, h):
         # --- keys ---
         if w > 430:
             b.close(); b, page, ce, pe = T.launch(pw, w, h, iso=MON, picks=(), weekly=False)
+            page.evaluate("flags=>{flags.forEach(k=>v491Parking.set(k));todayRefresh(true)}", ['orders.legacy'])
             at(page, MON); setup(page, pb="2026Q4", wi=True, wl=[])
             m = lambda: js(page, "()=>td3Mode")
             check(f"{tag} Mon starts Daily; ← on Daily does nothing", m() == "d" and (page.keyboard.press("ArrowLeft") or True) and m() == "d")

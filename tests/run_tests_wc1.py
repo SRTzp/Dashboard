@@ -76,6 +76,7 @@ def run(pw, w):
     tag = "[%d]" % w
     ph = w < 600
     b, page, pe = L.open_watch(pw, w, 900 if w > 600 else 844)
+    page.evaluate("flags=>{flags.forEach(k=>v491Parking.set(k));todayRefresh(true)}", ['orders.legacy'])
     restore_watch(page, 'stockTable')
     try:
         seed(page)

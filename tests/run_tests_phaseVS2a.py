@@ -32,7 +32,9 @@ PROBE = """([sels, iph])=>{ const all=[...document.body.querySelectorAll(iph)].m
 
 
 REVIEW_TARGETS = {
-    ".review .rActions button": 3,
+    ".review .tradeRoutes button": 3,
+    ".review .rActions button[data-bd-update]": 1,
+    ".review .rActions button, .review .tradeRoutes button": 4,
     ".review > details > summary": 1,
     ".review details.pc2-fold > summary": 2,
 }
@@ -43,6 +45,7 @@ def probe(pw):
     for (w, h) in ((390, 844), (375, 667)):
         b, page, ce, pe = AU._seed(pw, w, h); page.set_default_timeout(5000); page.add_style_tag(content=NOANIM)
         try:
+            js(page, "()=>v491Parking.set('plan.formulaDetails')")
             for nm, setup, kind in AU.views():
                 js(page, R.RESET)
                 try:
@@ -100,6 +103,7 @@ def today_probe(pw):
     for w, h in ((390,844),(375,667)):
         b, page, ce, pe = AU._seed(pw,w,h)
         try:
+            js(page, "()=>v491Parking.set('plan.formulaDetails')")
             for nm, setup, kind in AU.views():
                 if nm not in selectors: continue
                 js(page,R.RESET); js(page,setup); page.wait_for_timeout(400)

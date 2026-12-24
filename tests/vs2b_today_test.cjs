@@ -37,7 +37,7 @@ check(plan.metrics.replace(/<[^>]*>/g,'').includes('Entry 70Stop 64Size #36'));
 check(plan.meta.includes('5R')&&plan.meta.includes('100'));
 // Run the actual full and collapsed row renderers without a browser or account.
 const render=new Function('api',`
-const focusLegacy=()=>false,lr2AcctOf=i=>i.acct,lr2AcctWord=([id])=>id==='fam'?'Family':'Main',
+const v491Parking=new Set(['today.compactLayout']),focusLegacy=()=>false,lr2AcctOf=i=>i.acct,lr2AcctWord=([id])=>id==='fam'?'Family':'Main',
  td6bPortOf=i=>i.kind==='sat'?'sat':'comp';
 const {vs2Row}=api,td6bE=String,td6cAct=x=>x.action,td6cQ=String,
  td6cFn=String,td6cKey=()=>({txt:''}),td6cStr=String,

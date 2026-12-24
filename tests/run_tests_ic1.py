@@ -73,10 +73,17 @@ def run(pw, w):
         # ───────── A · edit sheet
         open_idea(page, "g1")
         js(page, "()=>nt1SheetOpen({id:'g1'})"); page.wait_for_timeout(400)
+        page.locator("details.editFold:has(#ic1Blk) > summary").click()
         sec = js(page, "()=>[...document.querySelectorAll('[data-ic1-sec]')].map(e=>e.innerText.trim())")
         check(f"{tag} A sheet sections: CONFIRM · TICK WHEN IT HAPPENS / INVALIDATE · TICK WHEN IT HAPPENS / STOCKS · optional", sec == ["CONFIRM · TICK WHEN IT HAPPENS", "INVALIDATE · TICK WHEN IT HAPPENS"] and "STOCKS · optional" in (js(page, TX, "[data-ic1-blk]") or ""), sec)
-        order = js(page, "()=>{ const s=document.querySelector('[data-nt1-sheet]').innerText; return [s.indexOf('REASONS'), s.indexOf('CONFIRM · TICK'), s.indexOf('STOCKS'), s.indexOf('Check again on')]; }")
-        check(f"{tag} A order: REASONS → CONFIRM/INVALIDATE → STOCKS → Check again", order == sorted(order) and min(order) >= 0, order)
+        order = js(page, """()=>{
+          const sheet=document.querySelector('[data-nt1-sheet]');
+          const nodes=[sheet.querySelector('#nt1fCheck'),sheet.querySelector('.editNotes'),
+                       ...sheet.querySelectorAll('#ic1Blk .nt1d-sec')];
+          return nodes.map(n=>n && n.getClientRects().length ? [...sheet.querySelectorAll('*')].indexOf(n) : -1);
+        }""")
+        check(f"{tag} A order: Review date → Notes → Confirm → Invalidate → Stocks",
+              len(order)==5 and min(order)>=0 and order==sorted(set(order)),order)
         rows = js(page, "()=>[...document.querySelectorAll('[data-ic1-in]')].map(i=>[i.dataset.ic1In, i.value])")
         check(f"{tag} A existing criteria load into rows (2 confirm + 2 invalidate)", [r[0] for r in rows] == ["confirm", "confirm", "invalidate", "invalidate"] and rows[0][1] == "Fear spreads on social media", rows)
         # add until max 6 (empty rows) then the button disappears

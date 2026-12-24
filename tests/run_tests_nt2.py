@@ -95,6 +95,7 @@ def overlap(ls):
 def part_logic(pw):
     tag = "[logic]"
     b, page, pe = N.open_nt1(pw, 1440, 900, my_docs=False, notes=False)
+    page.evaluate("flags=>{flags.forEach(k=>v491Parking.set(k));todayRefresh(true)}", ['watch.expandedIdeaForm'])
     js(page, "(flags)=>flags.forEach(flag=>v491Parking.set(flag, true))", ['watch.ideaSearch', 'watch.ideaRowDetails', 'watch.inlineIdeaChart', 'watch.emptyScenario', 'watch.addScenario', 'watch.splitter'])
     try:
         t0 = B.td(page); B.quiet_fixture_ai(page); now = now_iso(page)
@@ -168,6 +169,7 @@ def part_logic(pw):
 def part_desktop(pw):
     tag = "[1440]"
     b, page, pe = N.open_nt1(pw, 1440, 900, my_docs=False, notes=False)
+    page.evaluate("flags=>{flags.forEach(k=>v491Parking.set(k));todayRefresh(true)}", ['watch.expandedIdeaForm'])
     js(page, "(flags)=>flags.forEach(flag=>v491Parking.set(flag, true))", ['watch.ideaSearch', 'watch.ideaRowDetails', 'watch.inlineIdeaChart', 'watch.emptyScenario', 'watch.addScenario', 'watch.splitter'])
     try:
         stub(page); t0 = B.td(page); B.quiet_fixture_ai(page); clip(page); now = now_iso(page)
@@ -408,6 +410,7 @@ def part_desktop(pw):
 def part_today_shot(pw):
     tag = "[today shot]"
     b, page, pe = N.open_nt1(pw, 1440, 900, my_docs=False, notes=False)
+    page.evaluate("flags=>{flags.forEach(k=>v491Parking.set(k));todayRefresh(true)}", ['watch.expandedIdeaForm'])
     js(page, "(flags)=>flags.forEach(flag=>v491Parking.set(flag, true))", ['watch.ideaSearch', 'watch.ideaRowDetails', 'watch.inlineIdeaChart', 'watch.emptyScenario', 'watch.addScenario', 'watch.splitter'])
     try:
         t0 = B.td(page); B.quiet_fixture_ai(page); now = now_iso(page)
@@ -427,6 +430,7 @@ def part_today_shot(pw):
 def part_resize(pw, w=1440):
     tag = "[resize %s]" % w
     b, page, pe = N.open_nt1(pw, w, 900, my_docs=False, notes=False)
+    page.evaluate("flags=>{flags.forEach(k=>v491Parking.set(k));todayRefresh(true)}", ['watch.expandedIdeaForm'])
     js(page, "(flags)=>flags.forEach(flag=>v491Parking.set(flag, true))", ['watch.ideaSearch', 'watch.ideaRowDetails', 'watch.inlineIdeaChart', 'watch.emptyScenario', 'watch.addScenario', 'watch.splitter'])
     try:
         stub(page); t0 = B.td(page); B.quiet_fixture_ai(page); now = now_iso(page)
@@ -486,6 +490,7 @@ def part_resize(pw, w=1440):
 def part_narrow(pw):
     tag = "[1000]"
     b, page, pe = N.open_nt1(pw, 1000, 800, my_docs=False, notes=False)
+    page.evaluate("flags=>{flags.forEach(k=>v491Parking.set(k));todayRefresh(true)}", ['watch.expandedIdeaForm'])
     js(page, "(flags)=>flags.forEach(flag=>v491Parking.set(flag, true))", ['watch.ideaSearch', 'watch.ideaRowDetails', 'watch.inlineIdeaChart', 'watch.emptyScenario', 'watch.addScenario', 'watch.splitter'])
     try:
         t0 = B.td(page); B.quiet_fixture_ai(page)
@@ -500,6 +505,7 @@ def part_narrow(pw):
 def part_phone(pw):
     tag = "[390]"
     b, page, pe = N.open_nt1(pw, 390, 844, my_docs=False, notes=False)
+    page.evaluate("flags=>{flags.forEach(k=>v491Parking.set(k));todayRefresh(true)}", ['watch.expandedIdeaForm'])
     js(page, "(flags)=>flags.forEach(flag=>v491Parking.set(flag, true))", ['watch.ideaSearch', 'watch.ideaRowDetails', 'watch.inlineIdeaChart', 'watch.emptyScenario', 'watch.addScenario', 'watch.splitter'])
     try:
         stub(page); t0 = B.td(page); B.quiet_fixture_ai(page); now = now_iso(page)

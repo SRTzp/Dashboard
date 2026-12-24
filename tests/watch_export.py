@@ -11,6 +11,13 @@ def check(pw, width):
         all_rows = page.locator("[data-rs2-tick-all]")
         checks = page.locator("[data-rs2-tick]")
         page.get_by_role("button", name="Pullback", exact=True).click()
+        if width < 760:
+            toggle = page.locator("#tabWatch .screenModeToggle")
+            expect(toggle).to_have_attribute("aria-expanded", "false")
+            expect(checks.first).to_be_hidden()
+            toggle.click()
+            expect(toggle).to_have_attribute("aria-expanded", "true")
+        expect(checks.first).to_be_visible()
         expect(export).to_be_disabled()
         first_y = checks.first.bounding_box()["y"]
         selected = page.evaluate("rs2.sel")

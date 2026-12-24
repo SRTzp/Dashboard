@@ -30,6 +30,7 @@ def run(pw, w):
     global GRN, RED
     t = "[%d]" % w
     b, page, ce, pe = H.start(pw, w, 900 if w > 600 else 844)
+    page.evaluate("flags=>{flags.forEach(k=>v491Parking.set(k));todayRefresh(true)}", ['orders.legacy'])
     GRN, RED, side_up = js(page, "()=>{ const f = v=>{ const d = document.createElement('i'); d.style.color = v; document.getElementById('mainWrap').appendChild(d); const c = getComputedStyle(d).color; d.remove(); return c; }; return [f('var(--v491-color-087b58)'), f('var(--v491-color-c23437)'), f('var(--popup-direction-up)')]; }")
     dialogs = []
     page.on("dialog", lambda d: dialogs.append(d.message))

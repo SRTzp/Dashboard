@@ -189,4 +189,25 @@ eq(s.entrySizing(sat,105).ok,false);
 eq(pending().length,0);
 eq(open.re1Flags||[],[]);
 eq(s.entryCancelLev(open),false);
+// A split holding must expose exactly one entry target without opening parked details.
+{
+ const empty=()=>'', no=()=>false;
+ const ctx={...s,acctList:[],focusLegacy:no,focusTodayStage1:no,focusTodayReady:no,
+  td6bE:String,td6cQ:String,td6cAct:()=>({k:'manage',label:'Manage ›'}),
+  vs2Direction:empty,vs2Row:()=>null,td6bAttr:empty,todayOwner:empty,todayTag:empty,
+  td6cBtn:empty,v491TodayActionLabel:empty,lr2AcctOf:it=>it.acct,td6bPortOf:()=> 'comp',v491Parking:{has:no}};
+ const extract=name=>{const a=html.indexOf('function '+name+'(');assert(a>=0);return html.slice(a,html.indexOf('\n}',a)+2)};
+ vm.runInNewContext(code+'\n'+extract('v491RowDisclosure')+'\n'+extract('td6bItemHtml'),ctx);
+ const it={id:'held',sym:'NVDA',kind:'core',status:'hold',acct:'main',
+  ref:{acct:'main',lots:[{qty:10,px:100}],entrySplit:{account:'main',port:'comp'}}};
+ const render=()=>ctx.td6bItemHtml({it,key:'b:held',sec:'hold',sym:it.sym,port:'comp'},false);
+ const row=render(), visible=row.split('<details')[0];
+ eq((row.match(/data-entry-id="held"/g)||[]).length,1);
+ eq(visible.includes('class="entryDots"'),true);
+ eq([...visible.matchAll(/<i aria-hidden="true" class="(\w+)"/g)].map(m=>m[1]),['filled','empty','empty']);
+ it.ref.entrySplit.account='fam';
+ eq(render().includes('data-entry-id="held"'),false);
+ delete it.ref.entrySplit;
+ eq(render().split('<details')[0].includes('data-entry-id="held"'),false);
+}
 console.log(count+' entry checks passed');

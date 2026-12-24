@@ -262,7 +262,7 @@ class Sources:
         self.now=now
 
     def market(self):
-        df=self.y.history(period='4mo',timeout=12)
+        df=self.y.history(period='2y',timeout=12)
         local=self.now.astimezone(ZoneInfo('Asia/Bangkok' if self.t.endswith('.BK') else 'America/New_York'))
         pairs=[(d.date(),v) for d,v in df['Volume'].items() if d.date()<local.date() or
                (d.date()==local.date() and local.hour>=17)]
@@ -274,7 +274,24 @@ class Sources:
             closes = [(d.date(), float(v)) for d,v in df['Close'].items()
                       if d.date() <= pairs[-1][0] and math.isfinite(v) and v > 0]
             if len(closes) >= 2 and closes[-1][0] == pairs[-1][0]:
-                rec['closes'] = [round(v, 6) for _,v in closes[-90:]]
+                # 200 sessions for EMA seeding plus 260 for the one-year view.
+                rec['closes'] = [round(v, 6) for _,v in closes[-460:]]
+                # High and close share the same adjustment basis and session cutoff.
+                cutoff = pairs[-1][0] - dt.timedelta(weeks=52)
+                if 'High' in df and closes[0][0] <= cutoff:
+                    highs = {d.date():v for d,v in df['High'].items()
+                             if cutoff < d.date() <= pairs[-1][0] and v is not None}
+                    recent = [(day,close) for day,close in closes if day > cutoff]
+                    if all(math.isfinite(highs.get(day,0)) and highs.get(day,0) >= close
+                           for day,close in recent):
+                        rec['high52'] = round(float(max(highs[day] for day,_ in recent)),6)
+                visible = closes[-260:]
+                volumes = dict(pairs)
+                rec['dates'] = [day.isoformat() for day,_ in visible]
+                rec['volumes'] = [
+                    int(volumes[day]) if day in volumes and math.isfinite(volumes[day])
+                    and volumes[day] >= 0 else None for day,_ in visible
+                ]
         try:
             dates=(self.y.calendar or {}).get('Earnings Date',[])
             rec['earnings']=min((d.isoformat() for d in dates if d>=local.date()),default=None)
@@ -287,7 +304,7 @@ class Sources:
         desc=clean_text(info.get('longBusinessSummary'),1600)
         if not desc:
             raise ValueError('profile')
-        return dict(description=desc,industry=clean_text(info.get('industry'),90),
+        return dict(description=desc,name=clean_text(info.get('shortName') or info.get('longName'),90),industry=clean_text(info.get('industry'),90),
                     currency=clean_text(info.get('financialCurrency'),8),forwardPE=number(info.get('forwardPE')))
 
     def financial(self):

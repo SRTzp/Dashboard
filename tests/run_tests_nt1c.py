@@ -19,6 +19,7 @@ LONG = "Long title that used to be cut with dots next to the pill"
 def part_today(pw, w, h):
     tag = "[%s]" % w
     b, page, pe = N.open_nt1(pw, w, h, my_docs=False, notes=False)
+    page.evaluate("flags=>{flags.forEach(k=>v491Parking.set(k));todayRefresh(true)}", ['watch.inlineToolbar'])
     try:
         t0 = B.td(page); B.quiet_fixture_ai(page)
         B.seed_my(page, {
@@ -49,6 +50,7 @@ def part_today(pw, w, h):
 def part_watch(pw, w, h):
     tag = "[%s]" % w
     b, page, pe = N.open_nt1(pw, w, h)
+    page.evaluate("flags=>{flags.forEach(k=>v491Parking.set(k));todayRefresh(true)}", ['watch.inlineToolbar'])
     try:
         T.extra_ai(page); N.goto_watch(page)
         restore_watch(page, "aiWorkbench", "ideaSearch")
@@ -87,6 +89,7 @@ def part_watch(pw, w, h):
 def part_phone(pw, w, h):
     tag = "[%s]" % w
     b, page, pe = N.open_nt1(pw, w, h)
+    page.evaluate("flags=>{flags.forEach(k=>v491Parking.set(k));todayRefresh(true)}", ['watch.inlineToolbar'])
     try:
         N.goto_watch(page); T.to_my(page); page.wait_for_timeout(250)
         default_chips = page.locator("[data-nt1-lt] [data-nt1-f]").evaluate_all(

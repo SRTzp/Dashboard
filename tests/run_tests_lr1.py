@@ -27,6 +27,7 @@ def sp(t): return re.sub(r"\s+", " ", t or "").strip()
 def run(pw, w, h):
     tag = "[%s]" % w
     b, page, ce, pe = launch(pw, w, h, c=cards())
+    page.evaluate("flags=>{flags.forEach(k=>v491Parking.set(k));todayRefresh(true)}", ['nav.planTab', 'orders.legacy'])
     try:
         page.wait_for_timeout(300)
         # ── B · tabs

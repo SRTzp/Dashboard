@@ -61,6 +61,7 @@ def watch(pw):
         check(f"{tag} swipe that starts on the chip row → no segment change",
               right == left == "ok" and after_right == seg() == s0, [s0, after_right, seg()])
         js(page, "()=>document.getElementById('ph1chips').remove()"); page.wait_for_timeout(150)
+        page.locator("#tabWatch .screenModeToggle[aria-expanded=false]").click(timeout=4000)
         # Screen's stock rows are buttons. Start in the visible, non-interactive list header.
         list_header = "#tabWatch .screenrow.smallcap > span:first-child"  # Ticker remains a label
         on_sort = swipe(page, 120, 5, sel="#tabWatch .screenrow.smallcap [data-rs2-th=rs]")
@@ -152,7 +153,7 @@ def flow(pw):
         page.add_style_tag(content=HIDE_NAV)
         check(f"{tag} default Flow keeps catalyst tiles and inline tools parked",
               not page.locator('[data-lr4-tile]').first.is_visible() and not page.locator('#lr4Det > summary').is_visible())
-        js(page, "()=>{ v491Parking.set('flow.assetTiles'); v491Parking.set('flow.inlineTools'); }")
+        js(page, "()=>{ v491Parking.set('flow.assetTiles'); v491Parking.set('flow.inlineTools'); bdFlowTopRender(); }")
         r = js(page, """()=>[...document.querySelectorAll('[data-lr4-tile] .r2')].map(e=>{ const cs = getComputedStyle(e), lh = parseFloat(cs.lineHeight) || 16; return {t:e.innerText, ws:cs.whiteSpace, to:cs.textOverflow, lines:Math.round(e.scrollHeight / lh), clipped:e.scrollHeight > e.clientHeight + 1}; })""")
         check(f"{tag} catalyst text wraps (normal white-space, no ellipsis), ≤ 2 lines, nothing cut", r and all(x["ws"] == "normal" and x["to"] != "ellipsis" and x["lines"] <= 2 and not x["clipped"] for x in r) and any(x["lines"] == 2 for x in r), r)
         js(page, "()=>document.querySelector('[data-lr4-tile]').click()"); page.wait_for_timeout(250)
@@ -185,7 +186,7 @@ def flow(pw):
         b.close()
     b, page, pe = F4.open_flow(pw, 1440, 900)
     try:
-        js(page, "()=>{ v491Parking.set('flow.assetTiles'); v491Parking.set('flow.inlineTools'); }")
+        js(page, "()=>{ v491Parking.set('flow.assetTiles'); v491Parking.set('flow.inlineTools'); bdFlowTopRender(); }")
         r = js(page, "()=>[...document.querySelectorAll('[data-lr4-tile] .r2')].every(e=>getComputedStyle(e).whiteSpace === 'nowrap' && getComputedStyle(e).textOverflow === 'ellipsis')")
         check("[flow 1440] desktop unchanged: catalyst stays one line with ellipsis", r)
         r = js(page, "()=>getComputedStyle(document.querySelector('#lr4Det > summary small')).textOverflow")

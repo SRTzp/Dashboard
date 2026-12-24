@@ -97,7 +97,7 @@ def partB(pw, w, h):
         P11.seed_pb(page, [P11.pbver(1, "2026-09-20T00:00:00.000Z", x="up", b="down", r="flat", xa={"confidence": "mid", "why": "PV1 SAMPLE quarter why", "change_if": "PV1 SAMPLE change if"})])
         js(page, "()=>{ switchTab('flow'); satWeekPickWrite(wpWeekKey(), ['XAUUSD','BTCUSD']); ffRenderThemes(); bdFlowTopRender(); }"); page.wait_for_timeout(600)
         # Full Weekly Impact notes and the editor live in the restorable asset tiles.
-        js(page, "()=>v491Parking.set('flow.assetTiles', true)")
+        js(page, "()=>{v491Parking.set('flow.assetTiles',true);v491Parking.set('flow.inlineTools');bdFlowTopRender()}")
         cards = js(page, "()=>[...document.querySelectorAll('[data-bd-mc]')].map(e=>{const r=e.getBoundingClientRect(); return {k:e.dataset.bdMc, h:Math.round(r.height), role:e.getAttribute('role')}})")
         check("[%s] B: LR4 tiles are real buttons (role=button, tappable height >= 44)" % tag, cards and all(c["role"] == "button" and c["h"] >= 44 for c in cards), cards)   # LR4: old Details ▾ button + 3-line clamp replaced by the whole tile
         mut = True
@@ -131,7 +131,8 @@ def partB(pw, w, h):
         saved = js(page, "(k)=>((satwWeek(wpWeekKey(), k)||{}).opinion_txt)||''", first)
         check("[%s] B: note still saves to the same store" % tag, saved == "PV1 note SAMPLE", saved)
         check("[%s] B: ★ focus button still works" % tag, js(page, "()=>!!document.querySelector('[data-bd-focus]')"))
-        check("[%s] B: no horizontal overflow (panel open)" % tag, no_overflow(page))
+        fits = no_overflow(page)
+        check("[%s] B: no horizontal overflow (panel open)" % tag, fits, "" if fits else K.width_evidence(page))
         if w in (1440, 390):
             js(page, "(k)=>document.querySelector('[data-pv-panel]').scrollIntoView({block:'center'})", first); page.wait_for_timeout(200); shot(page, "flow-open-%d" % w)
         js(page, "(k)=>document.querySelector('[data-pv-close]').click()", first); page.wait_for_timeout(300)
@@ -147,7 +148,8 @@ def partB(pw, w, h):
         pt = txt(page, "[data-pv-panel]")
         check("[%s] B: no Playbook → compact box 'No Playbook for XAU · Add ›'" % tag, js(page, "()=>!!document.querySelector('[data-pv-nopb] [data-pv-pbadd]')") and "No Playbook for" in pt, pt[-300:])
         check("[%s] B: no-Playbook panel still shows Weekly Impact text and your note" % tag, "SAMPLE" in pt and "your note" in pt.lower())
-        check("[%s] B: no overflow (no Playbook)" % tag, no_overflow(page))
+        fits = no_overflow(page)
+        check("[%s] B: no overflow (no Playbook)" % tag, fits, "" if fits else K.width_evidence(page))
         js(page, "()=>{ wiStop(); wiDocs = {}; bdFlowTopRender(); bdCardTog('XAUUSD'); }"); page.wait_for_timeout(300)
         t2 = txt(page, "[data-bd-macro]")
         check("[%s] B: no Weekly Impact → existing empty text on the card" % tag, "No Weekly Impact" in t2, t2[:200])   # LR4 tile wording

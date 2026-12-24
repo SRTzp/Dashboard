@@ -114,6 +114,7 @@ def part_a_old(pw, w):
     cs = cards_mt(); cs["cB"]["plan"] = {"entry": 60, "stop": 55, "tp": 90, "t1": {"m": "pct", "v": 50}}
     cs["cP2"] = {"acct": "main", "ticker": "OLDP", "market": "US", "strategy": "W", "status": "plan", "plan": {"entry": 60, "stop": 55, "tp": 90, "t1": {"m": "pct", "v": 50}, "ps1": {"rows": [{"px": 60, "qty": 36}]}}}
     b, page, ce, pe = launch(pw, w, 900 if w > 600 else 844, d=doc_mt(), c=cs)
+    page.evaluate("flags=>{flags.forEach(k=>v491Parking.set(k));todayRefresh(true)}", ['orders.legacy', 'nav.planTab'])
     try:
         today(page)
         js(page, "()=>{ switchTab('plan'); coreNewOpen('main', {mode:'editw', id:'cP2'}); }"); page.wait_for_timeout(500)
@@ -159,6 +160,7 @@ def part_c(pw, w):
 def part_b(pw, w):
     tag = "[B %d]" % w
     b, page, ce, pe = launch(pw, w, 900 if w > 600 else 844, d=doc_mt(), c=cards_mt())
+    page.evaluate("flags=>{flags.forEach(k=>v491Parking.set(k));todayRefresh(true)}", ['orders.legacy', 'nav.planTab'])
     try:
         js(page, INSTALL); js(page, SPY); page.set_default_timeout(6000)
         today(page)

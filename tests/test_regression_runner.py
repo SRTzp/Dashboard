@@ -32,6 +32,25 @@ class RunnerTest(unittest.TestCase):
         self.assertEqual(result.returncode, expected, result.stdout)
         self.assertIn(message, result.stdout)
 
+    def test_preflight_selection(self):
+        # Stub only the launcher in this disposable copy of the runner.
+        a = self.runner.index("  python3 - <<'PYTHON'")
+        b = self.runner.index("\nPYTHON\n", a) + len("\nPYTHON\n")
+        self.runner = self.runner[:a] + "  :\n" + self.runner[b:]
+        prior = self.root / "prior.tsv"
+        prior.write_text("one\t0\t1\ntwo\t1\t1\nthree\t1\t2\n")
+        (self.tests / "one.py").write_text("raise SystemExit(1)")
+        self.check_run(0, "preflight: 2/2 ok", "--preflight", str(prior))
+        self.assertFalse((self.root / "out").exists())
+
+    def test_preflight_invalid(self):
+        prior = self.root / "prior.tsv"
+        for content, message in [("one\t0\t1\n", "No failing suites"),
+                                 ("unknown\t1\t2\n", "unknown suite"),
+                                 ("one\t1\t1\none\t1\t1\n", "Invalid summary")]:
+            prior.write_text(content)
+            self.check_run(2, message, "--preflight", str(prior))
+
     def test_default_coverage(self):
         self.check_run(0, '4/4 ok')
 

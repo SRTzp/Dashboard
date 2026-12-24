@@ -62,3 +62,18 @@ s.meta.industryWeeks[0].week='2026-12-14';env.tdSettings=()=>({rs2Presets:{leade
 assert.equal(env.screenWeeks().length,0);
 assert.doesNotMatch(env.screenClose({t:'X'}),/svg|NaN/);
 console.log('PASS Screen groups, four presets, drilldown, SLAB, gaps, filters and custom rules');
+// Never mix a stale Watch chart or a Thai namesake with the current US screen.
+const priceRow={t:'SLAB',c:12,cl20:[10,11,12]};
+assert.match(env.screenQuick(priceRow),/3D/);
+assert.equal(env.screenQuick({...priceRow,c:13}),'—');
+const researchItem={market:'US',marketData:{asOf:s.asOf,closes:Array(65).fill(12)}};
+env.wlItemOf=()=>researchItem;
+env.wrData=item=>({market:item.marketData});
+env.wrPrice=(item,mini,n)=>mini?'sessions '+n:'full';
+assert.equal(env.screenQuick(priceRow),'sessions 65');
+assert.match(env.screenClose(priceRow),/screenChart/);
+researchItem.market='TH';
+assert.match(env.screenQuick(priceRow),/3D/);
+researchItem.market='US';
+researchItem.marketData.asOf='2025-01-01';
+assert.doesNotMatch(env.screenClose(priceRow),/screenChart/);

@@ -51,7 +51,7 @@ def a_calm(pw):
                   wrong)
             if name == "today":
                 bg = js(page, "()=>getComputedStyle(document.body).backgroundColor")
-                check("[A] page background is soft grey #F2F4F8", bg == "rgb(242, 244, 248)", bg)
+                check("[A] page background is soft grey #F4F7FA", bg == "rgb(244, 247, 250)", bg)
                 c = js(page, "()=>{ const a = document.querySelector('.re2-act'), cs = getComputedStyle(a); return {r: cs.borderTopLeftRadius, sh: cs.boxShadow !== 'none', bg: cs.backgroundColor}; }")
                 check("[A] card = white · radius 16 · light shadow", c["r"] == "16px" and c["sh"] and c["bg"] == "rgb(255, 255, 255)", c)
                 # port colours: 3px left bar on a row of each port (synthetic rows so the three ports are covered)

@@ -80,6 +80,7 @@ def fixtures():
 
 def launch(pw, w, h):
     b, page, ce, pe = T.launch(pw, w, h, iso=NOW, picks=(), weekly=False)
+    page.evaluate("flags=>{flags.forEach(k=>v491Parking.set(k));todayRefresh(true)}", ['orders.legacy', 'nav.planTab'])
     js(page, "()=>{ ln4Write(o=>{ delete o.starterFeatureOff; delete o.starterOff; o.re1StarterReset = true; }); }")   # RE-C1: Training (Starter ¼) ON for tests that exercise it
     page.route(re.compile(r"investing\.com"), lambda route: route.fulfill(status=200, content_type="text/html", body="<html><body></body></html>"))   # PB1d: calendar iframe = no real network
     P24.set_ff(page, P24.ff_json(True, True))

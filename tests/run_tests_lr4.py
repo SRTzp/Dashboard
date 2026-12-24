@@ -122,26 +122,36 @@ def run(pw, w, h):
         calendar_flags = ['flow.legacyGlance', 'flow.calendarHeader', 'flow.inlineCalendar', 'flow.calendarRows']
         page.evaluate("flags=>flags.forEach(k=>v491Parking.set(k,false))", calendar_flags)
         # Exercise the visible return path, including a re-render while Macro is open.
+        # Phone opens the same Macro Playbook from the visible Market Mood button.
         toggle = page.locator('#tabFlow .v491-flow-macro')
+        opener = toggle if w > 600 else page.locator('#tabFlow .v491-flow-tape button[data-lr4-mood]')
         agenda = page.locator('#v491Agenda')
         action = page.locator('#lr4Cal .v491-flow-agenda button')
-        if w > 600:
-            toggle.click()
-        js(page, "()=>lr4CalRender()")
-        check(f"{tag} Macro offers a visible return to Weekly Impact",
-              action.is_visible() and action.inner_text() == "‹ Weekly Impact" and agenda.is_hidden())
-        action.click()
+        dialog = page.locator('#flowMarketReview')
+        back = dialog.locator('button[value="weekly"]')
+        def return_weekly():
+            opener.click()
+            dialog.wait_for(state="visible")
+            js(page, "()=>lr4CalRender()")
+            check(f"{tag} Macro dialog offers a visible return to Weekly Impact",
+                  back.is_visible() and "Weekly Impact" in back.inner_text()
+                  and dialog.locator("h2").inner_text() == "Macro Playbook")
+            back.click()
+            dialog.wait_for(state="detached")
         def weekly_visible():
             return (agenda.is_visible() and page.locator('#pbPanel').is_hidden()
                     and action.inner_text() == 'ICT ›' and toggle.get_attribute('aria-expanded') == 'false')
+        # A previously selected calendar macro tab can still be open on mobile.
+        if agenda.is_hidden():
+            check(f"{tag} inline Macro return",action.is_visible() and action.inner_text()=="‹ Weekly Impact")
+            action.click()
+        return_weekly()
         check(f"{tag} return restores the weekly agenda and ICT action", weekly_visible())
         if w > 600:
             gold = agenda.locator('[data-asset="XAUUSD"]')
             gold.click()
-            toggle.click()
-            check(f"{tag} Playbook reopens", page.locator('#pbPanel').is_visible())
-            toggle.click()
-            check(f"{tag} second Playbook click returns to weekly agenda", weekly_visible())
+            return_weekly()
+            check(f"{tag} Playbook reopens and returns to weekly agenda", weekly_visible())
             check(f"{tag} returning preserves Gold filter", gold.get_attribute('aria-pressed') == 'true')
             agenda.locator('[data-asset=""]').click()
         action.click()
@@ -155,10 +165,13 @@ def run(pw, w, h):
             "พ. 19 พ.ย.", "วันนี้", "พฤ. 20 พ.ย.", "ศ. 21 พ.ย.",
             "17–21 พ.ย. · เหตุการณ์สัปดาห์นี้", "10–14 พ.ย.", "17–21 พ.ย.", "24–28 พ.ย.",
             "SMA 20/50 · 19 พ.ย.", "ขนาดไม้ใหม่", "Core · ตัวคูณ",
-            "ของปกติ", "ขยาย", "@aria-label ขยาย", "ทุกกลุ่ม ›", "RS-Ratio · แข็งกว่า SPY →",
-            "แตะชื่อกลุ่มเพื่อดูทิศทาง", "จุดเก่า → ลูกศรล่าสุด · 5 วัน",
+            "· ตัวคูณ", "19 พ.ย.", "20 พ.ย.", "21 พ.ย.", "ขยาย", "@aria-label ขยาย", "ทุกกลุ่ม ›", "RS-Ratio · แข็งกว่า SPY →",
+            "จุดเก่า → ลูกศรล่าสุด · 5 วัน",
         }
         required.add("รอข้อมูลราคา 5 ช่วงจากการอัปเดต RRG")
+        dates = page.locator("#v491Agenda .impactDate").all_text_contents()
+        check(f"{tag} all five Impact dates match the fixture in order",
+              [d.strip() for d in dates] == ["19 พ.ย.", "20 พ.ย.", "20 พ.ย.", "21 พ.ย.", "21 พ.ย."], dates)
         bad = [label for label in th if label not in required]
         check(f"{tag} C: exact approved Flow copy (Details open)", not bad and required <= set(th), (bad, sorted(required - set(th))))
         check(f"{tag} no horizontal overflow", ov() <= 0, ov())

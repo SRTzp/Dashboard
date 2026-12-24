@@ -35,6 +35,29 @@ def shot(page, name):
     page.screenshot(path=os.path.join(SHOTS, "re1d-%s.png" % name))
 
 
+def width_evidence(page):
+    """Identify page overflow, including decoration outside element rectangles."""
+    return page.evaluate("""()=>{
+      const doc=document.documentElement, w=doc.clientWidth;
+      const sizes=()=>[doc.scrollWidth,document.body.scrollWidth];
+      const info={viewport:w,widths:sizes(),outliers:[]};
+      for(const e of document.querySelectorAll('body *')){
+        const r=e.getBoundingClientRect();
+        if(r.width && r.right>w+1)info.outliers.push([e.id || String(e.className).slice(0,50), Math.round(r.right)]);
+        if(info.outliers.length===6)break;
+      }
+      const test=document.createElement('style');
+      try{
+        document.head.append(test);
+        for(const [name,selector] of Object.entries({header:'#tabFlow .v491-flow-head,#tabToday .dailyTools',all:'body *'})){
+          test.textContent=selector.split(',').map(s=>s+'::before,'+s+'::after').join(',')+'{content:none!important}';
+          info['without_'+name+'_decoration']=sizes();
+        }
+      }finally{test.remove()}
+      return info;
+    }""")
+
+
 def no_overflow(page):
     return js(page, "()=>{ const w=document.documentElement.clientWidth; return document.documentElement.scrollWidth<=w+1 && document.body.scrollWidth<=w+1; }")
 

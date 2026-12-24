@@ -34,13 +34,16 @@ def txt(page, sel): return sel_text(page, sel)
 def card_heights(page):
     js(page, "()=>{ switchTab('plan'); bdRender(); }"); page.wait_for_timeout(400)
     h = js(page, "()=>Object.fromEntries([...document.querySelectorAll('[data-bd-card]')].map(r=>[r.dataset.bdCard, Math.round(r.getBoundingClientRect().height*10)/10]))")
-    rows = js(page, "()=>{ switchTab('today'); re2GrpAll={enter:true,check:true,manage:true}; todayRefresh(true); return Object.fromEntries([...document.querySelectorAll('.re2-row')].map((r,i)=>[(r.dataset.re2Row||'')+'#'+i, Math.round(r.getBoundingClientRect().height*10)/10])); }"); page.wait_for_timeout(300)
+    js(page, "()=>{ switchTab('today'); re2GrpAll={enter:true,check:true,manage:true}; todayRefresh(true); }")
+    page.evaluate("()=>document.fonts.ready.then(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(true)))))")
+    rows = js(page, "()=>{ return Object.fromEntries([...document.querySelectorAll('.re2-row')].map((r,i)=>[(r.dataset.re2Row||'')+'#'+i, Math.round(r.getBoundingClientRect().height*10)/10])); }"); page.wait_for_timeout(300)
     return h, rows
 
 
 def part_a(pw, w):
     tag = "[A %d]" % w
     b, page, ce, pe = H.start(pw, w, 900 if w > 600 else 844)
+    page.evaluate("flags=>{flags.forEach(k=>v491Parking.set(k));todayRefresh(true)}", ['orders.legacy', 'nav.planTab'])
     try:
         js(page, INSTALL); js(page, "()=>{ re2EnterAll = true; v491Parking.set('plan.cardContext',true); }")
         src = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "index.html"), encoding="utf-8").read()
@@ -63,6 +66,19 @@ def part_a(pw, w):
         js(page, "()=>{ switchTab('today'); re2GrpAll={enter:true,check:true,manage:true}; todayRefresh(true); }"); page.wait_for_timeout(400)
         er = txt(page, '[data-re2-row="XAU"][data-re2-grp="enter"]') or ""; ec = txt(page, '[data-re2-row="CCC"][data-re2-grp="enter"]') or ""
         satfit = "Risk −$595 · 2R 2,609 · 3R 2,592" in er if w > 600 else "Risk −$595" in er   # 390: the long Sat line cannot take the marks without a new line → hidden there (see rxFit)
+        if not satfit or "Risk −$216 · 5R 100 · 10R 130" not in ec:
+            print("RX1 layout", js(page, """()=>Array.from(document.querySelectorAll('[data-re2-grp="enter"] [data-re2-cardline]'),line=>{
+                const row=line.closest('[data-re2-row]');
+                const marks=[...line.querySelectorAll('[data-rx-fit]')].filter(m=>m.parentElement.getClientRects().length);
+                const hidden=marks.map(m=>m.hidden);
+                const size=()=>[row.getBoundingClientRect().height,line.clientWidth,line.scrollWidth];
+                try {
+                    marks.forEach(m=>m.hidden=true);
+                    const without=size();
+                    marks.forEach(m=>m.hidden=false);
+                    return {symbol:row.dataset.re2Row,hidden,without,withMarks:size()};
+                } finally { marks.forEach((m,i)=>m.hidden=hidden[i]); }
+            })"""))
         check(f"{tag} Today Enter row · XAU 'Risk −$595 · 2R 2,609 · 3R 2,592'{'' if w > 600 else ' (390: too long for one line → marks hidden, no extra line)'} · CCC 'Risk −$216 · 5R 100 · 10R 130'", satfit and "Risk −$216 · 5R 100 · 10R 130" in ec, [er, ec])
         # ---- no extra line: card / row heights equal with the marks off ----
         h1, r1 = card_heights(page)
@@ -160,6 +176,7 @@ def mrow(page, sym="XAU"): return txt(page, f'[data-hf5-row="{sym}"]') or ""
 def part_b(pw, w, asset="XAUUSD", sym="XAU", bias="Short"):
     tag = "[B %s %d]" % (sym, w); sh = bias == "Short"
     b, page, ce, pe = H.start(pw, w, 900 if w > 600 else 844)
+    page.evaluate("flags=>{flags.forEach(k=>v491Parking.set(k));todayRefresh(true)}", ['orders.legacy', 'nav.planTab'])
     try:
         js(page, INSTALL); js(page, SPY); id = "s_" + sym
         room0 = js(page, ROOM)
@@ -214,7 +231,7 @@ def part_b(pw, w, asset="XAUUSD", sym="XAU", bias="Short"):
                   "Runner" in m and "50% taken at" in m and f"stop {e:,} (entry · no risk)" in m and f"TP2 {tp2:,.0f}" in m and "✓ TP1 done · new Sat setup allowed" in m and page.locator('[data-hf5-row="%s"] [data-hf5-btn="stop"]' % sym).count() == 1, m)
             check(f"{tag} stop saved as 'not placed at the broker' → amber reminder '⚠ Move the stop to {e:,} at your broker · Done ›' on the Runner row", f"⚠ Move the stop to {e:,} at your broker · Done ›" in m and js(page, "(id)=>{ const i=sat7dIdea(id), t=(getBook('main').trades||[]).find(x=>x.id===i.accts.main.trade_id); return t.stopConfirmed; }", id) is not True, m)
             if SH and w == 390: page.locator('[data-hf5-row="%s"]' % sym).screenshot(path=os.path.join(E.SHOTS, "rx1-runner-390.png"))
-            ok = click(page, '[data-hf5-row="%s"] [data-rx-done]' % sym, "Done ›", "RX1")[0]; page.wait_for_timeout(300)
+            ok = click(page, '[data-hf5-row="%s"] [data-rx-done]' % sym, "Done ›", "RX1", spa=True)[0]; page.wait_for_timeout(300)
             m = mrow(page, sym)
             check(f"{tag} Done › → reminder gone, stop flagged confirmed at the broker (stopConfirmed true), Runner row stays", ok and "at your broker" not in m and "Runner" in m and js(page, "(id)=>{ const i=sat7dIdea(id), t=(getBook('main').trades||[]).find(x=>x.id===i.accts.main.trade_id); return t.stopConfirmed; }", id) is True, m)
             check(f"{tag} Risk room is back to the start (no risk left on the runner) and the queue lets a new Sat setup in", _nrm(js(page, ROOM)) == _nrm(room0) and js(page, "(id)=>{ const i=sat7dIdea(id); const c=pb2Calc(i,'main'); return hf5QueueOnly(c) ? 'busy' : 'free'; }", id) == "free", [room0, js(page, ROOM)])
@@ -228,7 +245,7 @@ def part_b(pw, w, asset="XAUUSD", sym="XAU", bias="Short"):
             ok = click(page, '[data-hf5-row="%s"] [data-rx-closerest]' % sym, "close the rest ›", "RX1")[0]; page.wait_for_timeout(300)
             pre = js(page, "()=>({qty:document.getElementById('cpQty').value, px:document.getElementById('cpExitPrice').value, open:document.getElementById('closePosOverlay').classList.contains('show')})")
             check(f"{tag} 'close the rest ›' opens the existing Close sheet with the rest ({held - q_exp:.4g}) and the TP2 price {tp2:,.0f}", ok and pre["open"] and abs(float(pre["qty"]) - (held - q_exp)) < 1e-9 and abs(float(pre["px"]) - tp2) < 1e-9, pre)
-            ok = click(page, "#cpConfirmBtn", "Confirm close", "RX1")[0]; page.wait_for_timeout(500)
+            ok = click(page, "#cpConfirmBtn", "Confirm close", "RX1", spa=True)[0]; page.wait_for_timeout(500)
             st = js(page, LEGS, id)
             check(f"{tag} Confirm → trade closed, Manage row gone", ok and st["open"]["status"] == "closed" and not mrow(page, sym), st)
         else:
@@ -242,6 +259,7 @@ def part_b_other(pw, w):
     """Momentum / Compounder: no TP1 reminder · Sat with no TP: no reminder · a partial taken by hand: no reminder"""
     tag = "[B-none %d]" % w
     b, page, ce, pe = H.start(pw, w, 900 if w > 600 else 844)
+    page.evaluate("flags=>{flags.forEach(k=>v491Parking.set(k));todayRefresh(true)}", ['orders.legacy', 'nav.planTab'])
     try:
         H.mk(page, "m1", "XAUUSD", "Short")   # Main sleeve, TP 2600 = TP1, no TP2
         H.place(page, "m1"); H.fill(page, "m1")

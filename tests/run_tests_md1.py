@@ -35,8 +35,8 @@ def run(pw, w):
                 const rect = page.getBoundingClientRect(), css = getComputedStyle(page);
                 return [rect.width, parseFloat(css.paddingLeft), parseFloat(css.paddingRight)];
             }""")
-            check(f"{tag} mockup Today uses the full-width page with 3.4% desktop gutters",
-                  abs(geometry[0] - w) <= 1 and all(abs(gutter - w * 0.034) <= 0.1 for gutter in geometry[1:]), geometry)
+            check(f"{tag} approved Today caps the page at 1248px with 24px desktop gutters",
+                  abs(geometry[0] - min(w, 1248)) <= 1 and all(abs(gutter - 24) <= 0.1 for gutter in geometry[1:]), geometry)
             js(page, "()=>localStorage.setItem('dash.td6bLegacy','1')")
         js(page, "()=>v491Parking.set('today.compactLayout')")
         state(page)

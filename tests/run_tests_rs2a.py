@@ -24,7 +24,10 @@ def run(pw, w, h):
         screen = page.locator('.v491-watch-reference[data-rs2]')
         screen.locator('[data-rs2-row][data-sym=NVDA]').wait_for()
         tabs = screen.get_by_role("tab").all_inner_texts()
-        check(f"{tag} mockup Watch tab order", tabs == ["Ideas", "Momentum Stock", "Core", "Screen"], tabs)
+        check(f"{tag} mockup Watch tab order", tabs == ["Ideas", "Momentum", "Core", "Screen"], tabs)
+        toggle = screen.locator(".screenModeToggle")
+        if toggle.is_visible() and toggle.get_attribute("aria-expanded") == "false":
+            toggle.click()
         presets = screen.get_by_role("group", name="Screen presets")
         headers = screen.get_by_role("group", name="Screen sort")
         def order(key):
