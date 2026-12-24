@@ -18,6 +18,7 @@ const env={
 vm.createContext(env);
 vm.runInContext([
  block('let v491AiFilter =','function v491WatchDialog('),
+ block('function wrPrice(', 'function wrData('),
  block('function screenPresets()', 'let v491WatchAddSymbol'),
  block('const RS2_PRESET_DEFAULTS =','let rs2 = {rows:'),
  block('function rs2PresetOk(', 'function rs2ScreenSort('),
@@ -77,3 +78,24 @@ assert.match(env.screenQuick(priceRow),/3D/);
 researchItem.market='US';
 researchItem.marketData.asOf='2025-01-01';
 assert.doesNotMatch(env.screenClose(priceRow),/screenChart/);
+
+// Old Watch entries without closes use only a matching US pack for this account.
+vm.runInContext(block('function wrPrice(', 'function wrData('),env);
+env.uid='fixture';env.wl1TrkOf=it=>it.track||'winner';env.wl1Status=()=>({k:'hold'});
+const day=s.asOf, dates=Array.from({length:260},(_,i)=>new Date(Date.parse(day)-(259-i)*86400000).toISOString().slice(0,10));
+const series={dates,closes:dates.map((_,i)=>100+i),volumes:dates.map(()=>1000)};
+const row={t:'ZETA',chartPart:0,c:359,cl20:series.closes.slice(-20)};
+const old={ticker:'ZETA',market:'US',marketData:{asOf:day}};
+s.rows=[row];env.wlItemOf=()=>old;env.pack={ZETA:series};
+vm.runInContext("screenPacks.set(JSON.stringify([uid,rs2.asOf,rs2.at,0]),pack)",env);
+const price=env.wrPrice(old,false);
+assert.match(price,/aria-valuemax="129"/);assert.match(price,/POC /);
+assert.match(env.wrPrice({...old,track:'ladder'},false),/aria-valuemax="259"/);
+assert.match(env.screenClose(row),/POC /);
+assert.match(env.screenQuick(row),/data-sessions="130"/);
+assert.match(env.wrPrice(old,false,60),/aria-valuemax="59"/);
+assert.equal(env.wrPrice({...old,market:'TH'},false),'');
+assert.equal(env.screenMarket({...row,c:361},false),null);
+env.uid='second';assert.doesNotMatch(env.screenClose(row),/POC /);
+assert.match(env.screenClose(row),/20 sessions · Volume Profile unavailable/);
+console.log('PASS Watch and Screen history, ranges, price checks and account isolation');

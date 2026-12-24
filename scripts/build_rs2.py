@@ -8,6 +8,7 @@ Pure functions (no network, no pandas) are unit-tested by tests/rs2_selftest.py.
 """
 import datetime as dt
 import json
+import math
 import os
 import re
 import sys
@@ -531,6 +532,38 @@ def industry_weeks(rows, groups, as_of, previous):
     return keep
 
 
+def chart_docs(as_of, rows, data):
+    """Publish bounded chart packs separately so opening Screen stays inexpensive."""
+    for idx, batch in enumerate(chunks(rows, 40)):
+        series = {}
+        for row in batch:
+            source = data.get(row['t'], {})
+            closes, volumes = source.get('close', []), source.get('vol', [])
+            if len(closes) != len(volumes):
+                continue
+            bars = {}
+            for (day, close), vol in zip(closes, volumes):
+                if not close or not math.isfinite(close) or close <= 0:
+                    continue
+                day = str(day)[:10]
+                volume = int(vol) if vol and math.isfinite(vol) and vol > 0 else None
+                bars[day] = (round(float(close), 6), volume)
+            dates = sorted(bars)[-260:]
+            if len(dates) < 2 or dates[-1] != as_of or abs(bars[dates[-1]][0]-row['c']) > .00501:
+                continue
+            series[row['t']] = dict(dates=dates, closes=[bars[d][0] for d in dates],
+                                    volumes=[bars[d][1] for d in dates])
+            for field in ('opens', 'highs', 'lows'):
+                if field in source:
+                    series[row['t']][field] = [source[field].get(day) for day in dates]
+            row['chartPart'] = idx
+        if series:
+            doc = {'asOf': as_of, 'series': json.dumps(series, separators=(',', ':'), allow_nan=False)}
+            if doc_bytes(doc) > DOC_LIMIT:
+                raise ValueError('Screen chart pack exceeds document limit')
+            yield 'charts_%d' % idx, doc
+
+
 def split_docs(as_of, rows, limit=DOC_LIMIT, part_rows=PART_ROWS):
     """→ {docId: dict} · one doc 'latest' when it fits `limit` bytes, else latest (header with parts) + latest_0..k (≤ part_rows rows each)"""
     one = {'asOf': as_of, 'n': len(rows), 'rows': rows}
@@ -572,6 +605,11 @@ def _yf_fetch_chunk(part, days=HISTORY_DAYS):
     cl, vo = df['Close'], df['Volume']
     if not hasattr(cl, 'columns'):
         cl, vo = cl.to_frame(part[0]), vo.to_frame(part[0])
+    fields = {}
+    for field in ('Open','High','Low'):
+        if field in df:
+            series = df[field]
+            fields[field.lower()+'s'] = series if hasattr(series, 'columns') else series.to_frame(part[0])
     out = {}
     for y in part:
         if y in cl.columns:
@@ -580,6 +618,11 @@ def _yf_fetch_chunk(part, days=HISTORY_DAYS):
             c = c[m]
             if len(c):
                 out[y] = {'close': list(c.items()), 'vol': [float(v) if v == v else 0.0 for v in vo[y][m]]}
+                for field, frame in fields.items():
+                    if y in frame.columns:
+                        out[y][field] = {str(day)[:10]:round(float(v), 6)
+                                         for day, v in frame[y][m].tail(260).items()
+                                         if math.isfinite(v) and v > 0}
     return out
 
 
@@ -751,6 +794,8 @@ def build(base, now, seed_sectors=None, watch=None):
         with_mcaps(rows, mcache)
         as_of = data_as_of(spy, data)       # HF2 — the newest bar fetched this run, NOT the weekly table's date
         prev_rows, prev_as_of = load_rows(col)      # RS2a3 — read BEFORE latest is overwritten
+        for key, doc in chart_docs(as_of, rows, data):
+            col.document(key).set(doc)
         docs = split_docs(as_of, rows)
         for k, v in docs.items():
             col.document(k).set(v)

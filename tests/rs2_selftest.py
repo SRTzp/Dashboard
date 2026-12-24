@@ -374,4 +374,20 @@ t('no backfill and strict limits', len(counts) == 1 and json.loads(counts[0]['co
 series = [(dt.date(2026, 1, 1) + dt.timedelta(days=i), i + .123) for i in range(30)]
 quote = b.compact(dict(t='SLAB', n='', e='NASDAQ'), series, 12e6, dict(rating=90))
 t('twenty closes end at current price', len(quote['cl20']) == 20 and quote['cl20'][-1] == quote['c'])
+# Screen chart data stays separate from the ranked list, with session-aligned volume.
+bars = [(dt.date(2025, 1, 1) + dt.timedelta(days=i), 10.1234+i) for i in range(280)]
+asof = bars[-1][0].isoformat()
+ranked = [dict(t='X%d' % n, c=289.12) for n in range(41)]
+data = {r['t']:dict(close=bars, vol=list(range(280))) for r in ranked}
+for field, offset in [('opens', -1), ('highs', 2), ('lows', -2)]:
+    for item in data.values():
+        item[field] = {d.isoformat(): c+offset for d,c in bars}
+packs = dict(b.chart_docs(asof, ranked, data))
+t('bounded chart packs', len(packs)==2 and all(b.doc_bytes(v)<b.DOC_LIMIT for v in packs.values()))
+t('part pointers', ranked[39]['chartPart']==0 and ranked[40]['chartPart']==1)
+m = json.loads(packs['charts_0']['series'])['X0']
+t('OHLC aligned after trimming', m['opens'][-1]==bars[-1][1]-1 and m['highs'][0]==bars[20][1]+2 and m['lows'][0]==bars[20][1]-2)
+t('aligned price and volume', len(m['dates'])==260 and m['dates'][-1]==asof and m['volumes']==list(range(20,280)) and m['closes'][-1]==289.1234)
+t('stale rows excluded', not dict(b.chart_docs('2027-01-04', ranked, data)))
+t('mismatched volumes excluded', not dict(b.chart_docs(asof, ranked[:1], {'X0':dict(close=bars,vol=[1])})))
 print('PASS %d checks' % ok)

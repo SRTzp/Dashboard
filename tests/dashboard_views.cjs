@@ -118,6 +118,28 @@ console.log('PASS Flow rankings and Watch long list');
   assert(ctx.wrPrice({market:flat},false).includes('40W +9.7% · 10W +8.9%'));
   assert(render(260).includes('EMA 200')&&render(260).includes('360.50'));
   delete ctx.wl1TrkOf;
+  // Genuine daily OHLC only. An incomplete session falls back to the close series.
+  const values=market.closes.slice(-260);
+  market.opens=values.map((v,i)=>v+(i%2?1:-1));
+  market.highs=values.map(v=>v+2);
+  market.lows=values.map(v=>v-2);
+  for(const [track,n] of [['winner',130],['ladder',260]]){
+    ctx.wl1TrkOf=()=>track;
+    const html=render(0);
+    assert.match(html,/data-price-style="ohlc"/);
+    assert.equal((html.split('class="priceBars"')[1].split('</g>')[0].match(/<path /g)||[]).length,n);
+    assert(html.includes('O 461.00  H 462.00  L 458.00  C 460.00'));
+    assert(html.includes('pocLevel')&&html.includes('at POC'));
+  }
+  delete ctx.wl1TrkOf;
+  market.highs[0]=null;
+  assert.match(render(260),/data-price-style="close"/);
+  assert.match(render(130),/data-price-style="ohlc"/);
+  market.volumes[259]=1000000000;
+  // Final band contains closes 459 and 460 (1M + 1000M of 1059M).
+  assert(render(60).includes('≈'+(100*1001/1059).toFixed(1)+'% at POC'));
+  market.volumes[259]=1000000;
+  delete market.highs;
   market.volumes[0]=null;
   assert(!render(260).includes('POC ')&&render(130).includes('POC '));
   market.volumes.fill(0);
