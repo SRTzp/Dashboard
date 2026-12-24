@@ -7182,7 +7182,7 @@ dialog.entrySheet{box-sizing:border-box;max-height:90dvh;overflow:auto;overscrol
   <details class="lr4-det" id="lr4Det" data-lr4-det><summary data-v491-park="flow.inlineTools"><b>Flow tools</b><small>Regime · Weekly Impact · RRG · Manual boards · Log</small><i>▾</i></summary>
   <div class="bd-dg" data-bd-more>
     <div class="bd-dcol">
-      <details class="panel bd-dd" data-bd-row="regime"><summary><b>Regime details</b><small>ACWI/BIL · HYG/IEI · QE mode</small><i>›</i></summary><div class="bd-dbody">
+      <details class="panel bd-dd" data-bd-row="regime" data-v491-park="flow.regimeDetails"><summary><b>Regime details</b><small>ACWI/BIL · HYG/IEI · QE mode</small><i>›</i></summary><div class="bd-dbody">
   <div class="ffAction sumBlk" id="ffAction" aria-label="Action result"></div>
   <div class="panel ffRegime" id="ffRegime"><div class="empty">Loading Regime…</div></div>
   <div class="ffQeBar" id="ffQeBar" onclick="ffOpenQe()" title="Tap to edit mode / announcement date">
@@ -14948,6 +14948,7 @@ function lr2GlanceHtml(){
   return `<section class="lr2-glance" data-lr2-glance aria-label="Market at a glance" style="grid-template-columns:repeat(${cards.length},minmax(0,1fr))">${cards.join('')}</section>`;
 }
 function tdRegimeGo(){
+  if(!window.v491Parking?.has('flow.regimeDetails')) return tw1RegimeGo();
   try{ ln3FlowOpen.regime = true; }catch(e){}
   switchTab('flow');
   try{ ffRenderRegime(); }catch(e){}
@@ -15015,10 +15016,15 @@ function ln4PortPills(){   /* RE-C1 — ONE chip, only when abnormal: Emergency 
     const E = rm1Eff(); if(!E.demo && E.r.factor < 1) parts.push('Entries ' + Math.round(E.r.factor*100) + '% (regime)');
   }catch(e){}
   if(!parts.length) return '';
-  return `<button type="button" class="pill ${red ? 'p-r' : 'p-a'} ln4-pchip" data-ln4-portpill="all" data-tw1-status title="Regime details" aria-label="${td3E(parts.join(' · '))} — open Regime details in Flow" onclick="tw1RegimeGo()" style="cursor:pointer">${td3E(parts.join(' · '))}</button>`;
+  return `<button type="button" class="pill ${red ? 'p-r' : 'p-a'} ln4-pchip" data-ln4-portpill="all" data-tw1-status title="Market Mood" aria-label="${td3E(parts.join(' · '))} — open Market Mood in Flow" onclick="tw1RegimeGo()" style="cursor:pointer">${td3E(parts.join(' · '))}</button>`;
 }
 /* TW1 — Today status line → Flow, Regime details expanded and scrolled into view (reuses bdOpenRow) */
 function tw1RegimeGo(){
+  if(!window.v491Parking?.has('flow.regimeDetails')){
+    switchTab('flow');
+    requestAnimationFrame(()=>window.scrollTo(0,0));
+    return;
+  }
   switchTab('flow');
   let n = 0; const go = ()=>{ if(document.querySelector('[data-bd-more] [data-bd-row="regime"]')){ try{ bdFlowTopRender(); }catch(e){} bdOpenRow('regime'); } else if(++n < 15) setTimeout(go, 60); };
   setTimeout(go, 30);
@@ -17156,7 +17162,7 @@ function td6bItemHtml(x, inDo){
     return `<div class="tradeRow td6b-it" data-td6b-it="${e(x.key)}" data-v491-state="${x.sec}" data-td6b-lvl="${a.dn==null?9:Math.floor(a.dn/10)}"${td6bAttr(x)}${todayOwner(it)}${click}>
       <span class="sym"><b>${e(x.sym)}</b>${todayTag(it)}<em class="${direction==='Short'?'short':''}" aria-label="${e(direction||'')}">${arrow}</em>${inlineDots?dots:''}</span>
       <span class="state">${td6cBtn(x,manageHw?{label:action,k:'manage',tone:'g',fn:`bdOpen('${td6cQ(it.id)}')`}:{...a,label:action})}${it.sx1b?sx2MoreBtn(it.id,'today'):''}</span>
-      <span class="vals" data-td6c-l2>${status}${info}${warning}${stateLabel&&!action.includes(stateLabel)?' · '+e(stateLabel):''}</span>
+      <span class="vals" data-td6c-l2>${status}${info}${info&&warning?' · ':''}${warning}${stateLabel&&!action.includes(stateLabel)?' · '+e(stateLabel):''}</span>
       ${v491RowDisclosure(x.sym,context+planLine+(manageHw?td6cBtn(x,a):'')+(inlineDots?'':dots)+(v?.cls==='vs2-hold'?v.metrics:''))}
     </div>`;
   }
@@ -17524,7 +17530,7 @@ function td6cTitleHtml(parts = false){
   const rtxt = risk.length ? `<span class="num lr2-orisk" data-lr2-orisk><span class="td6d-f">Week risk</span><span class="td6d-s">Risk</span> ${mpWeekText(risk, accts, pill)}${fut.map(x=>` · ${pill(x.id)} futures <b data-lr2-fut>${x.v.toFixed(1)}×</b>`).join('')}</span>` : '';
   const CAUSE = {mmt:'Momentum · Stock', sat:'Momentum · Lev', comp:'Core', emerg:'Emergency', snap:'Snapshot'};
   const lbl = S.t === 'Locked' ? (S.cause === 'comp' ? 'Core locked' : 'Weekly limit') : S.t;
-  const lim = S.t !== 'Normal' ? `<button type="button" class="td6c-lim ${S.c}" data-lr2-state data-re2-state data-tw1-status title="${e(S.t + (S.cause && CAUSE[S.cause] ? ' · ' + CAUSE[S.cause] : ''))}" aria-label="${e(S.t)} — open Regime details in Flow" onclick="tw1RegimeGo()"${aw1SnapAttr(S)}><span>⚠ <span class="td6d-f">${e(lbl)}</span><span class="td6d-s">${e(lbl === 'Weekly limit' ? 'Limit' : lbl)}</span> · Fix ›</span></button>` : '';
+  const lim = S.t !== 'Normal' && !(S.cause==='snap' && S.t==='Snapshot due') ? `<button type="button" class="td6c-lim ${S.c}" data-lr2-state data-re2-state data-tw1-status title="${e(S.t + (S.cause && CAUSE[S.cause] ? ' · ' + CAUSE[S.cause] : ''))}" aria-label="${e(S.t)} — ${S.cause==='snap'?'Confirm equity snapshot':'Market Mood'}" onclick="${S.cause==='snap'?'aw1SnapOpen()':'tw1RegimeGo()'}"${S.cause==='snap'?' data-aw1-snap':''}><span>⚠ <span class="td6d-f">${e(lbl)}</span><span class="td6d-s">${e(lbl === 'Weekly limit' ? 'Limit' : lbl)}</span> · Fix ›</span></button>` : '';
   let exec = '', xn = 0, xa = ''; accts.forEach(a=>{ try{ if(re4Due(a)){ const ac = acctList.find(x=>x.id === a), n = re4Counted(a).length; xn += n; if(!xa) xa = a; exec += `<button type="button" class="rk r ab td6d-xd" data-re2-chip="exec" data-re4-chip data-lr2-exec="${e(a)}" title="Execution review due" onclick="re4ReviewOpen('${e(a)}')">${ac && accts.length > 1 ? lrAcctPill(ac) + ' ' : ''}${n} not taken</button>`; } }catch(err){} });
   if(xa) exec += `<button type="button" class="rk r ab td6d-xs" data-td6d-xs title="Execution review due" onclick="re4ReviewOpen('${e(xa)}')">${xn} skipped</button>`;   /* phone: ONE short chip with the total */
   let nop = ''; try{ if(!td6Ports(wpWeekKey())) nop = `<span class="td6c-nop" data-td6b-noplan>Weekend plan not set · <button type="button" class="td6b-lk" onclick="td3SetMode('w')">Plan ›</button></span>`; }catch(er){}   /* MP1b */
@@ -17650,7 +17656,7 @@ function v491CompactTd6cTitleHtml(){
   const rtxt = risk.length ? `<span class="num lr2-orisk" data-lr2-orisk><span class="td6d-f">Week risk</span><span class="td6d-s">Risk</span> ${mpWeekText(risk, accts, pill)}${fut.map(x=>` · ${pill(x.id)} futures <b data-lr2-fut>${x.v.toFixed(1)}×</b>`).join('')}${au2ChipHtml(accts)}</span>` : `<span class="num lr2-orisk" data-lr2-orisk>${au2ChipHtml(accts)}</span>`;
   const CAUSE = {mmt:'Momentum · Stock', sat:'Momentum · Lev', comp:'Core', emerg:'Emergency', snap:'Snapshot'};
   const lbl = S.t === 'Locked' ? 'Weekly limit' : S.t;
-  const lim = S.t !== 'Normal' ? `<button type="button" class="td6c-lim ${S.c}" data-lr2-state data-re2-state data-tw1-status title="${e(S.t + (S.cause && CAUSE[S.cause] ? ' · ' + CAUSE[S.cause] : ''))}" aria-label="${e(S.t)} — open Regime details in Flow" onclick="tw1RegimeGo()"${aw1SnapAttr(S)}><span>⚠ <span class="td6d-f">${e(lbl)}</span><span class="td6d-s">${e(lbl === 'Weekly limit' ? 'Limit' : lbl)}</span> · Fix ›</span></button>` : '';
+  const lim = S.t !== 'Normal' && !(S.cause==='snap' && S.t==='Snapshot due') ? `<button type="button" class="td6c-lim ${S.c}" data-lr2-state data-re2-state data-tw1-status title="${e(S.t + (S.cause && CAUSE[S.cause] ? ' · ' + CAUSE[S.cause] : ''))}" aria-label="${e(S.t)} — ${S.cause==='snap'?'Confirm equity snapshot':'Market Mood'}" onclick="${S.cause==='snap'?'aw1SnapOpen()':'tw1RegimeGo()'}"${S.cause==='snap'?' data-aw1-snap':''}><span>⚠ <span class="td6d-f">${e(lbl)}</span><span class="td6d-s">${e(lbl === 'Weekly limit' ? 'Limit' : lbl)}</span> · Fix ›</span></button>` : '';
   let exec = '', xn = 0, xa = ''; accts.forEach(a=>{ try{ if(re4Due(a)){ const ac = acctList.find(x=>x.id === a), n = re4Counted(a).length; xn += n; if(!xa) xa = a; exec += `<button type="button" class="rk r ab td6d-xd" data-re2-chip="exec" data-re4-chip data-lr2-exec="${e(a)}" title="Execution review due" onclick="re4ReviewOpen('${e(a)}')">${ac && accts.length > 1 ? lrAcctPill(ac) + ' ' : ''}${n} not taken</button>`; } }catch(err){} });
   if(xa) exec += `<button type="button" class="rk r ab td6d-xs" data-td6d-xs title="Execution review due" onclick="re4ReviewOpen('${e(xa)}')">${xn} skipped</button>`;   /* phone: ONE short chip with the total */
   let nop = ''; try{ if(!td6Ports(wpWeekKey())) nop = `<span class="td6c-nop" data-td6b-noplan>Weekend plan not set · <button type="button" class="td6b-lk" onclick="td3SetMode('w')">Plan ›</button></span>`; }catch(er){}   /* MP1b */
@@ -35013,6 +35019,7 @@ function bdRowsInit(){
   });
 }
 function bdOpenRow(k){
+  if(k==='regime'&&!window.v491Parking?.has('flow.regimeDetails'))return tw1RegimeGo();
   bdRowsInit();
   const r = document.querySelector('[data-bd-more] [data-bd-row="' + k + '"]'); if(!r) return;
   const d = r.tagName === 'DETAILS' ? r : r.querySelector('details'); if(d) d.open = true;
@@ -35363,7 +35370,7 @@ function re2StripHtml(acct, label){
   if(R){
     if((()=>{ try{ return lrPortOn(acct, 'MMT'); }catch(x){ return true; } })()) h += chip('mmt', `STOCK <b>${R.mom.left}</b> entr${R.mom.left === 1 ? 'y' : 'ies'} · ${re1Pct(R.mom.room)}`);
     h += chip('sat', `LEV <b>${re1Pct(R.sat.rpt, 3)}</b>${R.sat.locked ? ' · locked' : ''}`).replace('<span class="rk', `<span title="${(()=>{ try{ const hb = hf9Budget(acct); return hb ? 'Budget per idea ' + re1Money(hb.sat.money) : ''; }catch(x){ return ''; } })()}" class="rk`);
-    h += `<button type="button" class="rk${ab.comp ? ' ' + ab.comp + ' ab' : ' m'} re2-comp" data-re2-chip="comp" data-tw1-status title="Regime details" aria-label="CORE — open Regime details in Flow" onclick="tw1RegimeGo()">${ab.comp === 'r' ? 'CORE locked' : `CORE <b>${re1Pct(R.comp.room, 1)}</b>`}</button>`;
+    h += `<button type="button" class="rk${ab.comp ? ' ' + ab.comp + ' ab' : ' m'} re2-comp" data-re2-chip="comp" data-tw1-status title="Market Mood" aria-label="CORE — open Market Mood in Flow" onclick="tw1RegimeGo()">${ab.comp === 'r' ? 'CORE locked' : `CORE <b>${re1Pct(R.comp.room, 1)}</b>`}</button>`;
   }
   try{ if(re4Due(acct)) h += `<button type="button" class="rk r ab" data-re2-chip="exec" data-re4-chip title="Execution review due" onclick="re4ReviewOpen('${e(acct)}')">${re4Counted(acct).length} not taken</button>`; }catch(x){}
   if(ev.any){
@@ -35860,7 +35867,7 @@ function lr2ActHead(accts){
   const fut = accts.map(id=>({id, v:lr2Futures(id)})).filter(x=>x.v != null);
   const rtxt = risk.length ? `<span class="num lr2-orisk" data-lr2-orisk>Week risk ${mpWeekText(risk, accts, pill)}${fut.map(x=>` · ${pill(x.id)} futures <b data-lr2-fut>${x.v.toFixed(1)}×</b>`).join('')}${au2ChipHtml(accts)}</span>` : `<span class="num lr2-orisk" data-lr2-orisk>${au2ChipHtml(accts)}</span>`;
   let exec = ''; accts.forEach(a=>{ try{ if(re4Due(a)){ const ac = acctList.find(x=>x.id === a); exec += `<button type="button" class="rk r ab" data-re2-chip="exec" data-re4-chip data-lr2-exec="${e(a)}" title="Execution review due" onclick="re4ReviewOpen('${e(a)}')">${ac && accts.length > 1 ? lrAcctPill(ac) + ' ' : ''}${re4Counted(a).length} not taken</button>`; } }catch(err){} });
-  return `<div class="h re2-strip lr2-head" data-re2-strip="all" data-lr2-head><b>Act</b><span class="lr2-bdg" data-lr2-bdg>${e(lr2AcctWord(accts))}</span><span class="dot ${S.c}"></span><button type="button" class="nm re2-st lr2-stb ${S.c}" data-lr2-state data-re2-state data-tw1-status title="Regime details" aria-label="${e(S.t)} — open Regime details in Flow" onclick="tw1RegimeGo()"${aw1SnapAttr(S)}>${e(S.t)}</button>${S.cause && ({mmt:'MMT', sat:'SAT', comp:'COMP', emerg:'Emergency', snap:'Snapshot'})[S.cause] ? `<span class="lr2-cause" data-lr2-cause>${({mmt:'MMT', sat:'SAT', comp:'COMP', emerg:'Emergency', snap:'Snapshot'})[S.cause]}</span>` : ''}${exec}<span class="sp"></span>${rtxt}</div>`;
+  return `<div class="h re2-strip lr2-head" data-re2-strip="all" data-lr2-head><b>Act</b><span class="lr2-bdg" data-lr2-bdg>${e(lr2AcctWord(accts))}</span><span class="dot ${S.c}"></span><button type="button" class="nm re2-st lr2-stb ${S.c}" data-lr2-state data-re2-state data-tw1-status title="Market Mood" aria-label="${e(S.t)} — open Market Mood in Flow" onclick="tw1RegimeGo()"${aw1SnapAttr(S)}>${e(S.t)}</button>${S.cause && ({mmt:'MMT', sat:'SAT', comp:'COMP', emerg:'Emergency', snap:'Snapshot'})[S.cause] ? `<span class="lr2-cause" data-lr2-cause>${({mmt:'MMT', sat:'SAT', comp:'COMP', emerg:'Emergency', snap:'Snapshot'})[S.cause]}</span>` : ''}${exec}<span class="sp"></span>${rtxt}</div>`;
 }
 function lr2Sort(rows){   /* passed-entry prompts first · then closest to entry · same symbol on both accounts sit next to each other */
   const key = r=>r.o && r.o.chip === 'passed entry · missed?' ? -1 : (r.o.d == null ? 1e9 : Math.abs(r.o.d));
@@ -39168,7 +39175,7 @@ function wrPrice(it,mini,range=0,readOnly=false){
     m.dates.every((d,i)=>typeof d==='string'&&/^\d{4}-\d\d-\d\d$/.test(d)&&Number.isFinite(Date.parse(d))&&(!i||d>m.dates[i-1]));
   const period=full?(core?200:50):20,alpha=2/(period+1);
   const count=Math.min(h.length,range||(core?260:130));
-  const ohlc=full&&!mini&&!readOnly&&[m.opens,m.highs,m.lows].every(a=>Array.isArray(a)&&a.length===m.dates.length);
+  const ohlc=full&&!mini&&[m.opens,m.highs,m.lows].every(a=>Array.isArray(a)&&a.length===m.dates.length);
   const fmt=new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'short',timeZone:'UTC'});
   let ema=0;
   let bars=h.map((price,i)=>{
@@ -47291,8 +47298,8 @@ html body #mainWrap #tabToday .dailyDE .oneTask .td6c-dl{justify-self:end}
 }
 @media(max-width:759px){
  html body #mainWrap #tabToday .dailyTools .today-books{display:none}
- html body #mainWrap:has(#tabToday[style*="display: block"] .dailyDE) header.topbar{height:0!important;min-height:0!important;padding:0!important;margin:0!important;border:0;background:none}
- html body #mainWrap:has(#tabToday[style*="display: block"] .dailyDE) header.topbar :is(.brand,.v491-header-controls){display:none!important}
+ html body #mainWrap:has(#tabsMain #tabBtnToday.on):has(#tabToday .dailyDE) header.topbar{height:0!important;min-height:0!important;padding:0!important;margin:0!important;border:0;background:none}
+ html body #mainWrap:has(#tabsMain #tabBtnToday.on):has(#tabToday .dailyDE) header.topbar :is(.brand,.v491-header-controls){display:none!important}
  html body #mainWrap #tabToday .dailyTools{padding-top:max(12px,env(safe-area-inset-top));margin-bottom:10px}
  html body #mainWrap #tabToday .dailyDE .oneTask{grid-template-rows:auto auto;row-gap:3px;min-height:58px}
  html body #mainWrap #tabToday .dailyDE .budgetTitle{margin-bottom:4px}
@@ -47375,9 +47382,9 @@ html body #mainWrap #tabToday .dailyTools .compactBook{appearance:none;backgroun
  html body #mainWrap #tabToday .dailyTools{margin-bottom:9px}
  html body #mainWrap #tabToday .dailyDE .oneTask .taskSymbol b{font-size:16px}
  html body #mainWrap #tabToday .dailyDE .oneTask{padding-block:6px}
- html body #mainWrap:has(#tabToday[style*="display: block"] .dailyDE) .topbar{max-width:100%;padding-inline:max(24px,calc((100% - 1200px)/2))!important}
- html body #mainWrap:has(#tabToday[style*="display: block"] .dailyDE) .topbar .v491-header-controls{display:none!important}
- html body #mainWrap:has(#tabToday[style*="display: block"] .dailyDE) #topMid{margin-left:auto}
+ html body #mainWrap:has(#tabsMain #tabBtnToday.on):has(#tabToday .dailyDE) .topbar{max-width:100%;padding-inline:max(24px,calc((100% - 1200px)/2))!important}
+ html body #mainWrap:has(#tabsMain #tabBtnToday.on):has(#tabToday .dailyDE) .topbar .v491-header-controls{display:none!important}
+ html body #mainWrap:has(#tabsMain #tabBtnToday.on):has(#tabToday .dailyDE) #topMid{margin-left:auto}
 }
 @media(max-width:759px){
  html body #mainWrap #tabToday .dailyDE .td6b-bar.td6b-do{padding:10px 11px}
@@ -48577,6 +48584,7 @@ html body #mainWrap #tabWatch .watchListTotal{display:none}
   position:sticky;top:var(--hf6-bar,0px);z-index:5;background:white;box-shadow:0 1px #e6edf4
  }
 }
+html:not([data-v491-restored~="flow.regimeDetails"]) #tabFlow [data-bd-row="regime"]{display:none!important}
 /* Phone: only the action row stays above the scrolling page. */
 @media(max-width:759px){
  html:has(#tabsMain :is(#tabBtnToday,#tabBtnWatch,#tabBtnFlow).on){scroll-padding-block:calc(60px + env(safe-area-inset-top)) calc(64px + env(safe-area-inset-bottom))}
@@ -48587,14 +48595,16 @@ html body #mainWrap #tabWatch .watchListTotal{display:none}
  }
  html body #mainWrap #tabFlow #bdFlowTop .v491-flow-head{padding-top:max(10px,env(safe-area-inset-top));margin-top:-3.5px;margin-bottom:-.5px}
  html body #mainWrap :is(#tabToday .dailyTools,#tabFlow #bdFlowTop .v491-flow-head,#tabWatch .watch-toolbar>.heading){
-  position:sticky!important;top:calc(var(--hf6-bar,0px) + var(--page-inset,0px))!important;bottom:auto!important;z-index:20;
+  /* Body reserves the notch on initial load. Sticky positioning protects it on scroll. */
+  padding-top:10px!important;
+  position:sticky!important;top:calc(env(safe-area-inset-top,0px) + var(--hf6-bar,0px) + var(--page-inset,0px))!important;bottom:auto!important;z-index:20;
   isolation:isolate
  }
  html body #mainWrap #tabToday .tdWrap .v491-today .dailyTools{--page-inset:3px}
  html body #mainWrap #tabFlow #bdFlowTop .v491-flow-head{--page-inset:.5px}
  html body #mainWrap #tabFlow #bdFlowTop .v491-flow-tape{margin-bottom:1px}
  html body #mainWrap :is(#tabToday .dailyTools,#tabFlow #bdFlowTop .v491-flow-head,#tabWatch .watch-toolbar>.heading)::before{
-  content:"";position:absolute;inset:-5px max(-15px, calc(50% - 50vw)) -4px;z-index:-1;pointer-events:none;
+  content:"";position:absolute;inset:calc(-5px - env(safe-area-inset-top,0px)) max(-15px, calc(50% - 50vw)) -4px;z-index:-1;pointer-events:none;
   background:linear-gradient(130deg,#e4edff,#e3f5f2 54%,#edf5f8) top/100% 320px no-repeat
  }
 }
@@ -48801,6 +48811,14 @@ html body:has(#tabsMain #tabBtnWatch.on) #mainWrap #tabWatch :is(
   body .re2-row:is([data-re2-grp="enter"],[data-re2-grp="check"]) [data-re2-cardline] .lrf-lp{
     font-size:12px;letter-spacing:-.015em
   }
+}
+@media(max-width:759px){
+ html body #mainWrap #tabWatch dialog.v491-watch-dialog[aria-label="Screen"]>div.between:first-child{
+   min-height:44px!important;margin-bottom:8px!important;display:flex!important;align-items:center
+ }
+ html body #mainWrap #tabWatch dialog.v491-watch-dialog[aria-label="Screen"]>div.between:first-child .ico[data-rs2-sheet-close]{
+   position:relative!important;inset:auto!important;flex:none
+ }
 }
 /* Keep page focus separate from selection and keyboard focus on controls. */
 html body #mainWrap #tabWatch:focus{outline:none!important}
