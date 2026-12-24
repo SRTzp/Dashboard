@@ -7,7 +7,7 @@ if __name__ == "__main__": _P39.TD6B_LEGACY = True   # TD6c: this suite checks t
 import sys, os, json
 from playwright.sync_api import sync_playwright
 import net_stub
-from re1d_common import js, check, results
+from re1d_common import js, check, results, width_evidence
 import nt1_common as N
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -49,7 +49,10 @@ def fill_sheet(page, subj="market:US", title="T", tech="x", **kw):
     if tech is not None:
         page.fill("#nt1f-tech", tech)   # NT1d: notes live in the “More notes” fold
     for k, sel in (("chart", "#nt1fChart"), ("check", "#nt1fCheck")):
-        if kw.get(k) is not None: page.fill(sel, kw[k])
+        if kw.get(k) is not None:
+            if k == "chart" and not page.locator(sel).is_visible():
+                page.locator("details.editFold:has(#nt1fChart) > summary").click()
+            page.fill(sel, kw[k])
     if kw.get("view"): page.click('[data-nt1-fv="%s"]' % kw["view"])
     if kw.get("built"): page.evaluate("(b)=>{ nt1Form.built = b; }", kw["built"])
 
@@ -220,6 +223,7 @@ def run_desktop(pw, w, h):
         check(f"{tag} F required: free tag empty → asked", "tag" in (js(page, TXT, "#nt1Err") or "").lower())
         page.fill("#nt1fTag", "x" * 30); tl = js(page, "()=>document.getElementById('nt1fTag').value.length")
         check(f"{tag} F free tag ≤ 20 chars", tl == 20, tl)
+        page.locator("details.editFold:has(#nt1fChart) > summary").click()
         page.fill("#nt1fTag", "Copper"); page.fill("#nt1f-tech", "Buy dips"); page.fill("#nt1fChart", "not a link"); page.click("[data-nt1-save]"); page.wait_for_timeout(100)
         check(f"{tag} F bad chart text → asked for a web link", "link" in (js(page, TXT, "#nt1Err") or "").lower())
         page.fill("#nt1fChart", "https://www.tradingview.com/x/NeW42/"); page.click('[data-nt1-fv="bear"]')
@@ -380,7 +384,9 @@ def run_phone(pw, w, h):
         js(page, "()=>{ switchTab('journal'); nt1JSet('rev'); }"); page.wait_for_timeout(400)
         check(f"{tag} P Journal › Reviews · no overflow", js(page, OVER) and js(page, "()=>document.querySelectorAll('[data-nt1-rr]').length") > 0)
         js(page, "()=>{ switchTab('flow'); }"); page.wait_for_timeout(300)
-        check(f"{tag} P Flow context line · no overflow", js(page, VIS, "[data-nt1-ctx=\"flow\"]") and js(page, OVER))
+        check(f"{tag} P Flow context line visible", js(page, VIS, '[data-nt1-ctx="flow"]'))
+        fits = js(page, OVER)
+        check(f"{tag} P Flow no overflow", fits, "" if fits else width_evidence(page))
         check(f"{tag} no page errors", not pe, pe[:3])
     finally:
         b.close()

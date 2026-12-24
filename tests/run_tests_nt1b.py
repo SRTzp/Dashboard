@@ -77,6 +77,7 @@ def part_sheet(pw, w, h):   # NT2: the sheet lost Next step / Alert level / More
         check(f"{tag} S New idea sheet (NT2): Scenarios block + Check again on · no Next step field", g["blk"] and not g["next"], g)
         check(f"{tag} S Check again on is pre-filled +3 trading days (not empty)", g["check"] == js(page, "()=>nt1bTD(thaiToday(), 3)") and g["check"] > t0, g)
         page.select_option("#nt1fSubj", "stock:AVGO"); page.fill("#nt1fTitle", "AVGO breakout"); page.fill("#nt1fCheck", add(t0, 5))
+        page.locator("details.editFold:has(#nt1sBlk):not([open]) > summary").click()
         page.click('[data-nt1s-r="0"] [data-nt1s-kind="breakout"]'); page.fill('[data-nt1s-r="0"] [data-nt1s-f="level"]', "-4"); page.click("[data-nt1-save]"); page.wait_for_timeout(300)
         check(f"{tag} S a scenario level must be above 0", "level" in (js(page, TXT, "#nt1Err") or "").lower(), js(page, TXT, "#nt1Err"))
         page.fill('[data-nt1s-r="0"] [data-nt1s-f="level"]', "190"); page.click("[data-nt1-save]"); page.wait_for_timeout(600)

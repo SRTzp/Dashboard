@@ -33,11 +33,12 @@ def seed():
 
 
 def check_momentum_jump(page, phone):
-    buttons=page.locator('#tabToday .today-momentum-jump:visible')
+    buttons=page.locator('#tabToday .dailyBudget .budgetTitle button:visible')
     if not phone:
         assert not buttons.count()
         return
-    assert buttons.count()==2
+    assert buttons.count()==1
+    assert page.locator("#tabToday .today-risk-pair [data-mp-for]").count()==2
     original=page.locator('#acSw [aria-pressed=true]').get_attribute('data-acsw')
     positions=[]
     for i in range(2):
@@ -48,7 +49,7 @@ def check_momentum_jump(page, phone):
         assert row.locator('strong span').last.inner_text() in page.locator('#td4RiskSheet .v491-risk-sheet-context').inner_text()
         page.locator('[data-td4-rsheet-x]').tap()
         page.locator('#td4RiskSheet').wait_for(state='detached')
-        buttons.nth(i).tap()
+        buttons.first.tap()
         page.wait_for_function("""()=>{const el=document.querySelector('#tabToday [data-td6b-card="mom"]');
           return el.getBoundingClientRect().top<document.querySelector('#tabsMain').getBoundingClientRect().top-30 && scrollY>0}""")
         page.wait_for_timeout(600)
@@ -161,6 +162,11 @@ def run(pw, w, h, top, bottom, engine='webkit'):
             assert page.evaluate('innerWidth') == w
             shots = os.environ.get('PHONE_SHOTS')
             page.set_default_timeout(8000)
+            # Verify the default five visible tabs before the six-tab compatibility audit.
+            assert page.locator("#tabsMain .tabbtn:visible").evaluate_all("els=>els.map(x=>x.id)") == [
+                "tabBtnToday","tabBtnFlow","tabBtnWatch","tabBtnJournal","tabBtnMix"]
+            # Exercise the six-tab header and full strategy picker in this legacy layout audit.
+            page.evaluate("()=>{v491Parking.set('nav.planTab');v491Parking.set('plan.fullPicker')}")
             audit = (HERE / 'phone_layout.js').read_text()
             failures = []
             def capture(name, stage=None):

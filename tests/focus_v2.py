@@ -10,7 +10,7 @@ from playwright.sync_api import expect, sync_playwright
 
 import lib_phase39 as fixture
 from re1c_common import doc_c
-from re1d_common import no_overflow, plan_card
+from re1d_common import no_overflow, plan_card, width_evidence
 
 
 def observe_startup(page):
@@ -32,7 +32,7 @@ def observe_startup(page):
 
 
 def open_plan(page, asset, zone, *, target="main"):
-    new = page.locator("#hdrPlanBtn")
+    new = page.locator("#tabToday .dailyTools .newPlanDE:visible, #hdrPlanBtn:visible").first
     if new.is_visible():
         new.click()
     else:
@@ -55,7 +55,7 @@ def open_plan(page, asset, zone, *, target="main"):
     expect(save).to_be_disabled()
     form.locator("[data-sx1-zone]").fill(zone)
     expect(save).to_be_enabled()
-    assert no_overflow(page), "Stage 1 form overflows horizontally"
+    assert no_overflow(page), ("Stage 1 form overflows horizontally", width_evidence(page))
     save.click()
     expect(form).to_be_hidden()
     idea = page.wait_for_function(
@@ -70,6 +70,20 @@ def go(page, name):
 
 
 def account(page, key):
+    tools = page.locator("#tabToday .dailyTools")
+    if tools.is_visible():
+        # Switch the active book, then restore Both for the cross-account pin checks.
+        picker = tools.locator("select.compactBook")
+        for value in (key, ""):
+            if picker.is_visible():
+                picker.select_option(value=value)
+                expect(picker).to_have_value(value)
+            else:
+                choice = tools.locator(f'.today-books button[value="{value}"]')
+                choice.click()
+                expect(choice).to_have_attribute("aria-pressed", "true")
+            assert page.evaluate("()=>acctActive") == key
+        return
     button = page.locator(f'[data-acsw="{key}"]')
     button.click()
     expect(button).to_have_attribute("aria-pressed", "true")
@@ -128,6 +142,7 @@ def run(playwright, width):
     )
     try:
         page.set_default_timeout(5000)
+        page.evaluate("()=>{v491Parking.set('plan.fullPicker');v491Parking.set('nav.planTab')}")
         expect(page.locator("#tabToday")).to_be_visible()
         assert page.evaluate("() => ng1Items().some(row => row.sym === 'KO')"), "fixture must be due"
         assert page.evaluate("() => localStorage.getItem('dash.nudgeTest') === '1'")
@@ -148,7 +163,8 @@ def run(playwright, width):
 
         # Opening and leaving Fill / Edit must never change an existing order.
         row = page.locator('[data-focus-do] [data-td6b-di="b:overdue"]')
-        expect(row.locator(".routeInfo")).to_have_text("Main · Momentum Stock")
+        expect(row.locator(".taskSymbol .today-account")).to_have_text("Main")
+        expect(row).to_have_class(re.compile(r"\bmom\b"))
         before = page.evaluate("() => bdById('overdue').ref.plan")
         row.locator("[data-td6c-doact]").click()
         expect(page.locator(".core-sheet .uTitle")).to_have_text("บันทึก Fill")
@@ -188,6 +204,9 @@ def run(playwright, width):
 
         main_id = open_plan(page, "XAUUSD", "2330–2350")
         go(page, "Today")
+        fold = page.locator('#tabToday .portblock.sat .fold[aria-expanded="false"]')
+        if fold.is_visible():
+            fold.click()
         main = setup(page, main_id)
         expect(main).to_contain_text(re.compile(r"XAU", re.I))
         expect(main).to_contain_text(re.compile(r"2,?330\s*[–-]\s*2,?350"))
@@ -211,10 +230,10 @@ def run(playwright, width):
         expect(focus).to_contain_text(re.compile(r"XAU", re.I))
         expect(focus.locator(".routeInfo")).to_have_text("Main · Momentum Lev")
         if width == 1440:
-            heights = page.locator("#tabToday .v491-board .v491-strategy:visible").evaluate_all(
-                "nodes => nodes.map(n => n.offsetHeight)"
+            heights = page.locator("#tabToday .matrix .portblock").evaluate_all(
+                "nodes => nodes.map(n => [...n.querySelectorAll('.day-stage')].map(c => c.offsetHeight))"
             )
-            assert len(heights) == 3 and len(set(heights)) == 1, heights
+            assert len(heights) == 3 and all(len(row) == 3 and min(row) > 0 and len(set(row)) == 1 for row in heights), heights
         assert no_overflow(page), "Today Focus overflows horizontally"
         account(page, "fam")
         expect(focus).to_be_visible()

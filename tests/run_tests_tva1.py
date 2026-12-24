@@ -40,6 +40,7 @@ def clear(page):
 def run(pw, w):
     t = "[%d]" % w
     b, page, ce, pe = H.start(pw, w, 900 if w > 600 else 844)
+    page.evaluate("flags=>{flags.forEach(k=>v491Parking.set(k));todayRefresh(true)}", ['orders.legacy'])
     try:
         js(page, "()=>{ const s = document.createElement('style'); s.textContent = '#tabsMain{display:none!important}'; document.head.appendChild(s); window.prompt = (m, d)=>String(d); localStorage.removeItem('dash.nudgeTest'); }")
         created = js(page, "()=>new Date(Date.now() - 3 * 3600000).toISOString()")

@@ -22,6 +22,7 @@ IDEA = "(id)=>{ const i = sat7dIdea(id); return i ? {placedAt: (i.ln4||{}).place
 def build(pw):
     """real flow: BTC Sat Short on Main → Place order → Filled → closed at the stop. Returns the persisted Firestore dump."""
     b, page, ce, pe = C5.start(pw)
+    page.evaluate("flags=>{flags.forEach(k=>v491Parking.set(k));todayRefresh(true)}", ['orders.legacy', 'nav.planTab'])
     try:
         js(page, E2.INSTALL)
         C5.mk(page, "hf8a", "BTCUSD", "Short")
@@ -128,6 +129,7 @@ def part_ports(pw, dump):
 
 def part_twice(pw):
     b, page, ce, pe = C5.start(pw)
+    page.evaluate("flags=>{flags.forEach(k=>v491Parking.set(k));todayRefresh(true)}", ['orders.legacy', 'nav.planTab'])
     try:
         C5.mk(page, "hf8b", "XAUUSD", "Short")
         C5.place(page, "hf8b"); C5.fill(page, "hf8b")

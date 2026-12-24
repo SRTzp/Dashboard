@@ -453,6 +453,7 @@ def crawl_seed(pw, w):
 def j_crawl(pw, w):
     J = "CRAWL"; b, page, ce, pe = crawl_seed(pw, w); page.set_default_timeout(5000)
     E.THAI_SEEN.clear()
+    restore_features(page, "orders.legacy", "nav.planTab", "flow.sharedCaption")
     first_click = len(E.DEAD)
     try:
         import run_tests_phase374 as P4
@@ -532,6 +533,7 @@ def j_thai(pw, w):
     J = "THAI"; b, page, ce, pe = crawl_seed(pw, w); page.set_default_timeout(5000)
     label_errors = []
     E.THAI_SEEN.clear()
+    restore_features(page, "orders.legacy", "nav.planTab", "flow.sharedCaption", "watch.inlineToolbar")
     js(page, "()=>localStorage.removeItem('dash.td6bLegacy')")
     try:
         for nm, setup in THAI_SCREENS:
@@ -552,6 +554,7 @@ def j_thai(pw, w):
     import hw1_common as HW
     b, page, pe = HW.open_hw(pw, w, 900 if w >= 900 else 844); page.set_default_timeout(5000)
     label_errors = []
+    restore_features(page, "watch.inlineToolbar")
     try:
         for nm, setup in THAI_WATCH:
             js(page, RESET)

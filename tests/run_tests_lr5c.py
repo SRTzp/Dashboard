@@ -35,6 +35,7 @@ def run(pw, w, h):
     tag = "[%s]" % w
     ph = w <= 560
     b, page, pe = C.open_port(pw, w, h)
+    page.evaluate("flags=>{flags.forEach(k=>v491Parking.set(k));todayRefresh(true)}", ['orders.legacy'])
     try:
         quotes = js(page, """()=>{
           const old = pxAuto;

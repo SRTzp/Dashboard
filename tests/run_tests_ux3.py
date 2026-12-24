@@ -271,7 +271,7 @@ def part_d(pw):
     for iso, asof, want, why in cases:
         b, page, pe = C.open_watch(pw, 1440, 900, plan_cards=False, iso=iso)
         try:
-            js(page, "()=>{ switchTab('today'); if(typeof td6bMkt !== 'undefined') td6bMkt = true; todayRefresh(true); }"); page.wait_for_timeout(300)
+            js(page, "()=>{ v491Parking.set('orders.legacy'); switchTab('today'); if(typeof td6bMkt !== 'undefined') td6bMkt = true; todayRefresh(true); }"); page.wait_for_timeout(300)
             js(page, SEED_META, asof); page.wait_for_timeout(900)
             r = js(page, STALE)
             check(f"{tag} {iso[:10]} data {asof}: {'⚠ line shown' if want else 'no line'} · {why}", (r is not None) == want, r)
@@ -283,7 +283,7 @@ def part_d(pw):
     # Daily view only + the line is gone once fresh data arrives + phone
     b, page, pe = C.open_watch(pw, 1440, 900, plan_cards=False)
     try:
-        js(page, "()=>switchTab('today')"); page.wait_for_timeout(300)
+        js(page, "()=>{v491Parking.set('orders.legacy');switchTab('today');td6bMkt=true;todayRefresh(true)}"); page.wait_for_timeout(300)
         js(page, SEED_META, "2026-11-16"); page.wait_for_timeout(900)
         shot(page, "stale-1440")
         js(page, "()=>{ td3Mode = 'w'; todayRefresh(true); }"); page.wait_for_timeout(500)
@@ -295,7 +295,7 @@ def part_d(pw):
         b.close()
     b, page, pe = C.open_watch(pw, 390, 844, plan_cards=False)
     try:
-        js(page, "()=>{ switchTab('today'); if(typeof td6bMkt !== 'undefined') td6bMkt = true; todayRefresh(true); }"); page.wait_for_timeout(300)
+        js(page, "()=>{ v491Parking.set('orders.legacy'); switchTab('today'); if(typeof td6bMkt !== 'undefined') td6bMkt = true; todayRefresh(true); }"); page.wait_for_timeout(300)
         js(page, SEED_META, "2026-11-16"); page.wait_for_timeout(900)
         r = js(page, STALE)
         check(f"{tag} 390: line shown, wraps inside the screen, no `…`, no horizontal scroll", r is not None and r["right"] <= r["w"] and r["hs"] <= r["w"] and not r["ell"], r)

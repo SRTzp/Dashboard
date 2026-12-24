@@ -107,6 +107,7 @@ def part_a(pw, w, h):
         cs["hMOMH"] = P.held_card("MOMH", 40, 100, 90, "hm1", [{"px": 100, "qty": 40}, {"px": 110, "qty": 12, "createdAt": "2026-11-18T00:00:00.000Z"}], price=102, lots_date="2026-09-01")
         cs["cmh"] = P.held_card("CMPH", 10, 100, 90, "hc1", [{"px": 100, "qty": 10}], track="ladder", price=101)
     b, page, ce, pe = P.run_with(pw, w, h, cards, trades, tab="today")
+    page.evaluate("flags=>{flags.forEach(k=>v491Parking.set(k));todayRefresh(true)}", ['orders.legacy'])
     restore_watch(page, 'stockTable')
     try:
         for t in ("CMPH", "MOMH"): P.hw(page, t, False)

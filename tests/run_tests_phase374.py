@@ -271,6 +271,12 @@ def keys_swipe(pw, w, h):
 
 
 # ───────────────────────── 3 Import from TradingView ─────────────────────────
+def open_watch_import(page):
+    button = page.locator("[data-wl1-import]")
+    if not button.is_visible():
+        page.locator("#tabWatch .dePageMenu > summary").click()
+    button.click()
+
 def imports(pw, w, h):
     tag = f"[{ENGINE}/{w}]"
     b, page, ce, pe = launch(pw, w, h)
@@ -278,7 +284,7 @@ def imports(pw, w, h):
         put_wl(page, {"NVDA": wl_doc("NVDA", trk=True, why="keep", exit_="me", trigger="t", confirmed=True), "HANA.BK": wl_doc("HANA.BK", exch="SET", exit_="Sentinel text")})
         go_watch(page)
         check(f"{tag} 3 Import button present; no TV1 export/download UI", cnt(page, "[data-wl1-import]") == 1 and cnt(page, "[data-tv1-btn], [data-tv1-dl], [data-tv1-bar]") == 0 and js(page, "()=>typeof tv1Build === 'undefined' && typeof tv1Download === 'undefined'"), "")
-        page.locator("[data-wl1-import]").click(); settle(page, 400)
+        open_watch_import(page); settle(page, 400)
         check(f"{tag} 3 popup (Mac) / bottom sheet (iPhone) opens with strategy switch + paste box + upload", cnt(page, ".wl1-sheet [data-wl1-imp-seg]") == 2 and cnt(page, "[data-wl1-imp-text]") == 1 and cnt(page, "[data-wl1-imp-file]") == 1, "")
         sheet = js(page, "()=>{ const s=document.querySelector('.wl1-sheet .ui-sheet').getBoundingClientRect(); return {bottom:Math.round(innerHeight - s.bottom), w:Math.round(s.width), cx:Math.round(s.left + s.width/2)}; }")
         check(f"{tag} 3 layout: {'bottom sheet' if w < 600 else 'centred popup'}", (sheet["bottom"] <= 2) if w < 600 else (abs(sheet["cx"] - w / 2) < 4 and sheet["bottom"] > 8), sheet)
@@ -311,11 +317,11 @@ def imports(pw, w, h):
         ids_ = wl_ids(page); db = wl_db(page)
         check(f"{tag} 3 apply: AAA.BK + BBB added as Compounder with exchange; existing HANA/NVDA untouched; no plan/order created", ids_ == sorted(["AAA.BK", "BBB", "HANA.BK", "NVDA"]) and db["AAA.BK"].get("ladder_watch") is True and db["AAA.BK"].get("exch") == "SET" and db["BBB"].get("exch") == "NASDAQ" and db["HANA.BK"] == before["HANA.BK"] and db["NVDA"] == before["NVDA"], [ids_, db.get("AAA.BK")])
         check(f"{tag} 3 no plan / card / size created by Import", js(page, "()=>coreCardsList.length") == 0, js(page, "()=>coreCardsList.length"))
-        page.locator("[data-wl1-import]").click(); settle(page, 300)
+        open_watch_import(page); settle(page, 300)
         page.locator("[data-wl1-imp-text]").fill("###WATCHLIST,NASDAQ:NVDA"); settle(page, 300)
         page.locator("#wl1ImpAdd").evaluate("e=>e.disabled") ; page.locator("[data-wl1-imp-cancel]").click(); settle(page, 300)
         check(f"{tag} 3 re-import of a file without an item never removes it", sorted(wl_ids(page)) == ids_, wl_ids(page))
-        page.locator("[data-wl1-import]").click(); settle(page, 300)
+        open_watch_import(page); settle(page, 300)
         page.locator("[data-wl1-imp-text]").fill("###CANDIDATE,SET:AAA,NASDAQ:BBB"); settle(page, 300)   # MV1 D: text with no ### section is now read as typed tickers
         check(f"{tag} 3 file without ###WATCHLIST → message 'No WATCHLIST section found', 0 added", "No WATCHLIST section found" in (txt(page, "[data-wl1-imp-err]") or "") and js(page, "()=>document.getElementById('wl1ImpAdd').disabled"), txt(page, "[data-wl1-imp-err]"))
         import tempfile, os
@@ -323,7 +329,7 @@ def imports(pw, w, h):
         page.locator("[data-wl1-imp-file]").set_input_files(fn); settle(page, 500)
         check(f"{tag} 3 .txt upload fills the box and previews (2 new)", js(page, "()=>document.querySelector('[data-wl1-n-new]').innerText") == "2" and "UPL" in js(page, "()=>document.getElementById('wl1ImpText').value"), txt(page, "[data-wl1-imp-list]"))
         if w == 390:
-            js(page, "()=>wl1ImpClose()"); page.locator("[data-wl1-import]").click(); settle(page, 300)
+            js(page, "()=>wl1ImpClose()"); open_watch_import(page); settle(page, 300)
             page.locator("[data-wl1-imp-text]").fill("###WATCHLIST,SET:HANA,NASDAQ:NVDA,SPY/QQQ,###CANDIDATE,SET:BAFS"); settle(page, 300)
             shot(page, "iphone-import-390")
         elif w >= 1024:

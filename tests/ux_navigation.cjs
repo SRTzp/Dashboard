@@ -34,7 +34,7 @@ function advance(ms){
   for(const [key,[at,f]] of timers) if(at<=now){timers.delete(key);f()}
 }
 run(section('function pb2OpenType()', 'function pb2OpenAsset('));
-Object.assign(ctx,{acctList:[{id:'main'},{id:'fam'}],closeMoreMenu(){},bdChip:'all',
+Object.assign(ctx,{focusLegacy:()=>false,acctList:[{id:'main'},{id:'fam'}],closeMoreMenu(){},bdChip:'all',
   pb2Render(){opens.push([ctx.activeTab,ctx.acctActive,ctx.pb2.nacct])}});
 ctx.pb2HoldT=0;
 el('bdPop').remove=()=>{};
@@ -64,7 +64,7 @@ for(const vertical of [true,false]) for(const tab of tabs) for(const acct of ['m
     advance(1);assert.equal(el('planPullHint').dataset.state,undefined);assert.equal(opens.length,1);advance(500);
   }
   assert(fire('touchend',125,1,700+dy*50));
-  assert.deepEqual(opens.splice(0),[[tab,acct,'main']]);
+  assert.deepEqual(opens.splice(0),[[tab,acct,['today','flow','watch'].includes(tab)?acct:'main']]);
   assert(fire('click'));
   assert(!fire('click',120,1,240,null),'Immediate dialog close must reach the picker');
   assert(fire('click'),'Second compatibility click on the bar is still swallowed');
@@ -111,7 +111,7 @@ for(const fresh of [false,true]){
   else advance(401);
   assert(!fire('click'));
 }
-console.log('PASS six tabs, two accounts, tap, vertical pull, Main default, no hold, cancellation, swipe and rapid next tap');
+console.log('PASS six tabs, two accounts, tap, vertical pull, account defaults by tab, no hold, cancellation, swipe and rapid next tap');
 run("let lr4Tab='cal';"+section('function lr4CalRender()', 'function lr4CalGo()'));
 for(const name of ['td4MacroGo','lr4ShowPlaybook','pvOpenPlaybook','ideaGoAsset']){
   const start=html.indexOf('function '+name+'(');

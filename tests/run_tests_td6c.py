@@ -234,29 +234,47 @@ def phone_fixture(pw):
         b.close()
 
 
-def default_parity(pw):
+def classic_parity(pw):
     # Check the default mockup presentation before any parked layout is restored.
     for w, h in ((1440,900), (390,844), (375,667), (320,640)):
         b, page, pe = T.open_today(pw,w,h)
         try:
             T.setplan(page)
+            current = js(page, """()=>({
+                cards:[...document.querySelectorAll('#tabToday .dailyDE .matrix .portblock')].map(e=>e.dataset.td6bCard),
+                width:document.documentElement.scrollWidth,
+                actions:!!document.querySelector('#tabToday .dailyDE [data-td6b-do]'),
+                budget:!!document.querySelector('#tabToday .dailyDE .dailyBudget')
+            })""")
+            check(f"[{w}] current Today shows actions, budget and three portfolios without overflow",
+                  current["cards"]==["comp","mom","sat"] and current["actions"] and current["budget"] and current["width"]<=w,current)
+            page.locator("#tabToday .dailyTools .newPlanDE").click(timeout=4000)
+            form = page.locator("#deDraft")
+            form.wait_for(state="visible",timeout=4000)
+            check(f"[{w}] new plan strategy and account selectors fit",
+                  all(form.locator(f'select[name="{name}"]').is_visible() for name in ("strategy","account"))
+                  and form.evaluate("f=>f.getBoundingClientRect().left>=0 && f.getBoundingClientRect().right<=innerWidth"))
+            page.keyboard.press("Escape")
+            form.wait_for(state="hidden",timeout=4000)
+            page.evaluate("()=>{v491Parking.set('orders.legacy');todayRefresh(true)}")
+            T.setplan(page)
             layout = js(page, """()=>{const box=s=>{const el=document.querySelector(s),r=el.getBoundingClientRect();return {w:r.width,h:r.height,t:r.top,b:r.bottom}};return {page:document.documentElement.scrollHeight,width:document.documentElement.scrollWidth,market:box('[data-td6b-market]'),todo:box('[data-td6c-todo]'),board:box('[data-td6b-cards]'),bar:box('[data-mp-week] .bar'),cards:[...document.querySelectorAll('[data-td6b-card]')].map(e=>e.dataset.td6bCard)}}""")
-            check(f"[{w} default] all three cards, Market, To do and Momentum meter visible in correct order", layout["cards"]==["comp","mom","sat"] and layout["bar"]["w"]>0 and layout["bar"]["h"]>0 and layout["market"]["h"]>0 and layout["todo"]["h"]>0 and layout["board"]["b"]<=layout["market"]["t"] and layout["market"]["b"]<=layout["todo"]["t"],layout)
-            check(f"[{w} default] no horizontal overflow; desktop fits all content", layout["width"]<=w and (w!=1440 or layout["page"]<=h and layout["todo"]["b"]<=h),layout)
+            check(f"[{w} classic] all three cards, Market, To do and Momentum meter visible in correct order", layout["cards"]==["comp","mom","sat"] and layout["bar"]["w"]>0 and layout["bar"]["h"]>0 and layout["market"]["h"]>0 and layout["todo"]["h"]>0 and layout["board"]["b"]<=layout["market"]["t"] and layout["market"]["b"]<=layout["todo"]["t"],layout)
+            check(f"[{w} classic] no horizontal overflow; desktop fits all content", layout["width"]<=w and (w!=1440 or layout["page"]<=h and layout["todo"]["b"]<=h),layout)
             if w == 320:
                 widths = js(page, """()=>Array.from(document.querySelectorAll('[data-td6b-di] .grow'),e=>e.offsetWidth)""")
                 check("Do now text keeps usable width when icons disappear", bool(widths) and min(widths)>=120, widths)
             js(page,"()=>td3SetMode('w')")
             wk=js(page,"""()=>({keys:[...document.querySelectorAll('.v491-week-list [data-td3-wk]')].map(e=>e.dataset.td3Wk),width:document.documentElement.scrollWidth,week:document.querySelector('.v491-week-actions select').value,current:tdMonday(thaiToday()),count:document.querySelector('[data-td3-wkcnt]').innerText,n:td3WeekModel({today:thaiToday()}).n})""")
-            check(f"[{w} default] Weekend eight task mappings, current week and real progress", wk["keys"]==["wk_impact","wk_ports","wk_news","wk_cands","wk_ideas","wk_stops","wk_chg","wk_exec"] and wk["week"]==wk["current"] and f'{wk["n"]} จาก 8' in wk["count"] and wk["width"]<=w,wk)
-            check(f"[{w} default] no page errors",not pe,pe[:3])
+            check(f"[{w} classic] Weekend eight task mappings, current week and real progress", wk["keys"]==["wk_impact","wk_ports","wk_news","wk_cands","wk_ideas","wk_stops","wk_chg","wk_exec"] and wk["week"]==wk["current"] and f'{wk["n"]} จาก 8' in wk["count"] and wk["width"]<=w,wk)
+            check(f"[{w} classic] no page errors",not pe,pe[:3])
         finally:
             b.close()
 
 
 def main():
     with sync_playwright() as pw:
-        default_parity(pw)
+        classic_parity(pw)
         structure(pw)
         todo_line(pw)
         rows(pw)

@@ -2,8 +2,22 @@
 # TS1 — one regression run. Exit code 0 only if EVERYTHING passes. One summary line per suite.
 #   bash tests/run_regression.sh            full run (node + every browser suite, 4 in parallel)
 #   bash tests/run_regression.sh --quick    node + the core browser suites (Today · Plan board · plan forms ×3 strategies · Cancel · Journal · Port risk · Settings · snapshot)
+#   bash tests/run_regression.sh --preflight /path/to/summary.tsv   rerun only previously failed browser suites
 #   JOBS=2 bash tests/run_regression.sh     fewer parallel browsers
 # Logs: $REG_OUT (default: a temp folder, path printed at the end). Suites that need Playwright/Chromium: pip install playwright && python3 -m playwright install chromium
+PREFLIGHT=0
+case "${1:-}" in
+  --preflight)
+    [ "$#" = 2 ] && [ -s "$2" ] || { echo "Provide a previous summary.tsv" >&2; exit 2; }
+    PREFLIGHT=1
+    # Read before changing directories. Only names in the existing suite list can run.
+    PRIOR=$(awk -F '\t' 'NF!=3 || $2 !~ /^[0-9]+$/ || $3 !~ /^[0-9]+$/ || seen[$1]++ {exit 2} $2!=0 {print $1}' "$2") || { echo "Invalid summary" >&2; exit 2; }
+    [ -n "$PRIOR" ] || { echo "No failing suites to recheck" >&2; exit 2; }
+    unset REG_OUT
+    ;;
+  --quick|"") ;;
+  *) echo "Unknown option: $1" >&2; exit 2 ;;
+esac
 cd "$(dirname "$0")" || exit 1
 ROOT="$(cd .. && pwd)"
 QUICK=0; [ "$1" = "--quick" ] && QUICK=1
@@ -52,6 +66,38 @@ CORE="run_tests_pv1 run_tests_re1d run_tests_re1c run_tests_re1c2 run_tests_re1b
 REST="run_tests run_tests_phase1 run_tests_phase2 run_tests_phase10 run_tests_phase19 run_tests_phase20 run_tests_phase35 run_tests_phase49 run_tests_phase50 run_tests_phase57 run_tests_phase363 run_tests_phase_sw2 run_tests_phase122 run_tests_phase365 run_tests_phase366 run_tests_phase367 run_tests_phase373 run_tests_phase_cg1 run_tests_phase_ht1 run_tests_sh1 run_tests_sh2 run_tests_lr1 run_tests_lr2 run_tests_lr3 run_tests_lrf run_tests_lrf2 run_tests_ef1b run_tests_lr4 run_tests_lr5a run_tests_lr5b run_tests_wl2 run_tests_lr5c run_tests_clean1 run_tests_en1 run_tests_sd1 run_tests_au2 run_tests_rs2a run_tests_rs2a2 run_tests_lt2 run_tests_hw1 run_tests_rs2a3 run_tests_td5 run_tests_rs2b run_tests_hw1c run_tests_hw1b run_tests_hw1d run_tests_rk1 run_tests_fs2 run_tests_nt1 run_tests_pc2 run_tests_nt1b run_tests_nt1c run_tests_nt1d run_tests_nt2 run_tests_rs2d run_tests_nt2c run_tests_hf1 run_tests_ph1 run_tests_ux3 run_tests_mv1 run_tests_hf3 run_tests_hf4 run_tests_hf5 run_tests_hf5_risk run_tests_hf6 run_tests_e2e1 run_tests_cl2 run_tests_rx1 run_tests_cp1 run_tests_mt1 run_tests_md1 run_tests_wc1 run_tests_ic1 run_tests_fs3 run_tests_hf8 run_tests_wc2 run_tests_hf9 run_tests_rk2 run_tests_wc3 run_tests_hf10 run_tests_vs1 run_tests_td6a run_tests_td6b run_tests_td6c run_tests_td6d run_tests_ex2 run_tests_ng1 run_tests_tva1 run_tests_ex2b run_tests_phaseIPH1 run_tests_sx1 run_tests_jd1 run_tests_xs1 run_tests_phaseIN1 run_tests_phaseIN2 run_tests_phaseWK2 run_tests_phaseTG1 run_tests_rm1 run_tests_hw2 run_tests_up1 run_tests_light run_tests_olddata run_tests_phaseVS2a run_tests_phaseWK2b run_tests_phaseMP1 run_tests_phaseMP3 run_tests_phaseMP1b run_tests_phaseSX2 run_tests_mp2_r2 run_tests_qa3f1 run_tests_phaseMP2R3"
 if [ $QUICK = 1 ]; then BROWSER="$CORE"; else BROWSER="$CORE $REST"; fi
 
+LABEL=regression
+if [ "$PREFLIGHT" = 1 ]; then
+  SELECTED=""
+  while IFS= read -r suite; do
+    case " $BROWSER " in
+      *" $suite "*) [[ "$suite" =~ ^[a-zA-Z0-9_]+$ ]] && [ -f "$ROOT/tests/$suite.py" ] || exit 2 ;;
+      *) echo "Cannot preflight non-browser or unknown suite: $suite" >&2; exit 2 ;;
+    esac
+    SELECTED="${SELECTED:+$SELECTED }$suite"
+  done <<< "$PRIOR"
+  BROWSER="$SELECTED"
+  FAST=()
+  LABEL=preflight
+  echo "Preflight only · logs: $OUT/logs"
+  python3 - <<'PYTHON' || exit 2
+from playwright.sync_api import sync_playwright
+with sync_playwright() as p:
+    for engine in (p.chromium, p.webkit):
+        try:
+            browser = engine.launch()
+            try:
+                page = browser.new_page()
+                page.set_content("<h1>Ready</h1>")
+                if page.locator("h1").text_content() != "Ready":
+                    raise RuntimeError("Page check failed")
+            finally:
+                browser.close()
+        except Exception as exc:
+            raise SystemExit(f"{engine.name} unavailable. No suites started. {str(exc).splitlines()[0]}")
+PYTHON
+fi
+
 line() { # name rc seconds log
   local st=PASS; [ "$2" != 0 ] && st=FAIL
   local extra; extra=$(grep -E '^(SUMMARY|PASS [0-9]+/|FAIL [0-9]+/|TS1 settings|=+ .*(pass|fail))' "$4" 2>/dev/null | tail -1 | cut -c1-90)
@@ -92,5 +138,5 @@ if [ "$workers_rc" != 0 ] || [ "$TOTAL" -ne "$(( ${#FAST[@]} + $# ))" ]; then
   exit 1
 fi
 echo "----"
-echo "regression: $((TOTAL-FAILS))/$TOTAL ok · $FAILS failing · $(( $(date +%s)-START ))s · logs: $OUT/logs"
+echo "$LABEL: $((TOTAL-FAILS))/$TOTAL ok · $FAILS failing · $(( $(date +%s)-START ))s · logs: $OUT/logs"
 [ "$FAILS" = 0 ] && exit 0 || exit 1

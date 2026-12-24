@@ -21,6 +21,10 @@ STATE = "()=>({mut:window.__e2.mut, warns:window.__e2.warns.length, ov:document.
 # CL2 owner decision, 19 Dec 2026: use the exact approved Trading-V4.9.html labels,
 # including its Thai and English mix. Keep scanning every visited screen and sheet.
 THAI = r"""()=>{ const approved = [
+    [/^· ตัวคูณ$/, '#tabFlow button[onclick="flowMarketReview()"] small .deMac'],
+    [/^(?:(?:RS|3M|1M|High|Cap|\$vol) [↑↓]|กลับรายการ) · \d+ ตัว$/, '#tabWatch button.screenModeToggle[onclick="screenTableToggle()"]'],
+    [/^\d+ ตัว$/, '#tabWatch small.watchTotal, #tabWatch small.watchHeadingCount'],
+    [/^(?:เปิดแผน|สร้างแผน) · (?:Main|Family)$/, '#tabWatch button[onclick*="deWatchPlan"]'],
     [/^เตรียมเข้า · \d+$/, '#tabToday .day-stage > strong'],
     [/^ส่งแล้ว · รอ Fill$/, '#tabToday .day-stage > .td6b-sec[data-td6b-sec="ord"] > small'],
     [/^Setup \d+ · เตรียมเข้า \d+ · Holding \d+$/, '#tabToday .td6d-ph .day-count'],
@@ -138,6 +142,8 @@ THAI = r"""()=>{ const approved = [
   const out=[]; const w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT); let n;
   while(n=w.nextNode()){ const p=n.parentElement; if(!p||/^(SCRIPT|STYLE|NOSCRIPT|TEMPLATE)$/.test(p.tagName)) continue; const t=n.nodeValue.replace(/\s+/g,' ').trim(); if(t && TH.test(strip(t)) && vis(p) && !approved.some(([pattern, selector])=>p.matches(selector) && (pattern.test(t) || pattern.test(strip(t).trim()))) && !dataLabels.some(([selector, label])=>p.matches(selector) && t === label)) out.push(t); }
   const approvedAria = [
+    [/^เรียงหุ้น ค้นหา และส่งออก$/, '#tabWatch button.screenModeToggle[onclick="screenTableToggle()"]'],
+    [/^Watch · เครื่องมือ$/, '#tabWatch .dePageMenu > summary'],
     [/^ปิด$/, 'dialog.br-modal > .br-head > button'],
     [/^เลื่อนไปดู Momentum Stock และ Momentum Lev$/, '#tabToday button.today-momentum-jump'],
     [/^ปิด$/, '.uHead button.uX'],
@@ -180,6 +186,7 @@ def thai_scan(page, where):
 def start(pw, w, h=None):
     h = h or (900 if w >= 900 else 844)
     b, page, ce, pe = launch(pw, w, h, c={})
+    page.evaluate("flags=>{flags.forEach(k=>v491Parking.set(k));todayRefresh(true)}", ['orders.legacy', 'nav.planTab', 'flow.sharedCaption', 'watch.inlineToolbar'])
     js(page, "()=>{ switchTab('today'); todayRefresh(true); }")
     js(page, "()=>satWeekPickWrite(wpWeekKey(), ['XAUUSD','BTCUSD','S50','BRENT'])")
     js(page, "()=>{ const s = tdSettings(); s.products = Object.assign({}, s.products || {}, {BRENT:{sys:'lot', perPoint:100, lotStep:0.01, minLot:0.01, cur:'USD'}}); }")
@@ -190,6 +197,7 @@ def start(pw, w, h=None):
 
 
 SPA_CONFIRM = {
+    "[data-rx-save]",  # Exit 50% saves and redraws the sheet in place.
     "[data-pb2-yes]",
     "[data-cl2-fillsave]",
     "[data-re4-go]",
@@ -290,7 +298,7 @@ def manage_row(page, sym):
 def set_price(page, sym, px, j):
     ok = click(page, manage_row(page, sym).locator('[data-hf5-btn="price"]'), f"{sym} Price ›", j)[0]
     page.locator("#hf5Px").fill(str(px)); page.wait_for_timeout(150)
-    ok &= click(page, "#csSave", f"{sym} Price Save", j)[0]
+    ok &= click(page, "#csSave", f"{sym} Price Save", j, spa=True)[0]
     return ok
 
 

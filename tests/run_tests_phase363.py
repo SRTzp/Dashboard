@@ -89,6 +89,7 @@ def zone_tests(pw, engine):
     tg = f"[{engine}]"
     # ───────── portrait 390×844 ─────────
     b, ctx, page, ce, pe, dl = launch(pw, engine, 390, 844)
+    page.evaluate("flags=>{flags.forEach(k=>v491Parking.set(k));todayRefresh(true)}", ['nav.planTab'])
     restore_watch(page, 'aiWorkbench', 'stockTable')
     try:
         go(page, "today"); n = rect(page, "#tabsMain")
@@ -139,6 +140,7 @@ def zone_tests(pw, engine):
         b.close()
     # ───────── landscape 844×390 ─────────
     b, ctx, page, ce, pe, dl = launch(pw, engine, 844, 390)
+    page.evaluate("flags=>{flags.forEach(k=>v491Parking.set(k));todayRefresh(true)}", ['nav.planTab'])
     restore_watch(page, 'aiWorkbench', 'stockTable')
     try:
         go(page, "today")

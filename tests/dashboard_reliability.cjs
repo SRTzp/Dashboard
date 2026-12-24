@@ -141,7 +141,7 @@ for(const sym of ['SMH','XLK','XLY','XLF']){
 }
 for(const [w,h] of [[660,252],[950,363],[1240,543]]){
   const chart=view.lr4ChartHtml(sectors,false,{w,h});
-  eq(chart.includes('viewBox="-25 0 '+w+' '+h+'"'),true);
+  eq(chart.includes('viewBox="0 0 '+w+' '+h+'"'),true);
   eq(chart.includes('NaN'),false);
   for(const row of sectors) eq(chart.includes('data-lr4-sec="'+row.sym+'"'),true);
 }

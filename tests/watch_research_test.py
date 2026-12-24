@@ -38,6 +38,25 @@ class TestWatch(unittest.TestCase):
             market=src.market()
         self.assertEqual(market['asOf'],'2026-12-18')
         self.assertEqual(market['closes'],[101,102])
+        self.assertEqual(market['dates'],['2026-12-17','2026-12-18'])
+        self.assertEqual(market['volumes'],[100,100])
+        src.y.history.assert_called_once_with(period='2y', timeout=12)
+
+    def test_chart_high_excludes_incomplete_and_old_sessions(self):
+        src=w.Sources.__new__(w.Sources)
+        src.t='ABC'
+        src.now=dt.datetime(2026,12,21,16,tzinfo=w.UTC)
+        days=[dt.datetime(2025,12,18),dt.datetime(2026,12,17),
+              dt.datetime(2026,12,18),dt.datetime(2026,12,21)]
+        src.y=Mock()
+        src.y.calendar={}
+        bars={'Volume':dict.fromkeys(days,100),'Close':dict.fromkeys(days,100),
+              'High':dict(zip(days,[999,125,110,888]))}
+        src.y.history.return_value=bars
+        with patch.object(w,'volume_ratio',return_value=None):
+            self.assertEqual(src.market()['high52'],125)
+            del bars['High'][days[1]]
+            self.assertNotIn('high52',src.market())
 
     def test_daily(self):
         self.assertEqual(['market'],w.due(self.item,NOW+dt.timedelta(days=1)))
