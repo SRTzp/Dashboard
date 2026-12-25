@@ -228,7 +228,9 @@ def run(playwright, width):
         focus = setup(page, main_id, top=True)
         expect(focus).to_be_visible()
         expect(focus).to_contain_text(re.compile(r"XAU", re.I))
-        expect(focus.locator(".routeInfo")).to_have_text("Main · Momentum Lev")
+        expect(focus.locator(".today-account")).to_have_text("Main")
+        expect(focus).to_have_class(re.compile(r"\bsat\b"))
+        expect(focus.locator(".event")).to_have_text("Waiting zone")
         if width == 1440:
             heights = page.locator("#tabToday .matrix .portblock").evaluate_all(
                 "nodes => nodes.map(n => [...n.querySelectorAll('.day-stage')].map(c => c.offsetHeight))"

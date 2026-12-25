@@ -292,6 +292,12 @@ class Sources:
                     int(volumes[day]) if day in volumes and math.isfinite(volumes[day])
                     and volumes[day] >= 0 else None for day,_ in visible
                 ]
+                # Parallel arrays follow the same completed, adjusted sessions as closes.
+                for field in ('Open', 'High', 'Low'):
+                    if field in df:
+                        values = {d.date(): round(float(v), 6) for d, v in df[field].items()
+                                  if v is not None and math.isfinite(v) and v > 0}
+                        rec[field.lower()+'s'] = [values.get(day) for day, _ in visible]
         try:
             dates=(self.y.calendar or {}).get('Earnings Date',[])
             rec['earnings']=min((d.isoformat() for d in dates if d>=local.date()),default=None)

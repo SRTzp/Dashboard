@@ -65,7 +65,7 @@ console.log('PASS Today portfolio only, Main / Family / Both risk source');
 {
   const a={sym:'AAA',name:'A & B',relative5:1.25,quad:'imp'};
   const b={sym:'BBB',name:'B',relative5:-0.75,quad:'lag'};
-  const flow={flowRankBy:'D',bdE:ctx.escHtml,rrgWaiting:()=>false,
+  const flow={flowRankBy:'D',bdE:ctx.escHtml,rrgWaiting:x=>!!x.old,uid:'test',rrgLastGood:{},
     ffState:()=>({rrg:{rowsD:[b,a],rowsW:[{...b,relative5:3,quad:'lead'}]}})};
   vm.runInNewContext(section('flowRanking','v491IndustryHtml'),flow);
   const daily=flow.flowRanking();
@@ -74,6 +74,19 @@ console.log('PASS Today portfolio only, Main / Family / Both risk source');
   assert(daily.includes('-0.75<small>Lagging') && daily.includes('+3.00<small>Leading'));
   flow.flowRankBy='W';
   assert(flow.flowRanking().indexOf('BBB')<flow.flowRanking().indexOf('AAA'));
+  assert.match(flow.flowRanking(),/rankPosition">—<\/span><b>AAA/);
+  flow.ffState=()=>({rrg:{rowsD:[],rowsW:[]}});
+  const cached=flow.flowRanking();
+  assert.match(cached,/Cached · 5D \/ 5W/);
+  assert.match(cached,/\+3.00<small>Leading/);
+  assert.match(cached,/\+1.25<small>Improving/);
+  assert.doesNotMatch(cached,/ยังไม่มีข้อมูล/);
+  flow.uid='another';
+  assert.doesNotMatch(flow.flowRanking(),/BBB|AAA|Cached/);
+  flow.ffState=()=>({rrg:{rowsD:[a],rowsW:[b]}});
+  flow.flowRanking();
+  flow.ffState=()=>({rrg:{rowsD:[{...a,old:true}],rowsW:[{...b,err:'bad dates'}]}});
+  assert.doesNotMatch(flow.flowRanking(),/BBB|AAA|Cached/);
 }
 // Render a complete long list, including a missing history and a Thai stock.
 {
@@ -118,6 +131,28 @@ console.log('PASS Flow rankings and Watch long list');
   assert(ctx.wrPrice({market:flat},false).includes('40W +9.7% · 10W +8.9%'));
   assert(render(260).includes('EMA 200')&&render(260).includes('360.50'));
   delete ctx.wl1TrkOf;
+  // Genuine daily OHLC only. An incomplete session falls back to the close series.
+  const values=market.closes.slice(-260);
+  market.opens=values.map((v,i)=>v+(i%2?1:-1));
+  market.highs=values.map(v=>v+2);
+  market.lows=values.map(v=>v-2);
+  for(const [track,n] of [['winner',130],['ladder',260]]){
+    ctx.wl1TrkOf=()=>track;
+    const html=render(0);
+    assert.match(html,/data-price-style="ohlc"/);
+    assert.equal((html.split('class="priceBars"')[1].split('</g>')[0].match(/<path /g)||[]).length,n);
+    assert(html.includes('O 461.00  H 462.00  L 458.00  C 460.00'));
+    assert(html.includes('pocLevel')&&html.includes('at POC'));
+  }
+  delete ctx.wl1TrkOf;
+  market.highs[0]=null;
+  assert.match(render(260),/data-price-style="close"/);
+  assert.match(render(130),/data-price-style="ohlc"/);
+  market.volumes[259]=1000000000;
+  // Final band contains closes 459 and 460 (1M + 1000M of 1059M).
+  assert(render(60).includes('≈'+(100*1001/1059).toFixed(1)+'% at POC'));
+  market.volumes[259]=1000000;
+  delete market.highs;
   market.volumes[0]=null;
   assert(!render(260).includes('POC ')&&render(130).includes('POC '));
   market.volumes.fill(0);
@@ -149,3 +184,148 @@ console.log('PASS Watch time ranges, EMA seeds, volume alignment and missing dat
   assert(ui.v491FlowTape().includes('Brake'));
 }
 console.log('PASS Plan account filters, partial exits and Flow results');
+
+// Quick Scan changes only the rendered trails. Check the production SVG for both sizes.
+{
+  const ctx={bdE:String,tw1NameAttr:()=>'',v491Parking:new Set(),rrgTf:()=>'D',innerWidth:390,innerHeight:844};
+  vm.runInNewContext(html.slice(html.indexOf('const LR4_QC ='),html.indexOf('function lr4SpeedHtml(')),ctx);
+  const rows=Array.from({length:23},(_,i)=>{
+    const quad=['lead','imp','weak','lag','flat'][Math.min(4,Math.floor(i/5))];
+    const ratio=100+(['lead','weak'].includes(quad)?1:-1)*(1+i%5);
+    const mom=100+(['lead','imp'].includes(quad)?1:-1)*(5-i%5);
+    return {sym:'T'+i,quad,ratio,mom,tailF:[100,100,101,101,102,102,103,103,ratio,mom]};
+  });
+  const snapshot=JSON.stringify(rows);
+  assert.equal(ctx.scanPick(rows).map(x=>x.sym).join(','),'T5,T6,T7,T4,T3,T2,T19,T18,T10,T11');
+  for(const tf of ['D','W'])for(const ph of [true,false]){
+    ctx.rrgTf=()=>tf;
+    const fit=ph?null:{w:650,h:260};
+    const quick=ctx.lr4ChartHtml(rows,ph,fit);
+    const full=ctx.lr4ChartHtml(rows,ph,fit,true);
+    const dense=rows.map(r=>({...r,sym:'Q'+r.sym,tailF:r.tailF.map(v=>100+(v-100)*.015)}));
+    const chart=ctx.lr4ChartHtml(dense,ph,fit);
+    const labels=[...chart.matchAll(/<text class="pt" x="([^"]+)" y="([^"]+)"/g)];
+    assert.equal(labels.length,10);
+    for(const [,x,y] of labels){
+      for(const [,xx,yy] of labels){
+        if(x===xx && y===yy)continue;
+        assert(Math.abs(x-xx)>55 || Math.abs(y-yy)>18);
+      }
+    }
+    assert.equal(new Set(labels.map(m=>m[1]+','+m[2])).size,10);
+    assert.equal(quick.match(/data-lr4-n="5"/g).length,10);
+    assert(quick.includes(tf==='W'?'5-week':'5-day'));
+    assert.equal(quick.match(/stroke-opacity="0.38"/g).length,10);
+    assert.equal(quick.match(/<ellipse /g).length,40);
+    assert.equal(chart.match(/data-lr4-n="5"/g).length,10);
+    const partial=ctx.lr4ChartHtml(rows.map(r=>({...r,tailF:r.tailF.slice(-4)})),ph,fit);
+    assert.equal(partial.match(/data-lr4-n="2"/g).length,10);
+    assert(!partial.includes('stroke-opacity="0.38"'));
+    assert.equal(full.match(/data-lr4-n="5"/g).length,23);
+    assert.equal(new Set(full.match(/data-lr4-sec="T\d+"/g)).size,23);
+  }
+  assert.equal(JSON.stringify(rows),snapshot);
+  console.log('PASS RRG selection, daily and weekly phone and desktop 10×5 / 23×5 and original data');
+}
+
+// My Ideas: keep each draft local to its owner and preserve the All order.
+{
+  const items=[{id:'recent',rank:4,late:1},{id:'old',rank:4,late:9},{id:'hit',rank:1},{id:'wrong',rank:0},{id:'rated',review:{result:'right'}}];
+  const c={uid:'owner',myQ:'',myFilter:'all',myBuilt:'',nt1All:()=>items,
+    nt1bIsDueMy:m=>!m.review,nt1bDueMy:m=>m,thaiToday:()=>'2026-12-25',NT1_RES:{right:'Right'}};
+  vm.runInNewContext(html.slice(html.indexOf('const myReviewDrafts='),html.indexOf('function nt1HdIdea('))+
+    section('nt1MyRows','nt1MySelect')+';this.drafts=myReviewDrafts;',c);
+  assert.equal(c.nt1MyRows('due').map(x=>x.id).join(','),'wrong,hit,old,recent');
+  assert.equal(c.nt1MyRows().length,5);
+  assert.equal(c.myRowStatus(items[4]),'Reviewed · Right');
+  assert.equal(c.myShortDate('2026-12-25'),'25 Dec');
+  assert.equal(c.myShortDate('2027-01-03'),'3 Jan 2027');
+  const field={dataset:{ideaId:'hit'},value:'draft',defaultValue:''};
+  c.myReviewInput(field);
+  assert.equal(c.drafts.get(c.myReviewKey('hit')).text,'draft');
+  assert(!c.drafts.has(c.myReviewKey('old')));
+  c.uid='other';assert(!c.drafts.has(c.myReviewKey('hit')));
+  c.uid='owner';field.value='';c.myReviewInput(field);
+  assert.equal(c.drafts.size,0);
+  console.log('PASS My Ideas priority, counts, dates, reviewed state and draft isolation');
+}
+
+// Compact AI research list: search belongs to the dialog, never to the underlying list.
+{
+  const theme={name:'Chips',inner:{},I:{recheck:{date:'2026-12-20'}},kill:[],cands:[{sym:'APP',state:'study'},{sym:'NVDA'},{sym:'OLD',state:'park'}],key:'need'};
+  const other={...theme,name:'Energy',key:'ready',cands:[]};
+  const expired={kind:'trade',key:'expired',title:'Gold',me:{},ai:{asset_hint:'XAU'},u:{snoozeTo:'2027-01-01'},exp:'2026-12-10'};
+  const c={ideaList:[],ideaRowsView:()=>[expired,theme,other],nt1AiState:v=>v,wlItemOf:s=>s==='NVDA'?{focus:true}:null,
+    wl5Match:it=>it.focus,v491AiFilter:'all',thaiToday:()=>'2026-12-25',myShortDate:d=>d,trdArr:()=>[]};
+  vm.runInNewContext(section('v491WatchAiData','aiBack'),c);
+  assert(c.aiMatches(theme,' nvda '));
+  assert(!c.aiMatches(theme,'OLD'));
+  assert(c.aiMatches(expired,'XAU'));
+  assert(c.aiMatches(other,'energy'));
+  assert.equal(c.aiDate(expired,c.v491WatchAiData(expired),expired),'Expired 2026-12-10');
+  assert.equal(c.aiDate(theme,c.v491WatchAiData(theme),theme),'Overdue · 2026-12-20');
+  c.v491WatchAiQuery='missing';
+  assert.equal(c.v491WatchAiRows().length,3);
+  assert.equal(c.v491WatchAiRows().at(-1),expired);
+  for(const [filter,want] of [['focus',theme],['need',theme],['ready',other]]){
+    c.v491AiFilter=filter;
+    assert.deepEqual(c.v491WatchAiRows(),[want]);
+  }
+  console.log('PASS AI Generated search, secondary ticker focus, filters, deadline and expiry');
+}
+
+{
+  const dates=Array.from({length:51},(_,i)=>new Date(Date.UTC(2026,0,i+1)).toISOString().slice(0,10));
+  const m={dates,asOf:dates.at(-1),volumes:[...Array(50).fill(100),175]};
+  assert.equal(ctx.wrVolumeRatio(m),1.75);
+  assert.equal(ctx.wrVolumeRatio({...m,relativeVolume:1.2}),1.2);
+  assert.equal(ctx.wrVolumeRatio({...m,volumes:[...Array(50).fill(10),0]}),0);
+  for(const changes of [{asOf:'2026-01-02'},{dates:dates.slice(1),volumes:m.volumes.slice(1)},
+    {volumes:Array(51).fill(0)},{volumes:[null,...m.volumes.slice(1)]},{dates:[dates[1],...dates.slice(1)]}]){
+    assert.equal(ctx.wrVolumeRatio({...m,...changes}),null);
+  }
+  console.log('PASS Momentum relative volume · provider, prior 50, zero, missing and mismatched data');
+}
+{
+  const rrg={rowsD:[{sym:'IGV',quad:'lead'}],rowsW:[{sym:'IGV',quad:'imp'}]};
+  let tf='D';
+  const w={uid:'demo',rrgLastGood:{},wl5Sec:it=>it,ffState:()=>({rrg}),rrgTf:()=>tf,
+    rrgWaiting:x=>x.old,WL5_QUAD:{lead:['','','leading'],imp:['','','improving']}};
+  vm.runInNewContext(section('flowRrgView','v491IndustryHtml')+section('wrRotation','wrCard'),w);
+  const read=()=>w.wrRotation({etf:'IGV'});
+  assert.equal(read(),'leading');
+  assert.equal(w.wrRotation({etf:'SMH'}),'—');
+  tf='W';assert.equal(read(),'improving');
+  rrg.rowsW=[];assert.equal(read(),'Cached · improving');
+  w.uid='other';assert.equal(read(),'—');
+  rrg.rowsW=[{sym:'IGV',quad:'lead',old:true}];assert.equal(read(),'—');
+  console.log('PASS Momentum sector RRG · daily, weekly, missing, cache, user isolation and model mismatch');
+}
+
+// The Core overlay must never affect chart scaling, other strategies or plan data.
+{
+  const c={...ctx,wl1TrkOf:()=> 'ladder',td3Num:String,wrData:item=>item};
+  vm.runInNewContext(section('cp1Zone','cp1HwTxt')+section('wrPrice','wrData')+
+    section('wrPeriods','wrAnnual')+section('wrCoreResearch','wrPeriod'),c);
+  const market={closes:[90,100,110]}, buyZone={lo:94,hi:97};
+  const render=z=>c.wrPrice({market,buyZone:z},false);
+  const chart=render(buyZone);
+  assert.match(chart,/Buy zone <b>94–97/);
+  assert.match(chart,/fill-opacity=".12"/);
+  assert.equal(chart.match(/data-points="[^"]+"/)[0],render(null).match(/data-points="[^"]+"/)[0]);
+  assert.doesNotMatch(render({lo:120,hi:130}),/fill-opacity=".12"/);
+  assert.doesNotMatch(render({lo:97,hi:94}),/Buy zone/);
+  c.wl1TrkOf=()=> 'winner';
+  assert.doesNotMatch(render(buyZone),/Buy zone/);
+  const ys=Array.from({length:5},(_,i)=>({end:(2021+i)+'-12-31',fyLabel:2021+i,sales:(i+1)*1e6}));
+  const qs=Array.from({length:8},(_,i)=>({end:new Date(Date.UTC(2025,3*i+3,0)).toISOString().slice(0,10),salesYoY:i}));
+  const research=(y,q)=>c.wrCoreResearch({}, {analysis:{core:{thesis:'<draft>'}}},y,q,()=> 'today');
+  const card=research(ys,qs);
+  assert.match(card,/5Y<\/button>.*8Q<\/button>/);
+  assert.match(card,/FY2021 – FY2025/);
+  assert.match(card,/Q1 FY25 – Q4 FY26/);
+  assert.match(card,/&lt;draft&gt;/);
+  assert.doesNotMatch(research([],[]),/data-period=/);
+  assert.match(research([],qs.slice(-3)),/data-period="1" aria-pressed="true"[^>]*>3Q/);
+  console.log('PASS Core zone isolation, financial ranges and partial history');
+}

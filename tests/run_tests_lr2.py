@@ -16,6 +16,16 @@ def ovf(page): return js(page, "()=>document.documentElement.scrollWidth - inner
 
 
 def part0(page, tag):
+    js(page, "()=>v491Parking.set('nav.planTab',false)")
+    js(page, "()=>switchTab('today')")
+    current = []
+    for k in "23451":
+        page.keyboard.press(k)
+        current.append(js(page, "()=>activeTab"))
+    check(f"{tag} 0: default keys skip hidden Plan", current == ["flow","watch","journal","mix","today"], current)
+    tips = js(page, "()=>visibleTabs().map(t=>document.getElementById(TAB_BTN[t]).title)")
+    check(f"{tag} 0: five visible shortcut labels", tips == ["Today · 1","Flow · 2","Watch · 3","Journal · 4","Port · 5"], tips)
+    js(page, "()=>v491Parking.set('nav.planTab',true)")
     order = js(page, "()=>TAB_ORDER")
     check(f"{tag} 0: TAB_ORDER = today,plan,flow,watch,journal,mix", order == ["today", "plan", "flow", "watch", "journal", "mix"], order)
     js(page, "()=>switchTab('today')"); page.wait_for_timeout(150)

@@ -319,7 +319,7 @@ def run_desktop(pw, w, h):
         # ================= J · Journal › Reviews
         js(page, "()=>{ switchTab('journal'); }"); page.wait_for_timeout(500)
         seg = js(page, ALLT, "[data-nt1-jsegs] button")
-        check(f"{tag} J Journal segments Trades | Reviews n | Not taken", seg == ["Trades", "Reviews 5", "Not taken 0"], seg)
+        check(f"{tag} J Journal segments Trades | Reviews n | Not taken", seg == ["Trades", "Idea Reviews 4", "Not taken 0"], seg)
         check(f"{tag} J Trades segment still shows the trade journal", js(page, VIS, "[data-lr5-view=desktop] .lr5-kpis, [data-lr5-view=desktop]"))
         js(page, "()=>nt1JSet('rev')"); page.wait_for_timeout(300)
         tl = js(page, "()=>Object.fromEntries([...document.querySelectorAll('[data-nt1-tile]')].map(t=>[t.dataset.nt1Tile, t.innerText.replace(/\\s+/g,' ').trim()]))")

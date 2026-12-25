@@ -33,12 +33,18 @@ class TestWatch(unittest.TestCase):
         src.y=Mock()
         src.y.calendar={}
         src.y.history.return_value={'Volume':dict.fromkeys(days,100),
+                                    'Open':dict(zip(days,[99,100,998])),
+                                    'High':dict(zip(days,[103,104,1000])),
+                                    'Low':dict(zip(days,[97,98,997])),
                                     'Close':dict(zip(days,[101,102,999]))}
         with patch.object(w,'volume_ratio',return_value=None):
             market=src.market()
         self.assertEqual(market['asOf'],'2026-12-18')
         self.assertEqual(market['closes'],[101,102])
         self.assertEqual(market['dates'],['2026-12-17','2026-12-18'])
+        self.assertEqual(market['opens'],[99,100])
+        self.assertEqual(market['highs'],[103,104])
+        self.assertEqual(market['lows'],[97,98])
         self.assertEqual(market['volumes'],[100,100])
         src.y.history.assert_called_once_with(period='2y', timeout=12)
 

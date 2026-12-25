@@ -121,6 +121,7 @@ eq(route({unsynced:true}),['main',true,0]);
 eq(route({hidden:true}),['fam',true,0]);
 eq(route({changed:true}),['fam',true,0]);
 const flow = new Function('rows','rs2',`
+  const v491Parking=new Set();
   const ln4HotSectors=()=>rows, bdRrgRows=()=>rows, bdE=String, rrgTf=()=>'D';
   const LR4_QF={flat:'white'}, LR4_QC={flat:'grey'}, tw1NameAttr=()=>'';
   const rs2Etf=r=>r.etf, rs2MatchBase=r=>r.ok;
@@ -140,7 +141,10 @@ for(const sym of ['SMH','XLK','XLY','XLF']){
   eq(markup.includes('data-etf="XLF"'),false);
 }
 for(const [w,h] of [[660,252],[950,363],[1240,543]]){
-  const chart=view.lr4ChartHtml(sectors,false,{w,h});
+  // All four fixture groups are improving. Quick Scan selects three, expanded shows all four.
+  const quick=view.lr4ChartHtml(sectors,false,{w,h});
+  eq((quick.match(/data-lr4-sec=/g)||[]).length,3);
+  const chart=view.lr4ChartHtml(sectors,false,{w,h},true);
   eq(chart.includes('viewBox="0 0 '+w+' '+h+'"'),true);
   eq(chart.includes('NaN'),false);
   for(const row of sectors) eq(chart.includes('data-lr4-sec="'+row.sym+'"'),true);

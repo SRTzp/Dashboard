@@ -49,7 +49,7 @@ def partA(page, tag, w):
     # open risk = Today's per-account value
     mine = js(page, "()=>re1Pct(lr2OpenRisk('main'),3)"); today = js(page, "()=>{ switchTab('today'); todayRefresh(true); const e=document.querySelector('#tabToday [data-mp-week] b'); return e ? e.innerText.replace(/\\s+/g,' ') : ''; }")
     page.wait_for_timeout(300); goto_plan(page, "main")
-    check(f"{tag} A: open risk on the board ({mine}) equals Today's Act header value", mine in b["sum"] and re.search(r"^[−-]?([\d.]+)\s*/\s*([\d.]+)%$", today) is not None and float(re.search(r"^[−-]?([\d.]+)",today).group(1)) == float(mine.rstrip("%")), [mine, b["sum"], today])
+    check(f"{tag} A: open risk on the board ({mine}) equals Today's Act header value", mine in b["sum"] and re.search(r"^[−-]?([\d.]+)%\s*/\s*([\d.]+)%$", today) is not None and float(re.search(r"^[−-]?([\d.]+)",today).group(1)) == float(mine.rstrip("%")), [mine, b["sum"], today])
     js(page, "()=>{ lr2OpenRisk = a=>0.5; bdRender(); }"); page.wait_for_timeout(150)
     check(f"{tag} A: header reads lr2OpenRisk (single source)", any(("isk 0.5%% / %s%%" % c) in txt(page, "[data-bd-sum]") or ("isk 0.50%% / %s%%" % c) in txt(page, "[data-bd-sum]") for c in [js(page, "()=>mpWeekCap('main')")]), txt(page, "[data-bd-sum]"))
     # active account only

@@ -22,7 +22,7 @@ STATE = "()=>({mut:window.__e2.mut, warns:window.__e2.warns.length, ov:document.
 # including its Thai and English mix. Keep scanning every visited screen and sheet.
 THAI = r"""()=>{ const approved = [
     [/^· ตัวคูณ$/, '#tabFlow button[onclick="flowMarketReview()"] small .deMac'],
-    [/^(?:(?:RS|3M|1M|High|Cap|\$vol) [↑↓]|กลับรายการ) · \d+ ตัว$/, '#tabWatch button.screenModeToggle[onclick="screenTableToggle()"]'],
+    [/^(?:(?:Search \/ Sort · )?(?:RS|3M|1M|High|Cap|\$vol) [↑↓]|กลับรายการ) · \d+ ตัว$/, '#tabWatch button.screenModeToggle[onclick="screenTableToggle()"]'],
     [/^\d+ ตัว$/, '#tabWatch small.watchTotal, #tabWatch small.watchHeadingCount'],
     [/^(?:เปิดแผน|สร้างแผน) · (?:Main|Family)$/, '#tabWatch button[onclick*="deWatchPlan"]'],
     [/^เตรียมเข้า · \d+$/, '#tabToday .day-stage > strong'],
@@ -100,7 +100,7 @@ THAI = r"""()=>{ const approved = [
     [/^(?:Core|Stock|Lev) · Placed · รอ Fill(?: · waiting \d+ d)?$/, '[data-focus-do] .m > span'],
     [/^เข้า Zone แล้ว ›$/, '[data-focus-zone], [data-sx2-hit]'],
     [/^รอเข้า Zone$/, '[data-sx2-phase]'],
-    [/^รอ Zone · (?:[0-9,.]+(?:–[0-9,.]+)?|—)(?: · (?:Main|Family))?$/, '[data-focus-setup] .name41 small'],
+    [/^รอ Zone · (?:[0-9,.]+(?:–[0-9,.]+)?|—)(?: · (?:Main|Family))?$/, '[data-focus-setup] .name41 small, [data-focus-setup].tradeRow .vals'],
     [/^ตรวจสอบ ›$/, '[data-td6c-doact="ex2:broker"]'],
     [/^(?:ดูคำสั่ง|ดูเหตุผล|ตรวจ SL|ขาย ⅓) ›$/, '#tabToday [data-td6b-act], #tabToday [data-td6d-sact], #tabToday [data-td6c-doact]'],
     [/^(?:BTCUSD|XAUUSD|BTCUSD · XAUUSD|XAUUSD · BTCUSD) · ราคาไม่พร้อม · พักเตือน$/, '#tabToday [data-lev-live] > span'],

@@ -34,7 +34,7 @@ def go_evd(page, default=False):
     if default:
         P44.go_ideas(page)
         page.locator(f'[data-idea="{IID}"] button.row').click()
-        page.locator("button.row:visible").filter(has=page.get_by_text("Homework", exact=True)).click()
+        page.locator("button.row:visible").filter(has=page.get_by_text("Evidence", exact=True)).click()
     else:
         restore_watch(page, "aiWorkbench")
         P44.go_ideas(page, IID)
@@ -72,7 +72,7 @@ def tests(pw, w, h, label):
         R = rows(page)
         main = [r for r in R if not r["inSkip"]]; skip = [r for r in R if r["inSkip"]]
         chk = lambda n, ok, d="": check(f"{tag} {n}", ok, d)
-        chk("1 Homework opens the selected theme and its visible Evidence fold",
+        chk("1 Evidence opens the selected theme and its visible Evidence fold",
             js(page, "()=>v491AiHomework") == IID and page.locator('[data-nt1-fold="evd"][open]').is_visible())
         chk("1 เรียง must → Track (1, 2, 3) แม้ข้อมูลเรียง 3,1,2 · ข้ามอยู่ในพับ 'Skip (1)' (ข้อ 4) · ปิดไว้เป็นค่าเริ่ม", [r["id"] for r in main] == ["1", "2", "3"] and [r["id"] for r in skip] == ["4"] and "Skip (1)" in (txt_of(page, "[data-idea-gap-skip] > summary") or "") and js(page, "()=>document.querySelector('[data-idea-gap-skip]').open") is False, json.dumps([[r["id"] for r in main], [r["id"] for r in skip]]))
         chk("1 แถว open ทุกแถวมีติ๊ก + 📝 Answer + Cannot find (รวมข้อในพับ)", all(r["st"] == "open" and r["tick"] and r["ans"] and r["un"] for r in R) and len(R) == 4, json.dumps([[r["id"], r["tick"], r["ans"], r["un"]] for r in R]))

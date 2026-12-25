@@ -18,7 +18,7 @@ const s=vm.createContext({
   re4Open:(...a)=>action=a,ex2bQuick:id=>action=['mark',id],
   RiskEngine:{mpFor:id=>({weekPct:id==='X'?1.5:1.2})}
 });
-for(const name of `focusLegacy focusTodayReady focusTodayStage1 ex2Cfg ex2Base ex2Day ex2Hm ex2Log ex2Biz ex2NextBiz tdDow ex2PlanDays ex2Timed ex2Due ex2Decision ex2Reached ex2Wrap ex2Skip ex2bFoot ex2Later ex2Drop sx1Bias mp3S1 ex2BcGet ex2BcRows ex2BcTodo ex2BrokerItem ex2BrokerRender ex2Head ex2Ticket ex2BcCurrent ex2BcWrite ex2MatchRest ex2Tick ex2OrderAction bdFill bdCancelLv td6bDoNow au2Outcome au2Exec au2WeekExec au2ChipHtml ex2NotPlacedOpen ex2MarkPlaced re1Pct mpWeekCap mpWeekText`.split(' ')){
+for(const name of `todayTask todayEntryLabel vs2Price mt1StaleDays focusLegacy focusTodayReady focusTodayStage1 ex2Cfg ex2Base ex2Day ex2Hm ex2Log ex2Biz ex2NextBiz tdDow ex2PlanDays ex2Timed ex2Due ex2Decision ex2Reached ex2Wrap ex2Skip ex2bFoot ex2Later ex2Drop sx1Bias mp3S1 ex2BcGet ex2BcRows ex2BcTodo ex2BrokerItem ex2BrokerRender ex2Head ex2Ticket ex2BcCurrent ex2BcWrite ex2MatchRest ex2Tick ex2OrderAction bdFill bdCancelLv td6bDoNow au2Outcome au2Exec au2WeekExec au2ChipHtml ex2NotPlacedOpen ex2MarkPlaced re1Pct mpWeekCap mpWeekText`.split(' ')){
   const start=html.indexOf('function '+name+'(');assert.ok(start>=0,name);
   let script='',ok=false;
   for(const line of html.slice(start,start+14000).split('\n')){
@@ -34,7 +34,7 @@ const tasks=[3,2,1].map(dn=>({key:String(dn),_a:{dn},sym:String(dn)}));
 eq(s.td6bDoNow(tasks).map(x=>x.sym).join(','),'Check broker,1,2');
 s.window.v491Parking.has=()=>false;
 const fill={key:'f',sym:'NVDA',_a:{dn:null,k:'fill'}};
-eq(s.td6bDoNow([...tasks,fill,fill]).map(x=>x.sym).join(','),'Check broker,1,2,3,NVDA');
+eq(s.td6bDoNow([...tasks,fill,fill]).map(x=>x.sym).join(','),'1,2,3,NVDA,Check broker');
 s.window.v491Parking.has=key=>key==='orders.legacy';
 
 s.ex2BrokerRender();eq(sheet.includes('#2 @ 21'),true);eq(s.ex2BcTodo().n,3);
@@ -72,4 +72,40 @@ eq((sheet.match(/data-ex2-mark/g)||[]).length,1);s.ex2MarkPlaced('p');eq(action,
 const text=ids=>s.mpWeekText(ids.map(id=>({id,v:.125})),ids,String);
 eq(text(['M','F']).includes('0.125%'),true);eq(text(['M','F']).split('1.2%').length,2);
 eq(text(['M','X']).includes('1.5%'),true);eq(html.includes('RiskEngine.POLICY.active.weeklyPct'),false);
+// A single-account sheet must constrain counts, refreshes and bulk writes.
+cfg={};items=[holding];holding.placed=new Set();
+items.push({...holding,acct:'M',id:'second',sym:'XYZ'});
+s.ex2BrokerRender('F');
+eq(sheet.includes('XYZ'),false);
+eq(s.ex2BcTodo('F').t,1);
+s.ex2MatchRest();
+eq(s.ex2BcTodo('F').n,0);
+eq(s.ex2BcTodo('M').n,1);
+eq(s.ex2BcTodo().n,1);
+eq(sheet.includes('XYZ'),false);
+s.window.v491Parking.has=()=>false;
+const plan={key:'wait',it:{status:'plan',kind:'core',ref:{}},_a:{k:'place',dn:32}};
+eq(s.td6bDoNow([plan], 'F').length,0);
+eq(s.td6bDoNow([{...plan,it:{...plan.it,ref:{sx1_method:'Pivot'}}}], 'F').length,1);
+const quote={price:54,priceAt:today,stop:55,dir:'long'};
+const task=(a,pv=quote)=>s.todayTask({it:{status:'hold'},_vs2Pv:pv},a);
+const breach={k:'stop-near',sortD:-.2};
+eq(task(breach).event,'Below SL');
+eq(task(breach).detail,'54 / SL 55 · −0.2R');
+eq(task(breach,{...quote,price:56,dir:'short'}).event,'Above SL');
+eq(task({...breach,sortD:0}).event,'At SL');
+eq(task({...breach,sortD:.2}).event,'Near SL');
+const move={k:'stop',detail:'new stop 60'};
+eq(task(move).verify,'');
+eq(task(move,{...quote,priceAt:'2026-10-01'}).label,'Verify ›');
+eq(task(move,{...quote,priceAt:null}).verify,'Price unverified');
+eq(task({...move,stopRule:'Breakeven'}).event,'Breakeven');
+const lock={k:'mt1',attr:'data-mt1-btn="stop"',stopTarget:75,detail:'5R hit'};
+eq(task(lock,{...quote,avgEntry:60}).event,'Trailing SL');
+eq(task(lock,{...quote,avgEntry:60}).detail,'SL 55 → 75');
+eq(task({...lock,stopTarget:60},{...quote,avgEntry:60}).event,'Breakeven');
+eq(task(move,{...quote,priceAt:'2026-10-01'}).verify,'Outdate · 2026-10-01');
+eq(s.todayEntryLabel('entry hit 59 d'),'Entry hit');
+eq(s.todayEntryLabel('Day 3'),'Day 3');
+eq(s.todayTask({it:{entry:120}},{k:'fill',detail:'waiting 84 d'}).event,'Awaiting fill');
 console.log('Execution:',count,'checks passed');
