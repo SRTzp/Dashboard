@@ -193,11 +193,11 @@ eq(s.entryCancelLev(open),false);
 {
  const empty=()=>'', no=()=>false;
  const ctx={...s,acctList:[],focusLegacy:no,focusTodayStage1:no,focusTodayReady:no,
-  td6bE:String,td6cQ:String,td6cAct:()=>({k:'manage',label:'Manage ›'}),
+  vs2Price:String,td6bE:String,td6cQ:String,td6cAct:()=>({k:'manage',label:'Manage ›'}),
   vs2Direction:empty,vs2Row:()=>null,td6bAttr:empty,todayOwner:empty,todayTag:empty,
   td6cBtn:empty,v491TodayActionLabel:empty,lr2AcctOf:it=>it.acct,td6bPortOf:()=> 'comp',v491Parking:{has:no}};
  const extract=name=>{const a=html.indexOf('function '+name+'(');assert(a>=0);return html.slice(a,html.indexOf('\n}',a)+2)};
- vm.runInNewContext(code+'\n'+extract('v491RowDisclosure')+'\n'+extract('td6bItemHtml'),ctx);
+ vm.runInNewContext(code+'\n'+extract('v491RowDisclosure')+'\n'+extract('todayTask')+'\n'+extract('td6bItemHtml'),ctx);
  const it={id:'held',sym:'NVDA',kind:'core',status:'hold',acct:'main',
   ref:{acct:'main',lots:[{qty:10,px:100}],entrySplit:{account:'main',port:'comp'}}};
  const render=()=>ctx.td6bItemHtml({it,key:'b:held',sec:'hold',sym:it.sym,port:'comp'},false);

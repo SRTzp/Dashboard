@@ -58,7 +58,7 @@ def run(pw, w, h):
         screen.locator('[data-rs2-row][data-sym=PLTR]').click()
         detail = screen.locator('aside') if desk else screen.get_by_role("dialog", name="Screen")
         detail_text = detail.inner_text()
-        check(f"{tag} mockup Screen row opens live PLTR detail", detail.is_visible() and all(text in detail_text for text in ("PLTR", "RS 97", "$390.0B / $5.2B")), detail_text)
+        check(f"{tag} mockup Screen row opens live PLTR detail", detail.is_visible() and all(text in detail_text for text in ("PLTR", "RS 12M · 97", "$390.0B / $5.2B")), detail_text)
         if not desk:
             detail.get_by_role("button", name="Close").click()
         check(f"{tag} mockup Screen has no horizontal overflow", js(page, "()=>document.documentElement.scrollWidth <= innerWidth"))

@@ -4,6 +4,15 @@ from pathlib import Path
 import re, json
 ROOT = Path(__file__).resolve().parents[1]
 import rs2a_common
+from nt1_common import MY
+from lr5_common import idea_doc
+
+# Watch navigation starts on Ideas even when a direct preview opens Momentum.
+themes = {}
+for i, title in enumerate(("Memory chips stay tight", "Grid power demand"), 1):
+    doc = idea_doc(f"en-idea-{i}", title)
+    themes[doc["id"]] = {"idea_log": doc.pop("log", []), "idea": doc, "user": {}}
+
 rows = rs2a_common.MOCK
 
 class Server(BaseHTTPRequestHandler):
@@ -18,6 +27,8 @@ class Server(BaseHTTPRequestHandler):
             seed = """
 const mockRows=ROWS, series={}, asOf='2026-12-23';
 const seed=(sub,key,data)=>firebase.__mockDb.__seedDoc(['users','testuid',sub,key],data);
+for(const [id,item] of Object.entries(MY_IDEAS)) seed('ideas_my',id,item);
+for(const [id,item] of Object.entries(AI_THEMES)) seed('ideas',id,item);
 for(const [idx,r] of mockRows.entries()){
  const dates=[];
  for(let ms=Date.parse(asOf);dates.length<260;ms-=86400000){
@@ -32,7 +43,7 @@ for(const [idx,r] of mockRows.entries()){
  seed('watchlist',r.t,{ticker:r.t,market:'US',port:'core',industry:r.i,added_at:'2026-10-01T00:00:00Z',ladder_watch_set:true,ladder_watch:idx%2===0,watchResearch:{symbol:r.t,version:1,market:r.t==='ZETA'?{asOf}:{asOf,...series[r.t]},profile:{name:r.n,description:'Example company for chart layout testing.'}}});
 }
 seed('rs2','latest',{rows:mockRows,n:mockRows.length,asOf});seed('rs2','_meta',{asOf});seed('rs2','charts_0',{series:JSON.stringify(series),asOf});
-""".replace('ROWS', json.dumps(rows))
+""".replace('ROWS', json.dumps(rows)).replace("MY_IDEAS", json.dumps(MY)).replace("AI_THEMES", json.dumps(themes))
             html = html.replace('</head>', '<script>' + mock + '\n;(()=>{' + seed + '})();</script></head>')
             html = html.replace('</body>', """<script>window.addEventListener('load',()=>setTimeout(()=>{const rr=RRG_SYMS.slice(0,22).map((x,i)=>{const ratio=100+1.7*Math.sin(i*7.1),mom=100+1.6*Math.cos(i*2.1);return {sym:x.s,model:RRG_MODEL,ratio,mom,quad:ratio>=100?(mom>=100?'lead':'weak'):(mom>=100?'imp':'lag'),dMom:.3,tailF:[0,1,2,3,4].flatMap(k=>[ratio+(4-k)*.11*Math.sin(i),mom+(4-k)*.12*Math.cos(i)])}});ffState().rrg={rowsD:rr,rowsW:rr,lastBar:'2026-12-23',build:8};
 switchTab('watch');wlSetView('wl');wl1TrkSet('winner');v491WatchStockOpen('ZETA');},900));</script><div style="position:fixed;right:5px;bottom:0;color:#777;font-size:10px;pointer-events:none;z-index:99999">MOCK DATA</div></body>""")

@@ -48,7 +48,7 @@ def run(pw, w, h):
               and result.locator("strong").all_inner_texts() == ["-0.52R", "40%"], result.inner_text())
         result.get_by_label("P&L in baht").click()
         check(f"{tag} A: default baht disclosure shows −฿15.5k",
-              result.locator("details[open] span").inner_text() == "−฿15.5k")
+              result.locator("details[open] span").inner_text() == "−฿15.5k · Est. FX")
         page.locator('[data-lr5-row="main:x1"]').click()
         check(f"{tag} A: a default row opens the selected trade's visible review",
               page.locator('.lr5-sheet [data-lr5-review="main:x1"]').is_visible())
@@ -67,11 +67,11 @@ def run(pw, w, h):
         if not ph:
             # wins NVDA + PTT = 2/5 = 40% · avg R win (+0.4, PTT has no stop) = +0.4 · loss (−1.299, −1.0, −0.2)/3 = −0.833 → −0.8
             check(f"{tag} B: Main · win rate 40% · win +0.4R · loss −0.8R", k["win"]["big"] == "40%" and k["win"]["sub"] == "win +0.4R · loss −0.8R", k["win"])
-            check(f"{tag} B: Main · followed 4 / 5 · 1 discretionary exit", k["followed"]["big"] == "4 / 5" and "1 discretionary exit" in k["followed"]["sub"], k["followed"])
+            check(f"{tag} B: Main · followed 0 / 1 · 1 discretionary exit", k["followed"]["big"] == "0 / 1" and "1 discretionary exit" in k["followed"]["sub"], k["followed"])
             check(f"{tag} B: Main · not taken 4 (2 hesitated · 1 missed · 1 other)", k["nottaken"]["big"] == "4" and k["nottaken"]["sub"] == "2 hesitated · 1 missed · 1 other", k["nottaken"])
         else:
-            check(f"{tag} B: Main · phone cards Result / Followed / Not taken / To review", k["followed"]["big"] == "4 / 5" and k["nottaken"]["big"] == "4" and k["nottaken"]["sub"] == "2 hesitated" and "win rate 40%" in k["followed"]["sub"], k)
-        check(f"{tag} B: Main · to review = 1 (XAU has no reason; the others have a review or an exit tag)", k["toreview"]["big"] == "1", k["toreview"])
+            check(f"{tag} B: Main · phone cards Result / Followed / Not taken / To review", k["followed"]["big"] == "0 / 1" and k["nottaken"]["big"] == "4" and k["nottaken"]["sub"] == "2 hesitated" and "win rate 40%" in k["followed"]["sub"], k)
+        check(f"{tag} B: Main · to review = 4 (exit tags alone do not confirm a review)", k["toreview"]["big"] == "4", k["toreview"])
         rs = rows(page)
         check(f"{tag} B: Main · 5 rows, newest first (XAU 17 · AMD 16 · PTT 14 · NVDA 13 · BTC 12), Oct / Aug trades excluded", [x["k"].split(":")[1] for x in rs] == ["x1", "a1", "p1", "n1", "b1"], [x["k"] for x in rs])
         rm = {x["k"].split(":")[1]: x["t"] for x in rs}
@@ -79,7 +79,7 @@ def run(pw, w, h):
         check(f"{tag} B: moved-stop trade (planned stop 90, moved to 98) reads −0.2R, not −1.0R", "−0.2R" in rm["a1"] and "−1.0R" not in rm["a1"], rm["a1"])
         check(f"{tag} B: no stored original stop → R '—' with a tooltip", "—" in rm["p1"] and js(page, "()=>{ const r = document.querySelector('[data-lr5-row$=\":p1\"] .lr5-r, [data-lr5-row$=\":p1\"] b.lr5-r'); return r ? r.title : ''; }").startswith("No original stop"), rm["p1"])
         check(f"{tag} B: P&L in the trade's currency (XAU −$382 · PTT +฿1.0k)", "−$382" in rm["x1"] and "+฿1.0k" in rm["p1"], [rm["x1"], rm["p1"]])
-        check(f"{tag} B: plan marks: NVDA × Early exit · others ✓ Followed" if not ph else f"{tag} B: plan marks: NVDA ✗ early exit", ("× Early exit" in rm["n1"] if not ph else "✗ early exit" in rm["n1"]) and ("✓" in rm["b1"]), [rm["n1"], rm["b1"]])
+        check(f"{tag} B: plan marks: NVDA × Early exit · BTC Pending" if not ph else f"{tag} B: plan marks: NVDA ✗ early exit", ("× Early exit" in rm["n1"] if not ph else "✗ early exit" in rm["n1"]) and ("pending" in rm["b1"].lower()), [rm["n1"], rm["b1"]])
         # --- Both
         pick(page, "journal", "both")
         k = kpis(page); rs = rows(page)
@@ -89,7 +89,7 @@ def run(pw, w, h):
         rm = {x["k"].split(":")[1]: x["t"] for x in rs}
         check(f"{tag} Both: each row keeps its own currency (S50 +฿19.2k · CPALL −฿2.0k · XAU −$382)", "+฿19.2k" in rm["s1"] and "−฿2.0k" in rm["f1"] and "−$382" in rm["x1"], [rm["s1"], rm["f1"]])
         if not ph:
-            check(f"{tag} Both: win rate 43% (3 of 7) · avg R win +1.4R · loss −0.9R · followed 6 / 7", k["win"]["big"] == "43%" and k["win"]["sub"] == "win +1.4R · loss −0.9R" and k["followed"]["big"] == "6 / 7", [k["win"], k["followed"]])
+            check(f"{tag} Both: win rate 43% (3 of 7) · avg R win +1.4R · loss −0.9R · followed 1 / 2", k["win"]["big"] == "43%" and k["win"]["sub"] == "win +1.4R · loss −0.9R" and k["followed"]["big"] == "1 / 2", [k["win"], k["followed"]])
             check(f"{tag} Both: not taken 6 = 3 hesitated · 1 missed · 1 invalidated · 1 other", k["nottaken"]["big"] == "6" and k["nottaken"]["sub"] == "3 hesitated · 1 missed · 1 invalidated · 1 other", k["nottaken"])
         # Both does not change the stored accounts
         check(f"{tag} Both: the switch never changed the active account or wrote anything", js(page, "()=>acctActive") == "main")
@@ -148,7 +148,7 @@ def run(pw, w, h):
         check(f"{tag} C: …and it is persisted to the account book (round trip)", pst and pst["why"] == "gap" and pst["lesson"].startswith("Do not hold"), pst)
         check(f"{tag} C: other trades / the other account are untouched", json.dumps(C.js(page, "()=>getBook('fam').trades.map(t=>t.review||null)")) == before and js(page, "()=>getBook('main').trades.filter(t=>t.review).length") == 2)
         k = kpis(page); rm = {x["k"].split(":")[1]: x["t"] for x in rows(page)}
-        check(f"{tag} C: after saving, To review = 0 and the row shows 'Gap / slippage'", k["toreview"]["big"] == "0" and "Gap / slippage" in rm["x1"], [k["toreview"], rm["x1"]])
+        check(f"{tag} C: after saving, To review = 3 and the row shows 'Gap / slippage'", k["toreview"]["big"] == "3" and "Gap / slippage" in rm["x1"], [k["toreview"], rm["x1"]])
         # Both: save goes to the trade's own account
         pick(page, "journal", "both")
         page.locator('[data-lr5-row="fam:f1"]').click()

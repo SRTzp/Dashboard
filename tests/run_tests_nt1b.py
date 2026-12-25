@@ -350,7 +350,7 @@ def part_plan(pw):
         check(f"{tag} M Make plan › opens the plan editor on Plan with the ticker + level as entry", o["tab"] == "plan" and o["mode"] == "new" and o["entry"] == "102" and o["pend"] == "avgo" and (o["tk"] or "").upper() in ("AMD", ""), o)
         tr0 = js(page, "()=>myList.find(x=>x.id==='avgo').planId")
         check(f"{tag} M …nothing is linked before the plan is saved", tr0 is None)
-        check(f"{tag} M coreNewSave calls the link hook right after the new card is written", js(page, "()=>/coreWrite\\(id, card\\);\\s*try\\{ nt1bLinkPlan\\(id, rd\\.ticker\\)/.test(coreNewSave.toString())"))
+        check(f"{tag} M coreNewSave calls the link hook right after the new card is written", js(page, "()=>/coreWrite\\(id, card\\);\\s*if\\(card\\.plan\\)quickOrder\\(rd\\.ticker,copyType,card\\.plan\\.entry,card\\.plan\\.stop\\);\\s*try\\{ nt1bLinkPlan\\(id, rd\\.ticker\\)/.test(coreNewSave.toString())"))
         # the sandbox snapshot is stale, so the form cannot save here — write the card the way coreNewSave does, then run the hook it calls
         js(page, "()=>{ coreWrite('ccnew1', {acct:tdHome(), ticker:'AMD', market:'US', strategy:'W', plan:{entry:102, stop:95}, stop:95, stopHistory:[], px:null, lots:[], status:'plan', created_at:new Date().toISOString()}); nt1bLinkPlan('ccnew1', 'AMD'); }"); page.wait_for_timeout(900)
         after = js(page, "()=>coreCardsList.filter(c=>coreNorm(c.ticker)==='AMD').map(c=>c.id)")

@@ -22,7 +22,7 @@ check(hold({price:109},{},{k:'stop-near'}).meta.includes('past stop'));
 check(hold({price:null}).priceWarning.includes('No price'));
 check(hold({price:133}).meta.includes('0.4R to TP'));
 check(!hold({price:133,priceAt:'2026-12-01'}).meta.includes('to TP'));
-check(hold({price:133,priceAt:'2026-12-01'}).priceWarning.includes('Stale'));
+check(hold({price:133,priceAt:'2026-12-01'}).priceWarning.includes('Outdate'));
 check(hold({legs:[{out:true,done:true,qty:25}]}).qty.includes('#75'));
 const lev=hold({heldQty:.2,unit:'lot',price:74.3,stop:77,rUnit:1,dir:'short',legs:[{out:true,done:true,qty:.2}]},{kind:'sat',rs:{k:'runner',tp2:74}});
 check(lev.qty.includes('0.2 lot'));
@@ -62,7 +62,7 @@ for(const h of splitRows){
  check(h.includes('1 / 3 ไม้')&&h.includes('Add 50%')&&h.includes('entryOpen('));
 }
 const oldRows=rows({it,_vs2Pv:{...pv,priceAt:'2026-12-01'}},{k:'stop-near',label:'Near stop ›',fn:'open()'});
-for(const h of oldRows) check(h.includes('Stale')&&!h.includes('0.4R'));
+for(const h of oldRows) check(h.includes('Outdate')&&!h.includes('0.4R'));
 const shortRows=rows({it:{...it,kind:'sat',acct:'fam',ref:{bias:'Short'},rs:{k:'runner',tp2:74}},_vs2Pv:{...pv,heldQty:.2,unit:'lot',price:74.3,stop:77,rUnit:1,dir:'short'}});
 for(const h of shortRows){
  check(h.includes('Short')&&h.includes('0.2 lot')&&h.includes('TP2')&&h.includes('>F<'));
@@ -70,7 +70,7 @@ for(const h of shortRows){
 }
 for(const h of rows({it,_vs2Pv:{...pv,price:null}},{k:'hw',label:'Homework ›',fn:'hw()'})) check(h.includes('No price')&&h.includes('hw()'));
 check(api.vs2Row(x,{blocked:true})===null);
-check(hold({priceAt:null}).priceWarning.includes('Stale'));
+check(hold({priceAt:null}).priceWarning.includes('Outdate'));
 check(!hold({priceAt:null,price:134}).meta.includes('to TP'));
 check(hold({price:110}).meta.includes('2026-12-14'));
 check(hold({price:132.5}).meta.includes('0.5R to TP'));
@@ -112,3 +112,23 @@ const td6bE=String,ln4TodoGrouped=x=>x,ln4TodoItems=()=>[],td5List=()=>mine,
 check(!/News 0|Mine 0/.test(todo(0,[]))&&todo(0,[]).includes('Exec 1/2'));
 check(todo(2,[{}]).includes('News 2')&&todo(2,[{}]).includes('Mine 1'));
 console.log('VS2c direction, Flow, Watch and To do:',n-prev,'checks passed');
+
+// Weekend snapshot is a reminder, independent of the review checklist.
+{
+  const basis = {Main:{ok:true}, Family:{ok:true}};
+  const reminder = new Function('re1Accts','re1L','re1Name','td3E',
+    src('tdDow','tdMonday') + html.match(/function aw1SnapDue\(acct\)[^\n]+/)[0] + '\n' +
+    src('v491WeekendSnapshot','v491WeekChecklist') + 'return v491WeekendSnapshot;'
+  )(()=>Object.keys(basis), id=>({basis:basis[id]}), String, String);
+  const sat='2026-12-26', sun='2026-12-27', fri='2026-12-25';
+  assert.equal(reminder(fri), '');
+  assert.equal(reminder(sat,true), '');
+  assert.match(reminder(sat), /Main \+ Family/);
+  basis.Main.confirmedThisWeek=true;
+  assert.match(reminder(sun), /snapshot · Family<\/span>/);
+  basis.Family.confirmedThisWeek=true;
+  assert.equal(reminder(sun), '');
+  basis.Main.ok=false;
+  assert.match(reminder(fri), /snapshot · Main<\/span>/);
+  console.log('Weekend snapshot: 6 checks passed');
+}

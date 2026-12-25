@@ -22,6 +22,19 @@ const draw=(a,y)=>{
 };
 (async()=>{
   const {a,payload}=boot();
+  const levels=(data,sym='NVDA')=>Array.from(a.render({id:'levels',...data},true,sym)
+    .split('class="values"')[1].matchAll(/<b [^>]*>([^<]+)<\/b>/g),m=>m[1]);
+  const theme={idea:{candidates:[{sym:'NVDA',zone:{lo:175,hi:188},sl:170},{sym:'AMD'}]}};
+  assert.deepEqual(levels(theme),['175–188','120.00','170']);
+  assert.deepEqual(levels(theme,'AMD'),['—','120.00','—']);
+  const trade={kind:'trade',ai:{asset_hint:'NVDA',entry:'Close above 188 with volume above 1.5× average',sl:176}};
+  assert.deepEqual(levels(trade),['188','120.00','176']);
+  assert.deepEqual(levels({...trade,me:{entry:'Break above 191',sl:181}}),['191','120.00','181']);
+  assert.deepEqual(levels({...trade,me:{entry:'Wait 3 days'}}),['—','120.00','176']);
+  assert.deepEqual(levels(trade,'AMD'),['—','120.00','—']);
+  assert.deepEqual(levels({kind:'trade',ai:{entry:'Break above 2,700',wrong_if:['Lower orders']}}),['2700','120.00','—']);
+  assert.deepEqual(levels({chartA:{lines:[{symbol:'NVDA',x:.5,level:118}]},zone:'bad',invLevel:-1}),['—','120.00','—']);
+  console.log('PASS AI levels · ticker isolation, trade overrides, ranges, missing levels and rays');
   open(a,'1');draw(a,50);draw(a,25);await Promise.resolve();
   assert(!open(a,'2').includes('data-ray-index='));
   assert(!open(a,'1',true).includes('data-ray-index='));

@@ -26,7 +26,7 @@ def views(page):
     """the state / % / date every view shows for the current fixture"""
     return js(page, """()=>{
       const out = {}; const q = s => document.querySelector(s);
-      switchTab('flow'); try{ bdRender && bdRender(); }catch(e){} ffRenderRegime(); try{ bdFlowTopRender(); bdOpenRow('regime'); }catch(e){}   // QF1: the Regime card sits in a Flow row (TD6 / LN3) — open it
+      v491Parking.set('flow.regimeDetails',true); switchTab('flow'); try{ bdRender && bdRender(); }catch(e){} ffRenderRegime(); try{ bdFlowTopRender(); bdOpenRow('regime'); }catch(e){}   // QF1: the Regime card sits in a Flow row (TD6 / LN3) — open it
       const hero = q('[data-ff-cap=hero]'); out.flowStrip = hero ? {pc: String(parseInt(hero.textContent, 10)), txt: hero.parentElement.innerText.replace(/\\s+/g,' ')} : null;   // QF1: LN3 Flow hero (was the RM1 risk strip)
       out.budget = hero ? hero.parentElement.querySelector('.ln3-fh span').textContent + ' ' + hero.firstChild.textContent.trim() : null; out.nBudget = document.querySelectorAll('[data-ff-cap=hero]').length; out.nSplit = document.querySelectorAll('[data-bd-rs-mom],[data-bd-rs-comp],[data-ff-cap=mom],[data-ff-cap=comp]').length;
       const rs = q('[data-rm1-line]'); if(rs){ const b = rs.getBoundingClientRect(), strip = q('#ffRegime').getBoundingClientRect(), cs = getComputedStyle(rs);

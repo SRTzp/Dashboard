@@ -175,9 +175,8 @@ def part_b(pw):
             js(page, DENY)
             U.rr_prep(page, None, key=""); flow(page)
             st = js(page, FLOWST)
-            check(f"{tag} permission-denied → amber '⚠ Can’t read the job’s RRG data · add the Firebase rule for rrg (see Settings)'", st and st.startswith("⚠ Can’t read the job’s RRG data · add the Firebase rule for rrg (see Settings)"), st)
-            if w == 1440:
-                check(f"{tag} …the Watch/Flow RRG card says it too", (js(page, CARDST) or "").startswith("⚠ Can’t read the job’s RRG data") or True)
+            check(f"{tag} permission-denied → amber '⚠ Can’t read the job’s RRG data · add the Firebase rule for rrg (see Settings)'", st and st.removeprefix("Cached daily · Date unavailable · ").startswith("⚠ Can’t read the job’s RRG data · add the Firebase rule for rrg (see Settings)"), st)
+            check(f"{tag} Flow warning is visible and matches the card", bool(st) and js(page, CARDST) == st and page.locator('[data-lr4-rrg] [data-rrg-note]').is_visible(), st)
             shot(page, "rrg-denied-%d" % w)
             # permission-denied with a key → "· loading from Twelve Data…" then progress
             reqs.clear(); U.rr_prep(page, None, key="k"); js(page, "()=>{ RRG_CFG.cooldownMs = 4000; }")
@@ -216,7 +215,7 @@ def part_b(pw):
         # stale
         U.rr_prep(page, U.rr_doc("2026-11-13"), key=""); flow(page)
         st = js(page, FLOWST)
-        check(f"{tag} stale doc → 'Job data from 13 Nov (old)'", st and st.startswith("Job data from 13 Nov (old)"), st)
+        check(f"{tag} stale doc → 'Job data from 13 Nov (old)'", st and st.removeprefix("Cached daily · 2026-11-18 · ").startswith("Job data from 13 Nov (old)"), st)
         # partial: 2 symbols missing → 21 tails from the job + the line
         d = U.rr_doc(); S = json.loads(d["symsJ"]); [S.pop(k) for k in ("XHB", "JETS")]; d["symsJ"] = json.dumps(S, separators=(",", ":")); d["missing"] = ["XHB", "JETS"]
         reqs.clear(); U.rr_prep(page, d, key=""); flow(page)
@@ -233,7 +232,7 @@ def part_b(pw):
         # 6 of 23 missing (< 80%) → not used
         d2 = U.rr_doc(); S2 = json.loads(d2["symsJ"]); [S2.pop(k) for k in list(S2)[1:7]]; d2["symsJ"] = json.dumps(S2, separators=(",", ":"))
         U.rr_prep(page, d2, key=""); flow(page); n = js(page, STATE); st = js(page, FLOWST)
-        check(f"{tag} fewer than 80% of the symbols → job data not used, line says 'Job data incomplete'", n["src"] != "job" and st and st.startswith("Job data incomplete (17/23 symbols)"), [n, st])
+        check(f"{tag} fewer than 80% of the symbols → job data not used, line says 'Job data incomplete'", n["src"] != "job" and st and st.startswith("Cached daily · 2026-11-18 · Job data incomplete (17/23 symbols)"), [n, st])
         # fresh doc in the new JSON shape → all from the job, no Twelve Data
         reqs.clear(); U.rr_prep(page, U.rr_doc(), key=""); flow(page); n = js(page, STATE); st = js(page, FLOWST)
         check(f"{tag} fresh doc (datesJ / symsJ strings) → 23 tails from the job, no Twelve Data call, no job note", n["src"] == "job" and n["d"] == 23 and n["tails"] == 23 and not reqs and not n["miss"] and "no job data" not in (st or ""), [n, reqs[:1], st])

@@ -16,8 +16,7 @@ RESTORE = [
     "port.accountNote", "port.legacyDetails",
 ]
 PORT_LABELS = {
-    "สถานะเปิด", "ต้นทุน / notional", "Stock และ Lev ใช้เพดานร่วมกันภายในบัญชีเดียว",
-    "วงเงินที่เหลือ · คำนวณจากความเสี่ยงสัปดาห์นี้",
+    "Stock และ Lev ใช้เพดานร่วมกันภายในบัญชีเดียว",
 }
 
 
@@ -63,6 +62,13 @@ def run(pw, w, h):
         check(f"{tag} weekly consumers, manual override and rejected dates", quotes["weekly"] == 100 and quotes["manual"] == 111 and quotes["bad"] == [100]*3, quotes)
         deltas = [a[3]-b[3] for a,b in zip(quotes["daily"],quotes["fallback"])]
         check(f"{tag} daily allocation per account, unchanged cost/cash/risk", deltas == [11*10*33,5*10*33] and all(a[:3]==b[:3] for a,b in zip(quotes["daily"],quotes["fallback"])), quotes)
+        check(f"{tag} Unreported cash is not inferred from exposure",
+              js(page, "()=>lr5cData().sel.every(a=>a.cash===null)"))
+        # A fully specified split for the legacy at-cost reconciliation below.
+        js(page, """()=>{for(const [acct,core,sat] of [['main',234300,435600],['fam',115500,0]]){
+            const snap=in1Snap(getBook(acct).settings);
+            snap.split={core,sat,cash:snap.equity-core-sat};
+        }}""")
         restore_port(page)
         sw = js(page, "()=>[...document.querySelectorAll('[data-lr-sw=\"port\"] button')].map(b=>b.innerText.trim().replace(/\\s+/g,' '))")
         check(f"{tag} A: switch Main · Family · Both from the shared LR5b switch, default Both", sw == ["M Main", "F Family", "Both"] and js(page, "()=>lrSwCur('port')") == "both", sw)

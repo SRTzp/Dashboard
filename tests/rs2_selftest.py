@@ -174,9 +174,9 @@ t('sample: fewer names than k → all of them', len(b.pick_sample(['A', 'B', 'C'
 t('week_seed', b.week_seed(dt.datetime(2026, 11, 20)) == '2026-W47')
 t('symbol conversion BRK.B → BRK-B · Stooq form', b.ysym_of('BRK.B') == 'BRK-B' and b.ysym_of('bf.b') == 'BF-B' and b.stooq_symbol('BRK-B') == 'brk-b.us')
 today = dt.date.today()
-csv = 'Date,Open,High,Low,Close,Volume\n' + '\n'.join('%s,1,1,1,%d,1000' % ((today - dt.timedelta(days=i)).isoformat(), 10 + i) for i in (500, 3, 2, 1))
+csv = 'Date,Open,High,Low,Close,Volume\n' + '\n'.join('%s,1,1,1,%d,1000' % ((today - dt.timedelta(days=i)).isoformat(), 10 + i) for i in (800, 500, 3, 2, 1))
 sd = b.parse_stooq_csv(csv)
-t('Stooq CSV reader: keeps the last 410 days only, close + volume', len(sd['close']) == 3 and sd['vol'] == [1000.0] * 3 and b.parse_stooq_csv('No data') == {} and b.parse_stooq_csv('') == {})
+t('Stooq CSV reader: keeps the last 730 days only, close + volume', len(sd['close']) == 4 and sd['vol'] == [1000.0] * 4 and b.parse_stooq_csv('No data') == {} and b.parse_stooq_csv('') == {})
 t('Stooq reader is off unless RS2_SOURCE=stooq', b.fetch_fn() is b._yf_fetch_chunk)
 # 3M / 1M ratings land on the rows
 r3 = [r for r in rows if r['t'] == 'L39'][0]
@@ -388,6 +388,17 @@ t('part pointers', ranked[39]['chartPart']==0 and ranked[40]['chartPart']==1)
 m = json.loads(packs['charts_0']['series'])['X0']
 t('OHLC aligned after trimming', m['opens'][-1]==bars[-1][1]-1 and m['highs'][0]==bars[20][1]+2 and m['lows'][0]==bars[20][1]-2)
 t('aligned price and volume', len(m['dates'])==260 and m['dates'][-1]==asof and m['volumes']==list(range(20,280)) and m['closes'][-1]==289.1234)
+t('retain older closes for EMA', len(m['closes'])==280 and m['closes'][0]==bars[0][1])
 t('stale rows excluded', not dict(b.chart_docs('2027-01-04', ranked, data)))
 t('mismatched volumes excluded', not dict(b.chart_docs(asof, ranked[:1], {'X0':dict(close=bars,vol=[1])})))
+# Today briefing: relative and price highs use separate fields.
+old_watch = [dict(t='ABC',r=89,x=120,rsTrail=list(range(80,90)),o=-.01)]
+now_watch = [dict(t='ABC',r=92,x=122,c=122,xd='2026-12-23',o=0,h=0,cl20=[110,122])]
+b.watch_rs_trails(old_watch, now_watch, ['ABC'], '2026-12-23','2026-12-22')
+brief=b.changes_diff(old_watch,now_watch,['ABC'],'2026-12-23','2026-12-22')['brief']
+t('price breakout with no RS high', brief[0]['high']==120 and brief[0]['c']==122)
+t('rolling observed RS ratings',brief[0]['trail']==list(range(81,90))+[92])
+b.watch_rs_trails(now_watch,now_watch,['ABC'],'2026-12-23','2026-12-23')
+t('same session replaces last rating',now_watch[0]['rsTrail']==brief[0]['trail'])
+t('non-watch rows excluded',not b.changes_diff(old_watch,now_watch,[],'2026-12-23','2026-12-22')['brief'])
 print('PASS %d checks' % ok)

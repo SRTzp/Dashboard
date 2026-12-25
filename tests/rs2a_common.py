@@ -20,12 +20,12 @@ def row(t, n, s, i, e, r, p, l, h, o, c, v, hi=None, m3=None, m1=None, nx=None, 
 
 MOCK = [
     row("NVDA", "NVIDIA", "Technology", "Semiconductors", "NASDAQ", 99, 96, "u", 2, 0.0, 182.40, 38.1e9, nx="2026-11-25", mc=4.4e12),
-    row("ZETA", "Zeta Global", "Technology", "Software - Application", "NYSE", 99, 93, "u", 0, -0.14, 24.80, 190e6, mc=860e6),
+    row("ZETA", "Zeta Global", "Technology", "Software - Application", "NYSE", 99, 93, "u", 0, -0.14, 24.80, 190e6, nx="2027-02-04", mc=860e6),
     row("PLTR", "Palantir", "Technology", "Software - Infrastructure", "NASDAQ", 97, 95, "u", 0, -0.08, 168.10, 5.2e9, 182.6, m3=94, m1=88, nx="2026-12-02", mc=390e9),
     row("APP", "AppLovin", "Technology", "Software - Application", "NASDAQ", 96, 97, "u", 0, -0.11, 612.30, 3.1e9, mc=205e9),
     row("CRDO", "Credo Technology", "Technology", "Semiconductors", "NASDAQ", 95, 86, "u", 2, 0.0, 141.20, 620e6, mc=25.3e9),
     row("HOOD", "Robinhood", "Financial Services", "Capital Markets", "NASDAQ", 94, 97, "f", 0, -0.12, 128.50, 2.4e9, mc=110e9),
-    row("GE", "GE Aerospace", "Industrials", "Aerospace & Defense", "NYSE", 91, 91, "f", 0, -0.06, 296.70, 1.1e9, mc=315e9),
+    row("GE", "GE Aerospace", "Industrials", "Aerospace & Defense", "NYSE", 91, 91, "f", 0, -0.06, 296.70, 1.1e9, nx="2027-01-21", mc=315e9),
     row("RKLB", "Rocket Lab", "Industrials", "Aerospace & Defense", "NASDAQ", 90, 79, "u", 0, -0.09, 56.40, 980e6, mc=28.6e9),
 ]
 

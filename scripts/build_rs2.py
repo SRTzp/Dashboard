@@ -22,7 +22,7 @@ OTHER_URL = 'https://www.nasdaqtrader.com/dynamic/SymDir/otherlisted.txt'
 MIN_CLOSE = 10.0
 MIN_ADV = 10_000_000.0
 ADV_WIN = 50
-HISTORY_DAYS = 410            # calendar days ≈ 13.5 months ≈ 280 sessions (RS needs 253 + 20 for rating4wAgo)
+HISTORY_DAYS = 730            # 260 visible sessions plus up to 200 earlier closes for EMA
 CHUNK = 200
 DOC_LIMIT = 900 * 1024        # bytes per Firestore doc (hard limit 1 MiB)
 PART_ROWS = 500
@@ -450,6 +450,22 @@ def watch_syms(watch):
     return out
 
 
+def watch_rs_trails(prev_rows, rows, watch, as_of, prev_as_of):
+    """Carry up to ten observed ratings for Watch. Replace repeat runs of the same close."""
+    old = {r['t']: r for r in prev_rows}
+    watched = watch_syms(watch)
+    for row in rows:
+        if row['t'] not in watched or row.get('r') is None:
+            continue
+        prior = old.get(row['t'], {})
+        history = prior.get('rsTrail') or []
+        if not history and prior.get('r') is not None:
+            history = [prior['r']]
+        if prev_as_of == as_of:
+            history = history[:-1]
+        row['rsTrail'] = history[-9:] + [row['r']]
+
+
 def changes_diff(prev_rows, rows, watch, as_of, prev_as_of):
     """no previous run → empty list · a/b/c are for stocks on Watch, d/e for stocks that are not · ≤ 30 items, compact"""
     doc = {'asOf': as_of, 'prevAsOf': prev_as_of or '', 'items': []}
@@ -486,6 +502,24 @@ def changes_diff(prev_rows, rows, watch, as_of, prev_as_of):
         L = sorted(by[k], key=lambda x: (-x[0], x[1]['sym']))
         items += [x[1] for x in (L[:CHG_TOP] if k in 'de' else L)]
     doc['items'] = items[:CHG_MAX]
+    # Keep the previous closing high separate from the benchmark-relative RS high.
+    # This small digest avoids loading the full Screen table on Today.
+    brief = []
+    for r in rows:
+        t = r['t']
+        p = prev.get(t)
+        if not p or t not in wl:
+            continue
+        high, close = p.get('x'), r.get('c')
+        breakout = bool(high and close and close > high and r.get('xd') == as_of)
+        crossed = p.get('r') is not None and p['r'] < 90 <= r['r']
+        if not (breakout or crossed or (safe(lead, p) and not safe(lead, r))):
+            continue
+        detail = {'sym': t, 'from': p.get('r'), 'to': r['r'], 'o': r.get('o'), 'trail': r.get('rsTrail', [])}
+        if breakout:
+            detail.update(high=high, c=close, cl20=r.get('cl20', []))
+        brief.append(detail)
+    doc['brief'] = brief[:CHG_MAX]
     return doc
 
 
@@ -548,10 +582,11 @@ def chart_docs(as_of, rows, data):
                 day = str(day)[:10]
                 volume = int(vol) if vol and math.isfinite(vol) and vol > 0 else None
                 bars[day] = (round(float(close), 6), volume)
-            dates = sorted(bars)[-260:]
+            history = sorted(bars)[-460:]
+            dates = history[-260:]
             if len(dates) < 2 or dates[-1] != as_of or abs(bars[dates[-1]][0]-row['c']) > .00501:
                 continue
-            series[row['t']] = dict(dates=dates, closes=[bars[d][0] for d in dates],
+            series[row['t']] = dict(dates=dates, closes=[bars[d][0] for d in history],
                                     volumes=[bars[d][1] for d in dates])
             for field in ('opens', 'highs', 'lows'):
                 if field in source:
@@ -794,6 +829,7 @@ def build(base, now, seed_sectors=None, watch=None):
         with_mcaps(rows, mcache)
         as_of = data_as_of(spy, data)       # HF2 — the newest bar fetched this run, NOT the weekly table's date
         prev_rows, prev_as_of = load_rows(col)      # RS2a3 — read BEFORE latest is overwritten
+        watch_rs_trails(prev_rows, rows, watch, as_of, prev_as_of)
         for key, doc in chart_docs(as_of, rows, data):
             col.document(key).set(doc)
         docs = split_docs(as_of, rows)

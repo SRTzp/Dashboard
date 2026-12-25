@@ -17,7 +17,7 @@ def first_view(page, card, name, engine, width):
               r.left>=-1 && r.right<=innerWidth+1 &&
               root.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2));
         };
-        return {market:visible('.wr-stats'), business:visible('.wr-summary'),
+        return {market:visible('.wr-stats'), business:visible(root.querySelector('.wr-fold')?'.wr-fold > summary':'.wr-summary'),
             trend:visible(':scope > .wr-scroll tbody tr:first-child, .wr-core [data-series]:not([hidden]) tbody tr:first-child'),
             fits:root.scrollWidth<=root.clientWidth+1};
     }""")
@@ -26,6 +26,11 @@ def first_view(page, card, name, engine, width):
 
 
 def check_snapshot(card):
+    fold=card.locator('.wr-fold')
+    if fold.count():
+        assert not fold.evaluate('el=>el.open')
+        fold.locator(':scope > summary').click()
+        expect(fold.locator('.wr-summary')).to_be_visible()
     box=card.locator('.wr-summary')
     link=box.locator('.wr-business summary')
     for expanded in [False,True,False]:

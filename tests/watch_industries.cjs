@@ -108,3 +108,24 @@ assert.equal(env.screenMarket({...row,c:361},false),null);
 env.uid='second';assert.doesNotMatch(env.screenClose(row),/POC /);
 assert.match(env.screenClose(row),/20 sessions · Volume Profile unavailable/);
 console.log('PASS Watch and Screen history, ranges, price checks and account isolation');
+
+// Pre-chart closes seed the MA, while OHLC and volume cover only visible sessions.
+env.uid='fixture';
+series.closes=Array(200).fill(95).concat(series.closes);
+for(const [chart,period] of [[env.wrPrice(env.screenChartItem(row),false,260,true),50],
+                             [env.wrPrice({...old,track:'ladder'},false,260),200]]){
+  assert.match(chart,new RegExp('EMA '+period+' '));
+  assert.equal(chart.match(/<polyline points="([^"]+)" stroke="#8aa6c8"/)[1].trim().split(/\s+/).length,260);
+  assert.match(chart,/data-price-style="ohlc"/);
+  assert.doesNotMatch(chart,/NaN|Infinity/);
+}
+assert.equal(env.wrChartMarket({ticker:'ZETA',market:'US'}).closes.length,460);
+vm.runInContext(block('function rs2Earn(', 'function rs2PresetOk('),env);
+env.rs2Item=()=>({next_check_date:'2027-02-04'});
+env.wl5NextOf=it=>it.next_check_date;
+env.lr5Utc=Date.parse;
+env.thaiToday=()=>'2027-02-01';
+assert.equal(env.rs2Earn(row),null);
+assert.equal(env.rs2Earn({...row,nx:'2027-02-30'}),null);
+assert.equal(env.rs2Earn({...row,nx:'2027-02-04'}).d,3);
+console.log('PASS full 260-point Screen and Core EMA, earnings date isolation');
