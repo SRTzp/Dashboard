@@ -10,10 +10,10 @@ books.main={settings:settings(5e6),trades:[gold,nv]};
 const s50=trade('s','S50',4,900,880,1,'THB');
 books.fam={settings:settings(1e7),trades:[s50,{...nv,qty:5},trade('p','PTT.BK',3000,33,30,1,'THB','core')]};
 const env={acctList:accounts,getBookSafe:id=>books[id],getBook:id=>books[id],ps1E:id=>books[id].settings.equitySnapshots[0].equity,
-  tradeCur:t=>t.cur,thaiToday:()=>'2026-12-25',in1NoCap:s=>s,re1DryKey:String,PORTS:{core:{cur:'THB'},satB:{cur:'USD'}},
+  thaiToday:()=>'2026-12-25',in1NoCap:s=>s,re1DryKey:String,PORTS:{core:{cur:'THB'},satB:{cur:'USD'}},
   productCfg:s=>({contract:{S50:200,XAUUSD:100}[s]||1,lotStep:1,minLot:1,cur:s==='S50'?'THB':'USD'})};
 vm.createContext(env);
-vm.runInContext([section('const PRODUCTS =','function productCustomMap'),section('function lr5cIsFut','/* Port only.'),
+vm.runInContext([section('function tradeCur(','function portCapTHB'),section('const PRODUCTS =','function productCustomMap'),section('function lr5cIsFut','/* Port only.'),
  section('function in1Snap(','function in1AcctOfState'),section('function re1DrySrc','let re1DryLast'),
  section('function lr2Futures','function lr2ActHead')].join('\n'),env);
 const leg=(t,px,fx=33)=>env.portLeg(t,fx,px);
@@ -30,6 +30,14 @@ for(const mult of [1,200]){
 }
 for(const mult of [1,300])assert.equal(leg({...s50,sym:'GO',mult},910).risk,24000);
 assert.equal(leg({...nv,sym:'GO'},110).risk,1815);
+assert.equal(leg({...nv,sym:'GOZ26'},110).risk,1815);
+for(const sym of ['GO','GOZ26','GOH27']){
+  const raw={...s50,cur:undefined,mult:1,sym};
+  assert.equal(leg(raw,930).pnl,36000);
+  assert.equal(leg(raw,930).risk,24000);
+  assert.equal(raw.cur,undefined);assert.equal(raw.mult,1);
+}
+for(const sym of ['GOOG','GOLD','GOA26','GOZ2','GOZ260'])assert.equal(env.lr5cIsFut(sym,'satB'),null);
 assert.equal(leg({...s50,sym:'S50Z26',mult:1},930).risk,16000);
 assert.equal(leg({...s50,bias:'Short',sl:920},890).pnl,8000);
 assert.equal(leg({...s50,bias:'Short',sl:880},870).atStop,16000);

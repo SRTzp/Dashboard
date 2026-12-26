@@ -41,3 +41,6 @@ L.basis.snapshot={bkkDate:'2026-09-28'};
 assert.match(detail('main'),/Snapshot stale/);
 assert.match(detail('main'),/2026-09-28/);
 console.log('Today Momentum detail and limit checks passed');
+
+// Include live alerts in the existing Today regression entry point.
+require('./lev_live_test.js');

@@ -1,11 +1,11 @@
-# Trading Dashboard · 25 Dec 2026
+# Trading Dashboard · 26 Dec 2026
 
 ## Start here
 
 - Worktree `/Users/peach/Documents/ChatGPT/Trading Dashboard/Dashboard-Visual-Repair`
 - Branch `codex/restore-dec23-layout`
-- Approved local baseline tag `dashboard-baseline-2026-12-25` supersedes `1e9ad01`. Keep this filename as the stable resume entry point.
-- Check `git status --short --branch`, `git rev-parse --short HEAD` and `git merge-base --is-ancestor dashboard-baseline-2026-12-25 HEAD` before editing. Continue from this baseline or its latest local descendant. Preserve subsequent work. Leave generated screenshots and untracked comparison mockups alone.
+- Latest local checkpoint `dashboard-checkpoint-2026-12-26` builds on approved baseline `3a5f2c3` (`dashboard-baseline-2026-12-25`). Keep this filename as the stable resume entry point.
+- Check `git status --short --branch`, `git rev-parse --short HEAD` and `git merge-base --is-ancestor dashboard-checkpoint-2026-12-26 HEAD` before editing. Continue from this checkpoint or its latest local descendant. Preserve subsequent work. Leave generated screenshots and untracked comparison mockups alone.
 - Local only. No redesign, push or merge without owner approval. Preserve the approved UI, stored data, risk rules, account separation and trading workflows. Keep replies short in English.
 
 ## Approved scope
@@ -16,6 +16,20 @@
 - Watch includes My Ideas tracking and review, AI Generated, Momentum Stock, Core and Screen. Keep saved idea rays, chart history for moving averages, six-month Momentum and Screen views and one-year Core. Volume Profile and POC are estimates. Never fabricate missing market values.
 - Watch to Plan includes autofill, risk checks and per-account duplicate detection. Preserve editable Auto Position and Quick Copy. Pending Limit and Stop copy Entry, Market copies SL. Keep manual copy including TP1 and TP2.
 - Journal and Port stay at the agreed base scope pending real use. Preserve off-plan warnings, review and FX handling, Futures multipliers and Main/Family isolation. Defer enhancements until requested.
+
+## Local checkpoint · 26 Dec 2026
+
+- Today and Flow show Risk-off indicators and consistent sizing colors. Today keeps half risk inline and explains new Leaders using RS and distance from the high.
+- Screen uses six-month line charts for Quick and Detail, with loading and short-history handling. Business Snapshot checks ticker identity and shows available quarterly metrics. Keep missing data explicit.
+- Journal and Port share futures contract values and currency handling. Entry fees apply once on scale-outs. New exits reopen reviews.
+- The latest five fixes guard repeated or stale confirmations, show combined linked exits, enforce lot steps, validate exit dates and keep EMA values out of Volume Profile price bounds.
+
+## Verification · 26 Dec 2026
+
+- Before the latest five fixes, 166/166 passed (150/150 in 5,790 seconds in `regression.mkPQUX` plus 16 Node suites).
+- After the fixes, 41/41 offline suites passed. Owner ran `python3 tests/risk_screen_layout.py` successfully at 1440, 390 and 430px in desktop and mobile browser layouts.
+- The nine-suite targeted run returned exit 1. LR5a passed 154/154. CL2 failed at 390 and 1440 because it expected exactly half of an odd number of XAUUSD lot steps. Corrected the test to verify both legs and total quantity (0.35 → 0.17 sold, 0.18 left). Trading logic unchanged in that correction. Offline Journal checks passed and the owner confirmed the CL2 rerun passed 56/56. The other seven individual summaries were not supplied.
+- Continue one issue at a time with focused tests and local checkpoints. Reserve one full regression for when changes are complete before merge. This checkpoint has not had a post-fix full run. Push and merge require separate owner approval.
 
 ## Verification · 25 Dec 2026
 

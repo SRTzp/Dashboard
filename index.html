@@ -7415,7 +7415,7 @@ html body #mainWrap #tabWatch .aiChips .seg button[data-key]{font-size:12px!impo
     <div class="hint" id="cpInfo" style="margin-bottom:12px"></div>
     <div class="frow">
       <div class="f"><label for="cpExitPrice">Exit Price</label><input type="number" step="any" inputmode="decimal" id="cpExitPrice" name="cpExitPrice" aria-describedby="cpPreview" autocomplete="off" oninput="cpRefresh()"></div>
-      <div class="f"><label for="cpExitDate">Exit Date</label><input type="date" id="cpExitDate" name="cpExitDate" aria-describedby="cpPreview" autocomplete="off"></div>
+      <div class="f"><label for="cpExitDate">Exit Date</label><input type="date" id="cpExitDate" name="cpExitDate" required oninput="cpRefresh()" aria-describedby="cpPreview" autocomplete="off"></div>
     </div>
     <div class="f"><label for="cpQty">Qty to close (max <span id="cpMaxQty"></span>)</label>
       <input type="number" step="any" inputmode="decimal" id="cpQty" name="cpQty" aria-describedby="cpPreview" autocomplete="off" oninput="cpRefresh()">
@@ -10733,7 +10733,7 @@ function re1CloseCostsMount(t, A){
     if(!h){ h = document.createElement('div'); h.id = 'cpRe1'; h.setAttribute('data-re1-closecosts', ''); pv.parentNode.insertBefore(h, pv.nextSibling); }
     const L = re1L(A), idea = L && L.ideas.find(i=>(i.rowIds || []).indexOf(t.id) >= 0), known = !!(idea && L.costsFor(idea).known);
     h.innerHTML = `<div class="re1-box" style="margin-top:8px">${known ? '<div class="re1-f">Costs from Settings are applied. Optional override for this trade:</div>' : '<div class="re1-w" data-re1-addcosts>Costs missing — the result is Unknown. <a href="#" onclick="event.preventDefault();closeClosePos&&closeClosePos();openSettings()">Add costs ›</a> or enter them here.</div>'}
-      <div class="re1-ctl" style="margin-top:6px"><input type="text" inputmode="decimal" id="cpFees" placeholder="Fees (total)" aria-label="Fees"><input type="text" inputmode="decimal" id="cpSwap" placeholder="Swap (total)" aria-label="Swap"></div></div>`;
+      <div class="re1-ctl" style="margin-top:6px"><input type="text" inputmode="decimal" id="cpFees" oninput="cpRefresh()" placeholder="Fees (total)" aria-label="Fees"><input type="text" inputmode="decimal" id="cpSwap" oninput="cpRefresh()" placeholder="Swap (total)" aria-label="Swap"></div></div>`;
   }catch(e){ console.warn('re1 close costs:', e); }
 }
 function re1CloseCostsRead(){ const g = id=>{ const el = document.getElementById(id), v = el ? parseFloat(String(el.value).replace(/,/g, '')) : NaN; return isFinite(v) && v >= 0 ? v : null; }; return {fees:g('cpFees'), swap:g('cpSwap')}; }
@@ -14304,7 +14304,7 @@ function wk2Data(){
     acctList.forEach(a=>{
       withAccount(a.id, ()=>{
         const grp = new Map();
-        (state.trades || []).forEach(t=>{ if(t.status !== 'closed' || !(t.exitPrice > 0)) return; const k = t.posGroup || t.id; if(!grp.has(k)) grp.set(k, []); grp.get(k).push(t); });
+        (state.trades || []).forEach(t=>{ if(t.status !== 'closed' || !(t.exitPrice > 0)) return; const k = t.posGroup || t.id; if(!grp.has(k)) grp.set(k, []); grp.get(k).push(portRiskTrade(t)); });
         grp.forEach(legs=>{
           legs.sort((x, y)=>String(x.exitDate || '').localeCompare(String(y.exitDate || '')));
           const lead = legs[legs.length - 1]; if(!inW(lead.exitDate || lead.date)) return;
@@ -19481,7 +19481,7 @@ const GATE_SHORT = {L:'Logic', N:'Numbers', R:'Refute', M:'Missing'};
 /* แบบมีชื่อกำกับ — ใช้ในหน้าหุ้นรายตัวที่มีที่ว่างพอ */
 
 /* ================= currency helpers ================= */
-function tradeCur(t){ return t.cur || PORTS[t.port].cur; }
+function tradeCur(t){ return t.cur || portRiskTrade(t).cur || PORTS[t.port].cur; }
 function tradeSym(t){ return tradeCur(t)==='USD' ? '$' : '฿'; }
 function portCapTHB(k){ return in1PortTHB(in1AcctOfState(state), k).thb; }   /* IN1 — from the Equity snapshot (split, else cap % × Total) · never capital.* */
 function portCapEst(k){ return in1PortTHB(in1AcctOfState(state), k).est; }
@@ -19547,7 +19547,7 @@ function posAddDaysISO(iso, n){ const d = new Date(iso + 'T00:00:00Z'); d.setUTC
 function totalTHB(){ return in1TotalTHB(in1AcctOfState(state)); }   /* IN1 — the account's snapshot Total (Core + Sat + Cash) */
 
 /* ================= planned-risk calc ================= */
-function riskOf(t){ return Math.abs(t.entry - t.sl) * t.qty * (t.mult||1); }
+function riskOf(t){ return Math.abs(t.entry - t.sl) * t.qty * (portRiskTrade(t).mult||1); }
 function riskTHBOf(t){ return tradeCur(t)==='USD' ? riskOf(t)*state.settings.fx : riskOf(t); }
 /* 7E-1 — สูตรความเสี่ยงค้างสูตรเดียว (฿): open = posOpenRisk (SL เลยทุน = 0) · plan = riskTHBOf · อื่น ๆ = 0
    ใช้ใน summarize · แถบบัญชี · mixAcctStats · บล็อกสรุป · footer — riskOf/riskTHBOf/realizedROf คงไว้ให้ R ใน Journal */
@@ -19566,6 +19566,7 @@ function summarize(){
 
 /* ================= realized (closed-trade) calc ================= */
 function realizedPnlOf(t){
+  t = portRiskTrade(t);
   if(t.status!=='closed' || !(t.exitPrice>0)) return null;
   const dir = t.bias==='Short' ? -1 : 1;
   if(!re1CostsOn() || t.costsOff === true) return (t.exitPrice - t.entry) * t.qty * (t.mult||1) * dir;   /* RE-C2 §6 — Costs OFF (or closed while OFF): gross, strict sign on gross */
@@ -19589,6 +19590,7 @@ function sl0Of(t){
   return null;
 }
 function realizedROf(t){
+  t = portRiskTrade(t);
   const pnl = realizedPnlOf(t); if(pnl===null) return null;
   const s0 = sl0Of(t);   /* R uses the entry SL (moving the SL later does not change R) · an add-on trade already carries its own sl0 */
   const risk = s0!=null ? Math.abs(t.entry - s0) * t.qty * (t.mult||1) : riskOf(t);
@@ -19700,6 +19702,7 @@ function hexToRgba(hex, alpha){
    เสี่ยงค้าง = |entry−sl| × qty × mult (สกุลของไม้) · SL เลยทุนแล้ว (Long: sl≥entry · Short: sl≤entry) = 0 + ป้าย "ล็อกกำไร" */
 const POS_PORT_ORDER = ['core','satB'];
 function posOpenRisk(t, fx){
+  t = portRiskTrade(t);
   const cur = tradeCur(t), en = +t.entry, sl = +t.sl;
   const locked = sl>0 && ((t.bias==='Long' && sl>=en) || (t.bias==='Short' && sl<=en));
   const amt = locked ? 0 : Math.abs(en-sl) * (+t.qty||0) * (t.mult||1);
@@ -19738,7 +19741,7 @@ function posBtns(t, A){
 function posBuildSection(A){
   const fx = state.settings.fx, today = posThaiToday();
   const ports = acctPorts();
-  const rows = state.trades.filter(t=>t.status==='open' && ports.indexOf(t.port)>=0).slice().sort((a,b)=>{
+  const rows = state.trades.filter(t=>t.status==='open' && ports.indexOf(t.port)>=0).map(portRiskTrade).sort((a,b)=>{
     const pa = POS_PORT_ORDER.indexOf(a.port), pb = POS_PORT_ORDER.indexOf(b.port);
     if(pa!==pb) return pa-pb;
     return String(a.openedAt||a.date||'').localeCompare(String(b.openedAt||b.date||''));
@@ -21248,7 +21251,7 @@ function ps1Positions(A){
       if(P1 && P1.stops && P1.stops.length>1 && t.id===c.trade_id && Math.abs(stp - P1.stops[0].px) < 1e-9) stp = P1.avgStop;   /* multi-SL plan: status stop = SL row 1; risk math uses the blended SL while the stop has not been moved */
       out.push({id:t.id, ticker:t.sym, bucket, side:t.bias, qty:+t.qty, mult:t.mult||1, avg:+t.entry, stop:stp, px, fx:k});
     } else if(t.port==='satB'){
-      out.push({id:t.id, ticker:t.sym, bucket:'sat', side:t.bias, qty:+t.qty, mult:t.mult||1, avg:+t.entry, stop:+t.sl, px:null, fx:k});
+      out.push({id:t.id, ticker:t.sym, bucket:'sat', side:t.bias, qty:+t.qty, mult:portRiskTrade(t).mult||1, avg:+t.entry, stop:+t.sl, px:null, fx:k});
     }
   });
   return out;
@@ -22254,7 +22257,7 @@ function lr5Collect(){
   lrSwIds('journal').forEach(id=>{
     withAccount(id, ()=>{
       const grp = new Map();
-      state.trades.forEach(t=>{ if(t.status !== 'closed' || !(t.exitPrice > 0)) return; const k = t.posGroup || t.id; if(!grp.has(k)) grp.set(k, []); grp.get(k).push(t); });
+      state.trades.forEach(t=>{ if(t.status !== 'closed' || !(t.exitPrice > 0)) return; const k = t.posGroup || t.id; if(!grp.has(k)) grp.set(k, []); grp.get(k).push(portRiskTrade(t)); });
       grp.forEach(legs=>{
         legs.sort((a, b)=>String(a.exitDate || '').localeCompare(String(b.exitDate || '')));
         const lead = legs[legs.length - 1], first = legs[0];
@@ -22266,10 +22269,12 @@ function lr5Collect(){
         const {pnl,thb,usd,estimateUsd,estimateThb}=cash;
         let risk = 0, ok = true; legs.forEach(t=>{ const s0 = sl0Of(t); if(!(s0 > 0)) ok = false; else risk += Math.abs(t.entry - s0) * (t.qty || 0) * (t.mult || 1); });
         const r = ok && risk > 0 ? pnl / risk : null;
-        const rvLeg = legs.slice().reverse().find(t=>t.review) || null, rev = rvLeg ? rvLeg.review : null;
-        const why = rev && rev.why ? rev.why : lr5WhyOf(lead);
+        // A review covers only exits already saved. Keep the lesson for the next review.
+        const newest = legs.slice().reverse();
+        const pending = newest.find(t=>!LR5_WHY.some(([key])=>key===t.review?.why));
+        const reviewed = !pending, rev = newest.find(t=>t.review)?.review;
+        const why = lr5WhyOf(pending || lead);
         const a = acctList.find(x=>x.id === id);
-        const reviewed=LR5_WHY.some(([key])=>key===rev?.why);
         out.push({usd,estimateUsd,estimateThb,key:id + ':' + lead.id, acct:id, a, lead, first, legs, ids:legs.map(t=>t.id), sym:lead.sym, port:lead.port, bucket, cur:tradeCur(lead), cs:tradeSym(lead), pnl, thb, r, why, lesson:(rev && rev.lesson) || '', reviewed, plan:(reviewed||tradeOffPlan(lead))?lr5Plan(lead,why,pnl):{k:'pending',tx:'Pending'}, date:lead.exitDate || lead.date || '', dir:lead.bias,
           sl0:sl0Of(first), qty:legs.reduce((s, t)=>s + (t.qty || 0), 0), entry:legs.reduce((s, t)=>s + (t.entry || 0) * (t.qty || 0), 0) / Math.max(1e-9, legs.reduce((s, t)=>s + (t.qty || 0), 0)), exit:legs.reduce((s, t)=>s + (t.exitPrice || 0) * (t.qty || 0), 0) / Math.max(1e-9, legs.reduce((s, t)=>s + (t.qty || 0), 0)),
           thesis:first.thesis || null, snap:first.orderSnap || null, plannedEntry:first.plannedEntry, mult:lead.mult || 1, sl:lead.sl, tp:lead.tp, openDate:first.date});
@@ -22605,8 +22610,11 @@ function lr5Render(){
     if(nt1JSeg === 'nt'){ host.innerHTML = `<div class="lr5"><header class="lr5-hd"><h1>Journal</h1></header><div class="v491-journal-tabs">${nt1JSegHtml()}</div><section class="lr5-tbl"><h2 class="v49-section-title">${escHtml([lr5Scope(),lr5PerLabel(),lr5PortLabel(LR5.port)].join(' · '))}</h2>${lr5NtListHtml(lr5NotTaken())}</section></div>`; return; } }   /* NT1 — Journal › Reviews */
   const phone = lr5Phone(), e = escHtml;
   const rows = lr5Collect(), nt = lr5NotTaken(), s = lr5Stats(rows, nt);
+  const previous = lr5Find(LR5.sel);
   LR5.rows = rows;
-  if(!rows.some(x=>x.key === LR5.sel)){ const f = rows[0]; if(f){ LR5.sel = f.key; LR5.draft = lr5DraftFor(f); } else { LR5.sel = null; LR5.draft = null; } }
+  const selected = lr5Find(LR5.sel);
+  if(selected && previous && lr5DraftKey(previous)!==lr5DraftKey(selected)) LR5.draft=lr5DraftFor(selected);
+  if(!selected){ const f = rows[0]; if(f){ LR5.sel = f.key; LR5.draft = lr5DraftFor(f); } else { LR5.sel = null; LR5.draft = null; } }
   const sw = lrSwitchHtml('journal');
   const periodCopy = {week:'สัปดาห์นี้',month:'เดือนนี้',quarter:'ไตรมาสนี้',all:'ทั้งหมด'};
   const per = phone && v491Parking.has('journal.nativePeriod')
@@ -22785,6 +22793,7 @@ function renderJournalBody(A){
     return tag + note + lg;
   }
   function jLegRow(t, indent, gcolor, isLast){
+    t = portRiskTrade(t);
     const pnl = realizedPnlOf(t), r = realizedROf(t), sym = tradeSym(t);
     const win = pnl>0;
     const cls=[indent?'legrow':'', gcolor?'gbox':'', (gcolor&&isLast)?'gbox-last':''].filter(Boolean).join(' ');
@@ -22936,7 +22945,7 @@ function computePortHoldingsBySymbol(port){
   const map = new Map();
   let investedTH = 0;
   opens.forEach(t=>{
-    const valTHB = t.entry * t.qty * (t.mult||1) * (tradeCur(t)==='USD'?fx:1);
+    const valTHB = t.entry * t.qty * (portRiskTrade(t).mult||1) * (tradeCur(t)==='USD'?fx:1);
     map.set(t.sym, (map.get(t.sym)||0) + valTHB);
     investedTH += valTHB;
   });
@@ -22954,7 +22963,7 @@ function computePortHoldingsByIndustry(port){
   const unl = new Set();   /* หุ้นที่ถืออยู่แต่ยังไม่อยู่ใน Watchlist (→ ไม่ระบุ + ป้าย) */
   let investedTH = 0;
   opens.forEach(t=>{
-    const valTHB = t.entry * t.qty * (t.mult||1) * (tradeCur(t)==='USD'?fx:1);
+    const valTHB = t.entry * t.qty * (portRiskTrade(t).mult||1) * (tradeCur(t)==='USD'?fx:1);
     const ind = getIndustryForSymbol(t.sym);
     map.set(ind, (map.get(ind)||0) + valTHB);
     if(ind==='ไม่ระบุ' && !wlHas(t.sym)) unl.add(String(t.sym).toUpperCase());
@@ -23071,7 +23080,7 @@ function poolStats(accId){
     const bx = {A:accId, B, fx, tankTHB:P.winner, ladderPoolTHB:P.ladder, acctTHB:P.total, cfg:coreRiskCfg(accId)};
     if(P.hasCore){ wC = coreWCost(accId, bx); lU = coreLadders(accId, null, bx).reduce((x, y)=>x + y.heldTHB + y.reservedTHB, 0); }
   }catch(e){ console.warn('poolStats:', e); }
-  if(P.hasSat) sH = (B.trades || []).filter(t=>t.port==='satB' && t.status==='open').reduce((a, t)=>a + (+t.entry||0)*(+t.qty||0)*(t.mult||1)*(tradeCur(t)==='USD' ? fx : 1), 0);
+  if(P.hasSat) sH = (B.trades || []).filter(t=>t.port==='satB' && t.status==='open').reduce((a, t)=>a + (+t.entry||0)*(+t.qty||0)*(portRiskTrade(t).mult||1)*(tradeCur(t)==='USD' ? fx : 1), 0);
   return {P, wC, lU, sH};
 }
 /* บรรทัดเดียวที่เห็นเสมอ `Winner 48/50 · Ladder 22/30 · Sat 18/20` (ใช้จริง % ของบัญชี / เป้า %) · จุดเหลืองเมื่อถังไหนห่างเป้า > 5 จุด · ใต้บรรทัดพับ: แถบ + ฿ ต่อบัญชี (หลายบัญชี = รวมยอด) */
@@ -23346,7 +23355,8 @@ function lr5cIsFut(sym,port){
 function portRiskTrade(t){
   if(!t||t.port!=='satB')return t;
   const p=lr5cIsFut(t.sym,t.port);
-  return p&&t.mult!==p.perPoint?{...t,mult:p.perPoint}:t;
+  // Legacy futures sometimes omit currency. Never inherit the USD account default.
+  return p&&(t.mult!==p.perPoint||!t.cur)?{...t,mult:p.perPoint,cur:t.cur||p.cur}:t;
 }
 function portLeg(t,fx,price){
   const q=Math.abs(+t.qty),entry=+t.entry,stop=+t.sl;
@@ -27408,7 +27418,7 @@ function closeTradeEdit(){ teEl('teOverlay').classList.remove('show'); teCtx = n
 /* คำนวณสด + ตรวจก่อนบันทึก — คืนรายการข้อความผิดพลาด (ว่าง = บันทึกได้) */
 function teRefresh(){
   const prev = tePrev(); if(!prev) return [];
-  const e = teNum('tEntry'), sl = teNum('tSL'), q = teNum('tQty'), m = prev.mult || 1;
+  const e = teNum('tEntry'), sl = teNum('tSL'), q = teNum('tQty'), m = portRiskTrade(prev).mult || 1;
   const cur = tradeCur(prev);
   const errs = [];
   if(!(e>0)) errs.push('Entry ต้องมากกว่า 0');
@@ -27494,10 +27504,26 @@ function dePortion(total,f,step){
 function deInvalidPartial(q,total,step){
   return step>0&&(!(q>0)||!(q<total-1e-9)||Math.abs(q/step-Math.round(q/step))>1e-6);
 }
+function cpStep(t){
+  if(dePartialStep>0)return dePartialStep;
+  if(t.port==='core')return 1; // Manual exits can include odd lots.
+  return productCfg(t.sym)?.lotStep || 0;
+}
+function cpLinked(t){
+  if(t.port!=='core')return null;
+  const card=coreCardsList.find(c=>c.trade_id===t.id && c.acct===closePosAcct);
+  if(!card?.acc_trade_id || card.acc_trade_id===t.id)return null;
+  return getBook(closePosAcct).trades.find(x=>x.id===card.acc_trade_id && x.status==='open') || null;
+}
+function cpSignature(t,linked){
+  return JSON.stringify([closePosAcct,...[t,linked].map(x=>x && [x.id,x.status,x.port,x.sym,x.bias,x.qty,x.entry,x.openedAt,x.date,x.mult,x.cur,x.entryFee])]);
+}
+let cpOpened=null;
 function openClosePos(id,A){
   A = A || acctActive;
-  const t = getBook(A).trades.find(x=>x.id===id); if(!t) return;
+  const t = getBook(A).trades.find(x=>x.id===id); if(!t || t.status!=='open') return;
   closePosId = id; closePosAcct = A;
+  cpOpened=cpSignature(t,cpLinked(t));
   dePartialStep=0;
   delete document.getElementById('closePosOverlay').dataset.partial;
   document.getElementById('cpConfirmBtn').textContent='Confirm close';
@@ -27506,8 +27532,8 @@ function openClosePos(id,A){
   document.getElementById('cpExitPrice').value = '';
   document.getElementById('cpExitDate').value = thaiToday();
   document.getElementById('cpQty').value = t.qty;
-  cpRefresh();
   re1CloseCostsMount(t, A);
+  cpRefresh();
   document.getElementById('closePosOverlay').classList.add('show');
   if(todayPanels()){
     todayPanelMount(document.getElementById('closePosOverlay'));
@@ -27517,33 +27543,45 @@ function openClosePos(id,A){
 }
 function cpSetFraction(f){
   const t = cpTrade(); if(!t) return;
-  document.getElementById('cpQty').value = dePortion(t.qty,f,dePartialStep);
+  document.getElementById('cpQty').value = f>=1?t.qty:dePortion(t.qty,f,cpStep(t));
   cpRefresh();
 }
 function cpRefresh(){
-  const t = cpTrade(); if(!t) return;
-  const ex = parseFloat(document.getElementById('cpExitPrice').value);
-  const q = parseFloat(document.getElementById('cpQty').value);
-  const prev = document.getElementById('cpPreview');
-  const btn = document.getElementById('cpConfirmBtn');
-  document.getElementById('cpQty').setAttribute('aria-invalid', String(!(q>0) || q>t.qty+1e-9));
-  document.getElementById('cpExitPrice').setAttribute('aria-invalid', String(!(ex>0)));
-  let valid = true, msg = '';
-  if(!(q>0) || q>t.qty+1e-9){ valid=false; msg = `<span style="color:var(--amber)">⚠ Qty must be between 0 and ${fmt2(t.qty)}</span>`; }
-  else if(!(ex>0)){ valid=false; msg = '<span style="color:var(--amber)">⚠ Type the exit price</span>'; }
-  else {
-    const dir = t.bias==='Short' ? -1 : 1;
-    const pnl = (ex - t.entry) * q * (t.mult||1) * dir;
-    const remain = t.qty - q;
-    const sym = tradeSym(t);
-    msg = `Close <b>${fmt2(q)}</b> @ ${fmt2(ex)} → P&amp;L <b class="${pnlCls(pnl)}">${sym}${fmtPnl0(pnl)}</b> · left in the plan <b>${fmt2(remain)}</b>${remain<=1e-9?' <span style="color:var(--muted)">(closes all)</span>':' <span style="color:var(--muted)">(partial)</span>'}`;
-  }
-  if(deInvalidPartial(q,t.qty,dePartialStep)){
-    valid=false;msg='ระบุจำนวนแบ่งขายทีละ '+dePartialStep+' หรือต้องการปิดทั้งหมดให้เลือก Close';
-    document.getElementById('cpQty').setAttribute('aria-invalid','true');
-  }
-  prev.innerHTML = msg;
-  btn.disabled = !valid; btn.style.opacity = valid?'':'.45'; btn.style.cursor = valid?'':'not-allowed';
+  const t=cpTrade(), btn=document.getElementById('cpConfirmBtn'), prev=document.getElementById('cpPreview');
+  const price=document.getElementById('cpExitPrice'), qty=document.getElementById('cpQty'), date=document.getElementById('cpExitDate');
+  const ex=Number(price.value), q=Number(qty.value), exitDate=date.value;
+  btn.disabled=true; btn.style.opacity='.45'; btn.style.cursor='not-allowed';
+  const warn=msg=>{prev.textContent=msg; return null;};
+  if(!t || t.status!=='open')return warn('Position no longer open.');
+  const linked=cpLinked(t);
+  if(cpSignature(t,linked)!==cpOpened)return warn('Position changed. Reopen Close to review.');
+  const full=q>=t.qty-1e-9, extra=full?linked:null, step=cpStep(t);
+  const badQty=!(q>0 && q<=+t.qty+1e-9);
+  const badStep=dePartialStep>0 ? deInvalidPartial(q,t.qty,step) :
+    step>0 && (!full || (t.port==='satB' && lr5cIsFut(t.sym,t.port))) && Math.abs(q/step-Math.round(q/step))>1e-6;
+  const badPrice=!(Number.isFinite(ex)&&ex>0);
+  const opened=x=>String(x.openedAt||x.date||'').slice(0,10);
+  date.min=[opened(t),extra?opened(extra):''].sort()[1];
+  date.max=thaiToday();
+  const badDate=!/^\d{4}-\d\d-\d\d$/.test(exitDate)||!Number.isFinite(Date.parse(exitDate))||
+    new Date(exitDate).toISOString().slice(0,10)!==exitDate||exitDate<date.min||exitDate>date.max;
+  qty.setAttribute('aria-invalid',String(badQty||badStep));
+  price.setAttribute('aria-invalid',String(badPrice));
+  date.setAttribute('aria-invalid',String(badDate));
+  if(badQty)return warn('Qty must be between 0 and '+t.qty);
+  if(badStep)return warn('Use multiples of '+step+(dePartialStep?' or use Close for the entire position.':'.'));
+  if(badDate)return warn('Choose an exit date from '+(date.min||'entry')+' through '+date.max+'.');
+  if(badPrice)return warn('Type the exit price first');
+  if(extra && (extra.sym!==t.sym || tradeCur(extra)!==tradeCur(t) || !(extra.qty>0)))
+    return warn('Check the linked position before closing.');
+  const rc=re1CostsOn()?re1CloseCostsRead():{};
+  const pnl=realizedPnlOf({...t,status:'closed',exitPrice:ex,qty:q,fees:rc.fees??t.fees,swap:rc.swap??t.swap})
+    +(extra?realizedPnlOf({...extra,status:'closed',exitPrice:ex}):0);
+  const amount=n=>Number(n).toLocaleString('en-US',{maximumFractionDigits:8});
+  const size=extra?amount(q)+' base + '+amount(extra.qty)+' linked = '+amount(q+Number(extra.qty))+' total':amount(q);
+  prev.innerHTML='Close <b>'+size+'</b> @ '+fmt2(ex)+' → P&amp;L <b class="'+pnlCls(pnl)+'">'+tradeSym(t)+fmtPnl0(pnl)+'</b> · left in the plan <b>'+amount(t.qty-q)+'</b> '+(full?'(closes all)':'(partial)');
+  btn.disabled=false; btn.style.opacity=''; btn.style.cursor='';
+  return {t,ex,q,exitDate,full,rc,extra};
 }
 /* the partial-exit data change (one closed leg in the same position group, the open trade keeps the rest) — used by the Close sheet and by RX1's Exit 50% sheet · caller saves the book */
 function cpPartialLeg(t, A, q, ex, exitDate, rc){
@@ -27560,19 +27598,20 @@ function cpPartialLeg(t, A, q, ex, exitDate, rc){
   leg.posGroup = t.posGroup;
   if(rc.fees != null) leg.fees = rc.fees; if(rc.swap != null) leg.swap = rc.swap;
   if(!re1CostsOn()) leg.costsOff = true;
+  // The first exit owns the entry fee. Later exits pay only their own costs.
+  if(t.entryFee != null) t.entryFee = 0;
   t.qty = t.qty - q;
   getBook(A).trades.push(leg);
   return leg;
 }
 function confirmClosePos(){
-  const t = cpTrade(); if(!t) return;
-  const ex = parseFloat(document.getElementById('cpExitPrice').value);
-  const q = parseFloat(document.getElementById('cpQty').value);
-  const exitDate = document.getElementById('cpExitDate').value || thaiToday();
-  if(!(ex>0)){ sdToast('Type the exit price first'); return; }
-  if(!(q>0) || q>t.qty+1e-9){ sdToast('Qty must be between 0 and ' + fmt2(t.qty)); return; }
-  if(deInvalidPartial(q,t.qty,dePartialStep)){cpRefresh();return;}
-  const full = q >= t.qty - 1e-9, rc = re1CloseCostsRead();
+  if(!cpOpened)return;
+  const preview=cpRefresh();
+  if(!preview)return;
+  const {t,ex,q,exitDate,full,rc,extra}=preview;
+  // Consume this dialog once, before changing either trade.
+  cpOpened=null;
+  document.getElementById('cpConfirmBtn').disabled=true;
   if(full){
     t.status = 'closed';
     t.exitPrice = ex;
@@ -27582,11 +27621,10 @@ function confirmClosePos(){
     t.exitDate = exitDate;
     lr5CaptureFx(t,getBook(closePosAcct).settings);
     t.closedAt = new Date().toISOString();   /* PS1b */
-    /* LN3fix2 — ปิด Base ทั้งไม้ (ใต้ SL Base = ขายหมด) → ไม้เร่งของการ์ดเดียวกันปิดตามที่ราคา/วันเดียวกัน */
-    try{
-      const cc = coreCardsList.find(c=>c.trade_id===t.id && c.acct===closePosAcct), ta = cc && cc.acc_trade_id ? getBook(closePosAcct).trades.find(x=>x.id===cc.acc_trade_id) : null;
-      if(ta && ta.status==='open'){ ta.status = 'closed'; ta.exitPrice = ex; ta.exitDate = exitDate; ta.closedAt = t.closedAt; lr5CaptureFx(ta,getBook(closePosAcct).settings); }
-    }catch(e){ console.warn('close acc follow:', e); }
+    if(extra){
+      extra.status='closed'; extra.exitPrice=ex; extra.exitDate=exitDate; extra.closedAt=t.closedAt;
+      lr5CaptureFx(extra,getBook(closePosAcct).settings);
+    }
   } else {
     cpPartialLeg(t, closePosAcct, q, ex, exitDate, rc);
   }
@@ -28940,6 +28978,7 @@ function productNorm(s){ return String(s==null ? '' : s).toUpperCase().replace(/
 function productBuiltinKey(n){
   if(PRODUCTS[n]) return n;
   if(PRODUCT_ALIAS[n]) return PRODUCT_ALIAS[n];
+  if(/^GO[FGHJKMNQUVXZ][0-9]{2}$/.test(n)) return 'GO';
   if(n.startsWith('S50')) return 'S50';   /* S50Z25 ฯลฯ — สัญญาต่อเดือน */
   return null;
 }
@@ -38856,7 +38895,7 @@ function v491FlowTape(){
   const moodColor = {'Risk-on':'g', 'Risk-off':'r', Mixed:'a'}[mood.label] || 'n';
   const chip = type=>`<i class="lr4-dot ${type === 'green' ? 'g' : type === 'red' ? 'r' : 'n'}"></i>`;
   return `<section class="v491-flow-tape" data-lr4-glance>
-    <button type="button" data-lr4-card="mood" data-lr4-mood data-rg-state="${mood.st}" data-rg-label="${e(mood.label)}" data-rm1-pc="${state.pc}" aria-haspopup="dialog" onclick="flowMarketReview()"><small>Market<span class="deMac"> Mood</span></small><b><i class="lr4-dot ${moodColor} deMac"></i>${e(mood.label)}<span class="deMac"> ⌄</span></b></button>
+    <button type="button" data-lr4-card="mood" data-lr4-mood data-rg-state="${mood.st}" data-rg-label="${e(mood.label)}" data-rm1-pc="${state.pc}" aria-haspopup="dialog" onclick="flowMarketReview()"><small>Market<span class="deMac"> Mood</span></small><b><i class="lr4-dot ${moodColor}${moodColor==='r'?'':' deMac'}" aria-hidden="true"></i>${e(mood.label)}<span class="deMac"> ⌄</span></b></button>
     <button type="button" class="v491-flow-size" aria-haspopup="dialog" onclick="flowMarketReview()"><small>Momentum Stock</small><b><span class="dePhone">×${(state.pc/100).toFixed(2)}</span><span class="deMac">${state.pc}%</span> <small>${state.em ? 'Brake' : mood.old ? 'ข้อมูลเก่า' : ''}</small></b></button>
     <button type="button" aria-haspopup="dialog" onclick="flowMarketReview()"><small>Core<span class="deMac"> · ตัวคูณ</span></small><b><span class="dePhone">×${RiskEngine.compFactor(state.r,state.eF).toFixed(2)}</span><span class="deMac">${Math.round(RiskEngine.compFactor(state.r,state.eF)*100)}%</span></b></button>
     <button type="button" class="v491-flow-why" data-lr4-card="why" aria-haspopup="dialog" onclick="flowMarketReview()"><small>${e(state.sma)}${state.asOf ? ' · ' + e(lr4ThaiDay(state.asOf)) : ''}</small><b><span>${chip(state.r.equity)}Equity　</span><span>${chip(state.r.credit)}Credit ›</span></b></button>
@@ -39800,7 +39839,7 @@ function wrPrice(it,mini,range=0,readOnly=false){
   const core=!readOnly&&typeof wl1TrkOf==='function'&&wl1TrkOf(it)==='ladder';
   const full=Array.isArray(m.dates)&&m.dates.length===Math.min(260,h.length)&&m.dates.at(-1)===m.asOf&&
     m.dates.every((d,i)=>typeof d==='string'&&/^\d{4}-\d\d-\d\d$/.test(d)&&Number.isFinite(Date.parse(d))&&(!i||d>m.dates[i-1]));
-  const period=full?(core?200:50):20,alpha=2/(period+1);
+  const period=full?(core?200:50):it.screenLineOnly?50:20,alpha=2/(period+1);
   const count=Math.min(h.length,range||(core?260:130));
   const ohlc=full&&!mini&&[m.opens,m.highs,m.lows].every(a=>Array.isArray(a)&&a.length===m.dates.length);
   const fmt=new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'short',timeZone:'UTC'});
@@ -39817,7 +39856,7 @@ function wrPrice(it,mini,range=0,readOnly=false){
   }).slice(-count);
   if(mini&&count===260)bars=bars.filter((_,j)=>j%5===4);
   else if(mini&&count===130)bars=bars.filter((_,j)=>!j||j%2===1);
-  const useBars=ohlc&&bars.every(b=>b.open!==null);
+  const useBars=!it.screenLineOnly&&ohlc&&bars.every(b=>b.open!==null);
   const prices=bars.flatMap(b=>[b.price,...(useBars?[b.low,b.high]:[]),...(b.ma===null?[]:[b.ma])]);
   const last=bars.length-1,lo=Math.min(...prices),hi=Math.max(...prices),span=hi-lo||1;
   const line=(key,x,y)=>bars.map((b,j)=>b[key]===null?'':x(j)+','+y(b[key])).filter(Boolean).join(' ');
@@ -39831,9 +39870,12 @@ function wrPrice(it,mini,range=0,readOnly=false){
   const x=j=>3+j*294/last,y=v=>hi===lo?74:8+132*(hi-v)/span;
   const maxVol=Math.max(...bars.map(b=>b.vol||0));
   // Keep the profile tied to traded prices, even when an EMA extends the axis.
-  const floor=useBars?Math.min(...bars.map(b=>b.low)):lo;
-  const ceiling=useBars?Math.max(...bars.map(b=>b.high)):hi;
-  const profile=ceiling>floor&&maxVol&&bars.every(b=>b.vol!==null)?wrVolumeProfile(bars,floor,ceiling):null;
+  const floor=Math.min(...bars.map(b=>useBars?b.low:b.price));
+  const ceiling=Math.max(...bars.map(b=>useBars?b.high:b.price));
+  // Only Screen can estimate from one missing observation. Never fill a gap with zero.
+  const observed=bars.filter(b=>b.vol!==null);
+  const partial=it.screenLineOnly&&count>=60&&observed.length===count-1;
+  const profile=ceiling>floor&&maxVol&&(partial||observed.length===count)?wrVolumeProfile(observed,floor,ceiling):null;
   // The saved buy zone is an overlay only. Keep the price scale and profile unchanged.
   const zone=core&&it.buyZone?cp1Zone(it):null;
   const zoneLabel=zone&&Number.isFinite(zone.hi)?cp1Z(zone):'';
@@ -39886,7 +39928,7 @@ function wrPrice(it,mini,range=0,readOnly=false){
     ${(hi===lo?[lo]:[hi,(hi+lo)/2,lo]).filter(v=>!profile||Math.abs(y(v)-y(profile.center))>17).map(v=>`<span class="scale" style="top:${y(v)}px">${v.toFixed(1)}</span>`).join('')}
     <span class="cursor" style="left:99%;--y:${p[6]}px"></span></span>
     ${useBars?`<small class="ohlcReadout">${p[7]}</small>`:`<small class="wcRow axis"><span>${escHtml(bars[0].date)}</span><span>${readOnly?'ลากดู':'Close only'}</span><span>${escHtml(bars[last].date)}</span></small>`}
-    ${profile?`<small class="wcRow vp"><b class="pocInfo" title="Point of Control · highest-volume price band, estimated from daily closes">POC ${currency}${profile.center.toFixed(2)}</b><span>Volume Profile · ≈${profile.share}% at POC</span></small>`:`<small class="wcRow vp">${count} sessions · Volume Profile unavailable</small>`}
+    ${profile?`<small class="wcRow vp"><b class="pocInfo" title="Point of Control · highest-volume price band, estimated from daily closes">${partial?'≈ ':''}POC ${currency}${profile.center.toFixed(2)}</b><span>${partial?'Estimated · '+observed.length+'/'+count+' sessions':'Volume Profile · ≈'+profile.share+'% at POC'}</span></small>`:`<small class="wcRow vp">${count} sessions · Volume Profile unavailable</small>`}
     ${zoneLabel?'<small class="coreZone">Buy zone <b>'+escHtml(zoneLabel)+'</b></small>':''}
     ${offHigh===null||readOnly?'':`<small class="chartHigh">${offHigh}% จาก High 52W</small>`}
     ${rv===null?'':`<small class="volnote">${!readOnly&&typeof setup==='string'&&setup.length<=32&&setup?escHtml(setup)+' · ':''}Vol ${rv>=0?'+':''}${rv}% vs 50D</small>`}
@@ -40587,7 +40629,10 @@ const screenPacks=new Map();
 let screenQuickObserver;
 function screenObserveQuick(host,rows){
   screenQuickObserver?.disconnect();
-  if(typeof IntersectionObserver==='undefined')return;
+  if(typeof IntersectionObserver==='undefined'){
+    for(const r of rows)screenMarket(r,'quick');
+    return;
+  }
   const stocks=new Map(rows.map(r=>[r.t,r]));
   screenQuickObserver=new IntersectionObserver(entries=>{
     for(const {target,isIntersecting} of entries){
@@ -40599,32 +40644,67 @@ function screenObserveQuick(host,rows){
   });
   host.querySelectorAll('[data-sym] .screenQuick:not(:has([data-sessions="130"]))').forEach(el=>screenQuickObserver.observe(el));
 }
+function screenPackKey(r){
+  return Number.isInteger(r.chartPart)&&r.chartPart>=0&&typeof uid!=='undefined'&&uid&&rs2.asOf?
+    JSON.stringify([uid,rs2.asOf,rs2.at,r.chartPart]):null;
+}
+function screenWaiting(r,it){
+  const key=screenPackKey(r);
+  return key&&typeof db!=='undefined'&&db&&screenPacks.get(key)==null&&
+    !(it?.screenMarket?.dates&&it.screenMarket.closes.length>=130);
+}
+function screenLoading(){
+  return '<span class="screenLoading" role="status">Loading 6M…</span>';
+}
+function screenRefreshPart(part){
+  if(activeTab!=='watch')return;
+  if(wlView==='wl'){
+    if(!document.querySelector('#tabWatch dialog.br-modal[open]'))renderWatchlist();
+    return;
+  }
+  if(wlView!=='screen')return;
+  const stocks=new Map(rs2.rows.map(x=>[x.t,x]));
+  document.querySelectorAll('#tabWatch [data-sym] .screenQuick').forEach(el=>{
+    const row=stocks.get(el.closest('[data-sym]').dataset.sym);
+    if(row?.chartPart===part)el.innerHTML=screenQuick(row,wlItemOf(row.t));
+  });
+  document.querySelectorAll('#tabWatch [data-screen-chart]').forEach(el=>{
+    const row=stocks.get(el.dataset.key);
+    if(row?.chartPart!==part)return;
+    const it=screenChartItem(row,false);
+    const range=Number(el.querySelector('.br-range [aria-pressed=true]')?.value);
+    const chart=it&&wrPrice(it,false,[60,130,260].includes(range)?range:0,true);
+    el.innerHTML=chart||'<small>Price history unavailable</small>';
+    if(it?.screenMarket?.dates)el.classList.replace('screenShort','screenChart');
+  });
+}
 function screenMarket(r,load){
-  if(!Number.isInteger(r.chartPart)||r.chartPart<0||typeof uid==='undefined'||!uid||!rs2.asOf)return null;
-  const day=rs2.asOf, owner=uid, key=JSON.stringify([owner,day,rs2.at,r.chartPart]);
+  const key=screenPackKey(r);
+  if(!key)return null;
+  const day=rs2.asOf, owner=uid;
   if(load&&!screenPacks.has(key)&&typeof db!=='undefined'&&db){
     screenPacks.set(key,null);
-    db.collection('users').doc(owner).collection('rs2').doc('charts_'+r.chartPart).get().then(snap=>{
+    // Resolve every visible placeholder, including a symbol missing from a valid pack.
+    let timer;
+    const finish=pack=>{
+      if(timer)clearTimeout(timer);
+      if(screenPacks.get(key)!==null||key!==screenPackKey(r))return;
+      screenPacks.set(key,pack||{});
+      try{screenRefreshPart(r.chartPart)}
+      finally{if(!pack)screenPacks.delete(key)}
+    };
+    const request=db.collection('users').doc(owner).collection('rs2').doc('charts_'+r.chartPart).get();
+    const timeout=new Promise(resolve=>{timer=setTimeout(()=>resolve(null),15000)});
+    Promise.race([request,timeout]).then(snap=>{
       const doc=snap?.exists?snap.data():null;
-      if(uid!==owner||rs2.asOf!==day||doc?.asOf!==day)return;
-      const pack=JSON.parse(doc.series);
-      if(!screenPacks.has(key))return;
-      screenPacks.set(key,pack);
-      if(load==='quick'&&activeTab==='watch'&&wlView==='screen'&& !pack[rs2.sel]){
-        const stocks=new Map(rs2.rows.map(x=>[x.t,x]));
-        document.querySelectorAll('#tabWatch [data-sym] .screenQuick').forEach(el=>{
-          const row=stocks.get(el.closest('[data-sym]').dataset.sym);
-          if(row?.chartPart===r.chartPart&&pack[row.t])el.innerHTML=screenQuick(row,wlItemOf(row.t));
-        });
-        return;
-      }
-      if(activeTab==='watch'&&(wlView==='screen'||wlView==='wl')&&!document.querySelector('#tabWatch dialog.br-modal[open]'))renderWatchlist();
-    }).catch(()=>{screenPacks.delete(key)});
+      return doc?.asOf===day&&typeof doc.series==='string'?JSON.parse(doc.series):null;
+    }).then(finish,()=>finish(null));
   }
   const m=screenPacks.get(key)?.[r.t];
   if(!m||!Array.isArray(m.dates)||!Array.isArray(m.closes)||m.closes.length<2||m.closes.length>460||
     !m.closes.every(v=>Number.isFinite(v)&&v>0)||m.dates.length!==Math.min(m.closes.length,260)||
-    m.dates.at(-1)!==day||!Number.isFinite(r.c)||Math.abs(m.closes.at(-1)-r.c)>.00501)return null;
+    m.dates.at(-1)!==day||!Number.isFinite(r.c)||Math.abs(m.closes.at(-1)-r.c)>.00501||
+    !m.dates.every((d,i)=>typeof d==='string'&&/^\d{4}-\d\d-\d\d$/.test(d)&&Number.isFinite(Date.parse(d))&&(!i||d>m.dates[i-1])))return null;
   return {...m,asOf:day};
 }
 function screenShort(r){
@@ -40632,39 +40712,44 @@ function screenShort(r){
   return Array.isArray(c)&&c.length>=2&&c.length<=20&&c.every(n=>Number.isFinite(n)&&n>0)&&c.at(-1)===r.c?
     {closes:c,asOf:rs2.asOf}:null;
 }
-function screenChartItem(r){
-  const it=screenResearch(r), saved=it&&wrData(it).market;
-  if(saved?.closes.length>=309&&saved.volumes?.length>=260)return it;
-  const market=screenMarket(r,true);
-  if(saved&&(!market||(saved.closes.length>=market.closes.length&&saved.volumes?.length>=130)))return it;
-  const screenMarketData=market||screenShort(r);
-  return screenMarketData?{ticker:r.t,market:'US',screenMarket:screenMarketData}:null;
+function screenChartItem(r,load=true,item=wlItemOf(r.t)){
+  // Resolve the same verified series for Quick and Detail, including saved Core stocks.
+  const it=screenResearch(r,item), saved=it&&wrData(it).market;
+  const complete=saved?.dates?.length>=130&&saved.closes.length>=saved.dates.length+49&&
+    saved.volumes?.length===saved.dates.length&&saved.dates.at(-1)===rs2.asOf;
+  const pack=complete?null:screenMarket(r,load);
+  const market=pack&&(!saved?.dates||pack.closes.length>=Math.min(130,saved.closes.length))?
+    pack:saved||screenShort(r);
+  if(!market)return null;
+  return {ticker:r.t,market:'US',screenLineOnly:true,
+    screenMarket:{...market,relativeVolume:wrVolumeRatio(market)}};
+}
+// Keep class separators significant. BRK.B and BRK-B match, BRKB does not.
+function screenTickerMatch(r,it){
+  const key=s=>String(s||'').trim().toUpperCase().replace(/[./]/g,'-');
+  return !!r.t && key(r.t)===key(it?.ticker);
 }
 function screenResearch(r,it=wlItemOf(r.t)){
-  if(!it || it.market==='TH' || it.archived)return null;
+  if(!screenTickerMatch(r,it) || it.market==='TH' || it.archived)return null;
   const data=wrData(it), m=data?.market, day=rs2.asOf||rs2.meta?.asOf;
   if(!day || m?.asOf!==String(day).slice(0,10) || !Array.isArray(m.closes) || m.closes.length<2 || !Number.isFinite(m.closes.at(-1)) || !Number.isFinite(r.c)||Math.abs(m.closes.at(-1)-r.c)>.00501)return null;
   return it;
 }
 function screenQuick(r,item){
-  const pack=screenMarket(r,false);
-  if(pack)return wrPrice({screenMarket:pack},true,130,true);
-  const it=screenResearch(r,item), c=r.cl20;
-  if(it && wrData(it).market.closes.length>=65){
-    const mini=wrPrice(it,true,Math.min(130,wrData(it).market.closes.length),true);
-    if(mini)return mini;
-  }
-  if(!Array.isArray(c)||c.length<2||c.length>20||!c.every(n=>Number.isFinite(n)&&n>0)||c.at(-1)!==r.c)return '—';
-  return screenLine(c,'Close USD')+'<small>'+c.length+'D</small>';
+  const it=screenChartItem(r,false,item),m=it?.screenMarket;
+  if(screenWaiting(r,it))return screenLoading();
+  if(!m)return '—';
+  if(m.dates||m.closes.length>=65)return wrPrice(it,true,Math.min(130,m.closes.length),true);
+  return screenLine(m.closes,'Close USD')+'<small>'+m.closes.length+'D</small>';
 }
 function screenClose(r){
-  const it=screenChartItem(r), chart=it?wrPrice(it,false,0,true):'';
+  const it=screenChartItem(r), chart=screenWaiting(r,it)?screenLoading():it?wrPrice(it,false,0,true):'';
 
   const c=r.cl20, valid=Array.isArray(c)&&c.length>=2&&c.every(n=>Number.isFinite(n)&&n>0)&&c[c.length-1]===r.c;
   const tv='https://www.tradingview.com/chart/?symbol='+encodeURIComponent((r.e||'NASDAQ')+':'+r.t.replace('-','.'));
   return `<div class="breadthBox"><div class="between"><b>${Number.isFinite(r.c)?'$'+rs2Px(r.c):'—'} ${valid?((r.c/c[c.length-2]-1)*100).toFixed(2)+'%':''}</b>
     <a href="${tv}" target="_blank" rel="noopener">TradingView ↗</a></div>
-    ${chart?'<div data-screen-chart class="wr '+(it.screenMarket&&!it.screenMarket.dates?'screenShort':'screenChart')+'" data-key="'+escHtml(r.t)+'">'+chart+'</div>':valid?screenLine(c,'Close USD'):''}${chart?'':v491WatchSmall(['Close',rs2Dat(),valid?c.length+' sessions':''].filter(Boolean).join(' · '))}</div>`;
+    ${chart||Number.isInteger(r.chartPart)?'<div data-screen-chart class="wr '+(!it||!it.screenMarket.dates&&it.screenMarket.closes.length<=20?'screenShort':'screenChart')+'" data-key="'+escHtml(r.t)+'">'+chart+'</div>':valid?screenLine(c,'Close USD'):''}${chart?'':v491WatchSmall(['Close',rs2Dat(),valid?c.length+' sessions':''].filter(Boolean).join(' · '))}</div>`;
 }
 function screenWeeks(){
   // Only compare matching universes and rules. Missing Mondays break the line.
@@ -40736,17 +40821,35 @@ function screenIndustries(host){
     +headers+(list||rs2Body()||v491WatchSmall('ไม่พบกลุ่มที่ผ่าน'))+v491WatchSmall(note),detail,dialog,'data-rs2 data-rs2-view-on="ind"');
 }
 
+function screenBusiness(r,data){
+  const description=String(data?.profile?.description||'').trim();
+  const fallback=[r.s,r.i].filter(Boolean).join(' · ');
+  const qs=data?.financial?.quarters;
+  const q=Array.isArray(qs)?qs.at(-1):null;
+  const metrics=[['EPS YoY',q?.epsYoY],['Sales YoY',q?.salesYoY],['Gross margin',q?.margin]];
+  const show=metrics.some(([,v])=>Number.isFinite(v));
+  if(!description&&!fallback&&!show)return '';
+  const pct=(v,growth)=>Number.isFinite(v)?(growth&&v>0?'+':'')+v.toLocaleString('en-US',{maximumFractionDigits:1})+'%':'—';
+  const short=description.length>125?description.slice(0,122).trimEnd()+'…':description;
+  const intro=short!==description?'<details><summary><span>'+escHtml(short)+'</span><span>Show less</span></summary>'+escHtml(description)+'</details>':escHtml(description||fallback);
+  return '<section class="screenBusiness"><b>Business snapshot</b>'+
+    (show&&q.end?' <small>· '+escHtml(q.end)+'</small>':'')+
+    (intro?'<div>'+intro+'</div>':'')+
+    (show?'<div class="screenMetrics">'+metrics.map(([label,v],i)=>'<span>'+label+'<b>'+pct(v,i<2)+'</b></span>').join('')+'</div>':'')+'</section>';
+}
 function v491WatchScreenCard(r){
   const group=r.i && rs2Groups()[r.i];
   const matches=group && (rs2.rows||[]).filter(x=>x.i===r.i && (!rs2.flowEtf||rs2Etf(x)===rs2.flowEtf) && rs2MatchBase(x)).length;
   const industry=group && !rs2.any && !rs2.q ? v491WatchBtn(escHtml(r.i)+' ›',"screenMode('ind',this.dataset.key)",'link',v491WatchKey(r.i)) : escHtml(r.i || '—');
   const sector = rs2Sec(r), quad = WL5_QUAD[sector.quad], earn = rs2Earn(r);
   const quote = [r.mc ? rs2Cap(r.mc) : '—', r.v ? rs2Usd(r.v) : '—'].join(' / ');
-  const brief = wlItemOf(r.t), why = brief && brief.market!=='TH' ? wl5Why(brief) : null;
-  const summary=brief&&brief.market!=='TH'&&!brief.archived?wrData(brief)?.profile?.description:'';
+  const candidate=wlItemOf(r.t), conflict=candidate&&!screenTickerMatch(r,candidate);
+  const brief = conflict?null:candidate, why = brief && brief.market!=='TH' ? wl5Why(brief) : null;
+  const research=brief&&brief.market!=='TH'&&!brief.archived?wrData(brief):null;
   return v491WatchTitle(`${escHtml(r.t)} ${v491WatchSmall(rs2ShortName(r.n))}`,
     v491WatchTag(`RS 12M · ${r.r ?? '—'}`, 'green'))
     + screenClose(r)
+    + screenBusiness(r,research)
     + (why?.why || why?.trigger ? v491WatchNote(`<b>${escHtml(why?.why || '')}</b><p>${escHtml(why?.trigger || '')}</p>`) : '')
     + '<div class="screenFacts">'
     + v491WatchRow('RS · 3M / 1M', '', [r.m3,r.m1].map(n=>n ?? '—').join(' / '))
@@ -40755,8 +40858,8 @@ function v491WatchScreenCard(r){
     + v491WatchRow('จาก High', '', r.o == null ? '—' : wl2Pct(r.o))
     + v491WatchRow('Earnings', '', escHtml(earn?.txt || '—'))
     + v491WatchRow('Market cap / Avg $vol', 'USD', escHtml(quote))+'</div>'
-    + (summary?'<details class="screenBusiness"><summary>Business snapshot</summary><p>'+escHtml(summary)+'</p></details>':'')
-    + (brief?.archived && brief.market==='TH' ? v491WatchSmall('ตรวจสอบตลาด · ชื่อซ้ำกับหุ้นไทย') : brief?.archived ? v491WatchBtn('Restore · '+(wl1TrkOf(brief)==='ladder'?'Core':'Momentum'), 'wlRestore(this.dataset.key)', 'pill w100 tight', v491WatchKey(brief.ticker))
+    + (conflict ? v491WatchSmall('Check watchlist ticker · '+candidate.ticker)
+      : brief?.archived && brief.market==='TH' ? v491WatchSmall('ตรวจสอบตลาด · ชื่อซ้ำกับหุ้นไทย') : brief?.archived ? v491WatchBtn('Restore · '+(wl1TrkOf(brief)==='ladder'?'Core':'Momentum'), 'wlRestore(this.dataset.key)', 'pill w100 tight', v491WatchKey(brief.ticker))
       : rs2Has(r.t) ? v491WatchBtn('Watchlist ✓', 'nt1OpenStock(this.dataset.key)', 'pill w100 tight', v491WatchKey(r.t))
       : v491WatchBtn('＋ Watchlist', 'v491WatchScreenAdd(this.dataset.key)', 'pill w100 tight', v491WatchKey(r.t)));
 }
@@ -40810,7 +40913,7 @@ function v491WatchScreen(host, rows, sel){
     return `<button type="button" data-rs2-th="${k}" data-rs2-dir="${dir}" aria-label="Sort by ${name}${dir ? (rs2.rev ? ', ascending' : ', descending') : ''}" title="${name}" onclick="rs2ScreenOrder('${k}')">${label}</button>`;
   }).join('');
   const list = rows.map(r=>{
-    const s = rs2Sec(r), item=wlItemOf(r.t);
+    const s = rs2Sec(r), candidate=wlItemOf(r.t), item=screenTickerMatch(r,candidate)?candidate:null;
     return withTick(v491WatchBtn(`<b><span class="screenSymbol">${escHtml(r.t)}</span>${item?.market!=='TH' && item?.focus?' <em style="color:#b98000">★</em>':''}<small title="${escHtml(r.i || '')}">${escHtml(r.i || s.etf || s.short || '—')}</small><small class="screenPhoneRS">RS ${r.r??'—'}</small></b><span class="screenQuick">${screenQuick(r,item)}</span><b class="green">${r.r ?? '—'}</b><span>${r.m3 ?? '—'}</span><span>${r.m1 ?? '—'}</span>
       <span>${r.o == null ? '—' : wl2Pct(r.o)}</span><span>${r.mc ? rs2Cap(r.mc).replace(/^\$/, '') : '—'}</span><span>${r.v ? rs2Usd(r.v).replace(/^\$/, '') : '—'}</span><span class="screenIndustry" title="${escHtml(r.i || '')}">${escHtml(r.i || '—')}</span>${screenPhoneQuote(r)}`,
       'rs2Pick(this.dataset.key)', 'screenrow' + (r.t === sel?.t ? ' sel' : ''), `${v491WatchKey(r.t)} data-rs2-row aria-current="${r.t === sel?.t}" data-sym="${escHtml(r.t)}"`), r.t);
@@ -46307,7 +46410,7 @@ html[data-v491-restored~="today.positionDetails"] body #mainWrap #tabToday .v491
   --v491-flow-sidebar-min: 290px;
   --v491-flow-sidebar-max: 330px;
   --v491-flow-axis: #566679;
-  --v491-flow-size: #93f1dc;
+  --v491-flow-size: #fff;
   --v491-flow-size-type: 24px;
   --v491-flow-green: #71e9b6;
   --v491-flow-red: #ff9188;
@@ -47117,6 +47220,7 @@ html body #mainWrap #tabFlow .v491-industry .v491-industry-links > button {font-
 #tabFlow .v491-flow-tape .lr4-dot.a {background:var(--v491-flow-amber)}
 #tabFlow .v491-flow-tape .lr4-dot.g {background:var(--v491-flow-green)}
 #tabFlow .v491-flow-tape .lr4-dot.r {background:var(--v491-flow-red)}
+#tabFlow .v491-flow-tape [data-lr4-mood] .lr4-dot.r {background:#ff5757;display:inline-block}
 #tabFlow .v491-flow-tape .lr4-dot.n {background:var(--v491-flow-neutral)}
 #tabFlow .v491-flow-tape .lr4-dot {width:var(--v491-space-8px);height:var(--v491-space-8px);vertical-align:middle;margin-right:6px}
 #tabFlow .v491-flow-tape .v491-flow-size b {font-size:var(--v491-flow-size-type);line-height:1.2;color:var(--v491-flow-size)}
@@ -48552,7 +48656,7 @@ html body #mainWrap #tabWatch .wr-stats>.between h2 small{display:block;font:400
 html body #mainWrap #tabWatch .wr .wr-stats:has(>.between){grid-template-columns:minmax(150px,1.35fr) repeat(4,minmax(0,1fr));align-items:center}
 html body #mainWrap #tabWatch .wr .wr-stats>.between{margin:0;min-width:0}
 html body #mainWrap #tabToday .dailyTools .market46[data-rg-label="Risk-off"] :is(b,.label){color:#863d24;font-weight:600}
-html body #mainWrap #tabToday .dailyTools .market46[data-rg-label="Risk-off"] .d{background:#e57f41}
+html body #mainWrap #tabToday .dailyTools .market46[data-rg-label="Risk-off"] .d{background:#ff5757}
 html body:has(#tabsMain #tabBtnWatch.on) #mainWrap #tabWatch .v491-watch-reference .watch-toolbar [data-wl1-segs] button{line-height:1.4}
 html body:has(#tabsMain #tabBtnWatch.on) #mainWrap #tabWatch .v491-watch-reference .deStock .br-mini{font-size:0!important}
 html body:has(#tabsMain #tabBtnWatch.on) #mainWrap #tabWatch .v491-watch-reference .deStock .row{width:100%;min-width:0;flex:1}
@@ -48626,7 +48730,7 @@ html body #mainWrap #tabToday .dailyDE .oneTask{padding:8px 3px;gap:14px}
  html body #mainWrap #tabToday .dailyDE .slot .tradeRow+.tradeRow{border-top:1px solid #e6edf4}
  html body #mainWrap #tabFlow .v491-flow-tape .dePhone{display:none}
  html body #mainWrap #tabFlow .v491-flow-tape>button:not(.v491-flow-why)>b{font-size:20px;margin-top:2px}
- html body #mainWrap #tabFlow .v491-flow-tape>button.v491-flow-size>b{font-size:24px;color:#93f1dc}
+ html body #mainWrap #tabFlow .v491-flow-tape>button.v491-flow-size>b{font-size:24px;color:var(--v491-flow-size)}
  html body #mainWrap #tabFlow .v491-flow-tape>button.v491-flow-macro>b{font-size:15px}
  html body #mainWrap #tabFlow .v491-flow-tape:after{display:block;content:'';position:absolute;right:-48px;top:-191px;width:230px;height:230px;border-radius:50%;border:1px solid #fff2;box-shadow:0 0 0 20px #ffffff08,0 0 0 40px #ffffff08;pointer-events:none}
  html body #mainWrap #tabFlow .v491-flow-tape{position:relative;overflow:hidden}
@@ -49110,7 +49214,7 @@ html body #mainWrap #tabWatch .v491-watch-reference :is(.deStock .row,aside.desk
  html body #mainWrap #tabFlow .v491-flow-tape>button>small{font-size:11px!important}
  html body #mainWrap #tabFlow .v491-flow-tape>button>b{margin-top:0;letter-spacing:normal!important}
  html body #mainWrap #tabFlow .v491-flow-tape>button+button{padding-left:10px;border-left:1px solid #ffffff30}
- html body #mainWrap #tabFlow .v491-flow-tape>button.v491-flow-size>b{color:#88ebd5}
+ html body #mainWrap #tabFlow .v491-flow-tape>button.v491-flow-size>b{color:var(--v491-flow-size)}
 }
 @media(min-width:760px){
  #flowMarketReview{inset:0;max-width:520px;padding:18px 26px 24px;max-height:88dvh}
@@ -49122,6 +49226,8 @@ html body #mainWrap #tabWatch .v491-watch-reference :is(.deStock .row,aside.desk
  html body #mainWrap #tabFlow .v491-flow-tape .v491-flow-why b,html body #mainWrap #tabFlow .v491-flow-tape .v491-flow-why b span{font:650 15px/1.42 var(--de-font)!important;letter-spacing:-.45px}
 }
 html body #mainWrap #tabWatch .v491-watch-reference .screenrow .screenIndustry{display:none}
+#tabWatch .screenLoading{display:grid;place-items:center;min-height:42px;color:#63778d;font-size:11px;font-weight:500;line-height:1.4}
+#tabWatch [data-screen-chart] .screenLoading{min-height:188px}
 html body #mainWrap #tabWatch .screenrow .screenQuick{display:none;text-align:center}
 html body #mainWrap #tabWatch .screenrow b:first-child small{display:block;overflow:visible;white-space:normal;overflow-wrap:anywhere;text-overflow:clip}
 html body #mainWrap #tabWatch .screenrow .screenQuick :is(.br-mini,svg){display:block;width:100%;height:41px;color:#087e7a;margin:0}
@@ -49767,6 +49873,19 @@ html body:has(#tabsMain #tabBtnWatch.on) #mainWrap #tabWatch :is(
  #bdPop [data-sx1-form] .sx1-in{grid-template-columns:repeat(2,minmax(0,1fr))}
  #bdPop [data-sx1-form] :is(.sx1-sv,#sx1Top>div){flex-wrap:wrap}
 }
+/* Reserve the same half-risk column for both accounts and the phone headings.
+   Pauses, locks and limit warnings still get a full row. */
+html body #mainWrap #tabToday .v491-today.page .dailyDE .dailyBudget:has([data-mp-streak]:not(.v491-risk-stop)) :is(.budgetLabel,.riskline[data-mp-hdr]){
+ grid-template-columns:1fr minmax(100px,1.45fr) .85fr .9fr .8fr 48px!important
+}
+html body #mainWrap #tabToday .dailyDE .dailyBudget .riskline[data-mp-hdr]>span.v491-risk-status[data-mp-streak]:not(.v491-risk-stop){
+ grid-area:1/6!important;white-space:nowrap;text-align:right
+}
+@media(max-width:759px){
+ html body #mainWrap #tabToday .v491-today.page .dailyDE .dailyBudget:has([data-mp-streak]:not(.v491-risk-stop)) :is(.budgetLabel,.riskline[data-mp-hdr]){
+  grid-template-columns:1fr minmax(91px,1.7fr) .75fr .8fr .75fr 46px!important
+ }
+}
 /* Keep the invisible risk target in its own account row, even with touch expansion. */
 @media(max-width:759px){
  html body #mainWrap #tabToday .dailyDE .dailyBudget .risk-accounts>.riskline[data-mp-hdr]{
@@ -49803,7 +49922,11 @@ html body:has(#tabsMain #tabBtnWatch.on) #mainWrap #tabWatch .v491-watch-referen
 html body #mainWrap #tabWatch :is(#wlListBody .stock,.screen-entry .screenrow) button:focus-visible,
 html body #mainWrap #tabWatch .screen-entry .screenrow:focus-visible{outline:2px solid #0868bd;outline-offset:-2px}
 html body #mainWrap #tabWatch .wr .watchChart .wcRow.vp{flex-wrap:wrap;gap:4px}
-html body #mainWrap #tabWatch .screenBusiness{margin:8px 0;font-size:13px;line-height:1.5}
+.screenBusiness{margin:8px 0;font-size:13px;line-height:1.5;overflow-wrap:anywhere}
+.screenBusiness summary{cursor:pointer}
+.screenBusiness details[open] summary span:first-child,.screenBusiness details:not([open]) summary span:last-child{display:none}
+.screenMetrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin-top:6px;font-size:12px}
+.screenMetrics b{display:block;font-size:14px;font-variant-numeric:tabular-nums}
 html body #mainWrap #tabWatch .screenBusiness summary{cursor:pointer;color:#056acb;font-weight:600}
 @media(min-width:1080px){
  html body #mainWrap #tabWatch aside.desktop .wr .watchChart small.wcRow:is(.axis,.vp){display:flex!important;justify-content:space-between;gap:6px}
@@ -49992,7 +50115,29 @@ body:has(#todayChangesDialog[open]){overflow:hidden}
 function wcSymbol(value){
   return String(value||'').trim().toUpperCase().split(':').pop().replaceAll('.','-');
 }
-function wcHighlights(doc,changes,watch,busy,flow,allowed){
+function wcLeaderReason(x,doc,rules,rows){
+  const {sym,from,to}=x, {rs12Min,near}=rules;
+  const saved=doc.leaderGaps?.[sym];
+  const prior=doc.pv?.[sym];
+  const before=saved?saved[0]:prior?.[0]===from?prior[1]:undefined;
+  const now=saved?saved[1]:rows?.find(r=>r.t===sym&&r.r===to)?.o;
+  const gap=v=>Number((-100*v).toFixed(1))+'%';
+  const within='within '+near+'% of the 52-week high';
+  const reasons=[];
+  if(!Number.isFinite(from))reasons.push('No prior RS');
+  else if(from<rs12Min&&to>=rs12Min)reasons.push('RS '+from+' → '+to+' (≥'+rs12Min+')');
+  if(Number.isFinite(before)&&before < -near/100-1e-9){
+    if(Number.isFinite(now)&&now>=-near/100-1e-9)
+      reasons.push('52w gap '+gap(before)+' → '+gap(now));
+    else if(!Number.isFinite(now))reasons.push('52w gap '+gap(before)+' → ≤'+near+'%');
+  }else if(before===null&&Number.isFinite(from)){
+    reasons.push('52w gap now available'+(Number.isFinite(now)?' · '+gap(now):''));
+  }
+  if(!reasons.length&&Number.isFinite(from)&&from>=rs12Min&&!Number.isFinite(before))
+    reasons.push('Now within '+near+'% of 52w high');
+  return {summary:reasons.join(' · '),why:'Leaders requires RS ≥ '+rs12Min+' and a close '+within+'. New Leader alerts also require RS ≥ 90. Latest RS '+to+'.'};
+}
+function wcHighlights(doc,changes,watch,busy,flow,allowed,leaderRules,rows){
   const out=[], used=new Set(busy.map(wcSymbol)), symbols=new Set(watch.map(w=>wcSymbol(w.sym)));
   function add(item){
     const sym=wcSymbol(item.sym);
@@ -50006,7 +50151,7 @@ function wcHighlights(doc,changes,watch,busy,flow,allowed){
     if(!allowed(x.k)||!/^[A-Z0-9.-]{1,24}$/.test(sym))return;
     if(['b','a','c','price','cross'].includes(x.k)!==symbols.has(sym))return;
     const from=x.from,to=x.to;
-    const pair=Number.isFinite(from)&&Number.isFinite(to);
+    const pair=Number.isFinite(from)&&Number.isFinite(to)&&from!==to;
     const rs=pair?' · RS '+from+' → '+to:Number.isFinite(to)?' · RS '+to:'';
     const trail=r.trail;
     const values=pair&&Array.isArray(trail)&&trail.at(-2)===from&&trail.at(-1)===to?trail.slice(-10):pair?[from,to]:[];
@@ -50017,6 +50162,11 @@ function wcHighlights(doc,changes,watch,busy,flow,allowed){
         why:sym+' closed $'+(r.c-r.high).toFixed(2)+' above its previous 52-week closing high.'});
       return;
     }
+    if(x.k==='d'&&leaderRules){
+      const {summary,why}=wcLeaderReason(x,doc,leaderRules,rows);
+      add({...item,title:'New Leader'+(summary?' · '+summary:rs),why,flatRS:from===to});
+      return;
+    }
     const info={
       b:['Left Leaders',Number.isFinite(r.o)?'Now '+Math.abs(r.o*100).toFixed(1)+'% below its 52-week high. It no longer meets your Leaders filter.':'The latest scan no longer meets your Leaders filter.'],
       a:['RS line at a 52-week high','The stock’s relative strength against its benchmark reached a 52-week high.'],
@@ -50025,7 +50175,7 @@ function wcHighlights(doc,changes,watch,busy,flow,allowed){
       e:['New Emerging stock','The stock now meets your Emerging filter.'],
       cross:['RS crossed 90','The 12-month RS rating moved up through 90 since the previous scan.']
     }[x.k];
-    if(info)add({...item,title:info[0]+(x.k==='a'?'':rs),why:info[1],values:x.k==='a'?[]:values});
+    if(info)add({...item,flatRS:Number.isFinite(to)&&from===to&&['b','d','e'].includes(x.k),title:info[0]+(x.k==='a'?'':rs),why:info[1],values:x.k==='a'?[]:values});
   }
   changes.filter(x=>x.k==='b').forEach(stock);
   const groups=new Set(watch.map(w=>w.etf).filter(Boolean));
@@ -50054,7 +50204,10 @@ function wcMarketData(busy){
       days:x.days,err:x.err,points:lr4Pts(x).filter(p=>p.every(Number.isFinite))
     }))};
   }
-  return wcHighlights(doc,changes,watch,busy,flow,k=>rs2AlertOn(k==='price'?'a':k==='cross'?'d':k));
+  // A missing previous snapshot makes rs2ChgItems fall back to the job's default rules.
+  const leaders=doc?.pv&&rs2AnyCustom()?rs2Presets().leaders:RS2_PRESET_DEFAULTS.leaders;
+  return wcHighlights(doc,changes,watch,busy,flow,k=>rs2AlertOn(k==='price'?'a':k==='cross'?'d':k),
+    leaders,doc&&rs2.asOf===doc.asOf?rs2.rows:null);
 }
 function wcChart(item){
   const data=item.values;
@@ -50147,7 +50300,7 @@ window.todayChanges=(()=>{
     const title=dates.length===1?lr5Day(dates[0])+' close':'Recent market closes';
     const body=rows.map(x=>{
       const open=id===x.id;
-      return '<div class="wcItem"><button class="wcRowBtn" data-id="'+escHtml(x.id)+'" aria-expanded="'+open+'"><span class="wcGlyph '+(x.down?'down':'')+'">'+(x.down?'↘':'↗')+'</span><span><b>'+escHtml(x.name)+'</b><small>'+escHtml(x.title)+'</small></span><span class="wcArrow">›</span></button>'+
+      return '<div class="wcItem"><button class="wcRowBtn" data-id="'+escHtml(x.id)+'" aria-expanded="'+open+'"><span class="wcGlyph '+(x.down?'down':'')+'">'+(x.flatRS?'→':x.down?'↘':'↗')+'</span><span><b>'+escHtml(x.name)+'</b><small>'+escHtml(x.title)+'</small></span><span class="wcArrow">›</span></button>'+
         (open?'<div class="wcMore">'+wcChart(x)+'<p>'+escHtml((dates.length>1?lr5Day(x.day)+' · ':'')+x.why)+'</p><div class="wcLinks"><button data-read>✓ Mark read</button><button data-go>Open '+(x.kind==='flow'?'Flow':'Watch')+' ›</button></div></div>':'')+'</div>';
     }).join('');
     box.innerHTML='<header><div><strong>What changed</strong><small>'+escHtml(title)+'</small></div><button class="x" aria-label="Close">×</button></header>'+

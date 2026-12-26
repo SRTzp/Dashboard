@@ -124,15 +124,19 @@ async function step(ms=30000){now+=ms;live.tick();await new Promise(setImmediate
  const zone=row('XAU'),entry=row('BTC'),other=row('other');
  const stub=()=>'',identity=x=>x;
  let hits=[zone,entry].map(x=>({p:{id:x.sym,acct:'main',kind:x===zone?'Zone':'Entry'},status:''}));
- const ctx={td6bE:identity,td6bAccts:()=>['main'],lr2AcctWord:stub,focusLegacy:()=>false,
+ const ctx={td6bE:identity,td6bAccts:()=>['main'],lr2AcctWord:env.lr2AcctWord,acctList:env.sat7dAccts(),vs2Price:String,focusLegacy:()=>false,
   au2ChipHtml:stub,levLive:{priority:()=>hits,signature:stub,html:stub,renderEvent:()=>'<em>trigger</em>'},
   lr2AcctOf:it=>it.acct,td6cAct:x=>({label:'Step',fn:'step'+x.sym+'()',k:'zone'}),
   focusTodayReady:()=>false,td6cQ:identity,td6cFn:identity,vs2Direction:stub,v491TodayActionLabel:(x,a,l)=>l,
   td6bWhen:stub,focusTodayDoDetail:stub,todayOwner:stub,todayRoute:stub,v491RowDisclosure:stub,
   focusTodaySetupHtml:()=>'<i>pinned</i>',EX2:{}};
- vm.runInNewContext(template,ctx);
+ const helper=(from,to)=>html.slice(html.indexOf('function '+from+'('),html.indexOf('function '+to+'('));
+ vm.runInNewContext(helper('todayTag','todayOwner')+helper('todayEntryLabel','td6bDoNowHtml')+template,ctx);
  const draw=()=>ctx.td6bDoNowHtml([other,entry],null,[zone],[other,zone,entry]);
  const rendered=draw();
+ assert.match(rendered,/today-account">Main</);
+ other.it.acct='fam';assert.match(draw(),/today-account family">Family</);
+ other.it.acct='main';ctx.acctList=[{id:'main'}];assert.doesNotMatch(draw(),/today-account/);
  assert.deepEqual([...rendered.matchAll(/data-td6b-di="b:(.*?)"/g)].map(x=>x[1]),['XAU','BTC','other']);
  assert(!rendered.includes('pinned'));
  assert.match(rendered,/stepXAU\(\)/);assert.match(rendered,/stepBTC\(\)/);

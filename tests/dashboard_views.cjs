@@ -180,6 +180,14 @@ console.log('PASS Watch time ranges, EMA seeds, volume alignment and missing dat
   const tape=ui.v491FlowTape();
   for(const text of ['60%','75%','×0.60','×0.75','ข้อมูลเก่า'])assert(tape.includes(text));
   for(const label of ['Market','Mood','Risk-off','SMA 20/50','Equity','Credit','Playbook'])assert(tape.includes(label));
+  assert.match(tape,/class="lr4-dot r" aria-hidden="true"><\/i>Risk-off/);
+  assert.match(html,/--v491-flow-size: #fff;/);
+  assert.match(html,/\[data-lr4-mood\] \.lr4-dot\.r \{background:#ff5757;display:inline-block/);
+  for(const [label,color] of [['Risk-on','g'],['Mixed','a'],['Unknown','n']]){
+    ui.lr2Mood=()=>({label});
+    assert(ui.v491FlowTape().includes('class="lr4-dot '+color+' deMac"'));
+  }
+  ui.lr2Mood=()=>({old:true,label:'Risk-off'});
   state.em=true;
   assert(ui.v491FlowTape().includes('Brake'));
 }

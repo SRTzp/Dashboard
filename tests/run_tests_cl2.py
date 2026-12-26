@@ -60,9 +60,24 @@ def part_b(pw, w):
         moved, err = move_stop_ui(page, "XAU", 2650, "CL2")
         reduced = close_ui(page, "XAU", 2621.5, "CL2", 0.5)
         st = trade_state(page, idea_id)
+        # XAUUSD uses 0.01 lots. Sell only whole steps and leave any odd step open.
+        units = round((filled_qty or 0) * 100)
+        sold = (units // 2) / 100
+        remaining = (units - units // 2) / 100
+        legs = js(page, """id=>{
+            const account = sat7dIdea(id).accts.main;
+            const trades = getBook('main').trades;
+            const base = trades.find(t=>t.id===account.trade_id);
+            return base ? trades.filter(t=>t.status==='closed' && t.posGroup===(base.posGroup||base.id))
+                .map(t=>({qty:t.qty, px:t.exitPrice})) : [];
+        }""", idea_id)
         check(f"{tag} Move stop and partial exit worked by clicks only",
               moved and reduced and st and st["sl"] == 2650 and st["status"] == "open"
-              and filled_qty and isclose(st["qty"], filled_qty / 2), [err, st])
+              and filled_qty and isclose(filled_qty, units / 100) and sold > 0
+              and isclose(st["qty"], remaining) and len(legs) == 1
+              and isclose(legs[0]["qty"], sold) and legs[0]["px"] == 2621.5
+              and isclose(st["qty"] + legs[0]["qty"], filled_qty),
+              [err, st, filled_qty, sold, remaining, legs])
         closed = close_ui(page, "XAU", 2610, "CL2")
         st = trade_state(page, idea_id)
         check(f"{tag} Full exit closes the XAU trade at 2,610",
