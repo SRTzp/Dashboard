@@ -502,6 +502,11 @@ def changes_diff(prev_rows, rows, watch, as_of, prev_as_of):
         L = sorted(by[k], key=lambda x: (-x[0], x[1]['sym']))
         items += [x[1] for x in (L[:CHG_TOP] if k in 'de' else L)]
     doc['items'] = items[:CHG_MAX]
+    # Today can explain the top three entries without downloading the Screen table.
+    entrants = {x['sym'] for x in doc['items'] if x['k'] == 'd'}
+    if entrants:
+        doc['leaderGaps'] = {r['t']: [prev.get(r['t'], {}).get('o'), r.get('o')]
+                             for r in rows if r['t'] in entrants}
     # Keep the previous closing high separate from the benchmark-relative RS high.
     # This small digest avoids loading the full Screen table on Today.
     brief = []

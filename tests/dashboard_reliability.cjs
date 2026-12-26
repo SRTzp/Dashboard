@@ -155,3 +155,5 @@ eq(view.rs2Match({etf:'XLK',ok:true}),false);
 filter.flowEtf='';
 eq(view.rs2Match({etf:'XLK',ok:true}),true);
 console.log(count+' offline dashboard checks passed');
+
+require('./book_sync.js');
