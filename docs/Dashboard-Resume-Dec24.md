@@ -1,4 +1,4 @@
-# Trading Dashboard · 26 Dec 2026
+# Trading Dashboard · 27 Dec 2026
 
 ## Start here
 
@@ -29,7 +29,8 @@
 - Based on a788508. Added stale-form guards for exits, entries, stops, edit, cancel, restore and delete. Satellite stops follow the position account, retain tighter stops and check updated prices.
 - Account saves compare trade and deleted-trade data in a Firestore transaction. Conflicts keep unsaved changes in memory. Use Review, verify the backup downloaded and compare local edits with server data before re-entering them. Keep the page open until saved or backed up. Separate plan/log documents and non-trade fields are outside this conflict check.
 - 41/41 offline suites passed including 100 simulated two-client cases. Owner reported passing browser checks at 1440, 390 and 430 px for layout, position changes and sync warning. Live two-device Firestore sync remains unverified.
-- The final 166-suite run is pending. Browser launch failed in the sandbox. Run from Mac Terminal in this worktree with `caffeinate -i bash tests/run_full_local.sh dashboard-checkpoint-2026-12-26-sync`. Check the combined result, exit code and commit in the result folder. No push or merge without separate approval.
+- 27 Dec 2026 · Full regression passed on `c9faa5e` (166/166, exit 0). Verified the recorded commit, 150 passing runner results and 16 additional Node logs in `regression.8TG8wZ` against the owner’s combined result. The 100 simulated sync cases are included in the Node results.
+- Remaining check before release is a real Mac/iPhone sync test with isolated test data. No push or merge without separate approval.
 
 ## Previous verification · 26 Dec 2026
 
