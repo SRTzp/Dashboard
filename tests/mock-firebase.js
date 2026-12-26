@@ -227,14 +227,14 @@
   }
 
   const db = {
-    // Single-document create-if-absent transactions used by backup restore.
+    // Single-document transactions for backup restore and account saves.
     async runTransaction(fn){
       let write;
       const result=await fn({
         get: ref=>ref.get(),
-        set(ref,value){
+        set(ref,value,options){
           if(write) throw Error('Mock supports one transaction write');
-          write=()=>ref.set(value);
+          write=()=>ref.set(value,options);
         }
       });
       if(write) await write();

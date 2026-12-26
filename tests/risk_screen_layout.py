@@ -76,6 +76,80 @@ for case in cases:
     assert all(k in case['snapshot'] for k in ['<details>', '2026-09-30','+25%', '-10%', '55.6%'])
     print('PASS rendered markup',case['w'],flush=True)
 
+actions = subprocess.check_output(['node',str(root/'tests/position_changes.js'),'--browser'],text=True)
+
+cancel_form = source.split('<div class="overlay" id="cancelOverlay">',1)[1].split('<script>',1)[0]
+cancel_form = '<div class="overlay" id="cancelOverlay">'+cancel_form
+
+conflict_code = source[source.index("const hf6Fails = new Map()"):source.index("function hf6RepairSlots(")] + """
+const bookSession={conflict:true};
+let reviewCount=0;
+function reviewBookConflict(){reviewCount++}
+hf6Fail('book',Error('Trades changed on another device'),reviewBookConflict);
+"""
+
+def check_actions(browser,w):
+    mobile=w<760
+    page=browser.new_page(viewport={'width':w,'height':{1440:900,390:844,430:932}[w]},
+                          is_mobile=mobile,has_touch=mobile)
+    page.route('**/*',lambda route:route.abort())
+    page.set_default_timeout(3500)
+    errors=[]
+    page.on('pageerror',lambda err:errors.append(str(err)))
+    page.set_content('<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1">'
+                     +styles+cancel_form+'<div id="mainWrap" style="display:block!important"></div>')
+    page.add_script_tag(content=actions)
+    press=page.tap if mobile else page.click
+    for start,update,selector in [("rxExit50Open('i')","trade.qty=.1","[data-rx-save]"),
+                                  ("mt1Open('c')","stock.qty=20","[data-mt1-save]")]:
+        page.evaluate(start)
+        assert page.is_enabled(selector)
+        page.evaluate(update)
+        press(selector)
+        assert page.is_visible('#csErr') and 'Reopen' in page.inner_text('#csErr')
+        assert page.is_disabled(selector)
+        assert page.evaluate('writes===0 && trade.qty===.1 && trade.sl===90 && stock.sl===90 && main.trades.length===2')
+    page.evaluate("document.getElementById('mainWrap').innerHTML='';trade.status='plan';openCancelModal('t','main')")
+    page.fill('#cancelNote','test')
+    page.evaluate("trade.status='open'")
+    press('#cancelSaveBtn')
+    assert page.is_disabled('#cancelSaveBtn') and 'Reopen' in page.inner_text('#cancelErr')
+    page.evaluate("document.getElementById('cancelOverlay').classList.remove('show')")
+    for start,status in [('delTrade','plan'),('restoreCancelled','cancelled')]:
+        page.evaluate(f"trade.status='{status}';{start}('t','main')")
+        page.evaluate("trade.status='open'")
+        press('[data-cl2-yes]')
+        assert page.evaluate("writes===0 && main.trades[0]===trade && trade.status==='open'")
+    page.evaluate("trade.qty=.4;idea.lastPx={v:120};re1SatStopOpen('i')")
+    page.fill('#csStop','110')
+    page.evaluate("idea.lastPx.v=105")
+    press('#csSave')
+    assert page.is_disabled('#csSave') and '105' in page.inner_text('#csErr')
+    assert page.evaluate("writes===0 && trade.sl===90")
+    page.evaluate("idea.accts.fam={trade_id:'t'};sat.acct='fam';re1SatStopOpen('i')")
+    page.fill('#csStop','95')
+    press('#csSave')
+    assert page.evaluate("writes===1 && trade.sl===90 && fam.trades[0].sl===95")
+    page.evaluate("sat.acct='main';idea.lastPx.v=120;window.leg={...trade,id:'leg',sl:108};satV3PyrOpenTrades=()=>[{accId:'main',trade:leg}];re1SatStopOpen('i')")
+    page.fill('#csStop','96')
+    press('#csSave')
+    assert page.evaluate("writes===2 && trade.sl===96 && leg.sl===108")
+    page.evaluate("rxExit50Open('i')")
+    assert float(page.input_value('#rxQty'))==.2
+    press('[data-rx-save]')
+    page.evaluate('rxExit50Save()')
+    assert page.evaluate('writes===3 && trade.qty===.2 && trade.sl===100 && leg.sl===108 && main.trades.length===3 && fam.trades[0].qty===3')
+    page.evaluate("document.getElementById('mainWrap').innerHTML=''")
+    page.add_script_tag(content=conflict_code)
+    assert 'Trades changed' in page.inner_text('#hf6SaveBar')
+    assert 'Review' in page.inner_text('[data-hf6-retry]')
+    assert page.eval_on_selector('#hf6SaveBar','el=>el.scrollWidth<=el.clientWidth')
+    press('[data-hf6-retry]')
+    assert page.evaluate('reviewCount===1')
+    assert not errors,errors
+    page.close()
+    print('PASS position changes and sync warning',w)
+
 def check(browser,case):
     w=case['w']
     mobile=w<760
@@ -142,6 +216,7 @@ def check(browser,case):
     assert poc.is_visible() and 100<=float(poc.inner_text().split('$')[1])<=101
     page.close()
     print('PASS browser layout',w)
+    check_actions(browser,w)
 
 failed=[]
 with sync_playwright() as pw:

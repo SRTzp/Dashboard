@@ -204,3 +204,5 @@ for(const width of [1440,390,430]){
   env.coreCardsList=[];
   console.log('PASS',width,'duplicate and stale close guards, linked total, dates, lots');
 }
+
+require('./position_changes.js');

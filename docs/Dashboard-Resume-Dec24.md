@@ -4,8 +4,8 @@
 
 - Worktree `/Users/peach/Documents/ChatGPT/Trading Dashboard/Dashboard-Visual-Repair`
 - Branch `codex/restore-dec23-layout`
-- Latest local checkpoint `dashboard-checkpoint-2026-12-26` builds on approved baseline `3a5f2c3` (`dashboard-baseline-2026-12-25`). Keep this filename as the stable resume entry point.
-- Check `git status --short --branch`, `git rev-parse --short HEAD` and `git merge-base --is-ancestor dashboard-checkpoint-2026-12-26 HEAD` before editing. Continue from this checkpoint or its latest local descendant. Preserve subsequent work. Leave generated screenshots and untracked comparison mockups alone.
+- Latest local checkpoint `dashboard-checkpoint-2026-12-26-sync` builds on approved baseline `3a5f2c3` (`dashboard-baseline-2026-12-25`). Keep this filename as the stable resume entry point.
+- Check `git status --short --branch`, `git rev-parse --short HEAD` and `git merge-base --is-ancestor dashboard-checkpoint-2026-12-26-sync HEAD` before editing. Continue from this checkpoint or its latest local descendant. Preserve subsequent work. Leave generated screenshots and untracked comparison mockups alone.
 - Local only. No redesign, push or merge without owner approval. Preserve the approved UI, stored data, risk rules, account separation and trading workflows. Keep replies short in English.
 
 ## Approved scope
@@ -24,7 +24,14 @@
 - Journal and Port share futures contract values and currency handling. Entry fees apply once on scale-outs. New exits reopen reviews.
 - The latest five fixes guard repeated or stale confirmations, show combined linked exits, enforce lot steps, validate exit dates and keep EMA values out of Volume Profile price bounds.
 
-## Verification · 26 Dec 2026
+## Frozen local checkpoint · 26 Dec 2026
+
+- Based on a788508. Added stale-form guards for exits, entries, stops, edit, cancel, restore and delete. Satellite stops follow the position account, retain tighter stops and check updated prices.
+- Account saves compare trade and deleted-trade data in a Firestore transaction. Conflicts keep unsaved changes in memory. Use Review, verify the backup downloaded and compare local edits with server data before re-entering them. Keep the page open until saved or backed up. Separate plan/log documents and non-trade fields are outside this conflict check.
+- 41/41 offline suites passed including 100 simulated two-client cases. Owner reported passing browser checks at 1440, 390 and 430 px for layout, position changes and sync warning. Live two-device Firestore sync remains unverified.
+- The final 166-suite run is pending. Browser launch failed in the sandbox. Run from Mac Terminal in this worktree with `caffeinate -i bash tests/run_full_local.sh dashboard-checkpoint-2026-12-26-sync`. Check the combined result, exit code and commit in the result folder. No push or merge without separate approval.
+
+## Previous verification · 26 Dec 2026
 
 - Before the latest five fixes, 166/166 passed (150/150 in 5,790 seconds in `regression.mkPQUX` plus 16 Node suites).
 - After the fixes, 41/41 offline suites passed. Owner ran `python3 tests/risk_screen_layout.py` successfully at 1440, 390 and 430px in desktop and mobile browser layouts.

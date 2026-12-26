@@ -10588,13 +10588,54 @@ function re1StopMark(t, ns, confirmed, acct, cardId){
 }
 
 /* ── RE-D §2 — Satellite stop update: same confirm step as stocks (estimated net-breakeven, effect of confirming, tick 'placed at the broker'; stores stopConfirmed + time) ── */
-function re1SatStopRows(i){ const a = satV3EffectiveTrades(i).concat(satV3PyrOpenTrades(i)), seen = {}; return a.filter(x=>x.trade && x.trade.status === 'open' && !seen[x.trade.id] && (seen[x.trade.id] = 1)); }
+// Compare business fields only. A refreshed object or a new quote alone is not a new trade.
+function actionTrade(t){
+  return t && [t.id,t.port,t.sym,t.status,t.bias,t.qty,t.entry,t.sl,t.tp,t.mult,t.cur,t.openedAt,t.date,
+    t.stopConfirmed,t.entryFee,t.exitDate,t.exitPrice,t.fees,t.swap,t.invalidation,t.imageUrl,
+    t.discScore,t.setupScore,t.invalHit,t.exitReason,t.exitNote,t.cancelNote];
+}
+function tradeRevision(t){
+  return t && JSON.stringify([actionTrade(t),t.cancelTag,t.cancelDate,t.posGroup,t.updated_at]);
+}
+function reviewedTrade(A,id,revision){
+  const t=getBook(A).trades.find(x=>x.id===id);
+  if(t && revision && revision===tradeRevision(t))return t;
+  ln4Toast('Trade changed. Reopen to review.');
+  return null;
+}
+function actionCore(c){
+  if(!c)return null;
+  const rows=getBook(c.acct).trades;
+  const leg=id=>id && actionTrade(rows.find(t=>t.id===id));
+  return JSON.stringify([c.id,c.acct,c.ticker,c.market,c.status,c.archived,c.trade_id,leg(c.trade_id),
+    c.acc_trade_id,leg(c.acc_trade_id),c.stop,c.plan,c.ln4?.placedLv,c.ln4?.stockPartial,c.entrySplit,c.mt1?.qty0,c.mt1?.sales]);
+}
+function actionSat(i,acct){
+  if(!i)return null;
+  return JSON.stringify([i.id,acct,i.asset,i.accts?.[acct]?.trade_id,
+    re1SatStopRows(i).filter(x=>x.accId===acct).map(x=>actionTrade(x.trade))]);
+}
+function actionChanged(error='csErr',button='csSave'){
+  const el=coreEl(error),save=coreEl(button);
+  if(el){el.style.display='';el.textContent='⚠ Position or order changed. Reopen to review.';}
+  if(save)save.disabled=true;
+  return false;
+}
+function actionCoreCurrent(kind,error,button){
+  const d=coreDlg;
+  if(!d || d.kind!==kind)return false;
+  const card=coreCardsList.find(c=>c.id===d.id);
+  return (card && d.revision===actionCore(card)) || actionChanged(error,button);
+}
+function re1SatStopRows(i){ const a = satV3EffectiveTrades(i).concat(satV3PyrOpenTrades(i)), seen = new Set(); return a.filter(x=>{ const key=JSON.stringify([x.accId,x.trade?.id]); return x.trade?.status==='open' && !seen.has(key) && seen.add(key); }); }
 function re1SatStopOpen(id){
-  const i = sat7dIdea(id); if(!i) return; const rows = re1SatStopRows(i);
+  const i = sat7dIdea(id), item=bdById(id);
+  if(!i || item?.kind!=='sat')return;
+  const rows = re1SatStopRows(i).filter(x=>x.accId===item.acct);
   if(!rows.length){ try{ ln4Toast('No open position to move a stop on'); }catch(e){} return; }
   const t0 = rows[0].trade, cur = +t0.sl, long = String(t0.bias || 'Long') !== 'Short';
   const px = i.lastPx && +i.lastPx.v > 0 ? +i.lastPx.v : null;   /* HF5 — a stop on the wrong side of the typed price is refused */
-  coreDlg = {kind:'stop', sat:true, id, acct:rows[0].accId, cur, long, px};
+  coreDlg = {kind:'stop', sat:true, id, acct:rows[0].accId, cur, long, px, revision:actionSat(i,rows[0].accId)};
   coreSheet('stop', `<h3>Move stop · ${escHtml(i.asset)}</h3><div class="ccSub">Current stop ${fmt2(cur)} · ${long ? 'raise' : 'lower'} only${px ? ' · last price ' + fmt2(px) : ''}</div>
     <div class="ccF"><label for="csStop">New stop</label><input type="text" inputmode="decimal" id="csStop" name="csStop" aria-describedby="csErr" autocomplete="off" data-hf5-stop style="font-size:16px!important" oninput="re1SatStopIn()"></div>
     <div class="hf5-prev num" id="hf5Prev" data-hf5-prev></div>
@@ -10604,9 +10645,14 @@ function re1SatStopOpen(id){
 }
 function re1SatStopIn(){
   if(!coreDlg || !coreDlg.sat) return false;
+  const idea=sat7dIdea(coreDlg.id), item=bdById(coreDlg.id);
+  if(item?.kind!=='sat' || item.acct!==coreDlg.acct || actionSat(idea,coreDlg.acct)!==coreDlg.revision)return actionChanged();
+  const latest=Number(idea.lastPx?.v);
+  if(coreDlg.px>0 && !(Number.isFinite(latest) && latest>0))return actionChanged();
+  if(Number.isFinite(latest) && latest>0)coreDlg.px=latest;
   const ns = coreNum(coreEl('csStop').value), er = coreEl('csErr'), d = coreDlg;
   let msg = '';
-  if(!(ns > 0)) msg = 'Enter the new stop';
+  if(!Number.isFinite(ns) || !(ns > 0)) msg = 'Enter the new stop';
   else if(d.long ? ns < d.cur - 1e-9 : ns > d.cur + 1e-9) msg = d.long ? 'The new stop is below the current stop — it can only be raised' : 'The new stop is above the current stop — it can only be lowered';
   else if(Math.abs(ns - d.cur) < 1e-9) msg = 'Same as the current stop';
   else if(d.px > 0 && (d.long ? ns >= d.px : ns <= d.px)) msg = `A ${d.long ? 'Long' : 'Short'} stop must be ${d.long ? 'below' : 'above'} the last price ${fmt2(d.px)} · ${fmt2(ns)} is on the wrong side`;
@@ -10624,7 +10670,15 @@ function hf5StopPrev(ns, msg){   /* live preview: risk $289 → $119 (−59%) ·
   el.innerHTML = `risk <b>${escHtml(m(a.current))}</b> → <b>${escHtml(m(b.current))}</b> <span data-hf5-prevpct>(−${pct}%)</span>${ok ? ' · <span class="hf5-up">✓ risk cut ≥ ' + Math.round(RiskEngine.POLICY.sat.newSetupRiskCut * 100) + '% · new Sat setup allowed</span>' : ''}`;
 }
 function re1SatStopApply(i, acct, ns, conf){   /* the data change of Move stop (every open trade of the idea in that account) · caller saves the book */
-  re1SatStopRows(i).filter(x=>x.accId === acct).forEach(x=>{ const t = x.trade, old = +t.sl; if(!(t.sl0 > 0) && old > 0) t.sl0 = old; t.sl = ns; re1StopMark(t, ns, !!conf, acct, i.id); });
+  for(const {accId,trade:t} of re1SatStopRows(i)){
+    if(accId!==acct)continue;
+    const old=+t.sl;
+    // A shared stop may tighten a leg, never loosen or reconfirm a protected one.
+    if(old>0 && (t.bias==='Short' ? ns>=old : ns<=old))continue;
+    if(!(t.sl0>0) && old>0)t.sl0=old;
+    t.sl=ns;
+    re1StopMark(t,ns,!!conf,acct,i.id);
+  }
 }
 function re1SatStopSave(){
   if(!re1SatStopIn()) return;
@@ -11496,6 +11550,7 @@ auth.onAuthStateChanged(user=>{
     todaySingle=false;
     focusSyncStart(null);
     uid = null;
+    resetBookSession();
     window.todayChanges?.reset();
     fxAutoDone = false;
     serverConfirmed = false;
@@ -11760,12 +11815,12 @@ function hf6Bar(){
     if(!hf6Fails.size){ if(b) b.remove(); document.documentElement.style.removeProperty('--hf6-bar'); return; }
     if(!b){ b = document.createElement('div'); b.id = 'hf6SaveBar'; b.setAttribute('data-hf6-savebar', ''); b.setAttribute('role', 'alert'); document.documentElement.insertBefore(b, document.body); }   /* E2E1 — in the page flow (sticky), so the header is pushed down, never covered */
     b.style.fontFamily=getComputedStyle(document.body).fontFamily;
-    const first = [...hf6Fails.values()][0];
-    b.innerHTML = '<span>⚠ Not saved · ' + escHtml(first.why) + ' · </span><button type="button" data-hf6-retry onclick="hf6Retry()">Retry ›</button>';
+    const first = (bookSession?.conflict && hf6Fails.get('book')) || [...hf6Fails.values()][0];
+    b.innerHTML = '<span>⚠ Not saved · ' + escHtml(first.why) + ' · </span><button type="button" data-hf6-retry onclick="hf6Retry()">'+(bookSession?.conflict?'Review':'Retry')+' ›</button>';
     document.documentElement.style.setProperty('--hf6-bar', Math.ceil(b.getBoundingClientRect().height) + 'px');
   }catch(e){}
 }
-function hf6Retry(){ [...hf6Fails.values()].forEach(f=>{ try{ if(f.retry) f.retry(); }catch(e){ console.warn('hf6 retry', e); } }); }
+function hf6Retry(){ if(bookSession?.conflict)return reviewBookConflict(); [...hf6Fails.values()].forEach(f=>{ try{ if(f.retry) f.retry(); }catch(e){ console.warn('hf6 retry', e); } }); }
 /* HF6 — on load: a Sat slot whose trade_id is not in its (already built) book is treated as having no trade · local only, lot / snapshot kept */
 function hf6RepairSlots(){
   (satIdeasList || []).forEach(i=>{
@@ -12425,7 +12480,10 @@ function startListening(){
      ใส่ option นี้แล้วจะได้ callback เพิ่มตอน fromCache พลิกเป็น false ด้วย
      (อาการนี้ไม่เกี่ยวกับ Safari / long-polling / enablePersistence / security rules — ตัดออกไปหมดแล้วจากการทดสอบจริง) */
   mainRenderSig = null;
-  unsubDoc = ref.onSnapshot({ includeMetadataChanges: true }, snap=>{
+  resetBookSession();
+  const session=bookSession;
+  session.accept=snap=>{
+    if(session!==bookSession || session.owner!==uid)return;
     /* ต้องเช็ค serverConfirmed ก่อน pendingLocalWrite guard ข้างล่างเสมอ
        เพราะการ "ยืนยันว่าติดต่อ server ได้จริง" เป็นเรื่อง metadata ล้วนๆ ไม่ขึ้นกับว่าจะเอาข้อมูลมาใช้หรือไม่
        ถ้าปล่อยให้ guard ข้างล่าง return ก่อน snapshot ที่ fromCache:false อาจถูกข้ามไปโดยไม่ได้ปลดล็อก write */
@@ -12437,7 +12495,10 @@ function startListening(){
     /* กันบั๊ก: ถ้ามีการแก้ไขในเครื่องที่ยังไม่ถูกส่งขึ้น Firestore (pendingLocalWrite=true)
        ห้ามเอาข้อมูลจาก snapshot นี้ (ซึ่งยังไม่รวมการแก้ไขล่าสุด) มาทับ state ในหน่วยความจำ
        ไม่งั้นการแก้ไขที่ยังไม่ทันส่งจะหายไปเงียบๆ ตอน snapshot รอบก่อนหน้ามายืนยันทีหลัง */
-    if(pendingLocalWrite){ setSyncBadge('saving'); return; }
+    if(session.saving || pendingLocalWrite || session.conflict){
+      setSyncBadge(session.conflict || hf6Fails.has('book') ? 'error' : 'saving');
+      return;
+    }
     /* ★★ ด่านสำคัญที่สุดของไฟล์นี้ — กันข้อมูลหาย
        เคสจริงที่เกิด (5 ส.ค. iPhone): serverConfirmed เป็น true ไปแล้วจาก snapshot แรกที่มาจาก server
        พอ iPhone หลับ/สลับ Wi-Fi<->cellular, Firestore ยิง snapshot ใหม่ที่ fromCache:true (เสิร์ฟจาก cache เก่าของเครื่อง)
@@ -12449,7 +12510,9 @@ function startListening(){
        กฎ: ถ้ามี state ที่มาจาก server อยู่แล้ว ห้าม rebuild ทับด้วย snapshot ที่มาจาก cache เด็ดขาด
        (snapshot จาก cache ตอนนั้นไม่มีข้อมูลใหม่อะไรให้เลย มีแต่ของเก่ากว่าหรือเท่ากัน) */
     if(snap.metadata.fromCache && stateFromServer){ return; }
-    if(acctAdoptDoc(snap.exists ? (snap.data()||{}) : {}) === 'old'){
+    const raw=snap.exists ? (snap.data()||{}) : {};
+    if(!snap.metadata.fromCache)session.base=bookTradeBase(raw);
+    if(acctAdoptDoc(raw) === 'old'){
       /* เอกสารแบนก่อน ก.ย. 2569 (ไม่มี _v≥2) — ไม่รองรับแล้ว · ห้ามเขียนอะไรทับ (state=null → schedulePersist/doPersist ไม่ทำงาน) */
       state = null; stateFromServer = false; cl2aHideGate();
       document.getElementById('loadingScreen').style.display='none';
@@ -12502,7 +12565,8 @@ function startListening(){
     if(!snap.metadata.fromCache) hf8Repair();   /* HF8 */
     render();
     autoFetchFxOnce();
-  }, err=>{
+  };
+  unsubDoc=ref.onSnapshot({includeMetadataChanges:true},session.accept,err=>{
     console.error('firestore onSnapshot error:', err);
     document.getElementById('loadingScreen').style.display='none';
     document.getElementById('mainWrap').style.display='none';
@@ -12535,6 +12599,85 @@ let missedPersistBeforeConfirm = false;
 let pendingDeletedBookIds = [];
 /* นับจำนวนครั้งที่ migration สั่ง persist ในเซสชันนี้ — ใช้เบรกวงจร write ไม่รู้จบ (ดู guard ใน onSnapshot) */
 let migrationPersistCount = 0;
+// Each save compares the reviewed trades with the current document inside Firestore's
+// retryable transaction. No client timestamps and no changes to the stored schema.
+let bookSession=null;
+function resetBookSession(){
+  clearTimeout(persistTimer); persistTimer=null;
+  pendingLocalWrite=false;
+  dirtyBooks.clear();
+  pendingDeletedBookIds=[];
+  hf6Ok('book');
+  bookSession={owner:uid,base:new Map(),saving:false,conflict:false,tail:null,changes:0};
+}
+function bookTradeKey(book){
+  return JSON.stringify([book.trades??[],book.deletedTrades??[]],(_,v)=>{
+    if(!v || typeof v!=='object' || Array.isArray(v))return v;
+    return Object.fromEntries(Object.keys(v).sort().map(k=>[k,v[k]]));
+  });
+}
+function bookTradeBase(raw){
+  return new Map(Object.entries(raw.books||{}).map(([id,b])=>[id,bookTradeKey(b||{})]));
+}
+// Snapshot mutable arrays/maps before the first await. Leave Firestore values intact.
+function copyBookWrite(v){
+  if(Array.isArray(v))return v.map(copyBookWrite);
+  if(v && (Object.getPrototypeOf(v)===Object.prototype || Object.getPrototypeOf(v)===null))
+    return Object.fromEntries(Object.entries(v).map(([k,x])=>[k,copyBookWrite(x)]));
+  return v;
+}
+async function writeCheckedBooks(session,payload,mergeFields,delIds){
+  const original=payload;
+  payload=copyBookWrite(original);
+  for(const id of delIds)payload.books[id]=original.books[id];
+  const ref=db.collection('users').doc(session.owner);
+  const expected=new Map(session.base);
+  const local=bookTradeBase(payload);
+  const conflict=()=>{throw Object.assign(Error('Trades changed on another device'),{bookConflict:true})};
+  await db.runTransaction(async tx=>{
+    const snap=await tx.get(ref);
+    if(session!==bookSession || uid!==session.owner)throw Error('Account changed');
+    const raw=snap.exists?snap.data():{};
+    if(snap.exists && Object.keys(raw).length && !(raw._v>=2 && raw.books))conflict();
+    const books={...payload.books};
+    for(const [id,key] of local){
+      const remote=raw.books?.[id], prior=expected.get(id);
+      const latest=remote ? bookTradeKey(remote) : undefined;
+      if(latest===prior)continue;
+      if(delIds.includes(id)){if(remote)conflict();continue;}
+      if(!remote || prior===undefined)conflict();
+      if(latest===key)continue;
+      // A settings edit or a save for another account must not undo a remote fill.
+      if(key!==prior)conflict();
+      books[id]={...books[id],trades:remote.trades||[]};
+      if(remote.deletedTrades)books[id].deletedTrades=remote.deletedTrades;
+      else delete books[id].deletedTrades;
+    }
+    tx.set(ref,{...payload,books},{mergeFields});
+  });
+  // Keep the local comparison point until a fresh snapshot is actually adopted.
+  // A queued edit may still have been made against the old quantity.
+  for(const [id,key] of local){
+    if(delIds.includes(id))session.base.delete(id);
+    else session.base.set(id,key);
+  }
+  return ref;
+}
+async function reviewBookConflict(){
+  const session=bookSession;
+  if(!session?.conflict || session.reviewing)return;
+  if(!confirm('Another device changed trades. Your local edits are unsaved. Download a backup before reviewing the server copy?'))return;
+  session.reviewing=true;
+  const changes=session.changes;
+  try{
+    if(!await exportBackupNow(true) || session!==bookSession || uid!==session.owner)return;
+    if(changes!==session.changes)return alert('More edits were made. Back up again before reloading.');
+    if(confirm('Verify the backup downloaded. Reload server data and discard unsaved local changes?')){session.reloading=true;location.reload();}
+  }finally{session.reviewing=false;}
+}
+window.addEventListener('online',()=>{
+  if(bookSession && pendingLocalWrite && !bookSession.conflict && !persistTimer && !bookSession.saving)doPersist();
+});
 function schedulePersist(){
   if(acctCtx !== null) throw new Error('schedulePersist ห้ามเรียกใน withAccount — เขียนต้องผ่าน saveBook(id) นอก withAccount');
   if(!uid || !state) return;
@@ -12542,6 +12685,8 @@ function schedulePersist(){
   if(!serverConfirmed || !stateFromServer){ missedPersistBeforeConfirm = true; return; }
   try{ shSyncDirty(); }catch(e){}   /* SH2 */
   pendingLocalWrite = true;
+  if(bookSession)bookSession.changes++;
+  if(bookSession?.conflict){setSyncBadge('error');return;}
   setSyncBadge('saving');
   clearTimeout(persistTimer);
   persistTimer = setTimeout(()=>{ persistTimer = null; doPersist(); }, 350);
@@ -12549,13 +12694,22 @@ function schedulePersist(){
 function doPersist(){
   /* 7X — ต้อง throw แบบ synchronous เมื่อถูกเรียกใน withAccount (async function จะแค่ reject เงียบ ๆ) */
   if(acctCtx !== null) throw new Error('doPersist ห้ามเรียกใน withAccount');
-  return doPersistImpl();
+  const session=bookSession;
+  if(!session || session.conflict)return Promise.resolve();
+  const run=()=>doPersistImpl(session);
+  const task=session.tail ? session.tail.then(run,run) : run();
+  session.tail=task;
+  const done=()=>{if(session.tail===task)session.tail=null;};
+  task.then(done,done);
+  return task;
 }
-async function doPersistImpl(){
+async function doPersistImpl(session=bookSession){
+  if(!session || session!==bookSession || session.owner!==uid || session.conflict)return;
   if(!uid || !state) return;
   /* ด่านสุดท้าย: ไม่ว่าใครจะเรียก doPersist() มาจากทางไหนก็ตาม (timer ปกติ, retrySync, flushPendingPersist,
      หรือโค้ดที่เพิ่มในอนาคต) ห้ามเขียนขึ้น server จนกว่าจะยืนยันแล้วว่า state ตรงกับของจริง กัน cache เก่าทับข้อมูล */
   if(!serverConfirmed || !stateFromServer){ missedPersistBeforeConfirm = true; return; }
+  session.saving=true;
   const toSave = state;
   const dirtySnap = new Map(dirtyBooks);   /* 7X — บัญชีที่แก้แล้วยังไม่ถูกเขียน (ถ่ายภาพ revision ไว้ก่อน) */
   pendingLocalWrite = false;   /* กำลังจะส่ง state ปัจจุบันไปแล้ว — ถ้ามีการแก้ไขใหม่หลังจุดนี้ schedulePersist() จะตั้งกลับเป็น true เอง */
@@ -12589,23 +12743,29 @@ async function doPersistImpl(){
       mergeFields.push('books.'+id);
     });
     payload.accounts = fsSafe(payload.accounts, 'accounts'); Object.keys(acctExtra).forEach(k=>{ payload[k] = fsSafe(payload[k], 'extra.' + k); });
-    await db.collection('users').doc(uid).set(payload, {mergeFields});
+    const bookRef=await writeCheckedBooks(session,payload,mergeFields,delIds);
+    if(session!==bookSession || uid!==session.owner)return;
     dirtySnap.forEach((rev, id)=>{ if(dirtyBooks.get(id) === rev) dirtyBooks.delete(id); });   /* แก้ซ้ำระหว่างรอ → revision ต่างกัน → ยังค้างไว้เขียนรอบหน้า */
     pendingDeletedBookIds = pendingDeletedBookIds.filter(x=>delIds.indexOf(x)===-1);
     /* เดิมใช้ db.waitForPendingWrites() แต่พบว่ายังค้างไม่นิ่งบน long-polling เหมือนกัน (badge ค้าง "กำลังบันทึก" ตลอดหลัง edit)
        เปลี่ยนมาใช้ .get({source:'server'}) แทน — เป็น request ธรรมดาที่พิสูจน์แล้วว่าเชื่อถือได้จริงในสภาพแวดล้อมนี้
        (ใช้เช็คข้อมูลบน server ได้เร็ว/นิ่งตลอดการดีบักที่ผ่านมา ต่างจาก long-lived channel ที่บางทีค้าง) */
-    await db.collection('users').doc(uid).get({source:'server'});
+    const fresh=await bookRef.get({source:'server'});
+    if(session!==bookSession || uid!==session.owner)return;
+    session.saving=false;
     hf6Ok('book');
+    if(!pendingLocalWrite && !cl2aBusy && fresh?.metadata && !fresh.metadata.fromCache)session.accept(fresh);
     if(!pendingLocalWrite && toSave===state) setSyncBadge('saved');   /* กันทับ badge ถ้ามีการแก้ไขใหม่แทรกเข้ามาระหว่างรอ */
   }catch(e){
-    console.error('firestore set error:', e);
-    hf6Fail('book', e, ()=>doPersist());
+    if(session!==bookSession || uid!==session.owner)return;
+    session.conflict=!!e.bookConflict;
+    if(!session.conflict)console.error('firestore set error:', e);
+    hf6Fail('book', e, session.conflict ? reviewBookConflict : ()=>doPersist());
     pendingLocalWrite = true;  /* ส่งไม่สำเร็จ — ถือว่า state ในเครื่องยังไม่ตรงกับ server กันไม่ให้ snapshot มาทับ */
     setSyncBadge('error');
-  }
+  }finally{session.saving=false;}
 }
-function retrySync(){ if(document.getElementById('syncBadge').classList.contains('error')) doPersist(); }
+function retrySync(){ if(bookSession?.conflict)return reviewBookConflict(); if(document.getElementById('syncBadge').classList.contains('error')) doPersist(); }
 /* กันไม้หาย: ถ้าปิดแท็บ/สลับแอป/พับจอภายใน 350ms debounce เดิม คำสั่งเขียนจะไม่ทันถูกยิงออกไปเลย
    (persistTimer ถูกทำลายไปพร้อมหน้าเว็บ ไม่มีอะไรไปเรียก doPersist() ต่อ)
    ดักจังหวะที่หน้าเว็บกำลังจะถูกซ่อน/ปิด แล้วยิง doPersist() ทันทีแทนที่จะรอ timer เดิม */
@@ -12623,7 +12783,7 @@ function setSyncBadge(st){
   if(!b) return;
   b.className = 'syncbadge '+st;
   try{ updateAcctChip(); }catch(e){}
-  t.textContent = st==='saving' ? 'Saving…' : st==='saved' ? 'Synced · all devices' : 'Not saved — tap to retry'; b.title = t.textContent;
+  t.textContent = st==='saving' ? 'Saving…' : st==='saved' ? 'Synced · all devices' : bookSession?.conflict ? 'Not saved — review changes' : 'Not saved — tap to retry'; b.title = t.textContent;
 }
 
 /* ---- ปุ่มบัญชีมุมขวาบน: กดแล้วเด้งเมนูสลับบัญชี + สถานะซิงก์ + เวลา push ---- */
@@ -13826,7 +13986,7 @@ document.addEventListener('keydown', ev=>{
 }, true);
 window.addEventListener('beforeunload', ev=>{
   let any = false; try{ Object.keys(wlMtDraft).forEach(t=>{ if(wlMtDirty(t)){ any = true; wlMtFlush(t); } }); }catch(e){}
-  if(any || coreFillDirty()){ ev.preventDefault(); ev.returnValue = ''; return ''; }
+  if(any || coreFillDirty() || (!bookSession?.reloading && (pendingLocalWrite || bookSession?.saving))){ ev.preventDefault(); ev.returnValue = ''; return ''; }
 });
 document.addEventListener('visibilitychange', ()=>{ if(document.visibilityState === 'hidden') try{ Object.keys(wlMtDraft).forEach(t=>{ if(wlMtDirty(t)) wlMtFlush(t); }); }catch(e){} });
 window.addEventListener('resize', ()=>wlMtGrowAll());
@@ -20764,17 +20924,18 @@ function coreLinkAsk(mode, id, A){
   A = A || acctActive;
   let t = null; try{ t = getBook(A).trades.find(x=>x.id===id) || null; }catch(e){}
   if(!t) return;
-  { const cc = coreCardOfTrade(t, A); if(!cc || cc.acc_trade_id===t.id){ if(mode==='cancel') openCancelModal(id, A); else delTradeDo(id, A); return; } }   /* LN3fix2 — ไม้เร่ง = ยกเลิก/ลบเฉพาะไม้เร่ง */
+  { const cc = coreCardOfTrade(t, A); if(!cc || cc.acc_trade_id===t.id){ if(mode==='cancel') openCancelModal(id, A); else delTrade(id, A, true); return; } }   /* LN3fix2 — ไม้เร่ง = ยกเลิก/ลบเฉพาะไม้เร่ง */
   const sym = escHtml(t.sym);
   const msg = mode==='cancel' ? `ยกเลิกไม้ ${sym} จะปิดการ์ด Momentum ${sym} ด้วย (ประวัติไม้ในการ์ดยังอยู่)` : `ลบไม้ ${sym} จะปิดการ์ด Momentum ${sym} ด้วย`;
   coreSheet('link', `<h3>${mode==='cancel'?'ยกเลิกไม้':'ลบไม้'} · ${sym}</h3><div class="ccSub" data-c-link-msg>${msg}</div>
     <div class="ccFoot"><button type="button" class="ccBtn" data-c-link-no onclick="coreSheetClose()">ไม่ทำต่อ</button><button data-no-enter type="button" class="ccBtn pri dn" data-c-link-ok onclick="coreLinkGo()">ยืนยัน</button></div>`);
-  coreDlg = {kind:'link', mode, id, A};
+  coreDlg = {kind:'link', mode, id, A, revision:tradeRevision(t)};
 }
 function coreLinkGo(){
   const d = coreDlg; if(!d || d.kind!=='link') return;
   coreSheetClose();
-  if(d.mode==='cancel') openCancelModal(d.id, d.A); else delTradeDo(d.id, d.A);
+  if(!reviewedTrade(d.A,d.id,d.revision))return;
+  if(d.mode==='cancel') openCancelModal(d.id, d.A); else delTradeDo(d.id, d.A,d.revision);
 }
 /* ปิดการ์ดของไม้ (by = 'cancel'|'delete') — การ์ดที่ปิดแล้วไม่แตะ (คงเหตุผลเดิม) */
 function coreCloseCardOfTrade(t, A, by){
@@ -20834,7 +20995,7 @@ let lfAddSt = null;   /* {id, acc, riskEdited, slEdited} */
 function lfStopOpen(id){
   const c = coreCardsList.find(x=>x.id===id); if(!c) return;
   const v = coreView(c, coreCtxC(c)); if(v.kind!=='open') return;
-  coreDlg = {kind:'stop', id, lean:true, layer:'base', cur:v.stop};
+  coreDlg = {kind:'stop', id, revision:actionCore(c), lean:true, layer:'base', cur:v.stop};
   coreSheet('stop', `<h3>Move stop · ${escHtml(c.ticker)}</h3>
     <div class="ccSub" data-lf-stopcur>SL Base ${fmt2(v.stop)}${v.accT ? ` · SL accel ${fmt2(v.accStop)}` : ''} · can only move up</div>
     ${v.accT ? `<div class="ccF"><div class="ccSeg" data-lf-stoplayer><button type="button" class="on" data-cs-layer="base" onclick="lfStopLayer('base')">Base</button><button type="button" data-cs-layer="acc" onclick="lfStopLayer('acc')">Accel</button><button type="button" data-cs-layer="both" onclick="lfStopLayer('both')">Both</button></div></div>` : ''}
@@ -20866,6 +21027,7 @@ function lfStopIn(){
   return !msg;
 }
 function lfStopSave(){
+  if(!actionCoreCurrent('stop'))return;
   if(!lfStopIn()) return;
   const d = coreDlg, c = coreCardsList.find(x=>x.id===d.id), ns = coreNum(coreEl('csStop').value); if(!c) return;
   const A = c.acct, B = getBook(A), t = B.trades.find(x=>x.id===c.trade_id); if(!t || t.status!=='open'){ coreSheetClose(); return; }
@@ -20961,7 +21123,7 @@ function cl2AskYes(){ const cb = cl2AskCb; cl2AskCb = null; coreSheetClose(); tr
 /* Filled ✓ — entry price sheet (prefilled with the planned entry) */
 let cl2Fill = null;
 function cl2FillOpen(id, accId, t){
-  cl2Fill = {id, accId, tid:t.id};
+  cl2Fill = {id, accId, tid:t.id, revision:JSON.stringify(actionTrade(t))};
   coreSheet('cl2fill', `<h3>Filled · ${escHtml(t.sym || '')}</h3><div class="ccSub">The entry price you got · planned ${escHtml(td3Num(+t.entry))}</div>
     <div class="ccF"><label>Entry price</label><input type="text" inputmode="decimal" autocomplete="off" id="cl2FillPx" data-cl2-fillpx style="font-size:16px!important" value="${escHtml(String(t.entry))}" oninput="cl2FillIn()"></div>
     <div class="ccErr" id="csErr" aria-live="polite" aria-atomic="true" style="display:none"></div>
@@ -20976,6 +21138,8 @@ function cl2FillSave(){
   if(!cl2Fill || !cl2FillIn()) return;
   const F = cl2Fill, price = coreNum(coreEl('cl2FillPx').value), B = getBook(F.accId), t = B.trades.find(x=>x.id === F.tid);
   if(!t){ coreSheetClose(); ln4Toast('Cannot mark filled — the order record is missing'); return; }
+  if(t.status!=='plan' || sat7dIdea(F.id)?.accts?.[F.accId]?.trade_id!==F.tid ||
+      F.revision!==JSON.stringify(actionTrade(t)))return actionChanged();
   t.entry = price; t.status = 'open'; t.openedAt = thaiToday();
   cl2Fill = null; coreSheetClose(); saveBook(F.accId);
   try{ const si = sat7dIdea(F.id); if(si){ t.satIdea = si.id; hf8Settle(si, F.accId, t.id); } }catch(e){ console.warn('hf8 settle', e); }   /* HF8 — the order is filled → the order flag + snapshot go (same as a Core fill) */
@@ -21628,7 +21792,7 @@ function coreBuy1Open(id){
   const c = coreCardsList.find(x=>x.id===id); if(!c || c.status!=='plan' || c.trade_id) return;
   const r = (c.plan && c.plan.ps1) ? {ok:true, qty:c.plan.ps1.rows[0].qty, zeroLot:!(c.plan.ps1.rows[0].qty>0)} : (()=>{ const rm = re1CardModel(c, null, +c.plan.entry, +c.plan.stop), q = rm ? (rm.m.blocked ? rm.m.allowedQty : rm.m.qty) : 0; return {ok:!!rm, qty:q, zeroLot:!(q>0)}; })();   /* AU1 — the engine (RE1) is the only sizing; no snapshot = no suggestion */
   if(!r || !r.ok || r.zeroLot) return;
-  coreDlg = {kind:'buy1', id, rec:r.qty};
+  coreDlg = {kind:'buy1', id, revision:actionCore(c), rec:r.qty};
   coreSheet('buy1', `<h3>Record buy #1 · ${escHtml(c.ticker)}</h3>
     <div class="ccF"><label for="cbPx">Actual buy price</label><input type="text" inputmode="decimal" id="cbPx" name="cbPx" aria-describedby="cbErr" autocomplete="off" value="${escHtml(String(c.plan.entry))}" oninput="coreBuy1In()"></div>
     <div class="ccF"><label for="cbQty">Quantity (suggested ${fmt0(r.qty)} · rounded down to the market lot)</label><input type="text" inputmode="decimal" id="cbQty" name="cbQty" aria-describedby="cbErr" autocomplete="off" value="${r.qty}" oninput="coreBuy1In()"></div>
@@ -21667,6 +21831,7 @@ function coreBuy1In(){
   return hard;
 }
 function coreBuy1Save(){
+  if(!actionCoreCurrent('buy1','cbErr','cbSave'))return;
   if(coreBuy1In().length) return;
   const d = coreBuy1Read(); if(!d) return;
   const c = d.c; if(c.status!=='plan' || c.trade_id){ coreSheetClose(); return; }
@@ -21703,7 +21868,7 @@ function coreBuyAddOpen(id, level){
   if(c.entrySplit && !order){ln4Toast('ตรวจไม้ที่เหลือจาก Today');return;}
   const s = order ? {ok:true, blocked:[], r:{qty:order.qty || ''}, px:order.entry, stop:order.stop} : coreAddRe1(c, v, cx);   /* AU1 — the add-on is sized by the engine (RE1), not the old addLot calculator */
   if(!s.ok || s.blocked.length){ try{ if(s.blocked.length) showGuideToast([s.blocked[0]]); }catch(e){} return; }
-  coreDlg = {kind:'buyadd', id, stop:s.stop, rec:s.r.qty, fillLevel:order ? level : null};
+  coreDlg = {kind:'buyadd', id, revision:actionCore(c), stop:s.stop, rec:s.r.qty, fillLevel:order ? level : null};
   coreSheet('buyadd', `<h3>Record add-on buy · ${escHtml(c.ticker)}</h3>
     <div class="ccF"><label>Actual buy price</label><input type="text" inputmode="decimal" id="caPx" value="${s.px}" oninput="coreBuyAddIn()"></div>
     <div class="ccF"><label>Quantity (suggested ${fmt0(s.r.qty)} · rounded down to the market lot)</label><input type="text" inputmode="decimal" id="caQty" value="${s.r.qty}" oninput="coreBuyAddIn()"></div>
@@ -21734,6 +21899,7 @@ function coreBuyAddIn(){
   return hard;
 }
 function coreBuyAddSave(){
+  if(!actionCoreCurrent('buyadd','caErr','caSave'))return;
   if(coreBuyAddIn().length) return;
   const d = coreBuyAddRead(); if(!d) return;
   const c = d.c, A = c.acct, B = getBook(A), cx = coreCtxC(c);
@@ -21776,7 +21942,7 @@ function coreStopOpen(id){
   const c = coreCardsList.find(x=>x.id===id); if(!c) return;
   if(c.strategy!=='L') return lfStopOpen(id);   /* LN3fix2 */
   const v = coreView(c, coreCtxC(c)); if(v.kind!=='open') return;
-  coreDlg = {kind:'stop', id, cur:v.stop};
+  coreDlg = {kind:'stop', id, revision:actionCore(c), cur:v.stop};
   coreSheet('stop', `<h3>Move stop · ${escHtml(c.ticker)}</h3><div class="ccSub">Current stop ${fmt2(v.stop)} · can only move up</div>
     <div class="ccF"><label for="csStop">New stop</label><input type="text" inputmode="decimal" id="csStop" name="csStop" aria-describedby="csErr" autocomplete="off" oninput="coreStopIn()"></div>
     <div id="csRe1" data-re1-stop></div>
@@ -21799,6 +21965,7 @@ function coreStopIn(){
   return !msg;
 }
 function coreStopSave(){
+  if(!actionCoreCurrent('stop'))return;
   if(coreDlg && coreDlg.lean) return lfStopSave();
   if(!coreStopIn()) return;
   const c = coreCardsList.find(x=>x.id===coreDlg.id), ns = coreNum(coreEl('csStop').value); if(!c) return;
@@ -27382,7 +27549,7 @@ function openTradeEdit(id, acctId, opts){
     if(lc && lc.status!=='closed' && coreOpenCardOfTrade(id, A)) return;
   }
   const toOpen = !!(opts && opts.toOpen) && prev.status==='plan';
-  teCtx = {id, acct:A, toOpen};
+  teCtx = {id, acct:A, toOpen, revision:JSON.stringify(actionTrade(prev))};
   const st = prev.status;
   const portLbl = prev.port==='core' ? 'Core' : prev.port==='satB' ? 'Momentum · Lev' : ((PORTS[prev.port]||{}).name || prev.port);
   const acct = acctList.find(a=>a.id===A);
@@ -27457,6 +27624,7 @@ function saveTradeEdit(){
   if(!teCtx) return;
   const {id, acct:A, toOpen} = teCtx;
   const prev = tePrev(); if(!prev){ closeTradeEdit(); return; }
+  if(teCtx.revision!==JSON.stringify(actionTrade(prev)))return actionChanged('teErr','teSaveBtn');
   if(teRefresh().length) return;
   const status = toOpen ? 'open' : prev.status;
   let made;
@@ -27585,6 +27753,10 @@ function cpRefresh(){
 }
 /* the partial-exit data change (one closed leg in the same position group, the open trade keeps the rest) — used by the Close sheet and by RX1's Exit 50% sheet · caller saves the book */
 function cpPartialLeg(t, A, q, ex, exitDate, rc){
+  // Last line of defense for all three partial-exit paths, before any mutation.
+  if(!t || t.status!=='open' || !Number.isFinite(+t.qty) || !Number.isFinite(q) ||
+     !(q>0 && q<t.qty-1e-9) || !(Number.isFinite(ex) && ex>0) ||
+     getBook(A).trades.find(x=>x.id===t.id)!==t)return null;
   rc = rc || {};
   if(!t.posGroup) t.posGroup = t.id;
   const leg = JSON.parse(JSON.stringify(t));
@@ -27626,7 +27798,7 @@ function confirmClosePos(){
       lr5CaptureFx(extra,getBook(closePosAcct).settings);
     }
   } else {
-    cpPartialLeg(t, closePosAcct, q, ex, exitDate, rc);
+    if(!cpPartialLeg(t,closePosAcct,q,ex,exitDate,rc)){cpRefresh();return;}
   }
   document.getElementById('closePosOverlay').classList.remove('show');
   saveBook(closePosAcct);
@@ -27722,26 +27894,31 @@ function jBackfillSave(){
   coreSheetClose();
   render();
 }
-function delTrade(id,A){
+function delTrade(id,A,skipLink=false){
   A = A || acctActive;
   let t = null; try{ t = getBook(A).trades.find(x=>x.id===id) || null; }catch(e){}
-  if(t && coreCardOfTrade(t, A)){ coreLinkAsk('delete', id, A); return; }   /* 7E-2b-2: ไม้ผูกการ์ด → sheet ยืนยันแทน confirm() */
-  cl2Ask({title:'Delete this trade?', body:'It is removed from this account.', yes:'Delete', onOk:()=>delTradeDo(id, A)});
+  if(!t)return;
+  const revision=tradeRevision(t);
+  if(!skipLink && coreCardOfTrade(t, A)){ coreLinkAsk('delete', id, A); return; }   /* 7E-2b-2: ไม้ผูกการ์ด → sheet ยืนยันแทน confirm() */
+  cl2Ask({title:'Delete this trade?', body:'It is removed from this account.', yes:'Delete', onOk:()=>delTradeDo(id, A, revision)});
 }
-function delTradeDo(id,A){
-  A = A || acctActive;
-  const B = getBook(A), t = B.trades.find(x=>x.id===id);
+function delTradeDo(id,A,revision){
+  const t=reviewedTrade(A,id,revision); if(!t)return;
+  const B=getBook(A);
   B.trades = B.trades.filter(x=>x.id!==id); saveBook(A);
   if(t) coreCloseCardOfTrade(t, A, 'delete');
   render();
 }
 
 /* ================= Cancel Trade ================= */
-let cancelTradeId = null, cancelAcct = null;
+let cancelTradeId = null, cancelAcct = null, cancelRevision = null;
 function openCancelModal(id,A){
   A = A || acctActive;
   const t = getBook(A).trades.find(x=>x.id===id); if(!t) return;
-  cancelTradeId = id; cancelAcct = A;
+  if(!['plan','cancelled'].includes(t.status))return ln4Toast('Trade changed. Reopen to review.');
+  cancelTradeId = id; cancelAcct = A; cancelRevision=tradeRevision(t);
+  document.getElementById('cancelSaveBtn').disabled=false;
+  document.getElementById('cancelErr').style.display='none';
   const editing = t.status === 'cancelled';
   document.getElementById('cancelTitle').textContent = editing ? 'แก้ไขเหตุผลที่ยกเลิก' : 'ยกเลิกแผนเทรด';
   document.getElementById('cancelSaveBtn').textContent = editing ? 'บันทึกการแก้ไข' : 'บันทึก Cancel';
@@ -27763,11 +27940,14 @@ function updateCancelImagePreview(){
     : 'ไม่ใช่ Google Drive link ที่รู้จัก — จะแสดงเป็นลิงก์เปิดรูปแทน';
 }
 function confirmCancel(){
-  const t = cancelAcct ? getBook(cancelAcct).trades.find(x=>x.id===cancelTradeId) : null; if(!t) return;
+  if(!cancelRevision)return;
+  const t = getBook(cancelAcct).trades.find(x=>x.id===cancelTradeId);
+  if(!t || tradeRevision(t)!==cancelRevision)return actionChanged('cancelErr','cancelSaveBtn');
   const tag = document.getElementById('cancelTag').value;
   const note = document.getElementById('cancelNote').value.trim();
   if(!tag && !note){ const er = document.getElementById('cancelErr'); if(er){ er.textContent = '⚠ Pick a reason tag or type a note'; er.style.display = ''; } return; }
   { const er = document.getElementById('cancelErr'); if(er) er.style.display = 'none'; }
+  cancelRevision=null;
   t.status = 'cancelled';
   t.cancelTag = tag || null;
   const meta = withAccount(cancelAcct, ()=>reasonTagById('cancel', tag));
@@ -27783,7 +27963,12 @@ function confirmCancel(){
 function restoreCancelled(id,A){
   A = A || acctActive;
   const t = getBook(A).trades.find(x=>x.id===id); if(!t) return;
-  cl2Ask({title:`Move ${t.sym} back to Plan?`, body:'It returns to the plan list as it was.', yes:'Move back', onOk:()=>{ t.status = 'plan'; t.cancelDate = null; saveBook(A); render(); }});
+  if(t.status!=='cancelled')return;
+  const revision=tradeRevision(t);
+  cl2Ask({title:`Move ${t.sym} back to Plan?`, body:'It returns to the plan list as it was.', yes:'Move back', onOk:()=>{
+    const current=reviewedTrade(A,id,revision); if(!current)return;
+    current.status='plan'; current.cancelDate=null; saveBook(A); render();
+  }});
 }
 
 /* ================= settings ================= */
@@ -36002,7 +36187,7 @@ function rxExit50Open(id){
   const A = lr2AcctOf(it), eff = satV3EffectiveTrades(it.ref).filter(e=>e.accId === A && e.trade.status === 'open')[0]; if(!eff) return;
   const t = eff.trade, step = rxStepOf(it), held = +t.qty, half = held / 2, q = satV2Fl(half, step), sh = pv.dir === 'short';
   const entry = pv.avgEntry, canMove = entry > 0 && (sh ? +t.sl > entry + 1e-9 : +t.sl < entry - 1e-9);
-  coreDlg = {kind:'exit50', id, acct:A, tid:t.id, held, half, step, tp1:st.tp1, tp2:st.tp2, entry, canMove};
+  coreDlg = {kind:'exit50', id, acct:A, tid:t.id, revision:actionSat(it.ref,A), held, half, step, tp1:st.tp1, tp2:st.tp2, entry, canMove};
   coreSheet('exit50', `<h3>Exit 50% · ${escHtml(it.sym)} ${sh ? 'Short' : 'Long'}</h3>
     <div class="ccPair"><div class="ccF"><label>Lots to close</label><input type="text" inputmode="decimal" autocomplete="off" id="rxQty" data-rx-qty style="font-size:16px!important" value="${rxQ(q)}" oninput="rxExit50In()"></div>
       <div class="ccF"><label>Exit price</label><input type="text" inputmode="decimal" autocomplete="off" id="rxPx" data-rx-px style="font-size:16px!important" value="${escHtml(rxQ(st.tp1))}" oninput="rxExit50In()"></div></div>
@@ -36015,7 +36200,14 @@ function rxExit50Open(id){
   setTimeout(()=>{ const el = document.getElementById('rxQty'); if(el){ try{ el.focus(); el.select(); }catch(x){} } }, 60);
 }
 function rxExit50In(){
-  const d = coreDlg; if(!d || d.kind !== 'exit50') return false; const it = bdById(d.id), pv = it && posView(it); if(!pv) return false;
+  const d=coreDlg;
+  if(!d || d.kind!=='exit50')return false;
+  const it=bdById(d.id), pv=it?.kind==='sat' && posView(it), st=pv && rxSatState(it,pv);
+  if(!pv || lr2AcctOf(it)!==d.acct || actionSat(it.ref,d.acct)!==d.revision ||
+     st.k!=='tp1' || st.tp1!==d.tp1 || st.tp2!==d.tp2 || pv.avgEntry!==d.entry || rxStepOf(it)!==d.step){
+    coreEl('rxSum').textContent=''; coreEl('rxMath').textContent='';
+    return actionChanged();
+  }
   const q = coreNum(coreEl('rxQty').value), ex = coreNum(coreEl('rxPx').value), mv = !!(coreEl('rxStop') && coreEl('rxStop').checked), er = coreEl('csErr'), sh = pv.dir === 'short', rest = d.held - q;
   const def = satV2Fl(d.half, d.step), onStep = Math.abs(q / d.step - Math.round(q / d.step)) < 1e-6;
   let msg = '';
@@ -36040,7 +36232,7 @@ function rxExit50Save(){
   const eff = satV3EffectiveTrades(i).filter(e=>e.accId === A && e.trade.id === d.tid && e.trade.status === 'open')[0]; if(!eff) return;
   const t = eff.trade, q = coreNum(coreEl('rxQty').value), ex = coreNum(coreEl('rxPx').value), mv = !!(coreEl('rxStop') && coreEl('rxStop').checked), uv = (pv.mult || 1) * (pv.fx || 1);
   const lock = (pv.dir === 'short' ? -1 : 1) * (ex - d.entry) * q * uv, rest = Math.round((t.qty - q) * 1e8) / 1e8;
-  cpPartialLeg(t, A, q, ex, thaiToday(), {});   /* the existing partial-exit path — the closed leg keeps the ORIGINAL stop (Journal R) */
+  if(+t.qty!==d.held || !cpPartialLeg(t,A,q,ex,thaiToday(),{}))return actionChanged();
   if(mv) re1SatStopApply(i, A, d.entry, false);   /* the existing Sat Move stop path (HF5) */
   saveBook(A); coreSheetClose();
   const now = new Date().toISOString(), tp1x = {tid:t.id, at:now, pct:Math.abs(q - satV2Fl(d.half, d.step)) < 1e-9 ? 50 : Math.round(q / d.held * 100), qty:q, rest, px:ex, lock:Math.round(lock * 100) / 100, stopTo:mv ? d.entry : 0};
@@ -36049,7 +36241,7 @@ function rxExit50Save(){
 }
 function rxStopDone(id){   /* 'Done ›' — the stop on the runner is now placed at the broker (same flag as the 'placed at the broker' tick in Move stop) */
   const it = bdById(id); if(!it) return; const st = rxSatState(it, posView(it)); if(!st.t) return;
-  re1SatStopRows(it.ref).filter(x=>x.accId === st.acct).forEach(x=>re1StopMark(x.trade, +x.trade.sl, true, st.acct, it.ref.id));
+  re1SatStopRows(it.ref).filter(x=>x.accId === st.acct && st.x?.stopTo>0 && +x.trade.sl===+st.x.stopTo).forEach(x=>re1StopMark(x.trade, +x.trade.sl, true, st.acct, it.ref.id));
   saveBook(st.acct); re1Cache = {}; try{ render(); }catch(e){} try{ todayRefresh(true); }catch(e){}
 }
 function rxCloseRest(id){   /* TP2 reached → the existing Close sheet, prefilled with the rest + the TP2 price */
@@ -36147,7 +36339,7 @@ function mt1StopDone(id){ const it = bdById(id), s = it && mt1State(it); if(!s) 
 function mt1Open(id){
   const it = bdById(id), s = it && mt1State(it); if(!s || !s.reached) return;
   const stopOnly = !(s.part > 0), q0 = stopOnly ? 0 : s.part;
-  coreDlg = {kind:'mt1', id, stopOnly};
+  coreDlg = {kind:'mt1', id, stopOnly, revision:actionCore(s.c), target:s.next.n, targetPrice:s.next.px, stopTo:s.stopTo};
   coreSheet('mt1', `<h3>${stopOnly ? `Raise the stop at ${s.next.n}R` : `Sell 1/3 at ${s.next.n}R`} · ${escHtml(it.sym)}</h3>
     ${stopOnly ? `<div class="ccSub">Too few shares to sell 1/3 (#${escHtml(fmt0(s.held))}) — only the stop moves</div>` : `<div class="ccPair"><div class="ccF"><label for="mt1Qty">Shares to sell</label><input type="text" inputmode="decimal" autocomplete="off" id="mt1Qty" name="mt1Qty" aria-describedby="csErr" data-mt1-qty style="font-size:16px!important" value="${q0}" oninput="mt1In()"></div>
       <div class="ccF"><label for="mt1Px">Price</label><input type="text" inputmode="decimal" autocomplete="off" id="mt1Px" name="mt1Px" aria-describedby="csErr" data-mt1-px style="font-size:16px!important" value="${escHtml(rxQ(s.px))}" oninput="mt1In()"></div></div>
@@ -36160,7 +36352,13 @@ function mt1Open(id){
   setTimeout(()=>{ const el = document.getElementById(stopOnly ? 'csSave' : 'mt1Qty'); if(el){ try{ el.focus(); if(el.select) el.select(); }catch(x){} } }, 60);
 }
 function mt1In(){
-  const d = coreDlg; if(!d || d.kind !== 'mt1') return false; const it = bdById(d.id), s = it && mt1State(it); if(!s) return false;
+  const d=coreDlg;
+  if(!d || d.kind!=='mt1')return false;
+  const it=bdById(d.id), s=it && mt1State(it);
+  if(!s?.reached || actionCore(s.c)!==d.revision || d.target!==s.next?.n || d.targetPrice!==s.next?.px || d.stopTo!==s.stopTo){
+    coreEl('mt1Sum').textContent='';
+    return actionChanged();
+  }
   const q = d.stopOnly ? 0 : coreNum(coreEl('mt1Qty').value), ex = d.stopOnly ? s.px : coreNum(coreEl('mt1Px').value), mv = !!(coreEl('mt1Stop') && coreEl('mt1Stop').checked), er = coreEl('csErr'), pv = s.pv, mk = s.c.market || coreMarketOf(s.c.ticker), lot = mk === 'TH' ? 100 : 1;
   let msg = '';
   if(!d.stopOnly){
@@ -36186,7 +36384,7 @@ function mt1Save(){
   const d = coreDlg, it = bdById(d.id), s = it && mt1State(it); if(!s) return; const A = s.c.acct, t = s.t, pv = s.pv;
   const q = d.stopOnly ? 0 : coreNum(coreEl('mt1Qty').value), ex = d.stopOnly ? s.px : coreNum(coreEl('mt1Px').value), mv = !!(coreEl('mt1Stop') && coreEl('mt1Stop').checked) && s.canMove, uv = (pv.mult || 1) * (pv.fx || 1);
   const lock = q > 0 ? (s.dir === 'short' ? -1 : 1) * (ex - pv.avgEntry) * q * uv : 0, now = new Date().toISOString(), hist = (s.c.stopHistory || []).slice(), patch = {};
-  if(q > 0) cpPartialLeg(t, A, q, ex, thaiToday(), {});   /* the existing partial-exit path — the closed leg keeps the stop it had (Journal R = on the original stop) */
+  if(q>0 && !cpPartialLeg(t,A,q,ex,thaiToday(),{}))return actionChanged();
   if(mv){ const old = +t.sl; if(!(t.sl0 > 0) && old > 0) t.sl0 = old; t.sl = s.stopTo; re1StopMark(t, s.stopTo, false, A, s.c.id); hist.push({date:posThaiToday(), from:old, to:s.stopTo}); patch.stop = s.stopTo; patch.stopHistory = hist; }   /* the existing Core Move stop path (same data change as Move stop ›) */
   saveBook(A); coreSheetClose();
   const mt1 = {qty0:s.qty0, sales:s.mt.sales.concat([{k:s.n, mark:s.next.n, at:now, qty:q, px:ex, lock:Math.round(lock * 100) / 100, stopTo:mv ? s.stopTo : 0}])};
