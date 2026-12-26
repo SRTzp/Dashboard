@@ -4,9 +4,9 @@
 
 - Worktree `/Users/peach/Documents/ChatGPT/Trading Dashboard/Dashboard-Visual-Repair`
 - Branch `codex/restore-dec23-layout`
-- Latest local checkpoint `dashboard-checkpoint-2026-12-26-sync` builds on approved baseline `3a5f2c3` (`dashboard-baseline-2026-12-25`). Keep this filename as the stable resume entry point.
-- Check `git status --short --branch`, `git rev-parse --short HEAD` and `git merge-base --is-ancestor dashboard-checkpoint-2026-12-26-sync HEAD` before editing. Continue from this checkpoint or its latest local descendant. Preserve subsequent work. Leave generated screenshots and untracked comparison mockups alone.
-- Local only. No redesign, push or merge without owner approval. Preserve the approved UI, stored data, risk rules, account separation and trading workflows. Keep replies short in English.
+- Approved baseline for future changes is the Dec 27 merge into `main`, identified locally by `dashboard-baseline-2026-12-27`. The tested application checkpoint is `c9faa5e`. Keep this filename as the stable resume entry point.
+- Check `git status --short --branch`, `git rev-parse --short HEAD` and `git merge-base --is-ancestor dashboard-baseline-2026-12-27 HEAD` before editing. Continue from this baseline or its latest local descendant. Preserve subsequent work. Leave generated screenshots and untracked comparison mockups alone.
+- Future work stays local by default. No redesign, push or merge without owner approval. Preserve the approved UI, stored data, risk rules, account separation and trading workflows. Keep replies short in English.
 
 ## Approved scope
 
@@ -28,9 +28,9 @@
 
 - Based on a788508. Added stale-form guards for exits, entries, stops, edit, cancel, restore and delete. Satellite stops follow the position account, retain tighter stops and check updated prices.
 - Account saves compare trade and deleted-trade data in a Firestore transaction. Conflicts keep unsaved changes in memory. Use Review, verify the backup downloaded and compare local edits with server data before re-entering them. Keep the page open until saved or backed up. Separate plan/log documents and non-trade fields are outside this conflict check.
-- 41/41 offline suites passed including 100 simulated two-client cases. Owner reported passing browser checks at 1440, 390 and 430 px for layout, position changes and sync warning. Live two-device Firestore sync remains unverified.
+- 41/41 offline suites passed including 100 simulated two-client cases. Owner reported passing browser checks at 1440, 390 and 430 px for layout, position changes and sync warning. Production Firestore was not used for verification.
 - 27 Dec 2026 · Full regression passed on `c9faa5e` (166/166, exit 0). Verified the recorded commit, 150 passing runner results and 16 additional Node logs in `regression.8TG8wZ` against the owner’s combined result. The 100 simulated sync cases are included in the Node results.
-- Remaining check before release is a real Mac/iPhone sync test with isolated test data. No push or merge without separate approval.
+- 27 Dec 2026 · Physical iPhone and Mac passed all five isolated sync checks using the checkpoint save code and a local Firestore emulator. The Mac log confirmed the exit, phone stop change, rejection of the stale edit and unchanged Family data. Synthetic Main finished at 3 shares with stop 95. This exercise covered the sync path only.
 
 ## Previous verification · 26 Dec 2026
 
