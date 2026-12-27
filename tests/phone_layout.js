@@ -38,8 +38,8 @@
   check(top.bottom<=rect(tab).top+1,'overlap '+Math.round(top.bottom-rect(tab).top));
   check(document.documentElement.scrollWidth<=innerWidth+1,'page width');
   const brand=rect(q('.topbar .brand')), accounts=rect(q('#acSw'));
-  // Today, Flow and Watch hide the account group by design.
-  const compactHeader=['Today','Flow','Watch'].includes(name);
+  // Desktop keeps the account group visible. Phones retain page-specific headers.
+  const compactHeader=!matchMedia('(min-width:960px) and (pointer:fine)').matches && ['Today','Flow','Watch'].includes(name);
   check((accounts.width>0)===!compactHeader,'account visibility');
   if(!compactHeader) check(brand.right<=accounts.left+1,'account overlap');
   if(phone){

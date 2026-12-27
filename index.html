@@ -7070,6 +7070,7 @@ html body #mainWrap #tabWatch .aiChips .seg button[data-key]{font-size:12px!impo
 
       <button class="iconOnlyMobile" id="hdrMoreBtn" onclick="toggleMoreMenu(event)" title="More" aria-label="More" aria-haspopup="true" aria-expanded="false"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16M4 12h16M4 19h16M8 3v4m8 3v4m-8 3v4"></path></svg></button>
     </div>
+    <a id="researchSwitch" href="/Research-Base/#research" target="_top">↗ Research</a>
   </div>
 </header>
 
@@ -50875,6 +50876,34 @@ window.todayChanges=(()=>{
 }
 @media(max-width:369px) and (orientation:portrait){
  html body #mainWrap #tabToday .dailyTools summary{right:auto;left:3px}
+}
+/* The five desktop pages share a fixed centre column. The right group cannot push the tabs. */
+#researchSwitch{display:none}
+@media(min-width:960px) and (pointer:fine){
+ html body:has(#tabsMain :is(#tabBtnToday,#tabBtnFlow,#tabBtnWatch,#tabBtnJournal,#tabBtnMix).on) #mainWrap:not([hidden])>header.topbar{
+  --padX:max(24px,calc((100vw - 1200px)/2));
+  --tabW:clamp(72px,8.1vw,116px);
+  height:61px!important;min-height:61px!important;padding-block:0!important;padding-inline:var(--padX)!important;
+  background:#fff!important;border-bottom:1px solid #dee5ef!important;
+  & .brandName{font:750 19px/1.42 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;letter-spacing:-.6px;color:#122e47}
+  & #tabsMain{margin:0;gap:6px;flex:none;align-items:center;background:white!important}
+  & #tabsMain .tabbtn{min-height:60px;padding:3px 0 0;border-bottom:3px solid transparent;box-sizing:border-box;gap:7px;width:var(--tabW);border-radius:0}
+  & #tabsMain .tabbtn.on{background:none!important;border-color:currentColor}
+  & .v491-header-controls:has(#hdrMoreBtn){display:flex!important;justify-content:flex-end;width:100%;gap:8px;align-items:center;min-width:0;max-width:100%}
+  & #acSw{min-width:0;flex:0 1 auto;overflow:auto;scrollbar-width:none}
+  & #acSw .acSwB{min-width:0;padding:5px 10px;height:30px}
+  & #acSw .acSwL.m{font-size:12px!important;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  & .hbtns{flex:none}
+  & #hdrMoreBtn{display:inline-flex!important;align-items:center;justify-content:center;flex:none;width:34px!important;height:34px!important;min-height:34px!important;min-width:34px!important;background:#f1f5f9;border:1px solid #dce5ec}
+  & #researchSwitch{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;box-sizing:border-box!important;white-space:nowrap!important;padding:0!important;font:600 13px -apple-system,sans-serif;background:#006e60;color:white;flex:0 0 103px;border:0;border-radius:10px;height:34px;cursor:pointer}
+  & #researchSwitch:hover{background:#00594e}
+  & #researchSwitch:focus-visible{outline:2px solid #2272b6;outline-offset:2px}
+  @media(max-width:1160px){
+   & #acSw .acSwB{padding-inline:6px}
+   & #researchSwitch{flex-basis:84px;font-size:12px}
+   & .v491-header-controls:has(#hdrMoreBtn){gap:6px}
+  }
+ }
 }
 </style>
 </body>
