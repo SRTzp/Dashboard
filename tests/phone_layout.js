@@ -38,13 +38,16 @@
   check(top.bottom<=rect(tab).top+1,'overlap '+Math.round(top.bottom-rect(tab).top));
   check(document.documentElement.scrollWidth<=innerWidth+1,'page width');
   const brand=rect(q('.topbar .brand')), accounts=rect(q('#acSw'));
-  check(brand.right<=accounts.left+1,'account overlap');
+  // Today, Flow and Watch hide the account group by design.
+  const compactHeader=['Today','Flow','Watch'].includes(name);
+  check((accounts.width>0)===!compactHeader,'account visibility');
+  if(!compactHeader) check(brand.right<=accounts.left+1,'account overlap');
   if(phone){
     check(Math.abs(nav.bottom-innerHeight)<2,'nav');
     check(rect(q('#tabBtn'+name)).top>=nav.top-1,'nav buttons');
   }else{
     check(nav.top>=top.top-1 && nav.bottom<=top.bottom+1,'desktop navigation');
-    check(brand.right<=nav.left+1 && nav.right<=accounts.left+1,'desktop header controls');
+    check(brand.right<=nav.left+1 && nav.right<=(compactHeader?top.right:accounts.left)+1,'desktop header controls');
   }
   for(const btn of document.querySelectorAll('#tabsMain .tabbtn')){
     const r=rect(btn);
