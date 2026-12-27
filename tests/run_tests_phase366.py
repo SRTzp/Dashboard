@@ -119,8 +119,21 @@ def tests(pw, w, h):
         # ── 5 missing data: Copy prompt / Paste JSON ──
         miss = js(page, "()=>[...document.querySelectorAll('[data-td3-wk]')].filter(e=>e.querySelector('[data-td3-wprompt]')).map(e=>e.dataset.td3Wk)")
         check(f"{tag} 1/3 no Weekly Impact + no news edition → 'Copy prompt ›' + 'Paste JSON ›' on ① and ③ only", sorted(miss) == ["wk_impact", "wk_news"] and cnt(page, "[data-td3-wpaste]") == 2, miss)
-        page.locator('[data-td3-wprompt="wi"]').click(); settle(page, 300)
-        lp = js(page, "()=>window.__td3LastPrompt||''")
+        # Exercise the real manual-copy fallback without touching the host clipboard.
+        copy = page.locator('[data-td3-wprompt="wi"]')
+        js(page, """()=>Object.defineProperty(navigator, 'clipboard', {configurable:true,
+            value:{writeText:async()=>{throw new DOMException('Denied','NotAllowedError')}}}) && true""")
+        copy.click()
+        dialog = page.get_by_role("dialog", name="Copy AI Prompt")
+        manual = dialog.locator("textarea").input_value(timeout=4000)
+        check(f"{tag} denied permission offers the exact prompt for manual copy", manual == js(page, "()=>window.__td3LastPrompt") and dialog.locator("textarea").evaluate("e=>e.readOnly"))
+        dialog.get_by_role("button", name="Close").click()
+        js(page, "()=>{navigator.clipboard.writeText=async text=>{window.__copied=text}}")
+        copy.click()
+        page.wait_for_function("()=>!!window.__copied", timeout=4000)
+        lp = js(page, "()=>window.__copied")
+        check(f"{tag} clipboard receives the full prompt without blocking Paste", lp == manual and not dialog.is_visible())
+        js(page, "()=>delete navigator.clipboard")
         check(f"{tag} ① Copy prompt → text starts with the skill name 'weekly-impact:' + manifest JSON", lp.startswith("weekly-impact:\n\n{") and '"assets"' in lp, lp[:80])
         page.locator('[data-td3-wpaste="wi"]').click(); settle(page, 400)
         check(f"{tag} ① Paste JSON ✓ opens the existing Weekly Impact paste sheet", cnt(page, ".wi-sheet") == 1)

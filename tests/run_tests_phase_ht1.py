@@ -66,8 +66,12 @@ def todo(pw, w, h, syms=SYMS, label=""):
         check(f"{tag} one grouped row 'living-thesis · {n} stocks' (no inline stock chips in the list)", t is not None and t.startswith(f"living-thesis · {n} stocks") and q("[data-ln4-ltchip]") == 0, t)
         js(page, "()=>document.querySelector('[data-ln4-todogrp=lt]').click()"); T.settle(page, 300)
         check(f"{tag} opening the row lists every stock chip", q("[data-ln4-todolist=lt] [data-ln4-todo]") == n, q("[data-ln4-todolist=lt] [data-ln4-todo]"))
+        # Verify the payload actually passed to the clipboard, including the success callback.
+        js(page, """()=>{Object.defineProperty(navigator,'clipboard',{configurable:true,
+            value:{writeText:async text=>{window.__copied=text}}})}""")
         js(page, "()=>{ window.__toastN = 0; const o = window.showGuideToast; window.showGuideToast = function(){ window.__toastN++; try{ return o.apply(this, arguments); }catch(e){} }; window.__sk1LastPrompt = ''; [...document.querySelectorAll('[data-ln4-todolist=lt] [data-ln4-todo]')].find(b=>/MU/.test(b.innerText)).click(); }"); T.settle(page, 400)
-        check(f"{tag} a stock chip copies that stock's prompt + CG1 toast", js(page, "()=>window.__sk1LastPrompt") == "living-thesis update: MU" and js(page, "()=>window.__toastN") >= 1)
+        check(f"{tag} a stock chip copies that stock's prompt + CG1 toast", js(page, "()=>window.__copied") == "living-thesis update: MU" and js(page, "()=>window.__toastN") >= 1)
+        js(page, "()=>delete navigator.clipboard")
         check(f"{tag} list is at most {4 if w >= 900 else 3} rows + '+N ›'", q("[data-lr2-ti]") <= (4 if w >= 900 else 3))
         check(f"{tag} no page errors", not pe, pe)
     finally:

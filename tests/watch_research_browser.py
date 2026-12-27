@@ -1,4 +1,5 @@
 """Watch refresh round trip, mock Firestore only. Optional WATCH_SHOTS directory."""
+import json
 import os
 from pathlib import Path
 from playwright.sync_api import sync_playwright, expect
@@ -46,6 +47,84 @@ def check_snapshot(card):
         assert card.evaluate('()=>document.documentElement.scrollWidth<=innerWidth+1')
 
 
+def check_trends(table, width, count, hidden=False):
+    # Desktop Momentum uses quarterly numbers. Core and phone charts remain visible.
+    arrows=table.locator('.wr-direction')
+    expect(arrows).to_have_count(count)
+    metrics=arrows.evaluate_all("""items=>items.map(x=>{
+        const svg=x.firstElementChild, cell=x.closest('td');
+        const a=svg.getBoundingClientRect(), value=cell.previousElementSibling;
+        const r=value.getBoundingClientRect();
+        return {one:x.childElementCount===1 && svg.matches('svg.wr-spark'),
+                label:x.title,hidden:getComputedStyle(cell).display==='none',
+                width:a.width,right:a.right,limit:innerWidth+1,
+                latest:value.textContent,visibleValue:r.width>0 && r.left>=-1 && r.right<=innerWidth+1};
+    })""")
+    for m in metrics:
+        assert m['one'] and m['hidden']==hidden, (width,metrics)
+        if hidden:
+            assert m['width']==0 and m['visibleValue'], (width,metrics)
+        else:
+            assert m['width']>0 and m['right']<=m['limit'], (width,metrics)
+    if hidden:
+        assert [m['latest'] for m in metrics]==['+35%','+30%','60.0%'], metrics
+        expect(table.locator('thead th').last).to_be_hidden()
+
+
+def check_review(page, card):
+    def open_review():
+        fold=card.locator('.wr-fold')
+        if fold.count() and not fold.evaluate('el=>el.open'):
+            fold.locator(':scope > summary').click()
+        buttons=card.locator('.wr-summary > .br-head button')
+        expect(buttons).to_have_count(1)
+        expect(buttons).to_have_text('AI Business Review ↗')
+        buttons.click()
+        return page.locator('dialog.br-modal[open]')
+    dlg=open_review()
+    expect(dlg.locator('#brCopy')).to_be_visible()
+    expect(dlg.locator('textarea')).to_have_count(0)
+    dlg.get_by_text('Import JSON',exact=True).click()
+    area=dlg.locator('textarea')
+    page.keyboard.press('Escape')
+    expect(dlg.locator('#brCopy')).to_be_visible()
+    dlg.get_by_text('Import JSON',exact=True).click()
+    area.fill('invalid')
+    dlg.locator('#brSave').click()
+    expect(dlg.locator('[role=status]')).to_contain_text('JSON')
+    snapshot=[['Sales','12%','Test']]*4
+    data=dict(ticker='COST',period='Q4',asOf='2025-12-20',
+              momentum=dict(headline='Growth',analysis='Test',snapshot=snapshot),
+              core=dict(headline='Moat',analysis='Test',snapshot=snapshot),
+              sections=[['Topic','Detail']]*6,sources=[['Source','https://example.org']])
+    area.fill(json.dumps(data))
+    expect(dlg.locator('[role=status]')).to_contain_text('COST · Q4 · 2025-12-20')
+    dlg.locator('#brSave').click()
+    expect(dlg).to_have_count(0)
+    assert page.evaluate("()=>!!localStorage.getItem(wrReviewKey('COST')) && !wlItemOf('COST').businessReviewJson")
+    dlg=open_review()
+    expect(dlg.locator('h3')).to_have_text('Moat')
+    expect(dlg).to_contain_text('2025-12-20')
+    dlg.locator('[data-mode=momentum]').click()
+    expect(dlg.locator('h3')).to_have_text('Growth')
+    assert dlg.evaluate('el=>el.scrollWidth<=el.clientWidth+1')
+    expect(dlg).to_contain_text('This browser only')
+    dlg.locator('[data-mode=edit]').click()
+    area.fill(json.dumps(data))
+    other=json.loads(json.dumps(data))
+    other['momentum']['headline']='Updated elsewhere'
+    page.evaluate("v=>localStorage.setItem(wrReviewKey('COST'),v)",json.dumps(other))
+    dlg.locator('#brSave').click()
+    expect(dlg.locator('[role=status]')).to_contain_text('another tab')
+    expect(area).to_have_value(json.dumps(data))
+    assert page.evaluate("wlItemOf('COST').watchResearch.financial.quarters.length===3")
+    area.fill('')
+    page.keyboard.press('Escape')
+    expect(dlg.locator('h3')).to_have_text('Updated elsewhere')
+    page.keyboard.press('Escape')
+    expect(dlg).to_have_count(0)
+
+
 def check(pw, width, engine):
     quarters=[dict(end='2026-'+month+'-30',salesYoY=n,epsYoY=n+5,margin=60)
               for month,n in [('03',10),('06',20),('09',30)]]
@@ -69,7 +148,7 @@ def check(pw, width, engine):
         page.wait_for_function("()=>!wlItemOf('NVDA').archived && !!wlItemOf('NVDA').watchRestored")
         assert page.evaluate("wlItemOf('NVDA').note==='keep' && wlItemOf('NVDA').hw.trigger==='keep'")
         page.evaluate("()=>{rs2.sheet=false;wlSetView('wl');wl1TrkSet('winner');v491WatchStockOpen('NVDA')}")
-        card=watch.locator('.wr:visible')
+        card=watch.locator('.wr:not(.watchMore):visible')
         expect(card).to_have_count(1)
         first_view(page,card,'momentum',engine,width)
         expect(card.locator('.wr-stats b').first).to_have_text('99')
@@ -94,10 +173,7 @@ def check(pw, width, engine):
         expect(card.locator('.wr-spark')).to_have_count(3)
         expect(card.locator('.wr-direction').first).to_have_attribute('title','+10 จุดเปอร์เซ็นต์ จากไตรมาสก่อน')
         expect(card.locator('.wr-direction').last).to_have_attribute('title','0 จุดเปอร์เซ็นต์ จากไตรมาสก่อน')
-        assert card.evaluate("""el=>[...el.querySelectorAll('.wr-direction')].every(x=>{
-            const a=x.firstElementChild.getBoundingClientRect();
-            return x.childElementCount===1 && a.width>0 && a.right<=innerWidth+1;
-        })""")
+        check_trends(card.locator(':scope > .wr-scroll'),width,3,hidden=width>=1080)
         assert page.evaluate("""()=> {
             const q=[{end:'2025-03-31'},{end:'2025-06-30'}];
             const deltas=[-8,-3,-0.5,0,0.5,3,8].map(d=>wrSlope([20,20+d],q,false,'salesYoY').delta);
@@ -113,15 +189,24 @@ def check(pw, width, engine):
         assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
         if os.getenv('WATCH_SHOTS'):
             page.screenshot(path=str(Path(os.environ['WATCH_SHOTS'])/f'{engine}-{width}.png'))
-        notes=card.locator('.wr-notes details').first
+        # Opinion controls may be moved into the desktop Watch tools menu.
+        menu=watch.locator('details.dePageMenu:has(.watchMore .deOpinion)')
+        if menu.count() and not menu.evaluate('el=>el.open'):
+            menu.locator(':scope > summary').click()
+        opinion=watch.locator('.wr[data-key="NVDA"]:visible > .deOpinion')
+        expect(opinion).to_have_count(1)
+        if not opinion.evaluate('el=>el.open'):
+            opinion.locator(':scope > summary').click()
+        expect(opinion.locator('[data-level][aria-pressed=true]')).to_have_count(0)
+        notes=opinion.locator('.wr-notes details').first
         notes.locator('summary').click()
         notes.locator('textarea').fill('Review next quarter')
-        expect(card.locator('[role=status]')).to_contain_text('ยังไม่บันทึก')
+        expect(opinion.locator('[role=status]')).to_contain_text('ยังไม่บันทึก')
         notes.locator('summary').click()
-        card.locator('[data-tag="Guidance Up"]').click()
-        expect(card.locator('[data-tag="Guidance Up"]')).to_have_attribute('aria-pressed','true')
-        card.locator('[data-level="ต่ำ"]').click()
-        card.locator('.wr-save').click()
+        opinion.locator('[data-tag="Guidance Up"]').click()
+        expect(opinion.locator('[data-tag="Guidance Up"]')).to_have_attribute('aria-pressed','true')
+        opinion.locator('[data-level="ต่ำ"]').click()
+        opinion.locator('.wr-save').click()
         page.wait_for_function("()=>wlItemOf('NVDA').watchOpinions?.momentum?.level==='ต่ำ'")
         assert page.evaluate("""()=>{const x=wlItemOf('NVDA');return x.watchOpinions.momentum.tags.includes('Guidance Up')
             && x.watchOpinions.momentum.note==='Review next quarter' && x.watchOpinions.previousMomentum.level==='สูง' && x.hw.trigger==='keep' && !wl1HwDone(x)}""")
@@ -130,20 +215,24 @@ def check(pw, width, engine):
         page.evaluate("()=>{wl1TrkSet('ladder');v491WatchStockOpen('COST')}")
         core=watch.locator('.wr-core:visible')
         expect(core).to_contain_text('Core draft')
-        first_view(page,watch.locator('.wr:visible'),'core',engine,width)
-        check_snapshot(watch.locator('.wr:visible'))
+        first_view(page,watch.locator('.wr:not(.watchMore):visible'),'core',engine,width)
+        check_snapshot(watch.locator('.wr:not(.watchMore):visible'))
         expect(core.locator('[data-series="0"]')).to_be_visible()
+        check_trends(core.locator('[data-series="0"]'),width,1)
         expect(core.locator('[data-series="0"] thead')).to_contain_text('FY2024 – FY2025')
         expect(core).to_contain_text('+20% YoY')
         core.locator('[data-series="0"] .wr-trend button').first.click()
         expect(core.locator('.wr-values:visible')).to_contain_text('2024-12-31')
         core.locator('[data-period="1"]').click()
         expect(core.locator('[data-series="1"]')).to_be_visible()
+        check_trends(core.locator('[data-series="1"]'),width,3)
         core.locator('summary').first.click()
         assert not core.locator('img').count()
         assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
         if os.getenv('WATCH_SHOTS'):
             page.screenshot(path=str(Path(os.environ['WATCH_SHOTS'])/f'core-{engine}-{width}.png'))
+        check_review(page,watch.locator('.wr:not(.watchMore):visible'))
+        print('PASS',engine,width,'review popup, local storage, date and stale import protection')
         page.evaluate("()=>hwGo('COST')")
         field=page.locator('[data-hw1-f="why"]:visible').first
         field.locator('summary').first.click()
@@ -161,7 +250,19 @@ def check(pw, width, engine):
         browser.close()
 
 
+def check_polish(pw,width,engine):
+    device=make_pw(pw,engine,width,844) if engine=='webkit' else pw
+    browser,page,errors,_=C.open_screen(device,width,844,wl=[dict(t='COST',x=dict(ladder_watch=True,ladder_watch_set=True))])
+    try:
+        results=page.evaluate(Path(__file__).with_name('watch_polish.js').read_text())
+        assert not errors,errors
+        print('PASS',engine,width,*results)
+    finally:
+        browser.close()
+
+
 if __name__=='__main__':
     with sync_playwright() as pw:
         for width,engine in [(1440,'chromium'),(390,'webkit'),(360,'webkit'),(430,'webkit')]:
             check(pw,width,engine)
+            check_polish(pw,width,engine)

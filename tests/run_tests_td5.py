@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""TD5 (delta) — my own to-dos in Today › To do: "+" in the header opens the input as the first row (hint · closes after save/Esc · N still opens New plan · disabled at 30) · Enter trim · 120 limit · empty ignored
+"""TD5 (delta) — my own to-dos in Today › To do: "+" in the header opens the input as the first row (hint · closes after save/Esc · P opens New plan · disabled at 30) · Enter trim · 120 limit · empty ignored
 · own rows reuse the tag slot (round tick, no MINE tag, × 28px) · 2-line textarea while editing · tick → done + Undo · × → delete + Undo · order (after red) · same cap (4/3) + "+N more" fold · card height unchanged when not adding
 · empty card = header only · persists (settings doc, no new collection) · shortcuts silent while typing · 360/390/1440 no overflow.   Run: python3 tests/run_tests_td5.py"""
 import lib_phase39 as _P39
@@ -61,11 +61,11 @@ def run(pw, w, h):
         check(f"{tag} 1 hint counts n/120", js(page, "()=>document.querySelector('[data-td5-hint]').textContent.trim()") == "Enter save · Esc close · 5/120")
         page.press(INP, "Escape"); page.wait_for_timeout(120)
         check(f"{tag} 1 Esc closes it (nothing saved) · card back to its height", js(page, "()=>!document.querySelector('[data-td5-add]')") and js(page, LIST) == [] and abs(cardh(page) - h0) <= 0.5, [js(page, LIST), cardh(page), h0])
-        # N still opens New plan (not the to-do input)
+        # P opens New plan (not the to-do input)
         page.click("body", position={"x": 2, "y": 2}) if False else js(page, "()=>document.activeElement && document.activeElement.blur()")
-        page.keyboard.press("n"); page.wait_for_timeout(300)
+        page.keyboard.press("p"); page.wait_for_timeout(300)
         st = js(page, "()=>({inp: !!document.querySelector('[data-td5-add]'), pop: (typeof bdPopOpen === 'function') && bdPopOpen()})")
-        check(f"{tag} 1 N still opens New plan, not the to-do input", st["pop"] and not st["inp"], st)
+        check(f"{tag} 1 P opens New plan, not the to-do input", st["pop"] and not st["inp"], st)
         page.keyboard.press("Escape"); page.wait_for_timeout(250)
         # ---- add
         opn(page); page.press(INP, "Enter"); page.wait_for_timeout(150)

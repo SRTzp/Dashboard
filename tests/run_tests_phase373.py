@@ -268,33 +268,33 @@ def run(pw, w, h):
                 page.keyboard.press("Escape"); settle(page, 200)
             else:
                 click_ok = page.locator("#hdrPlanBtn").is_hidden()
-            page.keyboard.press("n"); settle(page, 300)
+            page.keyboard.press("p"); settle(page, 300)
             shortcut_ok = cnt(page, "#bdPop") == 1 and js(page, "()=>activeTab") == t
             page.keyboard.press("Escape"); settle(page, 200)
             action = "the ＋ Plan button works" if t == "plan" else "the old header button is parked"
-            check(f"{tag} 10 On '{t}', {action} and N opens the popup without changing tabs",
+            check(f"{tag} 10 On '{t}', {action} and P opens the popup without changing tabs",
                   click_ok and shortcut_ok, [click_ok, shortcut_ok])
         tab(page, "plan")
         check(f"{tag} 10 Esc closes the popup", cnt(page, "#bdPop") == 0)
         page.keyboard.press("s"); settle(page, 300)
         check(f"{tag} 10 S/D/F do nothing when the popup is closed (no form opens)", cnt(page, "#bdPop") == 0 and cnt(page, "#cnTicker") == 0)
         js(page, "()=>{ const i=document.createElement('input'); i.id='bdIn'; i.style.cssText='position:fixed;left:10px;top:10px;z-index:1'; document.body.appendChild(i); }")
-        page.locator("#bdIn").focus(); page.keyboard.press("n"); settle(page, 300)
-        check(f"{tag} 10 N ignored while typing in an input", cnt(page, "#bdPop") == 0)
+        page.locator("#bdIn").focus(); page.keyboard.press("p"); settle(page, 300)
+        check(f"{tag} 10 P ignored while typing in an input", cnt(page, "#bdPop") == 0)
         js(page, "()=>document.getElementById('bdIn').remove()")
-        page.keyboard.press("n"); settle(page, 300)
+        page.keyboard.press("p"); settle(page, 300)
         keys = js(page, "()=>[...document.querySelectorAll('#bdPop .bd-opt')].map(e=>e.dataset.bdOpt+':'+e.innerText.replace(/\\s+/g,' '))")
         check(f"{tag} 10 popup: S Momentum · D Compounder · F Satellite, each with its key badge and rule hint", len(keys) == 3 and keys[0].startswith("S:") and "0.40%" in keys[0] and keys[1].startswith("D:") and "stop ≥ 7%" in keys[1] and keys[2].startswith("F:") and "XAU" in keys[2], keys)
         page.keyboard.press("ArrowDown"); page.keyboard.press("Enter"); settle(page, 700)
         check(f"{tag} 10 ↓ + Enter picks Compounder → existing core form (Compounder) on top of the tab", cnt(page, "#cnTicker") == 1 and js(page, "()=>coreNew && coreNew.track") == "ladder" and js(page, "()=>activeTab") == "plan", js(page, "()=>coreNew && coreNew.track"))
         js(page, "()=>coreSheetClose()")
-        js(page, "()=>bdSetChip('COMP')"); page.keyboard.press("n"); settle(page, 300)
+        js(page, "()=>bdSetChip('COMP')"); page.keyboard.press("p"); settle(page, 300)
         check(f"{tag} 10 on Plan with chip COMP → Compounder pre-highlighted", js(page, "()=>document.querySelector('#bdPop .bd-opt.bd-sel').dataset.bdOpt") == "D")
         page.keyboard.press("s"); settle(page, 700)
         check(f"{tag} 10 S picks Momentum · Stock (MP3: the Stage 1 setup sheet opens)", cnt(page, "[data-mp3-tk]") == 1 and js(page, "()=>!!(pb2 && pb2.stock)"))
         js(page, "()=>{ bdPopClose(); bdSetChip('all'); }")
         tab(page, "journal")
-        page.keyboard.press("n"); settle(page, 300); page.keyboard.press("s"); settle(page, 700)
+        page.keyboard.press("p"); settle(page, 300); page.keyboard.press("s"); settle(page, 700)
         page.fill("[data-mp3-tk]", "AAPL"); settle(page, 300)   # MP3: Stage 1 = ticker + Trend ✓ + a structure action
         page.fill("[data-sx1-zone]", "195 – 200")
         js(page, "()=>{ pb2.ema = true; pb2Act('ema50'); }"); settle(page, 300)
@@ -419,7 +419,7 @@ def last_idea(page): return js(page, "()=>{ const l=satIdeasList.filter(x=>x.pb2
 
 def open_form(page, n=1, tab_=None):
     if tab_: tab(page, tab_)
-    page.keyboard.press("n"); settle(page, 200)
+    page.keyboard.press("p"); settle(page, 200)
     page.keyboard.press("f"); settle(page, 200)
     page.keyboard.press(str(n)); settle(page, 250)
     js(page, "()=>{ if(pb2 && pb2.step === 2 && !pb2.id){ pb2.sx1 = false; pb2.manual = false; pb2Render(true); } }"); settle(page, 150)   # SX1: this suite tests the classic priced form
@@ -453,7 +453,7 @@ def pb1b(pw, w, h):
         # ── §1 popup from every tab · no tab switch · step back · ★ first ──
         okTabs = []
         for t in TABS:
-            tab(page, t); page.keyboard.press("n"); settle(page, 200)
+            tab(page, t); page.keyboard.press("p"); settle(page, 200)
             s0 = pop_step(page); page.keyboard.press("f"); settle(page, 200); s1 = pop_step(page)
             page.keyboard.press("Escape"); settle(page, 150); s1b = pop_step(page)
             page.keyboard.press("f"); settle(page, 150); page.keyboard.press("2"); settle(page, 250); s2 = pop_step(page)
@@ -461,12 +461,12 @@ def pb1b(pw, w, h):
             page.keyboard.press("Escape"); settle(page, 150); s2b = pop_step(page)
             page.keyboard.press("Escape"); settle(page, 150); page.keyboard.press("Escape"); settle(page, 150)
             okTabs.append((t, s0, s1, s1b, s2, at == t or (t == "mix" and at in ("mix", "port")), a, s2b, cnt(page, "#bdPop")))
-        check(f"{tag} 1 N → F → 2 → form from all 6 tabs, no tab switch; Esc steps back (form→asset→type→closed)", all(x[1:5] == ("type", "asset", "type", "form") and x[5] and x[7] == "asset" and x[8] == 0 for x in okTabs), okTabs)
+        check(f"{tag} 1 P → F → 2 → form from all 6 tabs, no tab switch; Esc steps back (form→asset→type→closed)", all(x[1:5] == ("type", "asset", "type", "form") and x[5] and x[7] == "asset" and x[8] == 0 for x in okTabs), okTabs)
         tab(page, "plan"); open_form(page, 1)
         check(f"{tag} 1 asset 1 opens the form for the ★ asset (BTC/XAU focus) with header + SAT tag", pop_step(page) == "form" and "SAT" in txt(page, "#pb2Body .pb2-h"), st(page))
         page.keyboard.press("Escape"); settle(page, 150)
         stars = js(page, "()=>[...document.querySelectorAll('[data-pb2-asset]')].map(e=>+e.dataset.pb2Star)")
-        page.keyboard.press("Escape"); settle(page, 100); page.keyboard.press("n"); settle(page, 150); page.keyboard.press("f"); settle(page, 200)
+        page.keyboard.press("Escape"); settle(page, 100); page.keyboard.press("p"); settle(page, 150); page.keyboard.press("f"); settle(page, 200)
         stars = js(page, "()=>[...document.querySelectorAll('[data-pb2-asset]')].map(e=>+e.dataset.pb2Star)")
         check(f"{tag} 1 ★ this week's focus assets come first in the asset step", stars[:2] == [1, 1] and 0 in stars and stars == sorted(stars, reverse=True) and len(stars) >= 4, stars)
         keys = js(page, "()=>[...document.querySelectorAll('[data-pb2-asset]')].map(e=>e.dataset.pb2Asset)")

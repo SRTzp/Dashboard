@@ -103,7 +103,7 @@ def check_new_plan(page, phone, name):
           b.click();
         }""")
     else:
-        page.keyboard.press('n')
+        page.keyboard.press('p')
     picker = page.locator('#bdPop [data-pb2-step="type"]')
     picker.wait_for(state='visible')
     if phone and page.evaluate("matchMedia('(orientation:portrait) and (max-width:600px)').matches"):

@@ -396,7 +396,7 @@ def part_f(pw):
             want = ["#HOLDING · 3", "AAPL", "HOLDB", "HOLDA", "#PLANNED · 3", "PLNB", "AVGO", "PLNA", "#FOCUS · 2", "FOCB", "FOCA", "#WATCHING · 3", "AMD", "PLTR", "GE"]
             check(f"{tag} {w}: groups HOLDING → PLANNED → FOCUS → WATCHING (Focus = watching + focus:true; a flagged Holding / Planned row stays in its own group)", o == want, o)
             stars = js(page, STAR)
-            check(f"{tag} {w}: stars only on Focus + Watching rows (☆ off · ★ on) — none on Holding / Planned rows, even when the flag is set", sorted(stars) == sorted(["FOCB*", "FOCA*", "AMD", "PLTR", "GE"]), stars)
+            check(f"{tag} {w}: stars on every active row including Holding and Planned", sorted(stars) == sorted(["AAPL","HOLDB","HOLDA*","PLNB*","AVGO","PLNA","FOCB*", "FOCA*", "AMD", "PLTR", "GE"]), stars)
             js(page, "()=>document.querySelector('[data-sym=\"PLTR\"]').scrollIntoView({block:'center'})"); page.wait_for_timeout(100)
             if w >= 1100: page.hover('[data-sym="PLTR"]'); page.wait_for_timeout(150)
             a = js(page, """()=>{ const row = document.querySelector('[data-sym="PLTR"]'), b = row.querySelector('[data-wl-focus]'), on = document.querySelector('[data-wl-focus="FOCA"]'), pill = row.querySelector('[data-wl1-chip]'), r = b.getBoundingClientRect(), pr = pill.getBoundingClientRect(), cs = getComputedStyle(on), c0 = getComputedStyle(b);
@@ -423,11 +423,11 @@ def part_f(pw):
             # make a plan for a focus stock → moves to PLANNED automatically
             K.seed(page, {"cFOCB": K.plan_card("FOCB", 100, 90, px=99, ready=True)}); js(page, "()=>{ ['HOLDA','HOLDB'].forEach(t=>{ try{ if(!getBook('main').trades.some(x=>x.id==='t'+t)) getBook('main').trades.push({id:'t'+t, sym:t, port:'core', status:'open', dir:'long', entry:100, qty:10, sl:90, date:'2026-10-20', acct:'main'}); }catch(e){} }); try{ schedulePersist(); }catch(e){} wlSetView('wl'); renderWatchlist(); }"); page.wait_for_timeout(2000)
             o4 = js(page, ORDER)
-            check(f"{tag} {w}: a Focus stock that gets a plan moves to PLANNED automatically · no star there · flag kept", "#PLANNED · 4" in o4 and "FOCB" in o4[o4.index("#PLANNED · 4"):] and "FOCB" in o4[:o4.index("#FOCUS · 2")] and "FOCB" not in js(page, STAR).__str__().replace("FOCB*", "") and js(page, "()=>wlItemOf('FOCB').focus") is True, o4)
+            check(f"{tag} {w}: a Focus stock that gets a plan moves to PLANNED automatically · interactive star and flag kept", "#PLANNED · 4" in o4 and "FOCB" in o4[o4.index("#PLANNED · 4"):] and "FOCB" in o4[:o4.index("#FOCUS · 2")] and "FOCB*" in js(page, STAR) and js(page, "()=>wlItemOf('FOCB').focus") is True, o4)
             # filter
             js(page, "()=>wl5FilterSet('focus')"); page.wait_for_timeout(300)
             o5 = js(page, ORDER)
-            check(f"{tag} {w}: Filter ▸ Focus → only Focus stocks (one FOCUS label)", o5 == ["#FOCUS · 2", "PLTR", "FOCA"], o5)
+            check(f"{tag} {w}: Filter ▸ Focus → only starred rows in their groups, unfinished plans A–Z", o5 == ["#HOLDING · 1", "HOLDA", "#PLANNED · 2", "FOCB", "PLNB", "#FOCUS · 2", "PLTR", "FOCA"], o5)
             opt = js(page, "()=>[...document.querySelectorAll('[data-lr5-filter] option')].map(o=>o.textContent)")
             check(f"{tag} {w}: `Focus (n)` is a Filter option with its count", any(x.startswith("Focus (") for x in opt), opt)
             js(page, "()=>wl5FilterSet('all')"); page.wait_for_timeout(300)
@@ -504,9 +504,9 @@ def part_g(pw):
             check(f"{t} table: no `…`, Homework / action buttons never clipped, header labels on one line, no sideways scroll", not tb["bad"] and tb["sx"] <= 1 and tb["hs"], tb)
             # Clean up mode
             page.click("[data-wl-clean]"); page.wait_for_timeout(300)
-            c = js(page, "()=>({bar:document.querySelector('[data-wl-cbar]').innerText.replace(/\\s+/g, ' '), tk:[...document.querySelectorAll('[data-wl-tk]')].map(b=>b.closest('[data-sym]').dataset.sym), acts:[...document.querySelectorAll('[data-wl1-row]')].filter(r=>r.querySelector('[data-vs1-hw]')).map(r=>r.dataset.sym), rm:document.querySelector('[data-wl-crm]').textContent.trim(), rmDis:document.querySelector('[data-wl-crm]').disabled, rmW:Math.round(document.querySelector('[data-wl-crm]').getBoundingClientRect().width), foot:Math.round(document.querySelector('.wl-cfoot').getBoundingClientRect().width), x:document.querySelectorAll('[data-wl-rm]').length, fs:document.querySelectorAll('.wlRows .lr5-fs:not(.on)').length})")
+            c = js(page, "()=>({bar:document.querySelector('[data-wl-cbar]').innerText.replace(/\\s+/g, ' '), tk:[...document.querySelectorAll('[data-wl-tk]')].map(b=>b.closest('[data-sym]').dataset.sym), acts:[...document.querySelectorAll('[data-wl1-row]')].filter(r=>r.querySelector('[data-vs1-hw]')).map(r=>r.dataset.sym), rm:document.querySelector('[data-wl-crm]').textContent.trim(), rmDis:document.querySelector('[data-wl-crm]').disabled, rmW:Math.round(document.querySelector('[data-wl-crm]').getBoundingClientRect().width), foot:Math.round(document.querySelector('.wl-cfoot').getBoundingClientRect().width), x:document.querySelectorAll('[data-wl-rm]').length, fs:document.querySelectorAll('.wlRows [data-wl1-row]:has([data-wl-tk]) .lr5-fs').length})")
             check(f"{t} Clean up: bar `0 selected · Select left Leaders (2) · Done` · tick boxes only on WATCHING rows (AMD, PLTR, GE) · Homework button replaced there · Holding / Planned / Focus keep theirs, no tick", c["bar"].startswith("0 selected") and "Select left Leaders (2)" in c["bar"] and "Done" in c["bar"] and sorted(c["tk"]) == ["AMD", "GE", "PLTR"] and all(t_ in c["acts"] for t_ in ("AAPL", "PLNB", "FOCA")) and c["x"] == 0, c)
-            check(f"{t} bottom bar: full-width dark `Remove 0`, disabled at 0 · no ☆ chips while cleaning", c["rm"] == "Remove 0" and c["rmDis"] and abs(c["rmW"] - c["foot"]) < 40 and c["fs"] == 0, c)
+            check(f"{t} bottom bar: full-width dark `Remove 0`, disabled at 0 · no Focus buttons on selectable rows", c["rm"] == "Remove 0" and c["rmDis"] and abs(c["rmW"] - c["foot"]) < 40 and c["fs"] == 0 and js(page, "()=>[...document.querySelectorAll('.wlRows [data-wl1-row]:not(:has([data-wl-tk]))')].filter(r=>r.querySelector('.lr5-fs')).length") == 8, c)
             page.click("[data-wl-cll]"); page.wait_for_timeout(300)
             c2 = js(page, "()=>({sel:[...document.querySelectorAll('[data-wl-tk][aria-checked=true]')].map(b=>b.closest('[data-sym]').dataset.sym), bar:document.querySelector('[data-wl-csel]').textContent, rm:document.querySelector('[data-wl-crm]').textContent.trim(), dis:document.querySelector('[data-wl-crm]').disabled})")
             check(f"{t} `Select left Leaders` ticks exactly PLTR + GE → `2 selected` · `Remove 2` enabled", sorted(c2["sel"]) == ["GE", "PLTR"] and c2["bar"] == "2 selected" and c2["rm"] == "Remove 2" and not c2["dis"], c2)

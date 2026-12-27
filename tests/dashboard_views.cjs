@@ -337,3 +337,33 @@ console.log('PASS Plan account filters, partial exits and Flow results');
   assert.match(research([],qs.slice(-3)),/data-period="1" aria-pressed="true"[^>]*>3Q/);
   console.log('PASS Core zone isolation, financial ranges and partial history');
 }
+assert.doesNotMatch(html, /businessReviewJson/);
+{
+  const png=fs.readFileSync(__dirname+'/../apple-touch-icon.png');
+  assert.match(html,/<link rel="apple-touch-icon" sizes="180x180" href="\.\/apple-touch-icon\.png">/);
+  assert.equal(png.subarray(1,4).toString(),'PNG');
+  assert.deepEqual([png.readUInt32BE(16),png.readUInt32BE(20),png[25]],[180,180,2]);
+  const r={thaiToday:()=>'2026-12-27',tdMonday:()=>'2026-12-28',posAddDaysISO:()=>'2026-12-21',
+    wiManifest:()=>({assets:[{id:'XAUUSD'}]}),stkManifest:()=>({stocks:[{ticker:'COST'}]}),
+    wl1Status:it=>({k:it.k}),wl1Bare:String,escHtml:String,v491WatchBtn:(label,fn,cls,attr)=>[label,fn,attr].join(' '),v491WatchKey:String};
+  vm.runInNewContext(section('researchPrompt','td3WeekPrompt')+section('wl5Match','wl5RsOf')+
+    html.slice(html.indexOf('function v491WatchFocus('),html.indexOf('// Watch research is advisory')),r);
+  for(const k of ['hold','plan','addon','none']){
+    const it={ticker:'COST',k,focus:true};
+    assert.equal(r.wl5Match(it,'focus'),true);
+    assert.match(r.v491WatchFocus(it),/★ wlFocusToggle.*aria-pressed="true"/);
+    it.focus=false;
+    assert.equal(r.wl5Match(it,'focus'),false);
+    assert.match(r.v491WatchFocus(it),/☆ wlFocusToggle.*aria-pressed="false"/);
+  }
+  for(const [kind,schema] of Object.entries({idea:'idea@1',trade:'trade@1',facts:'living-thesis@1',thesis:'living-thesis@1',wi:'weeklyImpact/v2',stk:'stockNews/v1',pb:'macroPlaybook/v2'})){
+    assert.ok(html.includes('data-ai-copy="'+kind+'"'));
+    const t=r.researchPrompt(kind,'COST','compounder');
+    const data=JSON.parse(t.split('\n').slice(2).join('\n'));
+    assert.equal(data.schema,schema);
+    if(kind==='facts'||kind==='thesis')assert.equal(data.sym,'COST');
+    if(kind==='idea')assert.ok(data.kill[0].signal&&data.evidence.find(e=>e.dir==='against').found);
+    if(kind==='pb')assert.equal(data.status,'draft');
+  }
+  console.log('PASS Watch stars, filters, home icon and AI prompt formats');
+}
