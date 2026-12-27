@@ -337,7 +337,7 @@ console.log('PASS Plan account filters, partial exits and Flow results');
   assert.match(research([],qs.slice(-3)),/data-period="1" aria-pressed="true"[^>]*>3Q/);
   console.log('PASS Core zone isolation, financial ranges and partial history');
 }
-assert.doesNotMatch(html, /businessReviewJson/);
+require('./business_review_sync.js');
 {
   const png=fs.readFileSync(__dirname+'/../apple-touch-icon.png');
   assert.match(html,/<link rel="apple-touch-icon" sizes="180x180" href="\.\/apple-touch-icon\.png">/);

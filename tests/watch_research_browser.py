@@ -101,26 +101,39 @@ def check_review(page, card):
     expect(dlg.locator('[role=status]')).to_contain_text('COST · Q4 · 2025-12-20')
     dlg.locator('#brSave').click()
     expect(dlg).to_have_count(0)
-    assert page.evaluate("()=>!!localStorage.getItem(wrReviewKey('COST')) && !wlItemOf('COST').businessReviewJson")
+    page.wait_for_function("()=>!!wlItemOf('COST').businessReviewJson")
     dlg=open_review()
     expect(dlg.locator('h3')).to_have_text('Moat')
     expect(dlg).to_contain_text('2025-12-20')
     dlg.locator('[data-mode=momentum]').click()
     expect(dlg.locator('h3')).to_have_text('Growth')
     assert dlg.evaluate('el=>el.scrollWidth<=el.clientWidth+1')
-    expect(dlg).to_contain_text('This browser only')
+    data['momentum']['headline']='Updated elsewhere'
+    page.evaluate("v=>wlCol().doc('COST').update({businessReviewJson:v})",json.dumps(data))
+    expect(dlg.locator('h3')).to_have_text('Updated elsewhere')
     dlg.locator('[data-mode=edit]').click()
     area.fill(json.dumps(data))
-    other=json.loads(json.dumps(data))
-    other['momentum']['headline']='Updated elsewhere'
-    page.evaluate("v=>localStorage.setItem(wrReviewKey('COST'),v)",json.dumps(other))
+    data['period']='Newer'
+    page.evaluate("v=>wlCol().doc('COST').update({businessReviewJson:v})",json.dumps(data))
     dlg.locator('#brSave').click()
-    expect(dlg.locator('[role=status]')).to_contain_text('another tab')
-    expect(area).to_have_value(json.dumps(data))
+    expect(dlg.locator('[role=status]')).to_contain_text('another device')
+    expect(area).to_have_value(json.dumps(dict(data,period='Q4')))
     assert page.evaluate("wlItemOf('COST').watchResearch.financial.quarters.length===3")
     area.fill('')
     page.keyboard.press('Escape')
     expect(dlg.locator('h3')).to_have_text('Updated elsewhere')
+    # Same-day disagreement: preview without writing. A newer local copy uploads on reconnect.
+    data['momentum']['headline']='From this browser'
+    page.evaluate("v=>localStorage.setItem(wrReviewKey('COST'),v)",json.dumps(data))
+    dlg.locator('[data-mode=momentum]').click()
+    dlg.locator('#brCompare').click()
+    expect(dlg.locator('h3')).to_have_text('From this browser')
+    dlg.locator('#brCompare').click()
+    expect(dlg.locator('h3')).to_have_text('Updated elsewhere')
+    data['asOf']='2025-12-21'
+    page.evaluate("v=>{localStorage.setItem(wrReviewKey('COST'),v);window.dispatchEvent(new Event('online'))}",json.dumps(data))
+    expect(dlg.locator('h3')).to_have_text('From this browser')
+    assert page.evaluate("()=>JSON.parse(wrReviewRemote('COST')).asOf==='2025-12-21' && !!wrLegacyReview('COST')")
     page.keyboard.press('Escape')
     expect(dlg).to_have_count(0)
 
@@ -232,7 +245,7 @@ def check(pw, width, engine):
         if os.getenv('WATCH_SHOTS'):
             page.screenshot(path=str(Path(os.environ['WATCH_SHOTS'])/f'core-{engine}-{width}.png'))
         check_review(page,watch.locator('.wr:not(.watchMore):visible'))
-        print('PASS',engine,width,'review popup, local storage, date and stale import protection')
+        print('PASS',engine,width,'review popup, sync, date and stale import protection')
         page.evaluate("()=>hwGo('COST')")
         field=page.locator('[data-hw1-f="why"]:visible').first
         field.locator('summary').first.click()

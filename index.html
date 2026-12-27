@@ -11469,6 +11469,7 @@ function wlStart(){
               movedAt:typeof x.movedAt === 'string' ? x.movedAt : '',   /* MV1 A — when it last moved between Momentum and Core */
               focus:x.focus === true,   /* UX3 F — Focus star on a Watching row */
               buyZone:(x.buyZone && typeof x.buyZone === 'object' && +x.buyZone.lo > 0 && +x.buyZone.hi >= +x.buyZone.lo) ? {lo:+x.buyZone.lo, hi:+x.buyZone.hi} : null,   /* CP1 — Core buy zone {lo, hi} (Homework page) */
+              businessReviewJson:typeof x.businessReviewJson==='string'?x.businessReviewJson:'',
               watchResearch:x.watchResearch || null, watchOpinions:x.watchOpinions || null, watchRestored:x.watchRestored || '',
               src:(x.src && typeof x.src==='object' && !Array.isArray(x.src)) ? x.src : null,   /* RS2a — {from:'screen', preset, r12, r3, r1, at} written by + Watch on the Screen tab · read by the next Homework job */
               exch:(typeof x.exch==='string' ? x.exch.trim().toUpperCase() : ''), hw:(x.hw && typeof x.hw==='object' && !Array.isArray(x.hw)) ? x.hw : {},   /* WL1 (2026-11) — exchange + homework record {trigger, doneAt, confirmedAt} */
@@ -11479,6 +11480,8 @@ function wlStart(){
     }).filter(w=>w.ticker).sort((a,b)=>a.ticker.localeCompare(b.ticker));
     wlStoreReady = true; wlStoreErr = null;
     wlSyncMirror(); wlRefreshUI();
+    document.querySelector('dialog.br-modal[open]')?.refreshReview?.();
+    wrMigrateReviews(owner);
     try{ wl1Sync(); }catch(e){}   /* WL1 */
   }, err=>{
     console.warn('watchlist listener:', err);
@@ -11488,6 +11491,7 @@ function wlStart(){
   });
 }
 function wlStop(){
+  document.querySelector('dialog.br-modal[open]')?.close();
   if(wlUnsub){ try{ wlUnsub(); }catch(e){} }
   wlUnsub = null; wlUnsubUid = null; wlItems = []; wlStoreReady = false; wlStoreErr = null;
   wlSyncMirror();
@@ -40087,10 +40091,82 @@ function wrValidateReview(x,sym){
     throw Error('ต้องมี 6 ส่วนและแหล่งอ้างอิง HTTPS');
   return x;
 }
+if(typeof window!=='undefined')window.addEventListener('online',()=>wrMigrateReviews(uid));
 function wrReviewKey(sym){return 'watch.review.v1.'+JSON.stringify([uid,sym])}
-function wrReadReview(sym){
+function wrReviewRemote(sym){
+  if(!uid || typeof wlItemOf!=='function' || wlUnsubUid!==uid)return '';
+  const item=wlItemOf(sym);
+  return item?.ticker===sym ? item.businessReviewJson||'' : '';
+}
+function wrParseReview(raw,sym){
+  if(!raw)return null;
+  try{return wrValidateReview(JSON.parse(raw),sym)}catch{return null}
+}
+function wrLegacyReview(sym){
   if(!uid)return null;
-  try{return wrValidateReview(JSON.parse(localStorage.getItem(wrReviewKey(sym))),sym)}catch{return null}
+  try{return wrParseReview(localStorage.getItem(wrReviewKey(sym)),sym)}catch{return null}
+}
+function wrReadReview(sym){
+  const synced=wrParseReview(wrReviewRemote(sym),sym), local=wrLegacyReview(sym);
+  return !synced || local?.asOf>synced.asOf ? local : synced;
+}
+function wrReviewValue(data){
+  // Store JSON text because the snapshot tuples contain nested arrays.
+  const view=({headline,analysis,snapshot})=>({headline,analysis,snapshot});
+  return JSON.stringify({ticker:data.ticker,period:data.period,asOf:data.asOf,momentum:view(data.momentum),
+    core:view(data.core),sections:data.sections,sources:data.sources});
+}
+// Only migrate validated reviews for the signed-in owner's active Watch documents.
+// Keep the original browser record. Never break a same-date tie automatically.
+const wrMigrating=new Set();
+async function wrMigrateReviews(owner){
+  if(!owner || owner!==uid || owner!==wlUnsubUid)return;
+  for(const item of wlItems){
+    if(owner!==uid || owner!==wlUnsubUid)return;
+    const sym=item.ticker, key=wrReviewKey(sym);
+    if(item.archived || wrMigrating.has(key))continue;
+    const local=wrLegacyReview(sym);
+    if(!local)continue;
+    const expected=wrReviewRemote(sym), remote=wrParseReview(expected,sym);
+    if(expected && (!remote || remote.asOf>=local.asOf))continue;
+    wrMigrating.add(key);
+    try{
+      await wrSaveReview(sym,owner,expected,wrReviewValue(local));
+    }catch(err){
+      // Offline, concurrent edit or storage full. Leave local visible with manual retry.
+      console.warn('Business Review sync deferred',err.code||'retry');
+    }finally{wrMigrating.delete(key)}
+  }
+}
+async function wrSaveReview(sym,user,expected,raw){
+  if(!user || uid!==user || wlUnsubUid!==user || wlItemOf(sym)?.ticker!==sym)throw Error('เปิดหุ้นใหม่อีกครั้ง');
+  if(new Blob([raw]).size>200000)throw Error('ไฟล์เกิน 200 KB');
+  const data=wrValidateReview(JSON.parse(raw),sym);
+  if(data.asOf<wrReadReview(sym)?.asOf)throw Error('ข้อมูลเก่ากว่าฉบับปัจจุบัน');
+  const value=wrReviewValue(data);
+  if(new Blob([value]).size>200000)throw Error('ไฟล์เกิน 200 KB');
+  if(expected && !wrParseReview(expected,sym))throw Error('Cloud review is unreadable. Original preserved.');
+  // Back up a displaced cloud revision locally before a replacement. No writes in the retry callback.
+  if(expected && expected!==value){
+    try{
+      const prefix=wrReviewKey(sym)+'.backup.';
+      if(!Object.keys(localStorage).some(k=>k.startsWith(prefix) && localStorage.getItem(k)===expected))
+        localStorage.setItem(prefix+crypto.randomUUID(),expected);
+    }catch{throw Error('Cannot back up previous review. Original preserved.')}
+  }
+  const ref=wlCol().doc(sym);
+  await db.runTransaction(async tx=>{
+    const snap=await tx.get(ref), row=snap.data();
+    if(user!==uid || wlUnsubUid!==user || !snap.exists || row.archived ||
+       wlNormTicker(row.ticker||snap.id)!==sym)throw Error('เปิดหุ้นใหม่อีกครั้ง');
+    const current=row.businessReviewJson??'';
+    if(typeof current!=='string')throw Error('Invalid cloud review. Original preserved.');
+    if(current===value)return;
+    if(current!==expected || data.asOf<wrParseReview(current,sym)?.asOf)
+      throw Error('Review changed on another device. Reopen to review.');
+    tx.set(ref,{businessReviewJson:value},{mergeFields:['businessReviewJson']});
+  });
+  return value;
 }
 function wrReviewGrid(v){
   const e=escHtml;
@@ -40113,12 +40189,19 @@ function wrReviewOpen(btn){
     if(activeTab==='watch' && uid===user)v491WatchShowDialog(document.getElementById('tabWatch'));
   };
   const initial=wl1TrkOf(it)==='ladder'?'core':'momentum';
-  let saving=false,previous=initial;
+  let saving=false,previous=initial,previewLocal=false;
   function show(mode){
     if(mode!=='edit')previous=mode;
     if(user!==uid || !wlItemOf(sym))return modal.close();
-    const x=wrReadReview(sym), v=x?.[mode];
-    const expected=localStorage.getItem(wrReviewKey(sym));
+    const expected=wrReviewRemote(sym), synced=wrParseReview(expected,sym);
+    const local=wrLegacyReview(sym);
+    const conflict=!!(synced && local && synced.asOf===local.asOf && wrReviewValue(synced)!==wrReviewValue(local));
+    const x=conflict && previewLocal?local:wrReadReview(sym);
+    const cloud=!!synced && !(conflict && previewLocal) && synced.asOf===x?.asOf, v=x?.[mode];
+    modal.refreshReview=()=>{
+      if(!wlItemOf(sym) || user!==uid)return modal.close();
+      if(!saving && mode!=='edit' && expected!==wrReviewRemote(sym))show(mode);
+    };
     modal.setAttribute('aria-label',sym+' Business Review');
     modal.innerHTML='<div class="br-head"><strong>'+e(sym)+' · Business Review</strong><button type="button" aria-label="ปิด">ปิด ×</button></div>';
     modal.oncancel=ev=>{
@@ -40134,23 +40217,28 @@ function wrReviewOpen(btn){
       const status=body.querySelector('[role=status]');
       saving=true;button.disabled=true;status.textContent='Saving…';
       try{
-        if(new Blob([raw]).size>200000)throw Error('ไฟล์เกิน 200 KB');
-        const data=wrValidateReview(JSON.parse(raw),sym);
-        if(data.asOf<wrReadReview(sym)?.asOf)throw Error('ข้อมูลเก่ากว่าฉบับปัจจุบัน');
-        if(localStorage.getItem(wrReviewKey(sym))!==expected)throw Error('Review changed in another tab. Reopen to review.');
-        localStorage.setItem(wrReviewKey(sym),JSON.stringify(data));
+        await wrSaveReview(sym,user,expected,raw);
         if(uid===user && modal.open){modal.close();renderWatchlist()}
       }catch(err){
-        status.textContent=err instanceof SyntaxError?'JSON ไม่ถูกต้อง':err.code?'Not saved. Check browser storage and permissions.':err.message;
+        status.textContent=err instanceof SyntaxError?'JSON ไม่ถูกต้อง':err.code?'Not saved. Check connection and permissions, then retry.':err.message;
       }finally{saving=false;button.disabled=false}
     }
     if(v){
       body.innerHTML='<div class="br-head">'+['momentum','core'].map(k=>'<button aria-pressed="'+(mode===k)+'" data-mode="'+k+'">'+(k==='core'?'Core':'Momentum')+'</button>').join('')+
-        '<small>AI · '+e(x.period)+' · '+e(x.asOf)+' · This browser only'+'</small>'+
+        '<small>AI · '+e(x.period)+' · '+e(x.asOf)+(cloud?'':' · This browser only')+'</small>'+
+        (conflict?'<button id="brCompare">'+(cloud?'ดูฉบับในเครื่อง':'ดูฉบับ Cloud')+'</button>':'')+
+        (cloud?'':'<button id="brSync">'+(conflict?'ใช้ฉบับนี้ทุกเครื่อง':'Sync to devices')+'</button>')+
         '<button data-mode="edit">Import JSON</button></div><div role="status"></div>'+
         '<h3>'+e(v.headline)+'</h3><p>'+e(v.analysis)+'</p>'+wrReviewGrid(v)+
         '<div class="br-sections">'+x.sections.map(([t,b])=>'<section><strong>'+e(t)+'</strong><p>'+e(b)+'</p></section>').join('')+'</div>'+
         x.sources.map(([label,url],i)=>'<a target="_blank" rel="noopener noreferrer" href="'+e(url)+'">['+(i+1)+'] '+e(label)+' ↗</a> ').join('');
+      if(conflict){
+        body.querySelector('[role=status]').textContent='วันที่ตรงกัน แต่เนื้อหาต่างกัน · กำลังดู'+(cloud?'ฉบับ Cloud':'ฉบับในเครื่อง');
+        body.querySelector('#brCompare').onclick=()=>{if(!saving){previewLocal=!previewLocal;show(mode)}};
+      }
+      if(!cloud)body.querySelector('#brSync').onclick=ev=>{
+        if(!conflict || confirm('ใช้ฉบับในเครื่องแทนฉบับ Cloud ทุกอุปกรณ์?'))save(ev.currentTarget,wrReviewValue(x));
+      };
       const details=btn.closest('.wr-summary')?.querySelector('.wr-business');
       if(details)body.append(details.cloneNode(true));
       body.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{if(!saving)show(b.dataset.mode)});
@@ -40158,7 +40246,7 @@ function wrReviewOpen(btn){
       body.innerHTML='<div class="br-head"><button id="brCopy">Copy AI Prompt</button><button data-mode="edit">Import JSON</button></div><p role="status"></p>';
       body.querySelector('[data-mode]').onclick=()=>show('edit');
     }else{
-      body.innerHTML='<strong>Import JSON</strong><p>Momentum + Core · เก็บเฉพาะในเบราว์เซอร์นี้</p><input type="file" accept=".json,application/json"><textarea aria-label="Business Review JSON" placeholder="Paste JSON"></textarea><p role="status"></p><button id="brSave">Save'+(x?' · Replace '+e(x.asOf):'')+'</button>';
+      body.innerHTML='<strong>Import JSON</strong><p>Momentum + Core · Syncs to your Watch devices</p><input type="file" accept=".json,application/json"><textarea aria-label="Business Review JSON" placeholder="Paste JSON"></textarea><p role="status"></p><button id="brSave">Save'+(x?' · Replace '+e(x.asOf):'')+'</button>';
       const area=body.querySelector('textarea'), status=body.querySelector('[role=status]'), button=body.querySelector('#brSave');
       const fileInput=body.querySelector('input');
       area.oninput=()=>{
