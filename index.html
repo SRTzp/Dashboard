@@ -18268,7 +18268,7 @@ function tdHtmlLean(M){
 /* ── TD4c — ชิปความเสี่ยงที่หัวแผง (ใช้ตัวเลข/สถานะเดิมของ tdBuild · ไม่คำนวณใหม่) ── */
 const TD4_STG = {reduce:'Reduce', pause:'Pause', recover:'Recover'};
 function td4RiskClose(){ const el = document.getElementById('td4RiskSheet'); if(el) el.remove(); document.removeEventListener('keydown', td4RiskKey, true); }
-function td4RiskKey(e){ if(e.key === 'Escape'){ e.preventDefault(); td4RiskClose(); } }
+function td4RiskKey(e){ if(e.key === 'Escape' && !e.defaultPrevented){ e.preventDefault(); e.stopImmediatePropagation(); td4RiskClose(); } }
 function todayMomentumDetail(acct){
   const L=re1L(acct), k=L?.mp?.counters, e=escHtml;
   const head=`<div class="v491-risk-sheet-context"><b>Momentum · ${e(re1Name(acct))}</b></div>`;
@@ -28265,6 +28265,12 @@ document.querySelectorAll('.overlay').forEach(o=>{
 /* ---- Esc = ปิด pop-up ชั้นบนสุด "ชั้นเดียว" ต่อการกด 1 ครั้ง (ทำงานแม้เคอร์เซอร์อยู่ในช่องกรอก) · ESC1 ----
    ลำดับ: lightbox กราฟ → กล่องคำศัพท์/popover/เมนูลอย → sheet → .overlay.show → (ไม่มีอะไรเปิด) Watch กลับรายการ
    ปิดผ่านฟังก์ชันปิดเดิมของแต่ละตัว ไม่ลบ DOM เอง */
+// A held key must not cascade through stacked dialogs and their capture listeners.
+window.addEventListener('keydown',event=>{
+  if(event.key!=='Escape' && event.key!=='Esc') return;
+  if(event.isComposing || event.keyCode===229){ event.stopPropagation(); return; }
+  if(event.repeat){ event.preventDefault(); event.stopPropagation(); }
+},true);
 function escCloseTop(){
   if(document.getElementById('rhPop')){rhClose();return true;}
   if(document.querySelector('[data-wc2-pop]:not([hidden])')){wc2InfoTog(false);document.querySelector('[data-wc2-info]')?.focus();return true;}
@@ -28294,7 +28300,8 @@ function escCloseTop(){
   const sh = Array.from(document.querySelectorAll('.ui-sheet-backdrop')).pop();
   if(sh){
     const c = sh.classList;
-    if(c.contains('cp-sheet')) candPopClose();
+    if(c.contains('wl1-sheet')) wl1ImpClose();
+    else if(c.contains('cp-sheet')) candPopClose();
     else if(c.contains('ex2-sheet')) ex2Close();
     else if(c.contains('core-sheet')) coreDismissSheet();
     else if(c.contains('hw2-sheet')) hw2EditClose();   /* HW2 C */
@@ -41930,7 +41937,7 @@ function nt1ZoomClose(quiet){
   const d = document.querySelector('[data-nt1-zm]'); if(d) d.remove();
   if(!quiet && nt1ZmBack){ try{ if(document.contains(nt1ZmBack)) nt1ZmBack.focus(); else { const z = document.querySelector('[data-nt1-zoom]'); if(z) z.focus(); } }catch(e){} nt1ZmBack = null; }
 }
-document.addEventListener('keydown', ev=>{ if(ev.key === 'Escape' && document.querySelector('[data-nt1-zm]')){ ev.stopPropagation(); nt1ZoomClose(); } }, true);
+document.addEventListener('keydown', ev=>{ if(ev.key === 'Escape' && document.querySelector('[data-nt1-zm]')){ ev.preventDefault(); ev.stopImmediatePropagation(); nt1ZoomClose(); } }, true);
 function nt1MenuToggle(id){ myMenu = myMenu === id ? '' : id; renderWatchlist(); }
 document.addEventListener('click', ev=>{ if(myMenu && !(ev.target && ev.target.closest && ev.target.closest('[data-nt1-menuwrap]'))){ myMenu = ''; try{ renderWatchlist(); }catch(e){} } });
 
