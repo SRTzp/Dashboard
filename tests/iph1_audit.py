@@ -50,6 +50,14 @@ AUDIT_JS = r"""(safeTop)=>{
     if(!/^(SPAN|DIV|B|I|A|BUTTON|LABEL|P|H1|H2|H3|H4|TD|TH|LI|SUMMARY|SMALL|EM|STRONG)$/.test(e.tagName)) return;
     const hasText = [...e.childNodes].some(n=>n.nodeType === 3 && n.textContent.trim().length > 1); if(!hasText) return;
     const c = getComputedStyle(e);
+    // On phones the visible page name moves to the top bar, with a 1px semantic H1 left in place.
+    // Only accept that H1 when its visible counterpart is present, matches and fits.
+    if(e.matches(':is(#tabJournal,#tabMix) .lr5-hd .v491-page-title > h1') &&
+       c.position==='absolute' && c.clipPath==='inset(50%)' && e.offsetWidth===1 && e.offsetHeight===1){
+      const label = document.querySelector(e.closest('#tabJournal') ? '.topbar .phoneJournal' : '.topbar .phonePort');
+      if(label && vis(label) && txt(label)===txt(e) && label.scrollWidth<=label.clientWidth+1 &&
+         label.getBoundingClientRect().right<=W && label.getBoundingClientRect().left>=0) return;
+    }
     let tw = 0; [...e.childNodes].forEach(n=>{ if(n.nodeType === 3 && n.textContent.trim()){ const rg = document.createRange(); rg.selectNodeContents(n); const rr = rg.getBoundingClientRect(); tw = Math.max(tw, rr.width); } });   /* text width itself (a 44px ::after hit area must not count as overflow) */
     const avail = e.clientWidth - parseFloat(c.paddingLeft) - parseFloat(c.paddingRight);
     const over = tw > avail + 1.5 && avail > 0;
