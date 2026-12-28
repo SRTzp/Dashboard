@@ -48921,7 +48921,7 @@ html body #mainWrap #tabToday .dailyTools .compactBook{appearance:none;backgroun
  html body #mainWrap #tabToday .dailyTools{margin-bottom:9px}
  html body #mainWrap #tabToday .dailyDE .oneTask .taskSymbol b{font-size:16px}
  html body #mainWrap #tabToday .dailyDE .oneTask{padding-block:6px}
- html body #mainWrap:has(#tabsMain #tabBtnToday.on):has(#tabToday .dailyDE) .topbar{max-width:100%;padding-inline:max(24px,calc((100% - 1200px)/2))!important}
+ html body #mainWrap:has(#tabsMain #tabBtnToday.on):has(#tabToday .dailyDE) .topbar{max-width:100%;padding-inline:var(--padX,max(24px,calc((100% - 1200px)/2)))!important}
  html body #mainWrap:has(#tabsMain #tabBtnToday.on):has(#tabToday .dailyDE) .topbar .v491-header-controls{display:none!important}
  html body #mainWrap:has(#tabsMain #tabBtnToday.on):has(#tabToday .dailyDE) #topMid{margin-left:auto}
 }
@@ -49093,7 +49093,7 @@ html body #mainWrap #tabFlow .rank-line b{font-weight:650}
 html body #mainWrap #tabFlow .v491-flow-head .lr4-wk{margin-left:10px}
 html body #mainWrap #tabFlow .rank-line button:last-child{white-space:nowrap;font-size:11px}
 @media(min-width:760px){
- html body #mainWrap:has(#tabsMain :is(#tabBtnToday,#tabBtnFlow,#tabBtnWatch).on) .topbar{height:60px!important;min-height:60px!important;padding-inline:max(24px,calc((100% - 1200px)/2))!important}
+ html body #mainWrap:has(#tabsMain :is(#tabBtnToday,#tabBtnFlow,#tabBtnWatch).on) .topbar{height:60px!important;min-height:60px!important;padding-inline:var(--padX,max(24px,calc((100% - 1200px)/2)))!important}
  html body #mainWrap :is(#tabFlow,#tabWatch:not(:has(.wlm.wl1,.wc2m,.nt1-s-ai))){max-width:1248px!important;width:100%;margin-inline:auto!important;padding-inline:24px!important}
  html body #mainWrap #tabFlow .v491-flow-tape{min-height:78px}
  html body #mainWrap #tabWatch .watch-toolbar{display:flex;flex-direction:column;align-items:stretch;gap:10px}
@@ -50881,7 +50881,7 @@ window.todayChanges=(()=>{
 #researchSwitch{display:none}
 @media(min-width:960px) and (pointer:fine){
  html body:has(#tabsMain :is(#tabBtnToday,#tabBtnFlow,#tabBtnWatch,#tabBtnJournal,#tabBtnMix).on) #mainWrap:not([hidden])>header.topbar{
-  --padX:max(24px,calc((100vw - 1200px)/2));
+  --padX:max(24px,calc((100vw - 1320px)/2));
   --tabW:clamp(72px,8.1vw,116px);
   height:61px!important;min-height:61px!important;padding-block:0!important;padding-inline:var(--padX)!important;
   background:#fff!important;border-bottom:1px solid #dee5ef!important;
@@ -50916,8 +50916,32 @@ html body #mainWrap #tabToday .v491-today.page .dailyDE .dailyBudget{background:
 html body #mainWrap #tabToday .v491-today.page .dailyDE .dailyBudget .riskline[data-mp-hdr]>span.v491-risk-status,html body #mainWrap #tabToday .v491-today.page .dailyDE .dailyBudget .riskline[data-mp-hdr]>span.v491-risk-status *{color:#932634!important}
 html body #mainWrap .seg{background:#e5ecf4!important;box-shadow:inset 0 0 0 1px #162e4908!important}
 html body #mainWrap .seg .on{background:white!important;box-shadow:0 2px 5px #1634521c!important}
-/* Use the Today, Flow and Watch content width under the shared header. */
-html body #mainWrap :is(#tabToday .v491-today.page,#tabJournal,#tabMix){max-width:1248px!important;margin-inline:auto;padding-inline:24px!important}
+/* Match the header's 1320px workspace plus two 24px gutters. */
+html body #mainWrap :is(#tabToday .v491-today.page,#tabFlow,#tabWatch,#tabJournal,#tabMix){
+ max-width:1368px!important;margin-inline:auto;padding-inline:24px!important
+}
+html body #mainWrap #tabToday .v491-today.page .dailyDE .dailyBudget .risk-accounts [data-mp-week] b{
+ white-space:normal!important;overflow-wrap:anywhere
+}
+html body #mainWrap #tabToday .v491-today.page .dailyDE .dailyBudget .risk-accounts > .riskline.v491-risk[data-mp-hdr]{
+ grid-template-columns:1fr minmax(132px,1.4fr) 1fr 1fr .7fr!important
+}
+/* Keep notices beside their own account. Multiple warnings wrap within the badge column. */
+html body #mainWrap #tabToday .v491-today.page .dailyDE .dailyBudget .risk-accounts > .riskline.v491-risk[data-mp-hdr]:has(> .v491-risk-status){
+ grid-template-columns:max-content minmax(93px,1.2fr) minmax(132px,1.45fr) .65fr .7fr .6fr!important;
+ align-items:center;gap:4px!important;
+ & > strong{grid-area:1/1!important;text-align:left}
+ & > [data-mp-week]{grid-area:1/3!important}
+ & > [data-mp-day]{grid-area:1/4!important}
+ & > [data-mp-entries]{grid-area:1/5!important}
+ & > [data-mp-open]{grid-area:1/6!important}
+ & > span.v491-risk-status{
+  grid-area:auto/2!important;justify-self:start;box-sizing:border-box;max-width:100%;
+  white-space:normal!important;overflow-wrap:anywhere;text-align:center;line-height:1.25;
+  padding:4px 7px;border-radius:9px;background:#ffe6eb;color:#872030!important;font-weight:650;
+ }
+ & > span.v491-risk-status:not(.v491-risk-stop){background:#ffedbf;color:#754506!important}
+}
 }
 </style>
 </body>
