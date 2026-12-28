@@ -35,8 +35,10 @@ def run(pw, w):
                 const rect = page.getBoundingClientRect(), css = getComputedStyle(page);
                 return [rect.width, parseFloat(css.paddingLeft), parseFloat(css.paddingRight)];
             }""")
-            check(f"{tag} approved Today caps the page at 1248px with 24px desktop gutters",
-                  abs(geometry[0] - min(w, 1248)) <= 1 and all(abs(gutter - 24) <= 0.1 for gutter in geometry[1:]), geometry)
+            width, left, right = geometry
+            check(f"{tag} Today has up to 1320px of content and 24px desktop gutters",
+                  abs(width - left - right - min(w - 48, 1320)) <= 1
+                  and all(abs(gutter - 24) <= 0.1 for gutter in (left, right)), geometry)
             js(page, "()=>localStorage.setItem('dash.td6bLegacy','1')")
         js(page, "()=>v491Parking.set('today.compactLayout')")
         state(page)
