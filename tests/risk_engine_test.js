@@ -510,7 +510,7 @@ const costsOf = () => C;
   R.setMpConfig({});
   /* MP1 — mpFor defaults + bounds (invalid → defaults) */
   { const d = R.mpFor('main'), f = R.mpFor('fam'); near(d.risk, 0.40, 'MP1 default risk 0.40'); near(d.weekPct, 1.2, 'MP1 default week 1.2'); near(d.dayPct, 0.6, 'MP1 day = week / 2'); near(d.monthPct, 4.8, 'MP1 month = week x 4');
-    eq(d.maxOpen, 3, 'MP1 max open 3'); eq(d.maxLev, 2, 'MP1 max lev 2'); eq(d.perDay, 2, 'MP1 entries per day 2'); eq(d.perWeek, 6, 'MP1 entries per week 6'); eq(d.halfAt, 2, 'MP1 half at 2 losses'); eq(d.pauseAt, 3, 'MP1 pause at 3 losses'); near(d.lossR, -0.5, 'MP1 loss = closed at -0.5R or worse'); near(d.winR, 1, 'MP1 win = 1R or better');
+    eq(d.maxOpen, 3, 'MP1 max open 3'); eq(d.maxLev, 2, 'MP1 max lev 2'); eq(d.perDay, 2, 'MP1 entries per day 2'); eq(d.perWeek, 6, 'MP1 entries per week 6'); eq(d.halfAt, 3, 'MP1 half at 3 losses'); eq(d.windowDays, 10, 'MP1 rolling weekdays'); near(d.lossR, -0.5, 'MP1 loss = closed at -0.5R or worse'); near(d.winR, 1, 'MP1 win = 1R or better');
     R.setMpConfig({ byAcct: { fam: { risk: 0.3, weekPct: 1.2 }, main: { risk: 9, weekPct: 1.2 } } }); near(R.mpFor('fam').risk, 0.3, 'MP1 FAM own risk'); near(R.mpFor('main').risk, 0.40, 'MP1 out-of-bounds risk 9 → default (never stored as is)'); R.setMpConfig({}); }
   R.setRiskSets({});
 }

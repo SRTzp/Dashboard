@@ -682,7 +682,7 @@
     var ff = src.ff || {};
     var regime = R.regimeFromFundflow(ff.demo ? null : ff, now), signals = regime.signals;   /* RM1: same shared reader as build() and every view */
     var mp = sharedMpState(now, acctId, A, basis, costsFor, PA);   /* MP1 — the ONE shared Momentum state (counters · streak · half risk) */
-    applyRates(PA, mp);   /* 2 losses in a row: the next trade is sized at half risk (policy copy of THIS account only) */
+    applyRates(PA, mp);   /* 3 qualifying losses in 10 trading days: the next trade is sized at half risk (policy copy of THIS account only) */
     var momState = basis.ok ? R.momentumState({ now: now, account: acctId, ideas: ideas, costsFor: costsFor, cfg: PA }) : null;
     var satI = ideas.filter(function (i) { return i.strategy === 'sat'; });
     var attempts = satI.filter(function (i) { return i.status === 'closed' && num(i.closedAt) && i.closedAt > 0; }).map(function (i) { return { id: i.id, closeAt: i.closedAt, net: R.ideaRealizedNet(i) }; });

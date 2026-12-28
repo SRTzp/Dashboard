@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """MP1 — Momentum · Stock + Momentum · Lev share ONE risk per account (docs/briefs/MP1-brief.md · mockup mockups/mp1-mockup.html).
 (1) names: Core · Momentum · Stock · Momentum · Lev everywhere a port name shows (no Compounder / Satellite / Sat words left on screen)
-(2) rules via mpRules(acct): risk MAIN 0.40 / FAM 0.40 · week 1.2 / day ÷2 / month ×4 · max open 3 (lev 2) · entries 2 a day / 6 a week (re-entry counts) · streak L2 → ½ risk until a ≥1R win · L3 → pause rest of day + next trading day
+(2) rules via mpRules(acct): risk MAIN 0.40 / FAM 0.40 · week 1.2 / day ÷2 / month ×4 · max open 3 (lev 2) · entries 2 a day / 6 a week (re-entry counts) · 3 losses in 10 weekdays → ½ risk
 (3) one source: header numbers · blocked reason on a Place row · Do now · NG1 all equal mpRules; accounts never mixed; managing open trades is never blocked
 (4) header strip over the two Momentum cards (Today + Weekend), 2 lines on iPhone 390; Place · ½ risk › label
 (5) Settings › Momentum risk card (risk + week per account, day/month read-only, max open / lev, entries, streak text, caps 60/40 · 70/30); old stored values untouched
@@ -88,19 +88,19 @@ def tests(pw, w, h):
         # streak
         setb(page, [cl(1, 90, day="2026-09-29", op="2026-09-28"), cl(2, 90, day="2026-09-30", op="2026-09-29")])
         r = rules(page)
-        check(f"{tag} 2 streak: 2 losses (≤ −0.5R) in a row → half risk (0.20%) · no block", r["half"] and near(r["risk"], 0.20) and r["n"] == 2 and r["block"] is None, r)
+        check(f"{tag} 2 streak: 2 losses (≤ −0.5R) → normal risk (0.40%) · no block", not r["half"] and near(r["risk"], 0.40) and r["n"] == 2 and r["block"] is None, r)
         setb(page, [cl(1, 90, day="2026-09-28", op="2026-09-25"), cl(2, 90, day="2026-09-29", op="2026-09-28"), cl(3, 112, day="2026-09-30", op="2026-09-29")])
         r = rules(page)
         check(f"{tag} 2 streak: a ≥ 1R win ends the half-risk streak (back to 0.40%)", not r["half"] and near(r["risk"], 0.40) and r["n"] == 0, r)
         setb(page, [cl(1, 90, day="2026-09-28", op="2026-09-25"), cl(2, 90, day="2026-09-29", op="2026-09-28"), cl(3, 100.2, day="2026-09-30", op="2026-09-29")])
         r = rules(page)
-        check(f"{tag} 2 streak: a scratch / small win (< 1R) does not clear it", r["half"] and r["n"] == 2, r)
+        check(f"{tag} 2 streak: a scratch / small win (< 1R) does not clear it", not r["half"] and r["n"] == 2, r)
         setb(page, [cl(1, 90, day="2026-09-29", op="2026-09-28"), cl(2, 90, day="2026-09-30", op="2026-09-29"), cl(3, 90, day="2026-10-01", op="2026-09-30")])
         r = rules(page)
-        check(f"{tag} 2 streak: 3 losses → no new entries rest of today + next trading day (until Fri) · counter reset", r["block"] == "pause" and r["until"] == "Fri" and r["n"] == 0, r)
-        # a loss on a Fri closes → pause until Tue? (next trading day after Fri is Mon) — covered by engine unit test; here Thu → Fri
+        check(f"{tag} 3 losses → half risk without a pause", r["block"] is None and not r["paused"] and r["half"] and near(r["risk"],0.20) and r["n"] == 3, r)
+        # Window boundaries and weekends are covered by the engine tests.
         # accounts never mixed
-        setb(page, [cl(1, 90, day="2026-09-29", op="2026-09-28"), cl(2, 90, day="2026-09-30", op="2026-09-29")], [])
+        setb(page, [cl(0, 90, day="2026-09-28", op="2026-09-25"), cl(1, 90, day="2026-09-29", op="2026-09-28"), cl(2, 90, day="2026-09-30", op="2026-09-29")], [])
         check(f"{tag} 3 MAIN losses never reach FAM (FAM full risk · no half)", not rules(page, "fam")["half"] and near(rules(page, "fam")["risk"], 0.40) and rules(page)["half"], [rules(page), rules(page, "fam")])
         # one function: Place gate (sizing) reads the same state
         setb(page, [tr(1, day="2026-09-29"), tr(2, day="2026-09-29"), tr(3, day="2026-09-29")])
@@ -141,10 +141,10 @@ def tests(pw, w, h):
         titles = js(page, "()=>[...document.querySelectorAll('[data-td6b-card]')].map(e=>e.dataset.td6bCard+'|'+(e.querySelector('b,h3,.td6b-nm')||e).innerText.split('\\n')[0].trim())")
         check(f"{tag} 1 Today cards are named Core · Stock · Lev", [t.split('|')[1] for t in titles] == ["Core", "Stock", "Lev"], titles)   # MP1b: titles inside the Momentum frame
         # half risk label + streak chip on the header
-        setb(page, [cl(1, 90, day="2026-09-29", op="2026-09-28"), cl(2, 90, day="2026-09-30", op="2026-09-29")])
+        setb(page, [cl(0, 90, day="2026-09-28", op="2026-09-25"), cl(1, 90, day="2026-09-29", op="2026-09-28"), cl(2, 90, day="2026-09-30", op="2026-09-29")])
         T.go_today(page)
         t = js(page, "()=>(document.querySelector('[data-mp-hdr]')||{}).innerText||''").replace("\n", " ")
-        check(f"{tag} 4 header shows 'L2 · ½ risk' after 2 losses", "L2" in t and "½ risk" in t, t)   # MP1b short pill
+        check(f"{tag} 4 header shows 'L3 · ½ risk' after 3 losses", "L3" in t and "½ risk" in t, t)   # MP1b short pill
         # accounts pill: header follows the selected account
         pill = js(page, "()=>!!document.querySelector('[data-mp-acct]')")
         if pill:
@@ -220,10 +220,10 @@ def place_ui(pw, w, h):
         check(f"{tag} 4 no streak, no block → the button reads 'Place ›' (not ½)", c["btn"] and all(x == "Place ›" for x in c["btn"]) and "½" not in c["txt"], c)
     finally:
         b.close()
-    b, page, ce, pe = fresh([cl(1, 90, day="2026-09-29", op="2026-09-28"), cl(2, 90, day="2026-09-30", op="2026-09-29")])
+    b, page, ce, pe = fresh([cl(0, 90, day="2026-09-28", op="2026-09-25"), cl(1, 90, day="2026-09-29", op="2026-09-28"), cl(2, 90, day="2026-09-30", op="2026-09-29")])
     try:
         c = js(page, card); core = js(page, "()=>[...document.querySelector('[data-td6b-card=comp]').querySelectorAll('button')].map(x=>x.innerText.trim()).filter(x=>/Place/.test(x))")
-        check(f"{tag} 4 2 losses in a row → Momentum Place buttons read 'Place · ½ risk ›' (sizing automatic) · Core buttons stay 'Place ›'", c["btn"] and all(x == "Place · ½ risk ›" for x in c["btn"]) and all("½" not in x for x in core), [c["btn"], core])
+        check(f"{tag} 4 3 losses in 10 weekdays → Momentum Place buttons read 'Place · ½ risk ›' (sizing automatic) · Core buttons stay 'Place ›'", c["btn"] and all(x == "Place · ½ risk ›" for x in c["btn"]) and all("½" not in x for x in core), [c["btn"], core])
         sz = js(page, "()=>{ const L=re1L('main'); const m=Re1Adapter.sizeMomentum(L,{entry:100, stop:90, homeworkDone:true, ticker:'ZZZ'}); return {eff:m.effPct, f:m.formula}; }")
         check(f"{tag} 4 half-risk sizing is automatic: 0.40 → 0.20% in the engine result", sz["eff"] is not None and abs(sz["eff"] - 0.2) < 1e-9, sz)
     finally:

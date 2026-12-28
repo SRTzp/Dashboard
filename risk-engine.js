@@ -32,7 +32,7 @@
     regime: { table: { green: { green: 1.0, red: 0.80 }, red: { green: 0.80, red: 0.60 } }, fallback: 0.80, freshDays: 4, smaFast: 20, smaSlow: 50 },
     active: { weeklyPct: 3.0, monthlyPct: 12.0 },
     /* MP1 — Momentum = Stock + Lev: type-specific risk with shared limits per account (mpFor / policyFor). lossR / winR: a loss = closed at <= lossR (R), a win that clears the streak = closed at >= winR. */
-    mp: { risk: 0.40, levRisk: 0.25, weekPct: 1.2, maxOpen: 3, maxLev: 2, perDay: 2, perWeek: 6, levAttempts: 2, lossR: -0.5, winR: 1, halfAt: 2, pauseAt: 3, halfFactor: 0.5 },
+    mp: { risk: 0.40, levRisk: 0.25, weekPct: 1.2, maxOpen: 3, maxLev: 2, perDay: 2, perWeek: 6, levAttempts: 2, lossR: -0.5, winR: 1, halfAt: 3, windowDays: 10, halfFactor: 0.5 },
     emergency: { triggerPct: 10, recoverPct: 5, factor: 0.5, stopPct: 20, stopRecoverPct: 15 },   /* AU2: DD_STOP vs the confirmed-equity PEAK (ddStopStep) — stops at 20 %, lifts within 15 %; the 10 % half-size rule keeps its month-start basis */
     snapshot: { blockAfterDays: 14 }
   };
@@ -110,7 +110,7 @@
   function mpFor(acct) {
     var a = MP_SETS[acct] || POLICY.mp;
     return { risk: a.risk, levRisk: a.levRisk, maxStock: MP_SHARED.maxLev, weekPct: a.weekPct, dayPct: r6(a.weekPct / 2), monthPct: r6(a.weekPct * 4), maxOpen: MP_SHARED.maxOpen, maxLev: MP_SHARED.maxLev, perDay: MP_SHARED.perDay, perWeek: MP_SHARED.perWeek, levAttempts: MP_SHARED.levAttempts,
-      lossR: POLICY.mp.lossR, winR: POLICY.mp.winR, halfAt: POLICY.mp.halfAt, pauseAt: POLICY.mp.pauseAt, halfFactor: POLICY.mp.halfFactor };
+      lossR: POLICY.mp.lossR, winR: POLICY.mp.winR, halfAt: POLICY.mp.halfAt, windowDays: POLICY.mp.windowDays, halfFactor: POLICY.mp.halfFactor };
   }
   function riskDerived() { return { momWeekly: POLICY.mom.weeklyPct, momMonthly: POLICY.mom.monthlyPct, satWeekly: POLICY.sat.weeklyPct, satMonthly: POLICY.sat.monthlyPct }; }
   var STRATS = { winner: 'winner', mom: 'winner', momentum: 'winner', sat: 'sat', satellite: 'sat', ladder: 'ladder', comp: 'ladder', compounder: 'ladder' };
@@ -644,11 +644,17 @@
      in = {now, account, ideas (strategy winner | sat counted; Core never), basis (snapshotBasis / liveBasis result), costsFor, cfg (a policyFor() copy)}
      Idea fields used: status, strategy, tranches[].initialStop / entry / qty, exits, closedAt, entryAt (ms the order was placed or first filled; adapter-provided).
      Loss limits (closed losses + open risk, wins never offset) are % of the WEEK-START Total: week = weekPct · day = week / 2 · month = week x 4.
-     Streak: loss = closed at <= -0.5R · win = closed at >= +1R · anything between neither adds nor clears. 2 in a row -> next trade at 1/2 risk until a >= 1R win ·
-     3 in a row -> no new entries for the rest of that day + the next trading day (Mon-Fri, Bangkok), then the counter is 0. */
-  function dowBkk(ms) { var i = Math.floor((ms + BKK) / DAY); return ((i + 3) % 7 + 7) % 7; }   /* 0 = Mon .. 6 = Sun */
-  var DOW_NAME = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-  function mpPauseEnd(at) { var d = dayStart(at) + DAY; while (dowBkk(d) > 4) d += DAY; return d + DAY; }   /* end (exclusive) of the next trading day after the day of `at` */
+     Rolling losses count closed ideas in the last ten Bangkok weekdays including today.
+     Weekend exits count, but weekends do not advance the window. A >=1R win resets it. */
+  function mpWindowStart(now) {
+    var start = dayStart(now), left = POLICY.mp.windowDays;
+    if (!num(now)) return Infinity;
+    for (var offset = 0; offset < 14; offset++, start -= DAY) {
+      var day = Math.floor((start + BKK) / DAY);
+      if (((day + 3) % 7 + 7) % 7 < 5 && --left === 0) return start;
+    }
+    return Infinity;
+  }
   function ideaInitialRisk(idea) {
     var dir = dirOf(idea.side), s = 0;
     for (var k = 0; k < (idea.tranches || []).length; k++) {
@@ -676,19 +682,23 @@
     var wUse = realizedPeriod(all, ws, we).gross + ex.known, dUse = realizedPeriod(all, ds, de).gross + ex.known;
     var mUse = realizedPeriod(monthIdeas, ms, me).gross + monthEx.known;
     var wLim = E === null ? null : E * M.weekPct / 100, dLim = wLim === null ? null : wLim / 2, mLim = wLim === null ? null : wLim * 4;
-    var closed = all.filter(function (x) { return x.status === 'closed' && closeTimeOf(x) !== null; }).map(function (x) { return { id: x.id, at: closeTimeOf(x), r: ideaR(x) }; })
+    var since = mpWindowStart(now);
+    var closed = all.filter(function (x) {
+      var at = closeTimeOf(x);
+      return x.status === 'closed' && num(at) && at >= since && at <= now;
+    }).map(function (x) { return { id: x.id, at: closeTimeOf(x), r: ideaR(x) }; })
       .sort(function (a, c) { return a.at - c.at || (String(a.id) < String(c.id) ? -1 : 1); });
-    var n = 0, pausedUntil = null, pausedAt = null;
+    var n = 0;
     closed.forEach(function (c) {
       if (c.r === null) return;   /* unknown R (no initial stop) never counts and never clears */
-      if (c.r <= M.lossR + EPS) { n++; if (n >= M.pauseAt) { pausedUntil = mpPauseEnd(c.at); pausedAt = c.at; n = 0; } }
+      if (c.r <= M.lossR + EPS) n++;
       else if (c.r >= M.winR - EPS) n = 0;
     });
-    var paused = pausedUntil !== null && now < pausedUntil, half = !paused && n >= M.halfAt;
+    var half = n >= M.halfAt;
     var riskPct = r6(half ? M.risk * M.halfFactor : M.risk);
     var pc = function (x) { return E === null || x === null || unknownRisk.length ? null : x / E * 100; };
     return { ok: E !== null, account: i.account, E: E, M: M, baseRiskPct: r6(M.risk), riskPct: riskPct, levRiskPct: r6(M.levRisk * (half ? M.halfFactor : 1)), half: half,
-      streak: { n: n, half: half, paused: paused, pausedUntil: paused ? pausedUntil : null, pausedUntilDow: paused ? DOW_NAME[dowBkk(pausedUntil - DAY)] : null, pausedAt: pausedAt },
+      streak: { n: n, half: half, windowStart: since, windowDays: POLICY.mp.windowDays, paused: false, pausedUntil: null, pausedUntilDow: null, pausedAt: null },
       counters: { weekUsed: wUse, dayUsed: dUse, monthUsed: mUse, weekLimit: wLim, dayLimit: dLim, monthLimit: mLim,
         weekPct: pc(wUse), dayPct: pc(dUse), monthPct: pc(mUse), weekLimitPct: M.weekPct, dayLimitPct: r6(M.weekPct / 2), monthLimitPct: r6(M.weekPct * 4),
         entriesDay: eDay, entriesWeek: eWeek, perDay: M.perDay, perWeek: M.perWeek, open: live.length, stock: live.length - levLive.length, maxStock: M.maxLev, lev: levLive.length, maxOpen: M.maxOpen, maxLev: M.maxLev, openRisk: unknownRisk.length ? null : ex.known, unknownRisk: unknownRisk },
@@ -711,7 +721,6 @@
     if (k.unknownRisk && k.unknownRisk.length) return capped('unknownExposure', 'Momentum exposure is unknown · verify existing risk before adding risk');
     var weekUsed = k.weekUsed - (credit ? credit.week : 0), dayUsed = k.dayUsed - (credit ? credit.week : 0);
     var monthUsed = k.monthUsed - (credit ? credit.month : 0);
-    if (!c.adding && st.streak.paused) return blk('pause', M.pauseAt + ' losses in a row · paused until ' + st.streak.pausedUntilDow + ' (rest of today + next trading day)');
     if (k.weekLimit !== null) {
       if (monthUsed + MEPS >= k.monthLimit) return capped('month', 'Month loss limit hit (−' + pct2(k.monthLimitPct) + '%) · new entries open next month');
       if (weekUsed + MEPS >= k.weekLimit) return capped('week', 'Week loss limit hit (−' + pct2(k.weekLimitPct) + '%) · new entries open Mon');

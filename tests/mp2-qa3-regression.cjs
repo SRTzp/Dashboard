@@ -67,17 +67,30 @@ test('control: default rates, exact week-start budgets and floor-to-lot', () => 
     L.mp.counters.monthLimit], [6000, 12000, 48000]);
 });
 
-test('control: mixed losses stay in the owning account and weekend pause ends Tuesday Bangkok', () => {
-  const friday = Date.parse('2026-12-18T16:00:00+07:00');
-  const trades = [loss('a', friday - day), loss('b', friday - 1000, {strategy: 'sat'})];
-  const half = state(trades, friday);
-  assert.deepEqual([half.riskPct, half.levRiskPct], [.2, .125]);
-  assert.equal(state(trades, friday, 'fam').half, false);
-  trades.push(loss('c', friday));
-  const tuesday = Date.parse('2026-12-22T00:00:00+07:00');
-  assert.equal(state(trades, tuesday - 1).streak.paused, true);
-  assert.equal(state(trades, tuesday).streak.n, 0);
-  assert.equal(state(trades, tuesday).streak.paused, false);
+test('rolling window includes the tenth Bangkok weekday and excludes future closes', () => {
+  const monday=Date.parse('2026-12-07T00:00:00+07:00');
+  const sunday=Date.parse('2026-12-20T23:59:59.999+07:00');
+  const trades=[loss('a',monday),loss('b',sunday-3*day,{strategy:'sat'})];
+  assert.equal(state(trades,sunday).half,false);
+  trades.push(loss('c',sunday));
+  assert.equal(state(trades,sunday-1).half,false);
+  const half=state(trades,sunday);
+  assert.equal(half.streak.windowStart,monday);
+  assert.deepEqual([half.riskPct,half.levRiskPct],[.2,.125]);
+  assert.equal(state(trades,sunday,'fam').half,false);
+  assert.equal(state(trades,sunday+1).streak.n,2);
+  assert.equal(state(trades,sunday+1).half,false);
+  trades[0]=loss('a',monday-1);
+  assert.equal(state(trades,sunday).half,false);
+});
+test('1R resets, small wins and unknown initial stops leave the count alone',()=>{
+  const trades=[1,2,3].map(i=>loss(String(i),now-day*i));
+  const after=price=>loss('later',now,{exits:[{time:now,qty:10,price,fees:0}]});
+  assert.equal(state([...trades,after(109.99)]).streak.n,3);
+  assert.equal(state([...trades,after(110)]).streak.n,0);
+  assert.equal(state([...trades,loss('unknown',now,{tranches:[]})]).streak.n,3);
+  assert.equal(state([after(95.01)]).streak.n,0);
+  assert.equal(state([after(95)]).streak.n,1);
 });
 
 test('stock placement survives a next-day fill across the Bangkok week boundary', () => {
@@ -123,15 +136,19 @@ test('a known working order with missing quantity cannot release usable risk roo
   }));
 });
 
-test('two losses during a Friday pause carry forward at half risk on Tuesday', () => {
+test('fourth and fifth losses keep half risk without a count-based pause', () => {
   const friday = Date.parse('2026-12-18T16:00:00+07:00');
   const monday = Date.parse('2026-12-21T11:00:00+07:00');
   const trades = [loss('1', friday - 3000), loss('2', friday - 2000), loss('3', friday - 1000),
     loss('4', monday), loss('5', monday + 1000)];
   const tuesday = Date.parse('2026-12-22T00:00:00+07:00');
+  const fourth = state(trades.slice(0,4),monday);
+  assert.deepEqual([fourth.streak.n,fourth.half,fourth.streak.paused],[4,true,false]);
+  assert.equal(R.mpCheck(fourth,{kind:'lev'}),null);
   const result = state(trades, tuesday);
-  assert.deepEqual([result.streak.paused, result.streak.n, result.half], [false, 2, true]);
-  assert.equal(state(trades, tuesday - 1).streak.paused, true);
+  assert.deepEqual([result.streak.paused, result.streak.n, result.half], [false, 5, true]);
+  assert.equal(state(trades, tuesday - 1).streak.paused, false);
+  assert.equal(R.mpCheck(result,{kind:"stock"}),null);
   for (const kind of ['stock', 'lev']) {
     const rate = R.mpRate(result, kind);
     assert.equal(rate.riskPct, rate.baseRiskPct / 2);

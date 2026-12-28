@@ -37,7 +37,7 @@ function live(acct,trades=[]){
  return states[acct]=A.live(src,acct);
 }
 const order={entry:100,stop:93,tp:121,side:'long',homeworkDone:true,cond:{ema50:true,structure:true},product:'GOLD',mult:1,fx:1,lotStep:3,minLot:3,ideaId:'new'};
-const losses=[trade(1),trade(2,'satB')];
+const losses=[trade(1),trade(2,'satB'),trade(3)];
 for(const id of ids){
  for(const half of [false,true]){
   const L=live(id,half?losses:[]);
@@ -56,8 +56,8 @@ for(const id of ids){
   eq(ui.bdNew(id)[2][3].includes(half?'0.125%':'0.25%'),true);
   eq(ui.re1PortBlock(id).includes(half?'0.125%':'0.25%'),true);
  }
- const paused=live(id,[...losses,trade(3)]);
- for(const fn of [A.sizeSat,A.sizeMomentum])eq(fn(paused,order).mpReason,'pause');
+ const fourth=live(id,[...losses,trade(4)]);
+ for(const fn of [A.sizeSat,A.sizeMomentum])eq(fn(fourth,order).blocked,false);
  const open=live(id,[trade(4,'core','open',400)]);
  eq(ui.re1PortBlock(id).split('room 0.2%').length,3);
  const lev=A.sizeSat(open,order);
@@ -117,8 +117,8 @@ for(const [at,qty,reason] of [[now,600,'day'],[now-day,1200,'week'],[now-8*day,4
   r=third(id,[st(1,1,100),st(2,2,100)]);eq(attemptRule(r.m),false);eq(r.m.mpReason,'entriesDay');eq(r.m.blocked,true);
   cfg({perDay:5,perWeek:20,maxOpen:10,maxLev:10});   // the daily loss limit (default week 1.2% → day 0.6% = 6,000): two full losses of 3,500
   r=third(id,[st(1,1,3500),st(2,2,3500)]);eq(attemptRule(r.m),false);eq(r.m.mpReason,'day');eq(r.m.blocked,true);
-  // the losing-streak pause: two stop-outs today + a loss before them = 3 in a row → pause
-  r=third(id,[trade(1,'satB'),st(1,1,100),st(2,2,100)]);eq(attemptRule(r.m),false);eq(r.m.mpReason,'pause');eq(r.m.blocked,true);
+  // Three closed losses reduce sizing without a pause
+  r=third(id,[trade(1,'satB'),st(1,1,100),st(2,2,100)]);eq(attemptRule(r.m),false);eq(r.m.blocked,false);near(r.m.effPct,.125);
   cfg({perDay:5,perWeek:20,weekPct:5,maxOpen:10,maxLev:10});   // the Lev weekly lock
   r=third(id,[st(1,1,100),st(2,2,100)],{lock:true});eq(attemptRule(r.m),false);eq(r.m.reasons.includes('SAT_LOCKED'),true);
  }
