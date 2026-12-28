@@ -198,8 +198,18 @@ def part_b(pw):
         import re
         page.route(re.compile(r"api\.twelvedata\.com"), U.rr_td_handler(full800, []))
         js(page, "()=>{ RRG_CFG.cooldownMs = 3000; }")
-        # missing doc, no key
-        U.rr_prep(page, None, key=""); flow(page)
+        # open_watch seeds four rows. A render before rr_prep can cache them.
+        # Exercise both states explicitly so scheduling cannot select the case.
+        rows = js(page, "()=>ffState().rrg.rowsD")
+        U.rr_prep(page, None, key="")
+        page.evaluate("rows=>{rrgLastGood={owner:uid,D:rows,W:null}}", rows)
+        flow(page)
+        st = js(page, FLOWST)
+        check(f"{tag} missing doc with prior rows → cached daily", st and st.startswith("Cached daily · Date unavailable"), st)
+        # Missing doc, no key and no cached data.
+        U.rr_prep(page, None, key="")
+        js(page, "()=>{rrgLastGood={owner:uid,D:null,W:null};rrgRefresh(false)}")
+        flow(page)
         st = js(page, FLOWST)
         check(f"{tag} doc missing → 'No RRG data from the 05:30 job yet'", st and st.startswith("No RRG data from the 05:30 job yet"), st)
         # bad JSON → same as missing
