@@ -6465,6 +6465,9 @@ html body .td6b-it .btn:not(.pri),html body .td6b-it .btn:not(.pri) span{color:v
 .sx1-ticket-check input{width:21px;height:21px;flex:none;margin:0;accent-color:#087b58}
 .sx1-ticket-check small{margin-left:auto}
 .sx1-ticket-note{display:block;margin-top:10px}
+.sx1-risk-note{margin:8px 0;padding:8px 12px;border-radius:12px;background:#fff3dc;color:#754000;font-size:13px;line-height:1.45;overflow-wrap:anywhere}
+.sx1-risk-note summary{cursor:pointer;padding:5px 0;font-weight:600}
+@media(prefers-color-scheme:dark){.sx1-risk-note{background:#392e1e;color:#ffdb9a}}
 .sx1-ticket-foot{padding:8px 18px max(4px,env(safe-area-inset-bottom));border-top:1px solid #e3e7ed;flex:none}
 #sx1Ticket .sx1-ticket-primary{width:100%;min-height:47px;background:#152649;color:white}
 #sx1Ticket .sx1-ticket-primary:disabled{background:#e9edf3;color:#68758b}
@@ -38216,6 +38219,34 @@ function sx1TicketChanged(s){
   s.error = '';
   sx1TicketRefresh();
 }
+// Explain the sizing result. Never re-size an order or reinterpret a saved quantity.
+function sx1RiskNote(s,o,model){
+  if(!o.ok || s.editing || !s.acct || !model)return '';
+  const labels={NEWS:'ช่วงข่าว',EMERGENCY:'Emergency',REGIME:'Market regime',CONDITION:'เงื่อนไขแผน',HOMEWORK:'Homework ยังไม่ครบ',STARTER:'Starter'};
+  const reasons=[];
+  let rates='', detail='';
+  try{
+    const rate=mpRules(s.acct,s.stock?'stock':'lev');
+    if(rate.ok && rate.half && rate.streak?.half){
+      reasons.push('Auto ½ risk · ขาดทุนเข้าเกณฑ์ '+rate.streak.n+' ครั้ง');
+      rates=rate.baseRiskPct+'% → '+rate.riskPct+'%';
+      detail='นับ Stock และ Lev ในบัญชีนี้รวมกัน เมื่อปิดที่ −0.5R หรือต่ำกว่า ชนะ ≥ 1R ล้างตัวนับ ขาดทุนเข้าเกณฑ์ครั้งที่ 3 จะพักเทรด';
+    }
+  }catch(_){}
+  for(const factor of model.factors||[]){
+    const m=/^([A-Z]+)_(\d+)$/.exec(factor);
+    if(m && labels[m[1]] && +m[2]<100)reasons.push(labels[m[1]]+' '+m[2]+'%');
+  }
+  if(!reasons.length)return '';
+  if(Number.isFinite(model.effPct)){
+    const pct=+(model.effPct.toFixed(6))+'%';
+    if(!rates)rates=pct;
+    else if(!rates.endsWith('→ '+pct))rates+=' → '+pct;
+  }
+  return '<div data-sx1-size-reason class="sx1-risk-note"><strong>'+bdE(reasons.join(' · '))+'</strong>'+
+    (rates?'<div>งบ Risk ก่อนปัดขนาด · '+bdE(rates)+'</div>':'')+
+    (detail?'<details><summary>กฎลด Risk</summary>'+bdE(detail)+'</details>':'')+'</div>';
+}
 function sx1TicketRefresh(){
   const box = document.getElementById('sx1Ticket'), s = SX1;
   if(!box || !s) return;
@@ -38225,11 +38256,10 @@ function sx1TicketRefresh(){
   const cash = (v, sign)=>o.ok && Number.isFinite(v) ? sign + sx1Money(v, o.c.cur) : '—';
   const figure = (text, value, field, cls = '')=>`<div><small>${text}</small><b class="${cls}" data-sx1-${field}>${value}</b></div>`;
   const risk = o.c?.risk, sizing = o.model || o.c?.model;
-  const homework = sizing?.factors?.map(f=>/^HOMEWORK_(\d+)$/.exec(f)).find(Boolean);
   const size = s.stock ? '#' + satLot2(lot) : satLot2(lot) + ' ' + bdE(o.c?.unit || 'lot');
   box.querySelector('#sx1Live').innerHTML = `<div class="sx1-ticket-grid sx1-ticket-targets" data-sx1-tps>${figure('TP1 · ' + R[0] + 'R', price(o.mk[0]), 'tp1', 'gain')}${figure('TP2 · ' + R[1] + 'R', price(o.mk[1]), 'tp2', 'gain')}</div>
     <div class="sx1-ticket-grid sx1-ticket-figures" data-sx1-tiles>${figure('Size', o.ok ? quickValue(s.symbol,s.stock?'Shares':'Lots',lot,size) : '—', 'size')}${figure('Risk', cash(risk, '−'), 'risk', 'loss')}${figure('Reward', cash(risk * avg, '+'), 'reward', 'gain')}</div>
-    ${homework && o.ok ? `<small class="sx1-ticket-note" data-sx1-size-reason>${homework[1]}% until homework done</small>` : ''}`;
+    ${sx1RiskNote(s,o,sizing)}`;
   quickInputsEnabled(box,o.ok&&!s.pending);
   s.needsReentry = !s.editing && (s.needsReentry || !!o.c?.c?.re1NeedsReentry);
   const reentry = s.needsReentry;

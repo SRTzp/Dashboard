@@ -46,3 +46,18 @@ check('main','92',true,'');
 check('fam','-1',false);
 check('main','92',true);
 console.log('PASS order price validation, per-account draft recovery, sizing and Copy guards');
+
+// Display only. An existing broker quantity must never inherit today's streak.
+{
+ const rate={ok:true,half:true,streak:{half:true,n:2},baseRiskPct:0.25,riskPct:0.125};
+ const note=new Function('mpRules','bdE',read('sx1RiskNote')+'; return sx1RiskNote')(
+  (acct,kind)=>acct==='main'?{...rate,...(kind==='stock'?{baseRiskPct:0.4,riskPct:0.2}:{})}:{ok:true,half:false},String);
+ const s={acct:'main'},o={ok:true},m={factors:['STEP_1'],effPct:0.125};
+ assert.match(note(s,o,m),/0\.25% → 0\.125%/);
+ assert.match(note({...s,stock:true},o,{factors:['HOMEWORK_70'],effPct:0.14}),/0\.4% → 0\.2% → 0\.14%/);
+ assert.equal(note({...s,editing:true},o,m),'');
+ assert.equal(note({acct:'family'},o,m),'');
+ assert.equal(note(s,{ok:false},m),'');
+ assert.match(note({acct:'family'},o,{factors:['NEWS_50'],effPct:0.125}),/ช่วงข่าว 50%/);
+ console.log('PASS risk explanation, account isolation, stacked modifiers and saved orders');
+}
