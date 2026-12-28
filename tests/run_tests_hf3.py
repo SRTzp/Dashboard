@@ -206,15 +206,25 @@ def part_b(pw):
         flow(page)
         st = js(page, FLOWST)
         check(f"{tag} missing doc with prior rows → cached daily", st and st.startswith("Cached daily · Date unavailable"), st)
-        # Missing doc, no key and no cached data.
-        U.rr_prep(page, None, key="")
-        js(page, "()=>{rrgLastGood={owner:uid,D:null,W:null};rrgRefresh(false)}")
-        flow(page)
+        # Do not let the preceding warm-cache case supply rows to cold reads.
+        def cold_job(doc=None):
+            U.rr_prep(page, doc, key="")
+            js(page, """async()=>{
+              if(rrgRunP) await rrgRunP;
+              ffState().rrg={};
+              rrgLastGood={owner:uid,D:null,W:null};
+              rrgAutoDone=false;
+              rrgJobTried=true;
+              await rrgRefresh(false);
+            }""")
+            flow(page)
+            assert js(page,"()=>rrgJobMsg?.kind")== "missing"
+        cold_job()
         st = js(page, FLOWST)
         check(f"{tag} doc missing → 'No RRG data from the 05:30 job yet'", st and st.startswith("No RRG data from the 05:30 job yet"), st)
         # bad JSON → same as missing
         bad = U.rr_doc(); bad["symsJ"] = "{not json"; bad["datesJ"] = "[1"
-        U.rr_prep(page, None, key=""); page.evaluate("([d])=>firebase.firestore().collection('users').doc('testuid').collection('rrg').doc('bars').set(d)", [bad]); js(page, "()=>{ rrgJobTried = false; rrgAutoDone = false; const f = ffState(); f.rrg = {}; rrgRefresh(false); }"); page.wait_for_timeout(600); flow(page)
+        cold_job(bad)
         st = js(page, FLOWST)
         check(f"{tag} bad JSON in the doc → treated as missing ('No RRG data from the 05:30 job yet')", st and st.startswith("No RRG data from the 05:30 job yet"), st)
         # missing doc + key → '… · loading from Twelve Data…' / progress
