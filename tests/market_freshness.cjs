@@ -31,3 +31,34 @@ for(const [raw,age] of [[undefined,1],[JSON.stringify({checked:'2026-12-29',days
   check('TH','2027-01-04','2027-01-05T10:00',age);
 }
 console.log('Market freshness passed');
+
+// Each install reads the public backend directly. Reject rollback and never
+// require browser storage to be available for a successful online refresh.
+async function isolatedInstall(blocked){
+  const storage=new Map();
+  let rows={'2027':{days,checked:'2026-12-29'}};
+  const local={
+    getItem(k){if(blocked)throw Error('disabled');return storage.get(k)},
+    setItem(k,v){if(blocked)throw Error('disabled');storage.set(k,v)}
+  };
+  const transport=async (url,opts)=>{
+    if(!url.endsWith('/v1/set-calendar')||opts.credentials!=='omit'||!rows)throw Error('offline');
+    return {ok:true,json:async()=>rows};
+  };
+  const launch=()=>new Function('localStorage','thaiToday','fetch','state',
+    block('const UX3_CLOSE_MIN','function ux3DataAsOf(')+
+    ';return {sync:()=>{setSyncAt=0;return refreshSetCalendar()},closed:()=>setClosures("2027").has("01-05")}'
+  )(local,()=> '2026-12-29',transport,null);
+  const app=launch();
+  assert.equal(app.closed(),false);
+  await app.sync();
+  assert.ok(app.closed());
+  rows={'2027':{days:defaultSetDays('2027'),checked:'2026-12-28'}};
+  await app.sync();
+  assert.ok(app.closed());
+  rows=null;
+  const restart=launch();
+  await restart.sync();
+  assert.equal(restart.closed(),!blocked);
+}
+Promise.all([isolatedInstall(false),isolatedInstall(true)]).then(()=>console.log('Independent calendar sync passed')).catch(e=>{console.error(e);process.exitCode=1});

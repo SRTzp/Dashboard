@@ -31899,27 +31899,31 @@ function defaultSetDays(year){
   '2027':'01-01 02-22 04-06 04-13 04-14 04-15 05-03 05-04 05-20 06-03 07-19 07-28 08-12 10-13 10-25 12-06 12-10 12-31'
  }[year]
 }
-// Same-origin public calendar, refreshed by Research Base after authenticated sync.
-const setCache=new Map();
+// Public SET dates only. Each installed PWA has its own storage.
+const setCache=new Map(), setRemote=new Map();
+function setCalendarRow(year,row){
+  if(!/^\d{4}$/.test(year)||typeof row?.checked!=='string'||!validSessionDate(row.checked)||row.checked>thaiToday()||typeof row.days!=='string'||row.days.length>192)return null;
+  const list=row.days.split(' '), fallback=defaultSetDays(year)?.split(' ');
+  if(list.length<15||list.length>32||list.some((d,i)=>{
+    const iso=year+'-'+d;
+    return !validSessionDate(iso)||[0,6].includes(new Date(iso).getUTCDay())||(i&&list[i-1]>=d);
+  })||fallback?.some(d=>!list.includes(d)))return null;
+  return {checked:row.checked,days:row.days};
+}
 function setClosures(year){
   const key='investment.set.closures.v1.'+year;
   let raw=null;
   try{raw=localStorage.getItem(key);}catch{}
   const cached=setCache.get(year);
   if(cached && cached.raw===raw)return cached.days;
-  const fallback=defaultSetDays(year)?.split(' ');
-  let days=fallback ? new Set(fallback) : null;
+  let row=setRemote.get(year);
   try{
-    const row=JSON.parse(raw);
-    if(row && validSessionDate(row.checked) && row.checked<=thaiToday() && typeof row.days==='string'){
-      const list=row.days.split(' ');
-      if(list.length>=15 && list.length<=32 && list.every((d,i)=>{
-        const iso=year+'-'+d;
-        return validSessionDate(iso) && ![0,6].includes(new Date(iso).getUTCDay()) && (!i||list[i-1]<d);
-      }) && (!fallback||fallback.every(d=>list.includes(d))))days=new Set(list);
-    }
+    const local=setCalendarRow(year,JSON.parse(raw));
+    if(local&&(!row||local.checked>row.checked))row=local;
   }catch{}
-  setCache.set(year,{raw,days});
+  const dates=row?.days||defaultSetDays(year);
+  const days=dates?new Set(dates.split(' ')):null;
+  setCache.set(year,{raw,days,checked:row?.checked||''});
   return days;
 }
 function validSessionDate(d){
@@ -31945,6 +31949,32 @@ function marketAge(asOf,market,now=Date.now(),end){
     if(!closed.has(day.slice(5)))count++;
   }
   return count;
+}
+let setSyncBusy=false,setSyncAt=0;
+async function refreshSetCalendar(){
+  if(setSyncBusy||Date.now()-setSyncAt<300000)return;
+  setSyncBusy=true;
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),8000);
+  try{
+    const response=await fetch('https://rb-delivery-7hf42.srtp.chatgpt.site/v1/set-calendar',{
+      signal:controller.signal,cache:'no-store',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer'
+    });
+    if(!response.ok)return;
+    const rows=await response.json();
+    let changed=false;
+    for(const [year,value] of Object.entries(rows)){
+      const row=setCalendarRow(year,value);
+      if(!row)continue;
+      const prev=setClosures(year);
+      if(row.checked<setCache.get(year).checked||prev&&[...prev].some(d=>!row.days.split(' ').includes(d)))continue;
+      changed ||= !prev||prev.size!==row.days.split(' ').length;
+      setRemote.set(year,row);
+      setCache.delete(year);
+      try{localStorage.setItem('investment.set.closures.v1.'+year,JSON.stringify(row));}catch{}
+      setSyncAt=Date.now();
+    }
+    if(changed&&state&&!document.querySelector('input:focus,textarea:focus,[contenteditable]:focus,dialog[open]'))render();
+  }catch{}finally{clearTimeout(timer);setSyncBusy=false;}
 }
 function ux3DataAsOf(){ return String((typeof rs2 !== 'undefined' && (rs2.asOf || (rs2.meta && rs2.meta.asOf))) || ux3Data.asOf || ''); }
 function ux3Stale(nowMs){   /* → {asOf, behind} when the newest data is > 1 completed US session old · null = fresh or unknown (never a false alarm) */
@@ -32184,6 +32214,10 @@ function rrgAutoOnce(){
   rrgRefresh(false);
 }
 /* RRG1c — แท็บกลับมามองเห็น / กลับจาก bfcache → ทำคิวต่อ · watchdog เช็คทุก 15 วิ */
+window.addEventListener('pageshow',refreshSetCalendar);
+window.addEventListener('online',refreshSetCalendar);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshSetCalendar();});
+setInterval(()=>{if(!document.hidden)refreshSetCalendar();},30*60000);
 document.addEventListener('visibilitychange', ()=>{ if(!document.hidden) rrgResume('visible'); });
 window.addEventListener('pageshow', e=>{ if(e && e.persisted) rrgResume('pageshow'); });
 setInterval(rrgWatchdog, 15000);
