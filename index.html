@@ -34452,7 +34452,7 @@ async function bkRestoreLoad(text, fname){
   }
   const live = await bkFetchAll();   /* "ตอนนี้" = ค่าสดจาก Firestore (ดึงไม่ได้ → แสดงว่าอ่านไม่ได้) */
   if(!owner || owner!==uid)return false;
-  bkRs = {owner,obj:P.obj, books:P.books, warnUid:P.warnUid, fname:fname||'', live, busy:false, el:null};
+  bkRs = {owner,session:bookSession,roster:acctList.map(a=>a.id),obj:P.obj, books:P.books, warnUid:P.warnUid, fname:fname||'', live, busy:false, el:null};
   bkRsRender();
   return true;
 }
@@ -34467,6 +34467,50 @@ function bkRsRow(key, label, fileTxt, nowTxt, opts){
     <span class="bkRsLb">${escHtml(label)}${opts.note?`<small>${escHtml(opts.note)}</small>`:''}</span>
     <span class="bkRsCmp"><span><em>ในไฟล์</em>${escHtml(fileTxt)}</span><span><em>ตอนนี้</em>${escHtml(nowTxt)}</span></span></label>`;
 }
+function bkMissingAccount(R,id){
+  const meta=R.obj._meta;
+  if(meta.schema!==4 || meta.uid!==R.owner || !/^[a-zA-Z0-9_-]{1,128}$/.test(id) ||
+     id in Object.prototype || /^__.*__$/.test(id) || R.roster.includes(id))return null;
+  const a=R.obj.doc.accounts.find(x=>x.id===id), manifest=meta.accounts.find(x=>x.id===id);
+  if(!a || typeof a.name!=='string' || !a.name.trim() || a.name!==manifest?.name ||
+     !Array.isArray(a.ports) || !a.ports.length || !a.ports.every(p=>ACCT_PORT_KEYS.includes(p)) ||
+     JSON.stringify(a.ports)!==JSON.stringify(manifest.ports))return null;
+  const account={id,name:a.name,ports:acctSanitizePorts(a.ports)};
+  if(ACCT_PALETTE.includes(a.color))account.color=a.color;
+  if(a.showInMix===false)account.showInMix=false;
+  return account;
+}
+// Add only absent books. Never mutate local account state before server acceptance.
+async function bkRecoverAccounts(R,ids){
+  const accounts=ids.map(id=>bkMissingAccount(R,id));
+  if(accounts.some(a=>!a))throw Error('ต้องใช้ไฟล์ครบถ้วนของผู้ใช้เดียวกัน');
+  const guard=()=>{
+    if(R!==bkRs || R.owner!==uid || R.session!==bookSession || !stateFromServer ||
+       pendingLocalWrite || dirtyBooks.size || pendingDeletedBookIds.length ||
+       bookSession.saving || bookSession.conflict || cl2aBusy || cl2aGateOn)
+      throw Error('รอให้ซิงก์เสร็จแล้วเลือกไฟล์อีกครั้ง');
+  };
+  guard();
+  const books={};
+  for(const id of ids){
+    const book=cl2aStripLegacy(R.books[id]);
+    if(book.trades.length!==R.books[id].trades.length)throw Error('พบรายการที่ไม่รองรับในบัญชี');
+    books[id]=book;
+  }
+  const ref=db.collection('users').doc(R.owner);
+  await db.runTransaction(async tx=>{
+    const snap=await tx.get(ref);
+    guard();
+    const raw=snap.exists && snap.data();
+    if(!raw || raw._v<2 || !raw.books || !Array.isArray(raw.accounts) ||
+       raw.accounts.length!==R.roster.length || raw.accounts.some((a,i)=>a.id!==R.roster[i]) ||
+       ids.some(id=>Object.hasOwn(raw.books,id) || Object.hasOwn(acctBooks,id)))
+      throw Error('รายชื่อบัญชีเปลี่ยนแล้ว กรุณาตรวจสอบก่อนกู้คืนอีกครั้ง');
+    // Keep the current home and active selection. Only the requested paths are new.
+    tx.set(ref,{accounts:[...raw.accounts,...accounts],books},
+      {mergeFields:['accounts',...ids.map(id=>'books.'+id)]});
+  });
+}
 function bkRsRender(){
   const R = bkRs, m = R.obj._meta;
   let rows = '';
@@ -34474,7 +34518,9 @@ function bkRsRender(){
     const inApp = acctList.some(a=>a.id===id);
     const cur = inApp ? bkBookCounts(id===acctActive ? state : acctBooks[id]) : null;
     rows += bkRsRow('acct:'+id, 'บัญชี '+bkRsAcctName(id), bkRsCountTxt(bkBookCounts(R.books[id])), cur ? bkRsCountTxt(cur) : '—',
-      {note: inApp ? 'เขียนทับทั้งบัญชี' : 'ไม่มีบัญชีนี้ในแอปตอนนี้ — จะข้าม'});
+      {off:!inApp&&!bkMissingAccount(R,id),note: inApp ? 'เขียนทับทั้งบัญชี' : bkMissingAccount(R,id)
+        ? 'สร้างบัญชีที่หายไปใหม่ด้วย ID เดิม · เลือกแยกจากการเขียนทับบัญชีอื่น'
+        : 'กู้บัญชีที่หายไปได้จากไฟล์ schema 4 ของผู้ใช้เดียวกันที่มีข้อมูลบัญชีครบเท่านั้น'});
   });
   BK_COLS.forEach(k=>{
     const inFile = Array.isArray(R.obj[k]);
@@ -34513,20 +34559,34 @@ async function bkRestoreRun(){
   const abort = t=>{ msg(t); R.busy = false; if(go) go.disabled = false; return false; };
   /* 1) backup ของสภาพปัจจุบัน — ดาวน์โหลดไม่สำเร็จ (หรือดึงหมวดที่จะเขียนทับไม่ได้) = หยุด ไม่กู้ */
   msg('กำลังสำรองสภาพปัจจุบันก่อนกู้…');
-  if(picked.some(k=>k.startsWith('acct:')&&!acctList.some(a=>a.id===k.slice(5))))return abort('บัญชีไม่ตรงกับไฟล์ กรุณาตรวจสอบก่อนกู้คืน');
+  const selected=picked.filter(k=>k.startsWith('acct:')).map(k=>k.slice(5));
+  const missing=selected.filter(id=>!R.roster.includes(id));
+  if(missing.length && (missing.length!==selected.length || missing.some(id=>!bkMissingAccount(R,id))))
+    return abort('กรุณาเลือกเฉพาะบัญชีที่หายไป แยกจากการเขียนทับบัญชีที่มีอยู่');
+  if(R.session!==bookSession || selected.some(id=>R.roster.includes(id)!==acctList.some(a=>a.id===id)))
+    return abort('รายชื่อบัญชีเปลี่ยนแล้ว กรุณาเลือกไฟล์อีกครั้ง');
   try{
     if(R.obj._meta.schema===4 && await bkChecksum(R.obj)!==R.obj._meta.sha256)return abort('ไฟล์สำรองเปลี่ยนไป');
     const pre = await bkBuild();
     const miss = pre.partial;
     if(miss.length) return abort('หยุด ไม่กู้: สำรองสภาพปัจจุบันของ '+miss.join(', ')+' ไม่ได้ (ดึงจาก Firestore ไม่สำเร็จ) — ลองใหม่อีกครั้ง');
-    if(!stateFromServer || R.owner!==uid) return abort('หยุด ไม่กู้: สถานะซิงก์หลุดระหว่างเตรียม backup');
+    if(!stateFromServer || R.owner!==uid || R.session!==bookSession) return abort('หยุด ไม่กู้: สถานะซิงก์หลุดระหว่างเตรียม backup');
     bkTriggerDownload(pre.json, bkFilename().replace('dashboard-backup-', 'dashboard-backup-before-restore-'));
   }catch(e){ console.warn('restore: pre-backup failed', e); return abort('หยุด ไม่กู้: ดาวน์โหลด backup ของสภาพปัจจุบันไม่สำเร็จ ('+sat7dErrText(e)+') — ยังไม่มีอะไรถูกเขียน'); }
   /* 2) เขียน */
   msg('กำลังกู้คืน…');
   const res = {};
   const mk = (key, label)=> (res[key] = {label, ok:0, skip:0, fail:0, notes:[]});
-  const acctIds = picked.filter(k=>k.indexOf('acct:')===0).map(k=>k.slice(5)), done = [];
+  if(missing.length){
+    try{ await bkRecoverAccounts(R,missing); }
+    catch(e){return abort('กู้บัญชีไม่สำเร็จ · '+sat7dErrText(e));}
+    if(R.owner!==uid || R.session!==bookSession || R!==bkRs)return;
+    for(const id of missing){
+      const r=mk('acct:'+id,'บัญชี '+bkRsAcctName(id));
+      r.ok=1; r.notes.push('สร้างบัญชีที่หายไปแล้ว');
+    }
+  }
+  const acctIds = selected.filter(id=>!missing.includes(id)), done = [];
   acctIds.forEach(id=>{
     const r = mk('acct:'+id, 'บัญชี '+bkRsAcctName(id));
     if(!acctList.some(a=>a.id===id)){ r.skip = 1; r.notes.push('ไม่มีบัญชีนี้ในแอป'); return; }
