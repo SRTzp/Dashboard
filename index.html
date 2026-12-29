@@ -32249,18 +32249,24 @@ let nyseBusy=false,nyseAt=0;
 async function refreshNyse(){
   if(nyseBusy||Date.now()-nyseAt<300000)return;
   nyseBusy=true;
-  const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),8000);
   try{
-    const result=await fetch('https://rb-delivery-7hf42.srtp.chatgpt.site/v1/us-calendar',{
-      signal:ctl.signal,cache:'no-store',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer'
-    });
-    if(!result.ok)return;
-    const changed=installNyse(await result.json(),thaiToday());
-    if(!nyseYears.size)return;
-    nyseAt=Date.now();
-    try{localStorage.setItem(nyseKey,JSON.stringify(Object.fromEntries(nyseYears)));}catch{}
-    if(changed&&state&&!document.querySelector('input:focus,textarea:focus,[contenteditable]:focus,dialog[open]'))render();
-  }catch{}finally{clearTimeout(timer);nyseBusy=false;}
+    const url='https://rb-delivery-7hf42.srtp.chatgpt.site/v1/us-calendar';
+    for(let attempt=0;attempt<2;attempt++){
+      const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),6000);
+      try{
+        const result=await fetch(attempt?url+'?retry='+Date.now():url,{
+          signal:ctl.signal,cache:'no-store',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer'
+        });
+        if(!result.ok)continue;
+        const changed=installNyse(await result.json(),thaiToday());
+        if(!nyseYears.size)continue;
+        nyseAt=Date.now();
+        try{localStorage.setItem(nyseKey,JSON.stringify(Object.fromEntries(nyseYears)));}catch{}
+        if(changed&&state&&!document.querySelector('input:focus,textarea:focus,[contenteditable]:focus,dialog[open]'))render();
+        break;
+      }catch{}finally{clearTimeout(timer);}
+    }
+  }finally{nyseBusy=false;}
 }
 function refreshMarkets(){refreshSetCalendar();refreshNyse();}
 window.addEventListener('pageshow',refreshMarkets);

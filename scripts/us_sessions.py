@@ -109,16 +109,18 @@ def refresh_calendar():
     import json
     import urllib.request
     import http.client
-    try:
-        with urllib.request.urlopen(CALENDAR_URL, timeout=6) as response:
-            if response.geturl() != CALENDAR_URL:
-                raise ValueError('unexpected redirect')
-            rows = json.loads(response.read(65536))
-        today = dt.datetime.now(dt.timezone(dt.timedelta(hours=7))).date()
-        if install_calendar(rows, today):
-            return
-    except (OSError, ValueError, RecursionError, http.client.HTTPException):
-        pass
+    import time
+    for url in (CALENDAR_URL, CALENDAR_URL + '?retry=' + str(time.time_ns())):
+        try:
+            with urllib.request.urlopen(url, timeout=6) as response:
+                if response.geturl() != url:
+                    raise ValueError('unexpected redirect')
+                rows = json.loads(response.read(65536))
+            today = dt.datetime.now(dt.timezone(dt.timedelta(hours=7))).date()
+            if install_calendar(rows, today):
+                return
+        except (OSError, ValueError, RecursionError, http.client.HTTPException):
+            pass
     print('NYSE calendar unavailable, using fallback')
 
 
