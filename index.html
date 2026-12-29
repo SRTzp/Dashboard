@@ -7052,7 +7052,7 @@ html body #mainWrap #tabWatch .aiChips .seg button[data-key]{font-size:12px!impo
 <a class="skipContent" href="#tabToday" onclick="event.preventDefault();document.getElementById(TAB_MAP[activeTab]).focus()">ข้ามไปยังเนื้อหาหลัก</a>
 <header class="topbar">
   <div class="brand" title="Trading Dashboard — total risk + trading journal · THB base">
-    <span class="brandMark" aria-hidden="true"><i></i><i></i><i></i></span><span class="brandName">Trading</span><span class="phonePageName phoneJournal" aria-hidden="true">Journal</span><span class="phonePageName phonePort" aria-hidden="true">Port</span>
+    <span class="brandMark" aria-hidden="true"><i></i><i></i><i></i></span><span class="brandName">Trading</span><span class="phonePageName phoneToday" aria-hidden="true">Today</span><span class="phonePageName phoneJournal" aria-hidden="true">Journal</span><span class="phonePageName phonePort" aria-hidden="true">Port</span>
     <button type="button" class="brandSync" id="brandSync" onclick="brandSyncTap(event)" title="Sync"><span class="acctDot" id="acctDot"></span><span id="brandSyncTime">—</span></button>
   </div>
 
@@ -19484,12 +19484,20 @@ function phonePanLayer(target,step){
       anim.onfinish=anim.oncancel=()=>{frame.remove();if(settling===frame)settling=null;};
     }
   }
+  function panRegion(el,y){
+    if(el.closest?.('#tabToday,#tabWatch,#tabFlow [data-lr4-rrg]'))return true;
+    // Short Watch lists leave the rest of the viewport to the page background.
+    if(activeTab!=='watch'||!el.matches?.('body,html,#mainWrap'))return false;
+    const watch=document.getElementById('tabWatch');
+    const bar=document.getElementById('tabsMain');
+    return watch.getClientRects().length && y>=watch.getBoundingClientRect().top && y<bar.getBoundingClientRect().top;
+  }
   window.addEventListener('resize',clear);
   document.addEventListener('touchstart',e=>{
     clear();
     const t=e.touches[0],el=e.target;
     if(e.touches.length!==1||!matchMedia('(max-width:560px) and (orientation:portrait)').matches||
-       t.clientX<22||t.clientX>innerWidth-22||!el.closest?.('#tabToday,#tabWatch,#tabFlow [data-lr4-rrg]')||
+       t.clientX<22||t.clientX>innerWidth-22||!panRegion(el,t.clientY)||
        el.closest(SWIPE_NEVER_SEL+', [contenteditable=true], [role=dialog], [role=slider], .rayPlot, .wr-chart, .rs2-fl, .rs2-fm, .overlay')||blocked())return;
     if(activeTab==='flow'&&el.closest('button,a'))return;
     const seg=el.closest('[data-wl1-segs],[data-td3-sw]');
@@ -51069,6 +51077,16 @@ window.todayChanges=(()=>{
 /* Compact phone header. Keep the original headings accessible and the account controls live. */
 :root{--trading-bottom-inset:env(safe-area-inset-bottom,0px)}
 .phonePageName{display:none}
+@media(max-width:759px){
+  html body #mainWrap:has(#tabBtnToday.on):has(#tabToday > .tdWrap .v491-title) > header.topbar .brandName{display:none!important}
+  html body #mainWrap:has(#tabBtnToday.on):has(#tabToday > .tdWrap .v491-title) .phoneToday{
+    display:block;font:750 19px/1.42 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;letter-spacing:-.65px;color:#14243a
+  }
+  html body #mainWrap #tabToday .v491-today .v491-title h1{
+    position:absolute!important;width:1px!important;height:1px!important;overflow:hidden;clip-path:inset(50%);white-space:nowrap
+  }
+  html body #mainWrap #tabToday .v491-heading-details > summary::before{content:"Details";margin-right:5px}
+}
 @media(max-width:759px) and (orientation:portrait){
  html body:has(#tabBtnToday.on) #mainWrap #tabToday .tdWrap .v491-today .dailyTools{
    --page-inset:0px;padding-top:0!important;height:auto!important;min-height:50px!important;box-sizing:border-box
