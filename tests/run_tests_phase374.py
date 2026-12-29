@@ -249,7 +249,8 @@ def keys_swipe(pw, w, h):
             check(f"{tag} 2 choice remembered per device", js(page, "()=>localStorage.getItem('dash.wl1Trk')") == "winner", "")
         else:
             js(page, "()=>wl1SegGo('winner')"); settle(page, 300)   # NT1: Watch opens on Ideas · these swipes start from Momentum
-            check(f"{tag} 2 iPhone: middle swipe left → Compounder (+ one-time hint)", swipe_watch_list(page, -120, 5) == "ok" and trk() == "ladder" and js(page, "()=>!!localStorage.getItem('dash.sw2Hint.watch')"), trk())
+            check(f"{tag} 2 iPhone: middle swipe left → Compounder", swipe_watch_list(page, -120, 5) == "ok" and trk() == "ladder", trk())
+            check(f"{tag} 2 Watch swipe leaves the retired hint unset", js(page, "()=>localStorage.getItem('dash.sw2Hint.watch')===null"))
             swipe_watch_list(page, -120, 5)
             check(f"{tag} 2 iPhone: swipe left again → Screen (NT1: Ideas · Momentum · Compounder · Screen)", js(page, "()=>wlView") == "screen", js(page, "()=>wlView"))
             js(page, "()=>wl1SegGo('ladder')"); settle(page, 300)   # NT1: the Screen list is a horizontal scroller — step back from Compounder

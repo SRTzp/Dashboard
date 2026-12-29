@@ -99,7 +99,7 @@ console.log('PASS Today portfolio only, Main / Family / Both risk source');
   vm.runInNewContext(section('wrPrice','wrData')+section('v491WatchStocks','v491WatchAiData'),w);
   const rows=Array.from({length:25},(_,i)=>({sym:'TEST'+i,item:{market:i?'US':'TH',industry:'<test>'}}));
   w.wrData=it=>({market:{closes:it===rows[24].item?[]:[100,101]}});
-  const host={};
+  const host={hasAttribute:()=>false};
   w.v491WatchStocks(host,rows,null,[],'');
   assert.equal((host.list.match(/data-v491-watch-stock/g)||[]).length,25);
   assert(host.list.includes('฿101.00') && host.list.includes('$101.00'));

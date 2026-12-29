@@ -7,12 +7,13 @@ const main=[{id:'a',qty:1,entry:100,exitPrice:90,sl0:90,exitReason:'sl',cur:'USD
 const fam=[{id:'a',qty:1,entry:100,exitPrice:170,sl0:90,cur:'THB',exitFx:35,status:'closed',review:{why:'planned'}}];
 const books={main:{trades:main,settings:{fx:33}},fam:{trades:fam,settings:{fx:34}}};
 const env={uid:'user',thaiToday:()=> '2026-12-25',PORTS:{satB:{cur:'USD'},core:{cur:'USD'}},re1CostsOn:()=>false,
-  LR5:{port:'all'},lrSwIds:()=>['main','fam'],acctList:[{id:'main'},{id:'fam'}],
+  re1Accts:()=>['main','fam'],LR5:{port:'all'},lrSwIds:()=>['main','fam'],acctList:[{id:'main'},{id:'fam'}],
   withAccount:(id,fn)=>{env.state=books[id];fn()},sl0Of:t=>t.sl0,jBucketOf:()=> 'winner',lr5InPeriod:()=>true,tradeOffPlan:t=>!!t.offPlan,
   getBook:id=>books[id],document:{querySelectorAll:()=>[]},render(){},lr5SheetClose(){},saveBook:id=>{env.saved=id}};
 vm.createContext(env);
 vm.runInContext([
   section('const PRODUCTS =','function productCustomMap'),section('function lr5cIsFut','function portLeg'),
+  section('let weekendBook=', 'function weekendSelect('),
   section('function wk2Data','function wk2Rtxt'),section('function ps1Positions','/* principal risk already'),
   section('function computePortHoldingsBySymbol','function computePortHoldingsByIndustry'),
   section('function tradeCur(','function portCapTHB'),section('function realizedROf','function holdingDaysOf'),

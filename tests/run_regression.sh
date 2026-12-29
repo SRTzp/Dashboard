@@ -112,8 +112,10 @@ for item in "${FAST[@]}"; do
 done
 
 run_one() { # suite
-  local n="$1" s; s=$(date +%s)
-  ( cd "$ROOT/tests" && perl -e 'alarm shift; exec @ARGV' 900 python3 -u "$n.py" ) > "$OUT/logs/$n.log" 2>&1; rc=$?
+  local n="$1" s limit=900; s=$(date +%s)
+  # Both viewport crawls plus all journeys can exceed 15 minutes under parallel load.
+  if [ "$n" = run_tests_e2e1 ]; then limit=1800; fi
+  ( cd "$ROOT/tests" && perl -e 'alarm shift; exec @ARGV' "$limit" python3 -u "$n.py" ) > "$OUT/logs/$n.log" 2>&1; rc=$?
   nf=$(grep -c '^FAIL' "$OUT/logs/$n.log"); [ "$rc" = 0 ] && [ "$nf" != 0 ] && rc=1
   echo "$n $rc $(( $(date +%s)-s ))" > "$OUT/logs/$n.res"
 }

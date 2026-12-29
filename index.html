@@ -19535,6 +19535,8 @@ function phonePanLayer(target,step){
        t.clientX<22||t.clientX>innerWidth-22||!panRegion(el,t.clientY)||
        el.closest(SWIPE_NEVER_SEL+', [contenteditable=true], [role=dialog], [role=slider], .rayPlot, .wr-chart, .rs2-fl, .rs2-fm, .overlay')||blocked())return;
     if(activeTab==='flow'&&el.closest('button,a'))return;
+    // Keep full-row buttons and segment tabs swipeable. Screen actions own their touches.
+    if(activeTab==='watch'&&el.closest('[data-rs2-th],[data-rs2-add],[data-rs2-preset],[data-rs2-sort],[data-rs2-add-big],[data-rs2-addto],[data-rs2-dots],.screenModeToggle'))return;
     const seg=el.closest('[data-wl1-segs],[data-td3-sw]');
     if(!seg){
       for(let n=el;n&&n.id!=='mainWrap';n=n.parentElement){
@@ -22811,7 +22813,7 @@ function lr5Stats(rows, nt){
   return {n, confirmed:rows.filter(x=>x.reviewed).length, thb:rows.every(x=>Number.isFinite(x.thb))?rows.reduce((s, x)=>s + x.thb, 0):null, rSum:rs.reduce((s, v)=>s + v, 0), nR:rs.length, win:n ? Math.round(wins.length / n * 100) : null, rW, rL,
     followed:rows.filter(x=>x.plan.k === 'ok').length, disc:rows.filter(x=>x.reviewed && x.plan.k === 'no').length, nt:nt.length, hes:cnt('hesitated'), mis:cnt('missed'), inv:cnt('invalidated'), other:nt.length - three, toReview:rows.filter(x=>!x.reviewed).length};
 }
-function lr5Scope(){return lr2AcctWord(lrSwIds('journal'));}
+function lr5Scope(){return lrSwCur('journal')==='both' ? 'Both' : lr2AcctWord(lrSwIds('journal'));}
 function lr5PortLabel(key){return ({MMT:'Momentum Stock',COMP:'Core',SAT:'Momentum Lev',all:'All'})[key]||key;}
 function lr5Tag(x){ return `<span class="lr5-tag t-${x.bucket.toLowerCase()}">${escHtml(mpTag(x.bucket))}</span>`; }
 function lr5AccPill(x){ return acctList.length > 1 ? lrAcctPill(x.a) : ''; }
@@ -49194,7 +49196,6 @@ html body #mainWrap #tabToday .dailyTools .compactBook{appearance:none;backgroun
  html body #mainWrap #tabToday .dailyDE .oneTask .taskSymbol b{font-size:16px}
  html body #mainWrap #tabToday .dailyDE .oneTask{padding-block:6px}
  html body #mainWrap:has(#tabsMain #tabBtnToday.on):has(#tabToday > .tdWrap .dailyTools) .topbar{max-width:100%;padding-inline:var(--padX,max(24px,calc((100% - 1200px)/2)))!important}
- html body #mainWrap:has(#tabsMain #tabBtnToday.on):has(#tabToday > .tdWrap .dailyTools) .topbar .v491-header-controls{display:none!important}
  html body #mainWrap:has(#tabsMain #tabBtnToday.on):has(#tabToday > .tdWrap .dailyTools) #topMid{margin-left:auto}
 }
 @media(max-width:759px){

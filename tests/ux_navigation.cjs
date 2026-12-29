@@ -28,7 +28,7 @@ const ctx={document,Date:{now:()=>now},window:{...document,matchMedia:()=>({matc
   pbRender:()=>{},satPbKeyOf:()=>true,localStorage:{setItem(){}},sheets:0,lr4CalSheet:()=>ctx.sheets++};
 vm.createContext(ctx);
 const run=src=>vm.runInContext(src,ctx);
-run(section('const SWIPE_NEVER_SEL','/* SW2 — iPhone'));
+run(section('const SWIPE_NEVER_SEL','/* Phone section paging'));
 function advance(ms){
   now+=ms;
   for(const [key,[at,f]] of timers) if(at<=now){timers.delete(key);f()}

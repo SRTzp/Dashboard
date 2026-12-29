@@ -118,7 +118,7 @@ console.log('VS2c direction, Flow, Watch and To do:',n-prev,'checks passed');
   const basis = {Main:{ok:true}, Family:{ok:true}};
   const reminder = new Function('re1Accts','re1L','re1Name','td3E',
     src('tdDow','tdMonday') + html.match(/function aw1SnapDue\(acct\)[^\n]+/)[0] + '\n' +
-    src('v491WeekendSnapshot','v491WeekChecklist') + 'return v491WeekendSnapshot;'
+    "let weekendBook='';" + src('weekendAccount','weekendSelect') + src('v491WeekendSnapshot','v491WeekChecklist') + 'return v491WeekendSnapshot;'
   )(()=>Object.keys(basis), id=>({basis:basis[id]}), String, String);
   const sat='2026-12-26', sun='2026-12-27', fri='2026-12-25';
   assert.equal(reminder(fri), '');
