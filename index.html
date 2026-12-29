@@ -5919,6 +5919,9 @@ html body .pc2-none .pc2-np{display:none}
 }
 .lr4-wkb{display:inline-grid;align-items:center}.lr4-wkb>*{grid-area:1/1}.lr4-wkg{visibility:hidden;white-space:nowrap;padding:6px 0 6px 0;pointer-events:none}.lr4-wkb .lr4-wksel{width:100%;min-width:0}
 @media (max-width:560px) and (orientation:portrait){ #tabWatch{touch-action:pan-y pinch-zoom} }   /* PH1 — the swipe area keeps vertical scroll only; sideways-scrolling children are their own scroll container */
+@media (max-width:560px) and (orientation:portrait){
+  #tabFlow [data-lr4-rrg]:not(:fullscreen){touch-action:pan-y pinch-zoom}
+}
 #hf6SaveBar{font-family:inherit;line-height:1.4;position:sticky;top:0;width:100%;box-sizing:border-box;z-index:100000;background:#FFF4D6;color:#7A5200;border-bottom:1px solid #E8C777;padding:8px 14px;font-size:13px;font-weight:600;text-align:center}#hf6SaveBar button{font-family:var(--sans);background:none;border:0;color:#7A5200;font-weight:700;text-decoration:underline;cursor:pointer;font-size:13px;min-height:28px}
 
 /* CP1 — Compounder first: Act group · Mood MARKET line · Watch columns · Homework buy zone */
@@ -18181,11 +18184,11 @@ function td6SheetOpen(){
   ov.classList.add('show'); window.__td6Sheet = true;
 }
 function td6SheetClose(){ const ov = document.getElementById('ltOverlay'); if(ov) ov.classList.remove('show'); window.__td6Sheet = false; todayRefresh(true); }
-function ln4Html(M, W, wk){
+function ln4Html(M, W, wk, preview=false){
   const status = ln4StatusHtml(M, W, wk);
   if(wk){
     /* WK2b — Weekend: no To do card (its items are the Review steps) and no red banner (review n/8 + Next step already say it); both stay in Daily / on the Weekend tab badge. A quiet 'To do n ›' line opens the same list in a sheet. */
-    try{ window.__wk2bM = M; if(window.__wk2bSheet) setTimeout(wk2bTodoRender, 0); }catch(e){}
+    if(!preview)try{ window.__wk2bM = M; if(window.__wk2bSheet) setTimeout(wk2bTodoRender, 0); }catch(e){}
     return (td6bLegacyOn() || v491Parking.has('weekend.portLayout')) ? status + nt1bStatusHtml(M) + `<div class="td3-pn wk" data-td3-panels>${td3WeekPanelHtml(W, M)}</div>` :
       `<div class="v491-today page">${status}<div class="td3-pn wk" data-td3-panels>${v491WeekChecklist(W, M)}</div></div>`;
   }
@@ -19366,10 +19369,173 @@ const suppressSwipeClick=(()=>{
     switchTab(to);
   }, {passive:false});
 })();
-/* SW2 — iPhone portrait: ปัดซ้าย/ขวากลางจอ = Today Daily|Weekend · แผน Core|Sat (ไม่วน · ไม่เปลี่ยนแท็บหลัก — แท็บหลักยังปัดจาก #tabsMain เท่านั้น) */
+/* Phone section paging. Preview only the visible list, never call navigation or sync while dragging. */
+function watchPanPane(key){
+  const box=document.createElement('div');
+  box.dataset.panPreview='';
+  const saved=[wlView,wl1Trk,rs2.isel];
+  try{
+    wlView=key==='idea'||key==='screen'?key:'wl';
+    if(wlView==='wl'){
+      wl1Trk=key;
+      const {rows,A}=wlRowsView();
+      v491WatchStocks(box, rows, null, wl1ArchRows(A), '');
+    }else if(key==='screen'){
+      if(rs2.view==='ind') screenIndustries(box);
+      else v491WatchScreen(box,rs2View(rs2ScreenSort()),null);
+    }else if(nt1Seg==='my'){
+      box.innerHTML='<div class="lr5 lr5-w lr5-ideas nt1 nt1-s-my" data-lr5 data-nt1-seg-on="my"><div class="v491-watch-reference">'+v491WatchHeader('idea')+'</div><div class="wlm ideaM lr5m nt1m">'+nt1MyListHtml(nt1MyRows())+'</div></div>';
+    }else{
+      const rows=v491WatchAiRows();
+      v491WatchMount(box,'idea',aiListContent(rows,rows.find(v=>v.id===ideaSel)||rows[0]),'','','data-nt1-seg-on="ai"');
+    }
+    return box;
+  }finally{ [wlView,wl1Trk,rs2.isel]=saved; }
+}
+function phonePanTarget(el,step){
+  if(activeTab==='flow')return rrgSwipeTarget(el,step);
+  if(activeTab==='watch'){
+    const key=WL1_SEGS[WL1_SEGS.indexOf(wl1SegNow())+step];
+    if(!key)return null;
+    return {host:document.getElementById('watchGroups'),preview:()=>watchPanPane(key),commit:()=>key==='winner'||key==='ladder'?wlSetView('wl',false,key):wl1SegGo(key)};
+  }
+  if(activeTab==='today'){
+    const mode=step>0?'w':'d';
+    if(mode===td3Mode||!tdLast)return null;
+    return {host:document.getElementById('tabToday'),commit:()=>td3SetMode(mode),preview:()=>{
+      const box=document.createElement('div'), saved=td3Mode;
+      try{
+        td3Mode=mode;
+        box.innerHTML='<div class="tdWrap td3 ln4" data-td-wrap data-ln3-today="1" data-td3="1" data-ln4="1">'+ln4Html(tdLast,td3WeekModel(tdLast),mode==='w',true)+'</div>';
+        return box;
+      }finally{td3Mode=saved;}
+    }};
+  }
+  return null;
+}
+function phonePanLayer(target,step){
+  const host=target.host, r=host.getBoundingClientRect();
+  const next=target.preview();
+  if(!next||!r.width||!r.height)return null;
+  const frame=document.createElement('div'), track=document.createElement('div');
+  const current=host.cloneNode(true);
+  const heading=host.querySelector('[data-wl1-segs],[data-ln4-status]');
+  const inset=heading?Math.max(0,heading.getBoundingClientRect().bottom-r.top):0;
+  frame.dataset.phonePan='';
+  frame.inert=true;
+  frame.setAttribute('aria-hidden','true');
+  let bg='transparent';
+  for(let n=host;n;n=n.parentElement){
+    bg=getComputedStyle(n).backgroundColor;
+    if(bg!=='rgba(0, 0, 0, 0)'&&bg!=='transparent')break;
+  }
+  frame.style.cssText='position:fixed;overflow:hidden;pointer-events:none;z-index:3;contain:strict;clip-path:inset('+inset+'px 0 0);background:'+bg+';left:'+r.left+'px;top:'+r.top+'px;width:'+r.width+'px;height:'+r.height+'px';
+  track.style.cssText='position:absolute;inset:0;will-change:transform';
+  for(const pane of [current,next]){
+    pane.removeAttribute('id');
+    pane.querySelectorAll('[id]').forEach(node=>node.removeAttribute('id'));
+    Object.assign(pane.style,{position:'absolute',top:'0',left:pane===current?'0':step*100+'%',margin:'0',width:'100%'});
+    track.append(pane);
+  }
+  frame.append(track);
+  const parent=host.id==='tabToday'?host:host.parentElement;
+  parent.append(frame);
+  // A background tap on the Today menu should not duplicate its floating toolbar.
+  current.querySelectorAll('.dailyTools details[open]').forEach(el=>el.open=false);
+  const scrollables='.wlListBody,.g2>section,.v491-strategy,.nt1-list';
+  const copies=current.querySelectorAll(scrollables);
+  host.querySelectorAll(scrollables).forEach((el,i)=>{if(copies[i])copies[i].scrollTop=el.scrollTop;});
+  return {frame,track,width:r.width};
+}
+(function(){
+  let pan,settling;
+  const blocked=()=>bdSheetsOpen()||document.querySelector('dialog[open],details.dePageMenu[open]')||
+    document.activeElement?.matches('input,textarea,select,[contenteditable=true]')||
+    (activeTab==='watch'&&(wlMobOpen||ux3Cl.on));
+  const reduced=()=>matchMedia('(prefers-reduced-motion:reduce)').matches;
+  function clear(){
+    pan?.layer?.frame.remove();
+    pan=null;
+    settling?.remove();
+    settling=null;
+  }
+  function finish(commit){
+    const s=pan;pan=null;
+    if(!s)return;
+    const layer=s.layer;
+    if(commit){
+      suppressSwipeClick();
+      // Render with only live controls present. Today and Flow replace their contents.
+      layer?.frame.remove();
+      s.target.commit();
+      if(layer){
+        const parent=s.tab==='flow'?document.querySelector('#tabFlow [data-lr4-rrg]'):
+          document.getElementById(s.tab==='today'?'tabToday':'tabWatch');
+        if(!parent)return;
+        parent.append(layer.frame);
+      }
+    }
+    if(layer){
+      const {frame,track,width}=layer;
+      settling=frame;
+      const end=commit?-s.step*width:0;
+      const anim=track.animate([{transform:track.style.transform},{transform:'translateX('+end+'px)'}],
+        {duration:commit?185:130,easing:'cubic-bezier(.22,.72,.22,1)',fill:'forwards'});
+      anim.onfinish=anim.oncancel=()=>{frame.remove();if(settling===frame)settling=null;};
+    }
+  }
+  window.addEventListener('resize',clear);
+  document.addEventListener('touchstart',e=>{
+    clear();
+    const t=e.touches[0],el=e.target;
+    if(e.touches.length!==1||!matchMedia('(max-width:560px) and (orientation:portrait)').matches||
+       t.clientX<22||t.clientX>innerWidth-22||!el.closest?.('#tabToday,#tabWatch,#tabFlow [data-lr4-rrg]')||
+       el.closest(SWIPE_NEVER_SEL+', [contenteditable=true], [role=dialog], [role=slider], .rayPlot, .wr-chart, .rs2-fl, .rs2-fm, .overlay')||blocked())return;
+    if(activeTab==='flow'&&el.closest('button,a'))return;
+    const seg=el.closest('[data-wl1-segs],[data-td3-sw]');
+    if(!seg){
+      for(let n=el;n&&n.id!=='mainWrap';n=n.parentElement){
+        if(n.scrollWidth>n.clientWidth+1&&/auto|scroll/.test(getComputedStyle(n).overflowX))return;
+      }
+    }
+    pan={el,x:t.clientX,y:t.clientY,id:t.identifier,tab:activeTab,acct:acctActive,time:e.timeStamp,top:scrollY};
+  },{passive:true});
+  function move(e,t){
+    const s=pan;
+    if(!s)return;
+    const dx=t.clientX-s.x, x=Math.abs(dx),y=Math.abs(t.clientY-s.y);
+    if(t.identifier!==s.id||s.tab!==activeTab||acctActive!==s.acct||Math.abs(scrollY-s.top)>4||!s.el.isConnected||y>9&&y>=x)return clear();
+    if((x<6&&!s.step)||x<1.7*y)return;
+    const step=dx<0?1:-1;
+    if(step!==s.step){
+      s.layer?.frame.remove();
+      s.layer=null;
+      s.step=step;
+      s.target=phonePanTarget(s.el,step);
+      if(s.target&&!reduced()&&e.type==='touchmove')s.layer=phonePanLayer(s.target,step);
+    }
+    if(!s.target)return;
+    if(e.cancelable&&(e.type==='touchmove'||x>=6))e.preventDefault();
+    if(s.layer)s.layer.track.style.transform='translateX('+dx+'px)';
+  }
+  document.addEventListener('touchmove',e=>{
+    if(e.touches.length!==1)return clear();
+    move(e,e.touches[0]);
+  },{passive:false});
+  document.addEventListener('touchcancel',clear,{passive:true});
+  document.addEventListener('touchend',e=>{
+    const s=pan,t=e.changedTouches[0];
+    if(!s||!t||e.touches.length||blocked())return clear();
+    move(e,t);
+    if(!pan)return;
+    const x=Math.abs(t.clientX-s.x),y=Math.abs(t.clientY-s.y);
+    finish(s.target&&x>=(e.timeStamp-s.time<=180?26:40)&&x>=1.7*y);
+  },{passive:false});
+})();
+/* Plan board keeps its existing status gesture. */
 (function(){
   const NEVER = SWIPE_NEVER_SEL + ', [data-td3-sw], [role=tablist], .scopeBtn, .topbar, #tabsMain, .overlay, [role=dialog], [contenteditable=""], [contenteditable="true"]';
-  const HINT = {today:'Swipe ← → to switch Daily / Weekend', plan:'Swipe ← → to switch Setup / Planned / Ordered / Holding', watch:'Swipe ← → to switch Momentum / Core / Ideas / Screen'};
+  const HINT = {plan:'Swipe ← → to switch Setup / Planned / Ordered / Holding'};
   let sx=0, sy=0, st=0, tracking=false;
   function phone(){ try{ return window.innerWidth <= 560 && window.matchMedia('(orientation: portrait)').matches; }catch(e){ return false; } }
   function hScroll(el){
@@ -19379,8 +19545,7 @@ const suppressSwipeClick=(()=>{
     return false;
   }
   function startOk(e, t){
-    if(activeTab !== 'today' && activeTab !== 'plan' && !(activeTab === 'watch' && ['wl', 'idea', 'screen'].includes(wlView) && !wlMobOpen)) return false;   /* WL1 — Watch list (not the full-screen sheet): middle swipe = previous / next segment (RS2a2: Momentum · Core · Ideas · Screen) */
-    if(activeTab === 'watch' && (document.querySelector('.ui-sheet-backdrop') || e.target.closest('button, a, [role=tab], .rs2-fl, .rs2-fm'))) return false;   /* RS2a2 — not on buttons / inputs, not with a sheet open */
+    if(activeTab!=='plan')return false;
     if(!phone() || e.touches.length > 1) return false;
     if(t.clientX < 20 || t.clientX > window.innerWidth - 20) return false;
     if(document.querySelector('.overlay.show')) return false;
@@ -19415,14 +19580,7 @@ const suppressSwipeClick=(()=>{
     if(Math.abs(dx) < 60 || Math.abs(dx) < 2*Math.abs(dy) || Date.now() - st > 600) return;
     if(document.querySelector('.overlay.show')) return;
     const left = dx < 0;
-    if(activeTab === 'today'){
-      const to = left ? 'w' : 'd';
-      if(td3Mode === to){ return; }
-      td3SetMode(to); slide(left ? -1 : 1); hint('today');
-    }else if(activeTab === 'watch'){
-      if(!wl1SegStep(left ? 1 : -1, false)) return;
-      slide(left ? -1 : 1); hint('watch');
-    }else{
+    if(activeTab==='plan'){
       if(bdEditMode) return;   /* PB1 — editor (Sat assets/forms) keeps its own scroll · board: content swipe = status segment */
       const i = BD_SEGS.indexOf(bdSeg), to = BD_SEGS[left ? i + 1 : i - 1];
       if(!to) return;
@@ -24469,8 +24627,8 @@ function renderWatchlist(){
     if(nd) nd.scrollTop = keepDet;
   }
 }
-function wlSetView(v,overview=false){ watchIdeasOverview=v==='idea' && overview; if(ux3Cl.on && v !== 'wl') ux3Cl = {on:false, sel:{}, trk:''}; wlFullOff(); wlResearchExpanded=false; wlView = (v==='idea' ? 'idea' : v==='screen' ? 'screen' : 'wl');   /* RS2a — Screen · WL1 — no Candidates view */
-  wlMobOpen = false; ideaMenu = ''; v491AiHomework = ''; v491WatchSearch = ''; v491WatchArchive = false; v491WatchAddSymbol = ''; renderWatchlist(); }   /* ID1 — เพิ่ม 'idea' */
+function wlSetView(v,overview=false,track=null){ watchIdeasOverview=v==='idea' && overview; if(ux3Cl.on && v !== 'wl') ux3Cl = {on:false, sel:{}, trk:''}; wlFullOff(); wlResearchExpanded=false; wlView = (v==='idea' ? 'idea' : v==='screen' ? 'screen' : 'wl');   /* RS2a — Screen · WL1 — no Candidates view */
+  wlMobOpen = false; ideaMenu = ''; v491AiHomework = ''; v491WatchSearch = ''; v491WatchArchive = false; v491WatchAddSymbol = ''; if(track)wl1TrkSet(track);else renderWatchlist(); }   /* ID1 — เพิ่ม 'idea' */
 function wlSetPort(p){ wlFullOff(); wlResearchExpanded=false; wlView = 'wl'; wlPort = WL_PORT_CYCLE.includes(p) ? p : 'all'; wlMobOpen = false; renderWatchlist(); }
 function wlOpen(sym, sub){
   sym = String(sym||'').toUpperCase(); if(!sym) return;
@@ -38961,7 +39119,7 @@ function scanExpand(){
  d.onclose=()=>d.remove();
 }
 
-function lr4ChartHtml(rows, ph, fit, full=false){
+function lr4ChartHtml(rows, ph, fit, full=false, tf=rrgTf()){
   const picks=full || v491Parking.has('flow.rotationDetails') ? [] : scanPick(rows);
   if(picks.length)rows=picks.map(x=>({...x,tailF:lr4Pts(x).slice(-5).flat()}));
 
@@ -39059,7 +39217,7 @@ function lr4ChartHtml(rows, ph, fit, full=false){
     if(!done) s = s.replace('</g>', `<title>${bdE(x.sym)}</title></g>`) .replace(/^<g /, `<g data-lr4-hover="1" `);
     return s;
   }).join('');
-  const tfw = rrgTf() === 'W' ? 'weeks' : 'days';
+  const tfw = tf === 'W' ? 'weeks' : 'days';
   return `<figure class="lr4-fig" role="group" aria-label="RRG chart: ${rows.length} sector ETFs with 5-${tfw.slice(0, -1)} tails showing where each came from" data-lr4-chart><div class="box"><svg viewBox="0 0 ${W} ${H}">${bg}${ql}${g}${lab.join('')}</svg></div><figcaption>RS-Ratio · แข็งกว่า SPY →</figcaption></figure>`;
 }
 function lr4SpeedHtml(rows){
@@ -39081,8 +39239,8 @@ function v491ExpandRrg(button){
   if(panel.requestFullscreen) panel.requestFullscreen().catch(()=>lr4AllSectors());
   else lr4AllSectors();
 }
-function lr4RrgHtml(){
-  const e = bdE, tf = rrgTf(), ph = lr4Phone(), r = ffState().rrg || {};
+function lr4RrgHtml(tf=rrgTf()){
+  const e = bdE, ph = lr4Phone(), r = ffState().rrg || {};
   const {rows,cached,label}=flowRrgView(r,tf);
   const n = (typeof RRG_SYMS !== 'undefined' ? RRG_SYMS.length : rows.length);
   const jn = rrgJobNote(), jm = rrgMissTxt(r.jobMiss), prog = rrgLoad ? `Loading ${rrgLoad.done} / ${rrgLoad.total} symbols…` : 'loading from Twelve Data…';
@@ -39111,9 +39269,29 @@ function lr4RrgHtml(){
   if(ph){
     const top = (q, k)=>rrgSortRows(rows.filter(x=>x.quad === q)).slice(0, k).map(x=>e(lr4Name(x.sym))).join(' · ');
     const l = top('lead', 3), i = top('imp', 2), g = top('lag', 2);
-    body = lr4ChartHtml(rows, true) + `<div class="lr4-arrows" data-v491-park="flow.mobileRotation">${l ? `<span class="g">↗ ${l}</span>` : ''}${i ? `<span class="b">⤴ ${i}</span>` : ''}${g ? `<span class="r">↘ ${g}</span>` : ''}</div>`;
-  }else body = `<div class="lr4-rbody">${lr4ChartHtml(rows, false)}<details class="v49-rrg-details" data-v491-park="flow.rotationDetails"${v491Parking.has('flow.rotationDetails') ? ' open' : ''}><summary>Sector rotation details</summary><div class="lr4-speed" data-lr4-speed>${lr4SpeedHtml(rows)}<div class="allr">${all}</div></div></details></div>`;
+    body = lr4ChartHtml(rows, true, null, false, tf) + `<div class="lr4-arrows" data-v491-park="flow.mobileRotation">${l ? `<span class="g">↗ ${l}</span>` : ''}${i ? `<span class="b">⤴ ${i}</span>` : ''}${g ? `<span class="r">↘ ${g}</span>` : ''}</div>`;
+  }else body = `<div class="lr4-rbody">${lr4ChartHtml(rows, false, null, false, tf)}<details class="v49-rrg-details" data-v491-park="flow.rotationDetails"${v491Parking.has('flow.rotationDetails') ? ' open' : ''}><summary>Sector rotation details</summary><div class="lr4-speed" data-lr4-speed>${lr4SpeedHtml(rows)}<div class="allr">${all}</div></div></details></div>`;
   return `<section class="lr4-card lr4-rrg" data-bd-rrg data-lr4-rrg aria-label="Sectors versus SPY"><div class="lr4-rh"><h2>RRG <small>vs SPY</small></h2><span class="sp"></span>${seg}<button type="button" class="v491-expand" onclick="v491ExpandRrg(this)" aria-label="ขยาย"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 9V3h6m6 0h6v6M3 15v6h6m6 0h6v-6"/></svg><span>ขยาย</span></button></div>${status}${body}${quick?`<div class="v491-rrg-foot"><div><small>Quick scan · 5 ${tf === 'W' ? 'weeks' : 'days'}</small></div><button class="lr4-lnk" onclick="scanExpand()">Expand · All ${rows.length} ↗</button></div>`:`<div class="v491-rrg-foot"><div><small>จุดเก่า → ลูกศรล่าสุด · 5 ${tf === 'W' ? 'สัปดาห์' : 'วัน'}</small></div>${all}</div>`}</section>`;
+}
+function rrgSwipeTarget(el, step){
+  const card = el.closest('#tabFlow [data-lr4-rrg]:not(:fullscreen)');
+  if(!card || !lr4Phone() || !step) return null;
+  const pane = '[data-lr4-chart], [data-lr4-rrgempty]';
+  const host = card.querySelector(pane);
+  const tf = step > 0 ? 'W' : 'D';
+  if(!host || tf === rrgTf()) return null;
+  return {
+    host,
+    preview:()=>{
+      const template = document.createElement('template');
+      template.innerHTML = lr4RrgHtml(tf);
+      return template.content.querySelector(pane);
+    },
+    commit:()=>{
+      rhClose();
+      rrgSetTf(tf);
+    }
+  };
 }
 /* RRG-HOLD — tap/click a dot or label → small popover: full name + Holdings ↗ · Esc / outside tap closes */
 function rhClose(){
@@ -39983,6 +40161,7 @@ function v491WatchLeaveDialog(button){
   if(dialog){ wlMobOpen = false; dialog.close(); }
 }
 function v491WatchShowDialog(host){
+  if(host.hasAttribute('data-pan-preview'))return;
   const dialog = host.querySelector('.v491-watch-dialog');
   if(dialog && !dialog.open && !document.querySelector('.br-modal[open]')) dialog.showModal();
 }
@@ -40966,7 +41145,7 @@ function v491WatchStockCard(it){
         'deWatchPlan(this.dataset.key)', 'pill', tag), 'tight'), combined?heading:'');
 }
 function v491WatchStocks(host, rows, selected, archived, error){
-  if(typeof rs2!=='undefined'&&rs2.state==='idle'&&rows.some(({item})=>item.market==='US'&&(!wrData(item)?.market?.volumes?.length||!wrData(item)?.market?.opens?.length)))rs2Load();
+  if(!host.hasAttribute('data-pan-preview')&&typeof rs2!=='undefined'&&rs2.state==='idle'&&rows.some(({item})=>item.market==='US'&&(!wrData(item)?.market?.volumes?.length||!wrData(item)?.market?.opens?.length)))rs2Load();
   const core = wl1Trk === 'ladder', label = core ? 'Core' : 'Momentum Stock';
   const find = v491WatchBtn('ค้นหา ›', "v491WatchFind('wl')");
   const chips = v491WatchSeg([['all','All'],['focus','★ Focus'],['need','Homework']], wl5Filter, 'wl5FilterSet(this.dataset.key)', 'Watch filters');
@@ -41465,7 +41644,7 @@ function v491WatchScreen(host, rows, sel){
     ${rs2.ind ? v491WatchBtn(escHtml(rs2.ind)+' ×',"rs2IndClear()",'mini') : ''}</div>`
     + withTick(`<div class="screenrow smallcap" role="group" aria-label="Screen sort">${cols}</div>`)
     + (list || empty) + source, detail, dialog, 'data-rs2 data-rs2-view-on="stocks"'+(screenTableOpen?' data-screen-table':''));
-  screenObserveQuick(host,rows);
+  if(!host.hasAttribute('data-pan-preview'))screenObserveQuick(host,rows);
   const all = host.querySelector('[data-rs2-tick-all]');
   all.checked = count > 0 && count === rows.length;
   all.indeterminate = count > 0 && count < rows.length;
@@ -48887,8 +49066,8 @@ html body #mainWrap #tabToday .dailyDE .oneTask .td6c-dl{justify-self:end}
 }
 @media(max-width:759px){
  html body #mainWrap #tabToday .dailyTools .today-books{display:none}
- html body #mainWrap:has(#tabsMain #tabBtnToday.on):has(#tabToday .dailyDE) header.topbar{height:0!important;min-height:0!important;padding:0!important;margin:0!important;border:0;background:none}
- html body #mainWrap:has(#tabsMain #tabBtnToday.on):has(#tabToday .dailyDE) header.topbar :is(.brand,.v491-header-controls){display:none!important}
+ html body #mainWrap:has(#tabsMain #tabBtnToday.on):has(#tabToday > .tdWrap .dailyDE) header.topbar{height:0!important;min-height:0!important;padding:0!important;margin:0!important;border:0;background:none}
+ html body #mainWrap:has(#tabsMain #tabBtnToday.on):has(#tabToday > .tdWrap .dailyDE) header.topbar :is(.brand,.v491-header-controls){display:none!important}
  html body #mainWrap #tabToday .dailyTools{padding-top:max(12px,env(safe-area-inset-top));margin-bottom:10px}
  html body #mainWrap #tabToday .dailyDE .oneTask{grid-template-rows:auto auto;row-gap:3px;min-height:58px}
  html body #mainWrap #tabToday .dailyDE .budgetTitle{margin-bottom:4px}
@@ -48971,9 +49150,9 @@ html body #mainWrap #tabToday .dailyTools .compactBook{appearance:none;backgroun
  html body #mainWrap #tabToday .dailyTools{margin-bottom:9px}
  html body #mainWrap #tabToday .dailyDE .oneTask .taskSymbol b{font-size:16px}
  html body #mainWrap #tabToday .dailyDE .oneTask{padding-block:6px}
- html body #mainWrap:has(#tabsMain #tabBtnToday.on):has(#tabToday .dailyDE) .topbar{max-width:100%;padding-inline:var(--padX,max(24px,calc((100% - 1200px)/2)))!important}
- html body #mainWrap:has(#tabsMain #tabBtnToday.on):has(#tabToday .dailyDE) .topbar .v491-header-controls{display:none!important}
- html body #mainWrap:has(#tabsMain #tabBtnToday.on):has(#tabToday .dailyDE) #topMid{margin-left:auto}
+ html body #mainWrap:has(#tabsMain #tabBtnToday.on):has(#tabToday > .tdWrap .dailyDE) .topbar{max-width:100%;padding-inline:var(--padX,max(24px,calc((100% - 1200px)/2)))!important}
+ html body #mainWrap:has(#tabsMain #tabBtnToday.on):has(#tabToday > .tdWrap .dailyDE) .topbar .v491-header-controls{display:none!important}
+ html body #mainWrap:has(#tabsMain #tabBtnToday.on):has(#tabToday > .tdWrap .dailyDE) #topMid{margin-left:auto}
 }
 @media(max-width:759px){
  html body #mainWrap #tabToday .dailyDE .td6b-bar.td6b-do{padding:10px 11px}
