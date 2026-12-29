@@ -10339,9 +10339,9 @@ function re1SnapConfirm(acct, pfx){   /* AW1 §4 — pfx lets the Equity snapsho
 }
 /* AW1 §4 — Equity snapshot sheet (all accounts) · reuses re1SnapConfirm · the Settings card stays as is */
 function aw1SnapAttr(S, inSummary){ return S && S.cause === 'snap' ? ` role="button" tabindex="0" data-aw1-snap style="cursor:pointer" title="Confirm equity snapshot" onkeydown="if(event.key==='Enter'){event.preventDefault();event.stopPropagation();aw1SnapOpen()}" onclick="${inSummary ? 'event.preventDefault();' : ''}event.stopPropagation();aw1SnapOpen()"` : ''; }
-function aw1SnapRows(){
+function aw1SnapRows(accounts=re1Accts()){
   const e = escHtml;
-  return re1Accts().map(id=>{
+  return accounts.map(id=>{
     const l = re1L(id), b = l && l.basis, last = b && b.snapshot ? b.snapshot : null, due = aw1SnapDue(id);
     const when = last && last.bkkDate ? re1DayTxt(last.bkkDate) : '—';
     return `<div class="re1-row aw1-snrow" data-aw1-snap-row="${e(id)}" data-due="${due ? 1 : 0}"><span class="re1-nm"><b>${e(re1Name(id))}</b><small>last ${e(when)}</small></span>
@@ -10384,10 +10384,10 @@ function aw1SplitCheck(id){
     const sv = row.querySelector('[data-in2-savesplit]'); if(sv){ sv.disabled = bad || !sp.filled; const ok = row.querySelector('[data-in2-ok]'); if(ok) ok.textContent = ''; } }   /* IN2 */
   aw1SnapFoot();
 }
-function aw1SnapOpen(){
-  const due = re1Accts().filter(aw1SnapDue);
+function aw1SnapOpen(accounts=re1Accts()){
+  const due = accounts.filter(aw1SnapDue);
   coreSheet('snap', `<h3 style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">Equity snapshot<span class="re1-chip a" data-aw1-due style="margin-left:auto">${due.length ? due.length + ' due' : 'all confirmed'}</span></h3>
-    <div data-aw1-snap-rows>${aw1SnapRows()}</div>
+    <div data-aw1-snap-rows>${aw1SnapRows(accounts)}</div>
     <div class="ccFoot"><button type="button" class="ccBtn" data-aw1-later onclick="coreSheetClose()">Later</button><button data-enter-primary type="button" class="ccBtn pri" id="aw1SnAll" data-aw1-all onclick="aw1SnapAll()">${due.length > 1 ? 'Confirm both' : 'Confirm'}</button></div>`);
   aw1SnapFoot();
 }
@@ -10766,12 +10766,12 @@ function re1PortRiskHtml(ids){
 }
 
 /* ── To do items from the engine: Snapshot due · Move stop (+1.5R) · Satellite order still valid? ── */
-function re1TodoItems(){
+function re1TodoItems(accounts=re1Accts(), weekend=false){
   const out = [], now = Date.now();
   try{
-    re1Accts().forEach(id=>{
+    accounts.forEach(id=>{
       const L = re1L(id); if(!L) return; const nm = re1Name(id);
-      if(!L.basis.ok || !L.basis.confirmedThisWeek) out.push({c: L.basis.ok ? 'a' : 'r', id:'re1snap:' + id, t:'Snapshot due · ' + nm, fn:"aw1SnapOpen()"});
+      if(!L.basis.ok || !L.basis.confirmedThisWeek) out.push({c: L.basis.ok ? 'a' : 'r', id:'re1snap:' + id, t:'Snapshot due · ' + nm, fn:weekend?"aw1SnapOpen(weekendAccounts())":"aw1SnapOpen()"});
       /* RE1-C2 — 'Move stop · SYM' and '… still valid?' live in Today › Act now (Manage / Check orders) */
       try{ if(re4Due(id)) out.push({c:'r', id:'re4rev:' + id, t:'Execution review · ' + nm, fn:`re4ReviewOpen('${id}')`}); }catch(e){}   /* RE-D §6 */
     });
@@ -11570,6 +11570,7 @@ auth.onAuthStateChanged(user=>{
   } else {
     document.querySelectorAll('dialog.br-modal').forEach(d=>d.close());
     todaySingle=false;
+    weekendBook='';
     focusSyncStart(null);
     uid = null;
     resetBookSession();
@@ -14249,9 +14250,9 @@ function td3WeekIdeas(mon){   /* ideas ที่นำเข้า/สร้า�
   try{ (ideaList || []).forEach(d=>{ const st = td4IdeaStamp(d), day = st.length <= 10 ? st : td3Day(st); if(day && day >= mon && day <= end) n++; }); }catch(e){}
   return n;
 }
-function td3WeekStops(){   /* ตำแหน่งเปิด (Core + Sat ทุกบัญชี) ที่ stop ยังต่ำกว่าราคาเฉลี่ย (Short: สูงกว่า) · ไม่มี stop = ไม่นับ (แจ้งใน sub) */
+function td3WeekStops(accounts=re1Accts()){   /* ตำแหน่งเปิด (Core + Sat ทุกบัญชี) ที่ stop ยังต่ำกว่าราคาเฉลี่ย (Short: สูงกว่า) · ไม่มี stop = ไม่นับ (แจ้งใน sub) */
   let n = 0, noSl = 0; const by = {comp:0, mom:0, sat:0};   /* WK2 — per port: Core = a Core-track Core trade · Momentum = the other Core trades · Momentum · Lev = the rest */
-  try{ acctList.forEach(a=>{ const B = getBookSafe(a.id), lad = coreTradeIdsOfTrack(a.id, 'ladder'); ((B && B.trades) || []).forEach(t=>{ if(t.status !== 'open') return; if(!(+t.sl > 0)){ noSl++; return; } if(!posOpenRisk(t).locked){ n++; by[t.port === 'core' ? (lad.has(t.id) ? 'comp' : 'mom') : 'sat']++; } }); }); }catch(e){}
+  try{ accounts.forEach(id=>{ const B = getBookSafe(id), lad = coreTradeIdsOfTrack(id, 'ladder'); ((B && B.trades) || []).forEach(t=>{ if(t.status !== 'open') return; if(!(+t.sl > 0)){ noSl++; return; } if(!posOpenRisk(t).locked){ n++; by[t.port === 'core' ? (lad.has(t.id) ? 'comp' : 'mom') : 'sat']++; } }); }); }catch(e){}
   return {n, noSl, by};
 }
 /* ═══ TD6a — Port strategy (Weekend step) · settings.weekPlan[weekKey].ports = {comp:{stance,note}, mom:{stance,sectors[],note}, sat:{assets:[{k,dir}],big:{k,dir,tf,idea}|null,note}, saved}
@@ -14389,12 +14390,12 @@ function td3WeekModel(M){
   add('wk_cands', 'CORE', `Review Watch ${A.wl.length} → pick deep-dives`, {ok:man('wk_cands') || man('wk_picks'), go:'watch'});
   const ni = td3WeekIdeas(mon);
   add('wk_ideas', 'OVERVIEW', `New ideas ${ni}/2`, {auto:ni >= 1, ok:ni >= 1 || man('wk_ideas'), go:'flow', sub:'Flow › Fresh → Ask why › → idea-scout', nw:true});
-  const sp = td3WeekStops(), pd = wk2Sub(mon).wk_stops, legacy = man('wk_stops') && !pd, need = ['comp', 'mom', 'sat'].filter(k=>sp.by[k] > 0), pok = {};
+  const sp = td3WeekStops(weekendAccounts()), pd = wk2Sub(mon).wk_stops, legacy = man('wk_stops') && !pd, need = ['comp', 'mom', 'sat'].filter(k=>sp.by[k] > 0), pok = {};
   ['comp', 'mom', 'sat'].forEach(k=>{ pok[k] = legacy || !!(pd && pd[k]); });
   add('wk_stops', 'CORE', 'Raise stops', {auto:need.length === 0, ok:need.length === 0 || need.every(k=>pok[k]), go:'port', nw:true, by:sp.by, need, pok,   /* WK2 — per-port sub-flags weekLog[mon].portDone.wk_stops.{comp,mom,sat} · done when every port with items is ✓ */
     sub: (sp.n === 0 ? 'no positions with stop below avg entry' : `${sp.n} position${sp.n === 1 ? '' : 's'} with stop below avg entry`) + (sp.noSl ? ` · ${sp.noSl} without a stop not counted` : '')});
   add('wk_chg', 'OVERVIEW', 'Check change_if triggers', {ok:man('wk_chg'), go:'flow', nw:true, sub:'tick when none is hit · full review at quarter end'});   /* สถานะ "โดน change_if" ไม่ได้เก็บไว้ที่ไหน → ติ๊กเอง */
-  try{ const ex = au2WeekExec(null); add('wk_exec', 'CORE', 'Execution goal met', {auto:true, ok:ex.met, go:'journal', sub: ex.y ? `${ex.x}/${ex.y} placed · goal ${ex.goal}%` : 'No Ready plans this week (counts as met)'}); }catch(e){}
+  try{ const ex = weekendExecution(mon); add('wk_exec', 'CORE', 'Execution goal met', {auto:true, ok:ex.met, go:'journal', sub: ex.y ? `${ex.x}/${ex.y} placed · goal ${ex.goal}%` : 'No Ready plans this week (counts as met)'}); }catch(e){}
   const n = items.filter(i=>i.ok).length;
   return {items, n, N:items.length, complete:n === items.length};
 }
@@ -14414,11 +14415,16 @@ function td3WeekRow(it, i, compact = false){
   const tools = compact && secondary ? `<details class="v491-week-tools" data-v491-park="weekend.rowTools"><summary aria-label="Details: ${td3E(it.t)}">${ms ? 'Tools' : '＋'}</summary>${secondary}</details>` : ms;
   return `<div class="td3-wk" data-td3-wk="${it.id}" data-done="${it.ok}"><span class="nm">${ck}<span class="td3-wtx"><span class="td3-gt" data-td3-gt>${mpTag(it.tag)}</span> ${td3E(title)}${it.nw ? ' <span class="td3-new">NEW</span>' : ''}</span>${inView ? sub : ''}</span>${tools}${lk}</div>`;
 }
+function weekendOpenReview(tab){
+  const filter=weekendAccount()||'both';
+  switchTab(tab==='port'?'mix':'journal');
+  if(acctList.length>1)lrSwPick(tab,filter);
+}
 function td3WeekGo(g){
   if(g==='ports'){ wk2Goto(); return; }
   if(g==='journal'){ try{ au2ExecGo(); }catch(e){} return; }
   if(g==='flow') switchTab('flow');
-  else if(g==='port') switchTab('mix');
+  else if(g==='port') weekendOpenReview('port');
   else if(g==='news'){ try{ stkOpenView(); }catch(e){ console.warn('td3 news:', e); } }
   else if(g==='watch'){ switchTab('watch'); }
   else tdGo({getAttribute:k=>k==='data-go' ? 'satbar' : '{}'});
@@ -14512,6 +14518,7 @@ function wk2PortTick(step, port){
     Object.keys(old).filter(k=>/^\d{4}-\d{2}-\d{2}$/.test(k)).sort().forEach(k=>{ log[k] = old[k]; });
     const cur = log[mon] && Array.isArray(log[mon].done) ? log[mon].done.slice() : [];
     const pd = Object.assign({}, log[mon] && log[mon].portDone && typeof log[mon].portDone === 'object' ? log[mon].portDone : {});
+    // The saved checklist is shared. Always calculate its completion across all books.
     const sp = td3WeekStops(), was = pd[step] ? Object.assign({}, pd[step]) : (cur.includes(step) ? {comp:true, mom:true, sat:true} : {});   /* an old whole-step tick = every port ✓ */
     was[port] = !was[port]; pd[step] = was;
     const need = ['comp', 'mom', 'sat'].filter(k=>sp.by[k] > 0), all = need.length > 0 && need.every(k=>was[k]), at = cur.indexOf(step);
@@ -14541,16 +14548,17 @@ function wk2NextStep(){
 }
 function wk2Held(){
   const o = {comp:0, mom:0, sat:0};
-  try{ acctList.forEach(a=>{ const B = getBookSafe(a.id), lad = coreTradeIdsOfTrack(a.id, 'ladder'), seen = new Set(); ((B && B.trades) || []).forEach(t=>{ if(t.status !== 'open') return; const g = t.posGroup || t.id; if(seen.has(g)) return; seen.add(g); o[t.port === 'core' ? (lad.has(t.id) ? 'comp' : 'mom') : 'sat']++; }); }); }catch(e){}
+  try{ weekendAccounts().forEach(id=>{ const B = getBookSafe(id), lad = coreTradeIdsOfTrack(id, 'ladder'), seen = new Set(); ((B && B.trades) || []).forEach(t=>{ if(t.status !== 'open') return; const g = t.posGroup || t.id; if(seen.has(g)) return; seen.add(g); o[t.port === 'core' ? (lad.has(t.id) ? 'comp' : 'mom') : 'sat']++; }); }); }catch(e){}
   return o;
 }
 /* last week = the Mon–Sun week of today · every number comes from data the app already keeps; a part with no data is left out (never 0 / NaN) */
 function wk2Data(){
+  const selected=weekendAccount();
   const mon = tdMonday(thaiToday()), end = posAddDaysISO(mon, 6), inW = d=>{ d = String(d || '').slice(0, 10); return d >= mon && d <= end; };
   const mk = ()=>({r:0, nr:0, n:0}), o = {comp:mk(), mom:mk(), sat:mk(), all:mk(), add:0, lessons:0, hwDone:0, hwTotal:0, skipped:0, alerts:0, entered:0};
   try{
-    acctList.forEach(a=>{
-      withAccount(a.id, ()=>{
+    weekendAccounts().forEach(id=>{
+      withAccount(id, ()=>{
         const grp = new Map();
         (state.trades || []).forEach(t=>{ if(t.status !== 'closed' || !(t.exitPrice > 0)) return; const k = t.posGroup || t.id; if(!grp.has(k)) grp.set(k, []); grp.get(k).push(portRiskTrade(t)); });
         grp.forEach(legs=>{
@@ -14562,13 +14570,13 @@ function wk2Data(){
           if(legs.some(t=>t.review && t.review.lesson)) o.lessons++;
         });
       });
-      const B = getBookSafe(a.id), lad = coreTradeIdsOfTrack(a.id, 'ladder');
+      const B = getBookSafe(id), lad = coreTradeIdsOfTrack(id, 'ladder');
       ((B && B.trades) || []).forEach(t=>{ if(t.port === 'core' && lad.has(t.id) && t.pyr_parent && inW(t.openedAt || t.date)) o.add++; });
     });
   }catch(e){ console.warn('wk2 data:', e); }
   try{ (wlItems || []).forEach(it=>{ if(it && it.archived !== true && wl1TrkOf(it) === 'ladder'){ o.hwTotal++; if(wl1HwDone(it)) o.hwDone++; } }); }catch(e){}
-  try{ re4Entries().forEach(x=>{ if(x.strat === 'MMT' && inW(ex2Day(x.at))) o.skipped++; }); }catch(e){}
-  try{ (satIdeasList || []).forEach(i=>{ const hit = (Array.isArray(i.alertLog) ? i.alertLog : []).some(l=>l && l.action === 'hit' && inW(ex2Day(l.at))); if(!hit) return; o.alerts++; if(Object.values(i.accts || {}).some(sl=>sl && sl.trade_id)) o.entered++; }); }catch(e){}
+  try{ re4Entries().forEach(x=>{ if((!selected || x.acct===selected) && x.strat === 'MMT' && inW(ex2Day(x.at))) o.skipped++; }); }catch(e){}
+  try{ (satIdeasList || []).forEach(i=>{ const hit = (Array.isArray(i.alertLog) ? i.alertLog : []).some(l=>l && l.action === 'hit' && inW(ex2Day(l.at))); if(!hit) return; o.alerts++; if(selected ? i.accts?.[selected]?.trade_id : Object.values(i.accts || {}).some(sl=>sl && sl.trade_id)) o.entered++; }); }catch(e){}
   return o;
 }
 function wk2Rtxt(v){ return (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toFixed(1) + 'R'; }
@@ -14609,14 +14617,14 @@ function wk2CardHtml(port, name, cls, W, D, held, parts, room, ntbox, review = t
     </div></section>`;
 }
 function wk2GridHtml(W, review = true){
-  const D = wk2Data(), held = wk2Held(), parts = td6EditorHtml(true), accts = td6bAccts(), e = td3E;
+  const D = wk2Data(), held = wk2Held(), parts = td6EditorHtml(true), accts = weekendAccount() ? weekendAccounts() : td6bAccts(), e = td3E;
   const ntbox = (()=>{ const wkNt = td3NtHas('*'), picks = satWeekPickList(); return `<div class="td3-ntbox" data-td3-ntbox><button type="button" class="td3-lk${wkNt ? ' on' : ''}" data-td3-nt="*" aria-pressed="${wkNt}" onclick="td3NtToggle('*')">${wkNt ? '✓ ' : ''}Not trading this week</button>`
     + picks.map(k=>{ const on = td3NtHas(k); return `<button type="button" class="td3-lk${on ? ' on' : ''}" data-td3-nt="${e(k)}" aria-pressed="${on}" onclick="td3NtToggle('${e(k)}')">${e(tdLabel(k))}${on ? ' · not trading' : ''}</button>`; }).join('') + `</div>`; })();
   const pickedK = (td6DraftGet().p.sat.assets || []).map(a=>a.k), more = SAT_ASSETS.filter(a=>!pickedK.includes(a.key)), full = pickedK.length >= TD6_SAT_MAX;
   const pickHtml = wk2bPick ? `<div class="wk2b-pick" data-wk2b-pick>${full ? `<span class="m">max ${TD6_SAT_MAX} swing assets — remove one to add another</span>` : more.map(a=>`<button type="button" class="td3-lk wk2b-opt" data-wk2b-asset="${e(a.key)}" onclick="td6EdAssetAdd('${e(a.key)}')">+ ${e(a.label)}</button>`).join('')}${ntbox}</div>` : '';
   parts.sat = parts.sat.replace('<!--wk2b-pick-->', pickHtml);
   const room = {}; WK2_PORTS.forEach(x=>{ let r = ''; try{ r = td6bRoom(x[0], accts); }catch(er){} room[x[0]] = r; });
-  const ex = (()=>{ try{ return au2WeekExec(null); }catch(er){ return null; } })();
+  const ex = (()=>{ try{ return weekendExecution(); }catch(er){ return null; } })();
   const by = id=>W.items.find(x=>x.id === id), ovBits = [];
   if(D.all.nr > 0) ovBits.push(`Week <b class="${D.all.r > 0 ? 'up' : D.all.r < 0 ? 'dn' : ''}" data-wk2-weekr>${wk2Rtxt(D.all.r)}</b>`);
   if(ex && ex.y) ovBits.push(`placed ${ex.x}/${ex.y}`);
@@ -14628,14 +14636,14 @@ function wk2GridHtml(W, review = true){
     ovBits.push(tickItem(by('wk_chg'), 'change_if', 'flow', 'Flow'));
     ovBits.push(tickItem(by('wk_ideas'), td3E((by('wk_ideas') || {t:''}).t), 'flow', ''));
   }
-  const snap = `Equity snapshot <button type="button" class="td3-lk" data-wk2-snap onclick="aw1SnapOpen()">Update ›</button>`;
-  const les = `<button type="button" class="td3-lk" data-wk2-journal onclick="switchTab('journal')">Journal${D.lessons > 0 ? ` lessons ${D.lessons}` : ''} ›</button>`;
+  const snap = `Equity snapshot <button type="button" class="td3-lk" data-wk2-snap onclick="aw1SnapOpen(weekendAccounts())">Update ›</button>`;
+  const les = `<button type="button" class="td3-lk" data-wk2-journal onclick="weekendOpenReview('journal')">Journal${D.lessons > 0 ? ` lessons ${D.lessons}` : ''} ›</button>`;
   return `<div data-wk2-grid>
     <div class="wk2-ov" data-wk2-ov><span class="lab">Overview</span><div class="wk2-ovl">${ovBits.concat([snap, les]).filter(Boolean).map(x=>`<span class="wk2-ovi">${x}</span>`).join('')}</div></div>
     <div class="wk2-cols" data-td6-ed>${(()=>{ const c = WK2_PORTS.map(x=>wk2CardHtml(x[0], x[1], x[2], W, D, held, parts, room[x[0]], '', review)); return review ? c[0] + mpWrap(c[1], c[2]) : c.join(''); })()}</div>
     <div class="wk2-foot td6-ed-foot">${parts.foot}${parts.hint}</div></div>`;
 }
-function wk2bTodoN(M){ try{ return ln4TodoGrouped(ln4TodoItems(M)).length + td5List().length; }catch(e){ return 0; } }
+function wk2bTodoN(M){ try{ return ln4TodoGrouped(ln4TodoItems(M,true)).length + td5List().length; }catch(e){ return 0; } }
 function wk2bTodoOpen(){ const ov = document.getElementById('ltOverlay'); if(!ov) return; window.__wk2bSheet = true; wk2bTodoRender(); ov.classList.add('show'); }
 function wk2bTodoRender(){
   const ov = document.getElementById('ltOverlay'), M = window.__wk2bM; if(!ov || !window.__wk2bSheet || !M) return;
@@ -14658,6 +14666,11 @@ function v491HistoricalWeek(W, week){
   const done = glWeekDone(week), stops = wk2Sub(week).wk_stops;
   const plan = td6WeekPlans()[posAddDaysISO(week, -1)]?.ports;
   const items = W.items.map(it=>{
+    if(it.id==='wk_exec'){
+      const ex=weekendExecution(week);
+      // Old shared logs may predate the per-account Ready ledger.
+      if(ex.y)return {...it,ok:ex.met};
+    }
     const ok = done.includes(it.id) || (it.id === 'wk_ports' && !!plan) ||
       (it.id === 'wk_impact' && !!wiDocs?.[week]) ||
       (it.id === 'wk_stops' && !!stops && Object.keys(stops).length > 0 && Object.values(stops).every(Boolean));
@@ -14680,12 +14693,12 @@ function v491WeekendModel(W, M){
 function v491WeekendSnapshot(today, historical){
   if(historical) return '';
   const dow = tdDow(today);
-  const due = re1Accts().filter(id=>{
+  const due = weekendAccounts().filter(id=>{
     if(!aw1SnapDue(id)) return false;
     return dow === 6 || dow === 0 || !re1L(id).basis.ok;
   });
   if(!due.length) return '';
-  return `<div class="td3-wk" data-week-snapshot><span class="nm">Equity snapshot · ${td3E(due.map(re1Name).join(' + '))}</span><button type="button" class="td3-lk" onclick="aw1SnapOpen()">Confirm ›</button></div>`;
+  return `<div class="td3-wk" data-week-snapshot><span class="nm">Equity snapshot · ${td3E(due.map(re1Name).join(' + '))}</span><button type="button" class="td3-lk" onclick="aw1SnapOpen(weekendAccounts())">Confirm ›</button></div>`;
 }
 function v491WeekChecklist(W, M){
   const weeks = v491ReviewWeeks(M.today), current = tdMonday(M.today);
@@ -14714,7 +14727,7 @@ function v491WeekChecklist(W, M){
     </div>
     ${v491WeekendSnapshot(M.today, historical)}
     <div class="v491-week-grid grid equal">${card('เตรียมแผน', groups[0])}${card('ทบทวน', groups[1])}</div>
-    ${historical ? `<details class="v491-week-saved"><summary>Strategy</summary>${historical.plan ? ['comp','mom','sat'].map(port=>`<p>${e(TD6B_NAME[port])} · ${e(historical.plan[port]?.note || historical.plan[port]?.stance || '—')}</p>`).join('') : '—'}</details>` : mpHeaderHtml(undefined, true, true)}
+    ${historical ? `<details class="v491-week-saved"><summary>Strategy</summary>${historical.plan ? ['comp','mom','sat'].map(port=>`<p>${e(TD6B_NAME[port])} · ${e(historical.plan[port]?.note || historical.plan[port]?.stance || '—')}</p>`).join('') : '—'}</details>` : weekendAccounts().map(id=>mpHeaderHtml(id, true, true)).join('')}
     <div${historical ? ' hidden' : ''} class="v491-week-next" data-v491-park="weekend.nextStep">${next ? `<button type="button" class="primary wk2-next" data-wk2-nextstep onclick="wk2NextStep()">Next step: ${e(next.t)} ›</button><span class="m">~${minutes} min left</span>` : '<span class="wk2-done" data-wk2-done>✓ Weekend done</span>'}</div>
     <details class="v491-week-editor"${historical ? ' hidden' : ''}${v491WeekEditorOpen ? ' open' : ''} ontoggle="v491WeekEditorOpen=this.open"><summary data-v491-park="weekend.strategyShortcut">Strategy, snapshot and weekly review</summary>${wk2GridHtml(W, false)}</details>
     <details class="v491-week-editor" data-v491-park="weekend.market"><summary>Market context</summary>${nt1bStatusHtml(M)}</details>
@@ -15596,7 +15609,7 @@ function au2AfterSave(id){   /* a complete, allowed new plan + 'Place order now'
 }
 function au2ExecGo(){
   try{ LR5.per = 'week'; LR5.port = 'all'; LR5.sel = null; LR5.ntOpen = true; }catch(e){}
-  try{ switchTab('journal'); }catch(e){}
+  try{ weekendOpenReview('journal'); }catch(e){}
   setTimeout(()=>{ try{ if(window.matchMedia('(max-width:600px)').matches && !document.querySelector('[data-lr5-ntsheet]')) lr5NtSheet(); }catch(e){} }, 60);
 }
 function ln4ExecTip(){ const e = ln4Exec(); ln4Toast(`Valid setups taken this week ${e.x}/${e.y} · goal ≥ ${LN4_WEEK_GOAL}% · profit not counted`); }
@@ -15733,14 +15746,14 @@ function ln4Fix(id, k, kind){
 }
 
 /* ── To do ── */
-function ln4TodoItems(M){
+function ln4TodoItems(M,weekend=false){
   const out = [], rank = {r:0, a:1, g:2};
   try{ const hwC = cp1HwList().map(it=>wlSymCmp(it.ticker)); ftList().filter(x=>hwC.indexOf(wlSymCmp(x.sym)) < 0).forEach(x=>{ const c = x.over > 0 ? 'r' : x.left <= 1 ? 'a' : 'g'; out.push({c, g:'ft', gl:'homework', id:'ft:' + x.sym, t:`${x.sym} homework ${x.over > 0 ? 'overdue' : (x.left === 0 ? 'due today' : 'due in ' + x.left + 'd')}`, fn:`ftGo('${td3E(x.sym)}')`}); }); }catch(e){}
   try{ wl1TodoItems().forEach(x=>out.push(x)); }catch(e){ console.warn('wl1 todo:', e); }   /* WL1 */
   try{ nt1TodoItems().forEach(x=>out.push(x)); }catch(e){ console.warn('nt1 todo:', e); }   /* NT1 — check-again date */
   try{ cp1TodoItems().forEach(x=>out.push(x)); }catch(e){ console.warn('cp1 todo:', e); }   /* CP1 — pullback nudge */
   try{ rs2TodoItems().forEach(x=>out.push(x)); }catch(e){ console.warn('rs2 todo:', e); }   /* RS2a3 — up to 3 Screen-change lines in this same list */
-  try{ re1TodoItems().forEach(x=>out.push(x)); }catch(e){ console.warn('re1 todo:', e); }   /* RE-C1 */
+  try{ re1TodoItems(weekend?weekendAccounts():re1Accts(),weekend).forEach(x=>out.push(x)); }catch(e){ console.warn('re1 todo:', e); }   /* RE-C1 */
   try{
     sk1Items(true).forEach(x=>{
       if(x.more){ out.push({c:'g', g:'lt', gl:'living-thesis', gn:parseInt(String(x.full).replace(/\D/g, ''), 10) || 1, id:'sk:' + x.id, t:'living-thesis ' + x.full + ' more', fn:"switchTab('watch')"}); return; }
@@ -15776,7 +15789,7 @@ function ln4TodoGrouped(L){
   return out;
 }
 function ln4TodoHtml(M, wk){
-  const L0 = ln4TodoItems(M), e = ln4Exec(), news = wk ? '' : ln4NewsLine();   /* TD5 — the card is always there: its last row is the add input */
+  const L0 = ln4TodoItems(M,wk), e = wk ? weekendExecution() : ln4Exec(), news = wk ? '' : ln4NewsLine();   /* TD5 — the card is always there: its last row is the add input */
   const MAXT = ln4Wide() ? 4 : 3, L = ln4TodoGrouped(L0), Lb0 = L.filter(x=>!x.scr), Ls = L.filter(x=>x.scr);   /* RS2a3 — the (≤ 3) Screen lines are never hidden behind +N */
   const mine = td5List().map(m=>({mine:true, c:'m', id:m.id, t:m.t})), Lb = Lb0.filter(x=>x.c === 'r').concat(mine, Lb0.filter(x=>x.c !== 'r'));   /* TD5 — red engine items · my to-dos (oldest first) · the rest; one list, one cap, one +N fold */
   const vis = (ln4TodoAll ? Lb : Lb.slice(0, MAXT)).concat(Ls);
@@ -15801,7 +15814,7 @@ function ln4TodoHtml(M, wk){
   };
   const openG = L.find(x=>x.grp && x.grp === ln4TodoGrp);
   const panelG = openG ? `<div class="ln4-det r" data-ln4-todolist="${td3E(openG.grp)}">${openG.items.map(chip).join('')}</div>` : '';
-  return `<section class="lr2-todo" data-ln4-todorow aria-label="To do"><div class="lr2-th"><b>To do</b><span class="num">${L.length + (news ? 1 : 0) + mine.length}</span><span class="sp"></span>${td5Plus(mine.length)}${e.y ? `<button type="button" class="pill p-g" data-ln4-exec onclick="ln4ExecTip()">Exec ${e.x}/${e.y}</button>` : ''}</div>${td5AddRow()}${vis.map(row).join('')}${news}${panelG}${Lb.length > MAXT ? `<button type="button" class="lr2-more" data-ln4-todomore onclick="ln4TodoMore()">${ln4TodoAll ? 'less ‹' : '+' + (Lb.length - MAXT) + ' ›'}</button>` : ''}</section>`;
+  return `<section class="lr2-todo" data-ln4-todorow aria-label="To do"><div class="lr2-th"><b>To do</b><span class="num">${L.length + (news ? 1 : 0) + mine.length}</span><span class="sp"></span>${td5Plus(mine.length)}${e.y ? `<button type="button" class="pill p-g" data-ln4-exec onclick="${wk?'ln4Toast(weekendExecution().tip)':'ln4ExecTip()'}">Exec ${e.x}/${e.y}</button>` : ''}</div>${td5AddRow()}${vis.map(row).join('')}${news}${panelG}${Lb.length > MAXT ? `<button type="button" class="lr2-more" data-ln4-todomore onclick="ln4TodoMore()">${ln4TodoAll ? 'less ‹' : '+' + (Lb.length - MAXT) + ' ›'}</button>` : ''}</section>`;
 }
 /* ══ TD5 — my own to-dos (Today › To do) ══
    Stored in the user's existing app settings (home account book, same path as glWrite/candMeta): settings.myTodos = [{id, t, at, done:false}] · no new collection · done/deleted items leave the array, Undo writes them back
@@ -17992,7 +18005,7 @@ function iph1Soon(){ clearTimeout(iph1Timer); iph1Timer = setTimeout(iph1Hit, 25
 try{ new MutationObserver(iph1Soon).observe(document.body, {childList:true, subtree:true}); window.addEventListener('resize', iph1Soon); setTimeout(iph1Hit, 600); }catch(er){}
 function td6bLegacyOn(){ try{ return localStorage.getItem('dash.td6bLegacy') === '1'; }catch(e){ return false; } }
 /* TD6c — the old Act row is gone: its numbers live in the title line (Open risk M · F / cap · placed n/m · Goal); Normal shows nothing, anything else = one amber chip with Fix › */
-function td6cTitleHtml(parts = false, selected = null){
+function td6cTitleHtml(parts = false, selected = null, weekend = false){
   let accts = []; try{ accts = selected ? [selected] : lr2ActAccts(); }catch(e){}
   if(!accts.length) return parts ? {risk:'', notices:''} : '';
   const e = td3E, rank = {g:0, a:1, r:2}; let S = {t:'Normal', c:'g'};
@@ -18002,7 +18015,7 @@ function td6cTitleHtml(parts = false, selected = null){
   const rtxt = risk.length ? `<span class="num lr2-orisk" data-lr2-orisk><span class="td6d-f">Week risk</span><span class="td6d-s">Risk</span> ${mpWeekText(risk, accts, pill)}${fut.map(x=>` · ${pill(x.id)} futures <b data-lr2-fut>${x.v.toFixed(1)}×</b>`).join('')}</span>` : '';
   const CAUSE = {mmt:'Momentum · Stock', sat:'Momentum · Lev', comp:'Core', emerg:'Emergency', snap:'Snapshot'};
   const lbl = S.t === 'Locked' ? (S.cause === 'comp' ? 'Core locked' : 'Weekly limit') : S.t;
-  const lim = S.t !== 'Normal' && !(S.cause==='snap' && S.t==='Snapshot due') ? `<button type="button" class="td6c-lim ${S.c}" data-lr2-state data-re2-state data-tw1-status title="${e(S.t + (S.cause && CAUSE[S.cause] ? ' · ' + CAUSE[S.cause] : ''))}" aria-label="${e(S.t)} — ${S.cause==='snap'?'Confirm equity snapshot':'Market Mood'}" onclick="${S.cause==='snap'?'aw1SnapOpen()':'tw1RegimeGo()'}"${S.cause==='snap'?' data-aw1-snap':''}><span>⚠ <span class="td6d-f">${e(lbl)}</span><span class="td6d-s">${e(lbl === 'Weekly limit' ? 'Limit' : lbl)}</span> · Fix ›</span></button>` : '';
+  const lim = S.t !== 'Normal' && !(S.cause==='snap' && S.t==='Snapshot due') ? `<button type="button" class="td6c-lim ${S.c}" data-lr2-state data-re2-state data-tw1-status title="${e(S.t + (S.cause && CAUSE[S.cause] ? ' · ' + CAUSE[S.cause] : ''))}" aria-label="${e(S.t)} — ${S.cause==='snap'?'Confirm equity snapshot':'Market Mood'}" onclick="${S.cause==='snap'?(weekend?'aw1SnapOpen(weekendAccounts())':'aw1SnapOpen()'):'tw1RegimeGo()'}"${S.cause==='snap'?' data-aw1-snap':''}><span>⚠ <span class="td6d-f">${e(lbl)}</span><span class="td6d-s">${e(lbl === 'Weekly limit' ? 'Limit' : lbl)}</span> · Fix ›</span></button>` : '';
   let exec = '', xn = 0, xa = ''; accts.forEach(a=>{ try{ if(re4Due(a)){ const ac = acctList.find(x=>x.id === a), n = re4Counted(a).length; xn += n; if(!xa) xa = a; exec += `<button type="button" class="rk r ab td6d-xd" data-re2-chip="exec" data-re4-chip data-lr2-exec="${e(a)}" title="Execution review due" onclick="re4ReviewOpen('${e(a)}')">${ac && accts.length > 1 ? lrAcctPill(ac) + ' ' : ''}${n} not taken</button>`; } }catch(err){} });
   if(xa) exec += `<button type="button" class="rk r ab td6d-xs" data-td6d-xs title="Execution review due" onclick="re4ReviewOpen('${e(xa)}')">${xn} skipped</button>`;   /* phone: ONE short chip with the total */
   let nop = ''; try{ if(!td6Ports(wpWeekKey())) nop = `<span class="td6c-nop" data-td6b-noplan>Weekend plan not set · <button type="button" class="td6b-lk" onclick="td3SetMode('w')">Plan ›</button></span>`; }catch(er){}   /* MP1b */
@@ -18012,6 +18025,24 @@ function td6cTitleHtml(parts = false, selected = null){
 }
 // Both is a view. Editing still goes through the normal account switch and sync guard.
 let todaySingle=false;
+// A Weekend selection filters the review only. Never switch the trading book or write preferences.
+let weekendBook='';
+function weekendAccount(){
+  return weekendBook && acctList.length>1 && acctList.some(a=>a.id===weekendBook) ? weekendBook : '';
+}
+function weekendAccounts(){
+  const id=weekendAccount();
+  return id ? [id] : re1Accts();
+}
+function weekendExecution(week){
+  const id=weekendAccount();
+  return au2WeekExec(id?[id]:null,week);
+}
+function weekendSelect(id){
+  if(id&&!td6bAccts().includes(id))return;
+  weekendBook=id;
+  todayRefresh(true);
+}
 function todayBookSelect(id){
   if(id && id!==acctActive){
     acctSwitch(id);
@@ -18024,13 +18055,11 @@ function todayBookSelect(id){
 function todayBooks(weekend=false){
   const ids=td6bAccts();
   if(ids.length<2||focusLegacy()||v491Parking.has('today.compactLayout'))return '';
-  // Weekend keeps the account switcher. Both is a Daily-only portfolio filter.
-  const options=weekend?ids:['',...ids];
-  const handler=weekend?'acctSwitch(this.value);this.value=acctActive':'todayBookSelect(this.value)';
-  const pick=weekend||todaySingle&&ids.includes(acctActive)?acctActive:'';
+  const options=['',...ids];
+  const handler=weekend?'weekendSelect(this.value)':'todayBookSelect(this.value)';
+  const pick=weekend?weekendAccount():(todaySingle&&ids.includes(acctActive)?acctActive:'');
   const compact= '<select class="compactBook" aria-label="Account" onchange="'+handler+'">'+options.map(id=>'<option value="'+escHtml(id)+'" '+(id===pick?'selected':'')+'>'+(id?escHtml(lr2AcctWord([id])):'Both')+'</option>').join('')+'</select>';
-  const dailyOnly=weekend?'<button type="button" disabled title="Both is available in Daily only">Both</button>':'';
-  return compact+'<div class="today-books" role="group" aria-label="Today accounts">'+dailyOnly+options.map(id=>
+  return compact+'<div class="today-books" role="group" aria-label="Today accounts">'+options.map(id=>
     '<button type="button" value="'+escHtml(id)+'" onclick="'+handler+'" aria-pressed="'+(pick===id)+'">'+
     (id?escHtml(lr2AcctWord([id])):'Both')+'</button>').join('')+'</div>';
 }
@@ -18049,7 +18078,7 @@ function v491DailyModel(M){
     strategy:td6Ports(wpWeekKey()), newsWarning:td6bNewsWarn(), today:M.today};
 }
 function v491TodayHeading(M, wk, mode, market, phone){
-  let alerts = {risk:'', notices:''}; try{ alerts = td6cTitleHtml(true, !wk && todaySingle && !focusLegacy() && !v491Parking.has('today.compactLayout') ? acctActive : null); }catch(e){ console.warn('Today header:', e); }
+  let alerts = {risk:'', notices:''}; try{ alerts = td6cTitleHtml(true, wk ? weekendAccount() : (todaySingle && !focusLegacy() && !v491Parking.has('today.compactLayout') ? acctActive : null), wk); }catch(e){ console.warn('Today header:', e); }
   if(!focusLegacy()&&!v491Parking.has('today.compactLayout')){
     return `<header class="dailyTools" data-ln4-status>
       <details><summary>Today</summary><div data-td6d-stat>${lr2DateHtml(phone)}${alerts.risk}${alerts.reminders||''}${nt1bGoal(M)}${mode}<button onclick="switchTab('plan')">Plan</button><button onclick="this.closest('details').open=false;toggleMoreMenu(event)">More ›</button><button onclick="brandSyncTap(event)">Sync</button></div></details>
@@ -18259,12 +18288,12 @@ function ln4WeekRowHtml(){
 }
 
 function tdHtmlLean(M){
+  try{ sk1ModeSync(); }catch(e){}
   tdMacPrev = ln3TdMac();
   td3TickStart();
   let news = ''; try{ news = td3NewsHtml(); }catch(e){ console.warn('td3 news:', e); }
   let goals = ''; try{ goals = td3GoalsHtml(M); }catch(e){ console.warn('td3 goals:', e); }
   let W = {n:0, N:0, complete:true, items:[]}; try{ W = td3WeekModel(M); }catch(e){ console.warn('td3 week:', e); }
-  try{ sk1ModeSync(); }catch(e){}
   const wk = td3Mode === 'w';
   const sw = `<div class="td3-sw" role="tablist" data-td3-sw><button type="button" role="tab" data-td3-tab="d" class="${!wk ? 'on' : ''}" aria-selected="${!wk}" onclick="td3SetMode('d')">Daily</button><button type="button" role="tab" data-td3-tab="w" class="${wk ? 'on' : ''}" aria-selected="${wk}" onclick="td3SetMode('w')"><span class="td6d-f">Weekend</span><span class="td6d-s">Wknd</span>${W.complete ? '' : `<span class="td3-bd" data-td3-badge title="This week's review is incomplete" aria-label="This week's review is incomplete, ${W.n} of ${W.N} done">${W.n}/${W.N}</span>`}</button></div>`;
   let ov = '', core = '', sat = '';
@@ -18347,7 +18376,9 @@ function td4RiskOpen(scope, acct){
 const SK1_MODE_KEY = 'dash.td3ModeDay';
 let sk1Day = '';
 function sk1ModeSync(){   /* วันใหม่ (ICT) → ค่าเริ่มต้น: เสาร์/อาทิตย์ = Weekend · จ–ศ = Daily · เลือกเองแล้ววันเดียวกัน = ใช้ที่เลือก (localStorage คีย์วัน · try/catch) */
-  const today = thaiToday(); if(sk1Day === today) return; sk1Day = today;
+  const today = thaiToday(); if(sk1Day === today) return;
+  weekendBook='';
+  sk1Day = today;
   const dw = tdDow(today); let m = (dw === 0 || dw === 6) ? 'w' : 'd';
   try{ const o = JSON.parse(localStorage.getItem(SK1_MODE_KEY) || 'null'); if(o && o.d === today && (o.m === 'd' || o.m === 'w')) m = o.m; }catch(e){}
   td3Mode = m;
@@ -50003,9 +50034,6 @@ html body #mainWrap #tabToday .dailyTools .newPlanDE{font-size:12px!important;pa
 html body #mainWrap #tabToday .dailyTools .today-books{background:#e4ebf3;padding:3px;border-radius:11px;gap:2px}
 html body #mainWrap #tabToday .dailyTools .today-books button{font:550 13px/1.42 var(--de-font)!important;color:#55687f;padding:6px 13px;border-radius:8px;min-height:30px}
 html body #mainWrap #tabToday .dailyTools .today-books button[aria-pressed=true]{color:#075ab7;background:white;box-shadow:0 1px 4px #17345118}
-@media(min-width:760px){
- html body #mainWrap #tabToday .dailyTools .today-books button:disabled{opacity:.55;cursor:default}
-}
 html body #mainWrap #tabToday .dailyTools .day-risk strong{color:#142f4e}
 @media(min-width:1080px){
  html body #mainWrap #tabToday .dailyDE .dailyBudget{padding:15px 20px}
