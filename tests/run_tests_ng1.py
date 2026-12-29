@@ -60,7 +60,7 @@ def run(pw, w):
         before = js(page, "()=>document.getElementById('tabToday').innerHTML")
         fresh(page); js(page, "()=>todayRefresh(true)"); page.wait_for_timeout(1500)
         p = pop(page)
-        check(f"{t} first open + something due → pop-up appears by itself (title, hint)", p and p["title"] == "2 things need you" and p["hint"] == "tap an item to act · tap anywhere or press any key to close", p and [p["title"], p["hint"]])
+        check(f"{t} first open + something due → pop-up appears by itself (title, hint)", p and p["title"] == "2 things need you" and p["hint"] == "tap an item to act · tap this card to close", p and [p["title"], p["hint"]])
         check(f"{t} rows: ticker · short reason · amber 'Decide ›' link, ≥ 44px tall", p and len(p["rows"]) == 2 and all(r["act"] == "Decide ›" and r["why"].startswith("not placed") and r["h"] >= 44 and r["ah"] >= 44 for r in p["rows"]), p and p["rows"])
         check(f"{t} role=dialog · aria-live=polite · focus on the card · countdown bar", p and p["role"] == "dialog" and p["live"] == "polite" and p["focus"] and p["bar"], p and [p["role"], p["live"], p["focus"], p["bar"]])
         col = js(page, "()=>getComputedStyle(document.querySelector('[data-ng1-act]')).color")

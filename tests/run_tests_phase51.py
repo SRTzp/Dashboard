@@ -77,51 +77,24 @@ def settings_tests(pw, w, h, label):
     tag = f"[{ENGINE}/{label}]"
     browser, context, page, ce, pe, dialogs = P39.launch(pw, w, h, doc=P38.doc38(clean=True), clean=True, iso="2026-10-01T05:00:00Z")
     try:
-        js(page, "()=>{ openSystemSettings(); document.getElementById('newsSetSec').open = true; }"); page.wait_for_timeout(300)
-        check(f"{tag} 1 ไม่มีวันข่าว → บรรทัดเตือน 'ยังไม่ได้กรอกวันข่าวช่วง 2 สัปดาห์ข้างหน้า'", "ยังไม่ได้กรอกวันข่าวช่วง 2 สัปดาห์ข้างหน้า" in (page.locator("[data-news-warn]").text_content() if page.locator("[data-news-warn]").count() else ""))
-
-        def add(date, kind, time=None):
-            page.locator("[data-news-new-date]").fill(date)
-            page.locator("[data-news-new-kind]").select_option(kind)
-            page.wait_for_timeout(100)
-            auto = page.locator("[data-news-new-time]").input_value()
-            if time: page.locator("[data-news-new-time]").fill(time)
-            page.locator("[data-news-add]").click(); page.wait_for_timeout(900)
-            return auto
-
-        a1 = add("2026-10-14", "CPI")
-        check(f"{tag} 1 CPI 2026-10-14 (ช่วง DST) → เวลาเติมให้ 19:30", a1 == "19:30", a1)
-        a2 = add("2026-11-06", "NFP")
-        check(f"{tag} 1 NFP 2026-11-06 (หลังออมแสงสิ้นสุด 1 พ.ย.) → เวลาเติมให้ 20:30", a2 == "20:30", a2)
-        a3 = add("2026-10-29", "FOMC")
-        check(f"{tag} 1 FOMC 2026-10-29 (DST) → เวลาเติมให้ 01:00", a3 == "01:00", a3)
-        auto = js(page, "()=>[newsDefTime('FOMC','2026-11-20'), newsDefTime('CPI','2026-03-07'), newsDefTime('CPI','2026-03-08'), newsDefTime('CPI','2026-10-31'), newsDefTime('CPI','2026-11-01')]")
-        check(f"{tag} 1 ขอบออมแสง: อาทิตย์ที่ 2 มี.ค. (8 มี.ค. 2026) เริ่ม DST (7 มี.ค. ยังไม่) · อาทิตย์ที่ 1 พ.ย. (1 พ.ย.) จบ · FOMC นอก DST = 02:00", auto == ["02:00", "20:30", "19:30", "19:30", "20:30"], json.dumps(auto))
-        a4 = add("2026-10-15", "NFP", time="19:35")
-        saved = P38.settings_db(page)["newsEvents"]
-        check(f"{tag} 1 แก้เวลาเองก่อนเพิ่มได้ (19:35) · เก็บที่ settings ของ acctList[0] (main) เรียงตามวัน", [(e["date"], e["kind"], e["time"]) for e in saved] == [("2026-10-14", "CPI", "19:30"), ("2026-10-15", "NFP", "19:35"), ("2026-10-29", "FOMC", "01:00"), ("2026-11-06", "NFP", "20:30")], json.dumps(saved))
-        check(f"{tag} 1 ไม่ได้เขียนลงบัญชีอื่น (fam ไม่มี newsEvents)", "newsEvents" not in P38.settings_db(page, "fam"))
-        check(f"{tag} 1 มี CPI ใน 14 วันข้างหน้าแล้ว → บรรทัดเตือนหาย", page.locator("[data-news-warn]").count() == 0)
-        n0 = len(saved)
-        add("2026-10-14", "CPI")
-        saved2 = P38.settings_db(page)["newsEvents"]
-        check(f"{tag} 1 วัน+ประเภทซ้ำ → เตือน ไม่บันทึกซ้ำ", len(saved2) == n0 and "อยู่แล้ว" in page.locator("[data-news-msg]").text_content(), page.locator("[data-news-msg]").text_content())
-        add("2026-10-20", "CPI", time="25:99")
-        check(f"{tag} 1 เวลาผิดรูปแบบ → ไม่บันทึก + เตือน", len(P38.settings_db(page)["newsEvents"]) == n0 and "HH:MM" in page.locator("[data-news-msg]").text_content())
-        page.locator('[data-news-row="2026-10-15|NFP"] [data-news-time]').fill("19:40"); page.locator('[data-news-row="2026-10-15|NFP"] [data-news-time]').press("Tab"); page.wait_for_timeout(900)
-        ev = [e for e in P38.settings_db(page)["newsEvents"] if e["date"] == "2026-10-15"][0]
-        check(f"{tag} 1 แก้เวลาแถวเดิมได้ (19:40) บันทึกทันที", ev["time"] == "19:40", json.dumps(ev))
-        page.wait_for_timeout(600)
-        shot(page, f"st1-settings-news-{label.replace('px','')}.png", "#newsSetSec")
-        # เก่าเกิน 30 วัน ซ่อน (ไม่ลบ)
-        js(page, "()=>{ const B=getBook('main'); B.settings.newsEvents.push({date:'2026-08-01', kind:'CPI', time:'19:30'}); saveBook('main'); newsSetRender(); }"); page.wait_for_timeout(900)
-        check(f"{tag} 1 วันที่ผ่านไปเกิน 30 วัน ซ่อนจากรายการ แต่ยังอยู่ใน settings", page.locator('[data-news-row="2026-08-01|CPI"]').count() == 0 and any(e["date"] == "2026-08-01" for e in P38.settings_db(page)["newsEvents"]))
-        page.locator('[data-news-row="2026-10-15|NFP"] [data-news-del]').click(); page.wait_for_timeout(900)
-        check(f"{tag} 1 ลบแถวได้", page.locator('[data-news-row="2026-10-15|NFP"]').count() == 0 and not any(e["date"] == "2026-10-15" for e in P38.settings_db(page)["newsEvents"]))
-        if w < 600:
-            bad = overflow(page, ["#newsSetSec", "#newsSet"])
-            check(f"{tag} 1 390px ส่วนวันข่าวไม่ล้นแนวนอน", not bad, json.dumps(bad))
-        check(f"{tag} 1 ไม่มี console error", not ce and not pe, json.dumps(ce[:3] + pe[:3], ensure_ascii=False))
+        js(page,"()=>{openSystemSettings();getBook('main').settings.newsEvents=[{date:'2026-10-14',kind:'CPI',time:'19:30'}];wiDocs={}}")
+        check(tag+' manual calendar retired', not page.locator('#newsSetSec').is_visible() and js(page,'()=>newsEvents().length')==0)
+        for kind,date,utc,ict in [('CPI','2026-10-14','12:30','19:30'),('NFP','2026-11-06','13:30','20:30'),('FOMC','2026-10-28','18:00','01:00')]:
+            stamp=date+'T'+utc+':00Z'
+            def seed(impact='HIGH',time='confirmed',status='scheduled'):
+                return js(page,"""([kind,stamp,impact,time,status])=>{
+                  const event={title:kind,scheduled_at:stamp,time_status:time,status};
+                  wiDocs={'2026-10-12':{events:{a:event,b:{...event}},assets:{XAUUSD:{impact,event_refs:['a','b']}}}};
+                  return newsEvents()
+                }""",[kind,stamp,impact,time,status])
+            for args in [('LOW',),('HIGH','tentative'),('HIGH','confirmed','cancelled')]:
+                check(tag+' '+kind+' excludes '+str(args),seed(*args)==[])
+            ev=seed()
+            want=[dict(kind=kind,date='2026-10-29' if kind=='FOMC' else date,time=ict)]
+            check(tag+' '+kind+' Weekly Impact ICT date, time and dedup',ev==want,ev)
+            blocks=js(page,"stamp=>[-61,-60,0,29,30].map(m=>newsSatBlock(Date.parse(stamp)+m*60000)?.kind||null)",stamp)
+            check(tag+' '+kind+' window boundaries',blocks==([None]*5 if kind=='FOMC' else [None,kind,kind,kind,None]),blocks)
+        check(tag+' no console or page errors',not ce and not pe,str(ce[:3]+pe[:3]))
     finally:
         browser.close()
 

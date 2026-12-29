@@ -14473,7 +14473,7 @@ async function copyResearchText(text,done,anchor){
     a.readOnly=true;a.value=text;a.rows=10;a.style.width='100%';
     close.textContent='Close';close.onclick=()=>d.close();
     d.onclose=()=>d.remove();
-    d.append('Copy manually',a,close);document.body.append(d);d.showModal();a.select();return;
+    const heading=document.createElement('span');heading.className='copyHeading';heading.textContent='Copy manually';d.append(heading,a,close);document.body.append(d);d.showModal();a.select();return;
   }
   if(anchor?.isConnected){
     const label=anchor.textContent;anchor.textContent='Copied ✓';anchor.disabled=true;
@@ -16780,7 +16780,7 @@ function ng1Show(rows){
   const body = vis.map((r, i)=>`<div class="ng1-r" data-ng1-row="${e(r.sym)}"><span class="pc ${e(r.port)}"><b>${e(r.sym)}</b></span><span class="t" data-ng1-why>${e(r.reason)}</span><button type="button" class="ng1-a" data-ng1-act="${i}">${e(r.label)}</button></div>`).join('')
     + (n > NG1_MAXROWS ? `<div class="ng1-r ng1-more" data-ng1-more><span class="t">+${n - NG1_MAXROWS} more in Do now</span></div>` : '');
   NG1.prevFocus = document.activeElement;
-  document.body.insertAdjacentHTML('beforeend', `<div class="ng1-ov" data-ng1 onclick="ng1Click(event)"><div class="ng1-card" role="dialog" aria-modal="true" aria-live="polite" aria-label="${e(title)}" tabindex="-1" data-ng1-card><b class="ng1-t" data-ng1-title>${e(title)}</b><div class="ng1-h">tap an item to act · tap anywhere or press any key to close</div>${body}<div class="ng1-bar"><i style="animation-duration:${uiPopMs(NG1_MS)}ms"></i></div></div></div>`);
+  document.body.insertAdjacentHTML('beforeend', `<div class="ng1-ov" data-ng1 onclick="ng1Click(event)"><div class="ng1-card" role="dialog" aria-modal="true" aria-live="polite" aria-label="${e(title)}" tabindex="-1" data-ng1-card><b class="ng1-t" data-ng1-title>${e(title)}</b><div class="ng1-h">tap an item to act · tap this card to close</div>${body}<div class="ng1-bar"><i style="animation-duration:${uiPopMs(NG1_MS)}ms"></i></div></div></div>`);
   NG1.el = document.body.lastElementChild;
   document.addEventListener('keydown', ng1Key, true);
   try{ NG1.el.querySelector('[data-ng1-card]').focus({preventScroll:true}); }catch(er){}
@@ -24611,6 +24611,12 @@ function vwZoom(el){
   const e = escHtml, ov = document.createElement('div');
   ov.className = 'vwLb'; ov.id = 'vwLb'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-label', 'View chart full screen');
   ov.innerHTML = `<img src="${e(el.dataset.src)}" alt="Chart" referrerpolicy="no-referrer"><a class="vwLbOpen" href="${e(el.dataset.url)}" target="_blank" rel="noopener">Open in TV ↗</a>`;
+  if(mobilePopupTouch()){
+    const row=document.createElement('header');
+    row.className='vwLbHead';
+    row.style.cssText='position:absolute;inset:0 0 auto;height:58px';
+    row.append(ov.querySelector('a'));ov.append(row);
+  }
   ov.addEventListener('click', ()=>vwLbClose());
   ov.querySelector('a').addEventListener('click', ev=>ev.stopPropagation());
   document.body.appendChild(ov);
@@ -27091,7 +27097,7 @@ function ltTermOpen(btn){
 document.addEventListener('click', e=>{
   const b = e.target && e.target.closest && e.target.closest('.ltTerm');
   if(b){ e.preventDefault(); ltTermOpen(b); return; }
-  if(ltPopBtn && !(e.target.closest && e.target.closest('#ltTermPop'))) ltTermClose();
+  if(ltPopBtn && !mobilePopupTouch() && !(e.target.closest && e.target.closest('#ltTermPop'))) ltTermClose();
 });
 window.addEventListener('scroll', ()=>{ if(ltPopBtn && Date.now() - ltPopAt > 250) ltTermClose(); }, true);   /* เลื่อนที่เกิดจากการเปิดกล่องเอง (เช่น เบราว์เซอร์เลื่อนหาปุ่ม) ไม่นับ */
 function ltEvidFold(it){
@@ -39131,7 +39137,7 @@ document.addEventListener('click', ev=>{
   const t = ev.target; if(!t || !t.closest) return;
   const hit = t.closest('[data-lr4-sec],[data-lr4-lbl],[data-v491-industry-sector]');
   if(hit){ const sym = hit.dataset.lr4Sec || hit.dataset.lr4Lbl || hit.dataset.v491IndustrySector; const same = document.querySelector('#rhPop[data-rh-pop="' + sym + '"]'); if(same){ rhClose(); return; } rhOpen(sym, hit); return; }
-  if(!t.closest('#rhPop')) rhClose();
+  if(!t.closest('#rhPop')&&!mobilePopupTouch()) rhClose();
 });
 document.addEventListener('keydown', ev=>{
   if(ev.key === 'Escape') rhClose();
@@ -51009,5 +51015,147 @@ html body:has(#tabsMain .tabbtn.on){background:#f2f5f9!important}
 html body #mainWrap #tabJournal .lr5,html body #mainWrap #tabMix .lr5{background:transparent!important}
 }
 </style>
+<script>
+// Dismiss a sheet only from its heading. Keep scrolling and form controls native.
+function mobilePopupTouch(){return matchMedia('(max-width: 950px) and (pointer: coarse)').matches ||
+   (navigator.maxTouchPoints>0 && Math.min(innerWidth,innerHeight)<=600)}
+;(()=>{
+ const phone=mobilePopupTouch
+ const controls='button,a,input,textarea,select,label,summary,[role=button],[role=slider],[contenteditable=true]'
+ const edits=new WeakMap(),initial=new WeakMap()
+ const value=f=>f.matches('[type=checkbox],[type=radio]')?f.checked:f.value
+ function mark(event){
+  const f=event.target
+  if(!f.matches?.('textarea,select,input:not([type=search]):not([type=hidden])'))return
+  const root=f.closest(layers)
+  if(!root)return
+  if(event.type==='focusin'||event.type==='pointerdown'){
+   if(!edits.get(root)?.has(f))initial.set(f,value(f))
+   return
+  }
+  if(!edits.has(root))edits.set(root,new Set())
+  for(const prev of edits.get(root))if(!root.contains(prev))edits.get(root).delete(prev)
+  const set=edits.get(root)
+  if(initial.has(f)&&initial.get(f)===value(f))set.delete(f)
+  else set.add(f)
+ }
+ for(const event of ['focusin','pointerdown','input','change'])window.addEventListener(event,mark,true)
+ function discard(root){
+  const set=edits.get(root)
+  if(!set||![...set].some(f=>root.contains(f)&&!f.disabled&&f.getClientRects().length))return true
+  return confirm('มีข้อมูลที่ยังไม่ได้บันทึก ต้องการปิดและทิ้งการแก้ไขไหม?')
+ }
+ function block(e){e.preventDefault();e.stopImmediatePropagation()}
+ const layers='#vwLb,.lr5-w.open .wlDet,#rhPop,#ltTermPop,.ng1-ov,dialog[open],.overlay.show,.ui-sheet-backdrop,#bdDrawer,#td4RiskSheet,[data-ux3-dlg],[data-nt1-zm]'
+ const backdrop='.ng1-ov,#vwLb,.overlay,.ui-sheet-backdrop,#td4RiskSheet .bk,#bdDrawer .bd-dim,[data-ux3-dlg],[data-nt1-zm],dialog[open],.lr5-dim'
+ const headings='header,.uHead,.bd-ph,.bd-dh,.wl1-imph,.hd,.br-head,.rs2-mh,.rs2ed-hd,.sh-hd,.hw2-hdr,.lr5-rvh,.ps1Hh,.ex2-h,.pbHead,.pbShH,.csHd,.nt1-shh,.ng1-t,.bar,.copyHeading,h1,h2,h3,h4'
+ const panelFor=root=>root.matches('dialog,#vwLb,.wlDet,#rhPop,#ltTermPop')?root:root.querySelector(':scope > :is(.modal,.ui-sheet,.bx,.bd-dr,.rs2-sheetb,.ux3-dbx,.in,.ln4-csb)')||root.firstElementChild
+ function headerFor(panel){
+  const heading=panel.querySelector(headings)||panel.querySelector('b,strong')
+  // A bold label in a body row is never a handle.
+  if(heading&&!heading.matches('header,.uHead,.sh-hd')&&heading.getBoundingClientRect().top-panel.getBoundingClientRect().top+panel.scrollTop>78)return null
+  if(!heading)return null
+  const row=heading.parentElement
+  return row!==panel&&row.querySelector(':scope > button')&&row.offsetHeight<=96?row:heading
+ }
+ function topLayer(){
+  const visible=[...document.querySelectorAll(layers)].filter(el=>el.getClientRects().length)
+  const active=document.activeElement?.closest('dialog:modal')
+  if(active)return active
+  return visible.sort((a,b)=>rank(a)-rank(b)).pop()
+ }
+ function rank(el){return el.matches('.wlDet')?-1:el.matches(':modal')?Infinity:Number.parseInt(getComputedStyle(el).zIndex)||0}
+ function safe(root){
+  if(root.matches('.br-modal,#sx1Ticket,.v491-watch-dialog')||root.querySelector('[data-nt1-sheet],[data-core-sheet="buy1"]'))return true
+  return discard(root)
+ }
+ function dismissLayer(root){
+  if(root!==topLayer())return
+  if(root.matches('#vwLb'))return vwLbClose()
+  if(root.matches('.wlDet'))return wlBack()
+  const target=root
+  target.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}))
+ }
+ window.addEventListener('click',e=>{
+  const target=e.target
+  if(phone()&&target.matches(backdrop+',.vwLbHead'))return block(e)
+  const root=target.closest(layers),btn=target.closest('button')
+  if(!root||!btn||!root.contains(btn)||root.matches('.wlDet'))return
+  if(btn.matches('.uX,[aria-label="Close"],[aria-label="ปิด"],[data-wl1-imp-x]')||/^(×|✕|Cancel|ยกเลิก|ปิด)$/.test(btn.textContent.trim())){
+   if(!safe(root))block(e)
+  }
+ },true)
+ // Keep native dialogs above underlying sheets, including guarded order tickets.
+ window.addEventListener('keydown',e=>{
+  if(!['Escape','Esc'].includes(e.key)||e.isComposing||e.repeat||e.defaultPrevented||e.keyCode===229)return
+  const root=topLayer()
+  if(!root)return
+  if(root.matches('.wlDet'))return
+  if(!root.matches('dialog')&&document.querySelector('#vwLb,.scorePop.show,.ccMenu.on,details.dePageMenu[open]'))return
+  if(!safe(root))return block(e)
+  if(root.matches('#rhPop')){block(e);rhClose()}
+  else if(root.matches('#ltTermPop')){block(e);ltTermClose()}
+  else if(root.matches('.ng1-ov')){block(e);ng1Close()}
+  else if(root.matches('.wla-sheet')){block(e);wlArchClose()}
+  else if(root.matches('.scr-sheet')){block(e);scrClose()}
+  else if(root.matches('#wlAddOverlay')){block(e);wlAddClose()}
+  else if(root.matches('dialog')){
+   block(e)
+   if(root.dispatchEvent(new Event('cancel',{cancelable:true}))&&root.open)root.close()
+  }else if(root.matches('#td4RiskSheet')){block(e);td4RiskClose()}
+  else if(root.matches('[data-ux3-dlg]')){block(e);ux3DlgClose()}
+  else if(root.matches('[data-nt1-zm]')){block(e);nt1ZoomClose()}
+ },true)
+ // Reset only reusable overlays, not every class change during a page render.
+ const observer=new MutationObserver(changes=>{
+  for(const {target} of changes)if(!target.classList.contains('show'))edits.delete(target)
+ })
+ for(const root of document.querySelectorAll('.overlay'))observer.observe(root,{attributes:true,attributeFilter:['class']})
+ let drag
+ function reset(){
+  const old=drag
+  drag=null
+  if(!old?.moving)return
+  const el=old.panel
+  el.style.translate=old.original
+  if(el.isConnected&&!matchMedia('(prefers-reduced-motion: reduce)').matches)
+   el.animate([{translate:'0 '+old.distance+'px'},{translate:old.original||'0 0'}],{duration:155,easing:'ease-out'})
+ }
+ window.addEventListener('touchstart',e=>{
+  reset()
+  if(!phone()||e.touches.length!==1||e.target.closest(controls))return
+  const root=e.target.closest(layers)
+  if(!root)return
+  const panel=panelFor(root),head=panel&&headerFor(panel)
+  if(!head||!head.contains(e.target)||head.offsetHeight>150)return
+  const t=e.touches[0]
+  drag={root,panel,head,x:t.clientX,y:t.clientY,id:t.identifier,original:panel.style.translate}
+ },{capture:true,passive:true})
+ window.addEventListener('touchmove',e=>{
+  if(!drag)return
+  const t=e.touches[0],d=drag
+  if(e.touches.length!==1||t.identifier!==d.id||!e.cancelable)return reset()
+  const dy=t.clientY-d.y,dx=Math.abs(t.clientX-d.x)
+  if(!d.moving&&Math.max(dx,Math.abs(dy))<4)return
+  if(dy<0||dx>Math.max(10,dy*.6))return reset()
+  block(e)
+  d.moving=true
+  d.distance=Math.min(146,dy)
+  d.panel.style.translate='0 '+d.distance+'px'
+ },{capture:true,passive:false})
+ window.addEventListener('touchcancel',reset,true)
+ window.addEventListener('touchend',e=>{
+  const d=drag,t=e.changedTouches[0]
+  if(!d?.moving)return reset()
+  block(e)
+  if(!t||t.identifier!==d.id||e.touches.length||t.clientY-d.y<90||Math.abs(t.clientX-d.x)>(t.clientY-d.y)*.6||
+     !d.head.isConnected||!d.panel.getClientRects().length||headerFor(d.panel)!==d.head)return reset()
+  drag=null
+  d.panel.style.translate=d.original
+  dismissLayer(d.root)
+ },{capture:true,passive:false})
+})()
+
+</script>
 </body>
 </html>
