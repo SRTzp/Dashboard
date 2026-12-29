@@ -341,6 +341,8 @@ def main():
     ap.add_argument('--selftest', action='store_true')
     a = ap.parse_args()
     if a.selftest: return selftest()
+    import us_sessions
+    us_sessions.refresh_calendar()
 
     prices = fetch(RAW_SYMS)                                           # ราคาดิบ: ratio อื่น
     adj = fetch(ADJ_SYMS, dl=lambda s: _download(s, adjust=True))      # adjusted: ACWI_BIL / HYG_IEI เท่านั้น

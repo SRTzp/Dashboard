@@ -563,4 +563,6 @@ def main():
 
 
 if __name__ == '__main__':
+    import us_sessions
+    us_sessions.refresh_calendar()
     sys.exit(main())

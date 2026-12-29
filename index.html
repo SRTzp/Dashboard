@@ -31873,7 +31873,34 @@ function ux3Holidays(y){
   if(y === 2025) s.add('2025-01-09');   /* one-off closure */
   return (UX3_HOL[y] = s);
 }
-function ux3IsSession(iso){ const d = new Date(iso + 'T00:00:00Z'), w = d.getUTCDay(); return w >= 1 && w <= 5 && !ux3Holidays(d.getUTCFullYear()).has(iso); }
+
+// Complete cash equity calendars only. A full closure supersedes a half-day.
+function nyseRow(y,row,prior,now){
+ if(!/^\d{4}$/.test(y)||typeof row?.checked!=='string'||!/^\d{4}-\d\d-\d\d$/.test(row.checked)||
+    !Number.isFinite(Date.parse(row.checked))||ux3Iso(new Date(row.checked))!==row.checked||
+    row.checked>now||row.checked<(prior?.checked||'')||+y<+row.checked.slice(0,4)||+y>+row.checked.slice(0,4)+3)return null
+ const {closed,early}=row
+ const weekday=d=>{const v=new Date(y+'-'+d);return typeof d==='string'&&/^\d\d-\d\d$/.test(d)&&Number.isFinite(+v)&&ux3Iso(v)===y+'-'+d&&![0,6].includes(v.getUTCDay())}
+ if(![closed,early].every(a=>Array.isArray(a)&&a.length<=20&&a.every((d,i)=>weekday(d)&&(!i||a[i-1]<d)))||early.length>8||early.some(d=>closed.includes(d)))return null
+ const required=[...ux3Holidays(+y)].map(d=>d.slice(5))
+ const friday=ux3Iso(new Date(+ux3Nth(+y,11,4,4)+86400000)).slice(5)
+ if([...required,...(prior?.closed||[])].some(d=>!closed.includes(d))||
+    [friday,'07-03','12-24',...(prior?.early||[])].some(d=>weekday(d)&&!closed.includes(d)&&!early.includes(d)))return null
+ return {checked:row.checked,closed,early}
+}
+
+const nyseYears=new Map();
+function installNyse(rows,now){
+  let changed=false;
+  for(const [year,value] of Object.entries(rows||{})){
+    const old=nyseYears.get(year),row=nyseRow(year,value,old,now);
+    if(!row)continue;
+    nyseYears.set(year,row);
+    changed ||= String(old?.closed)!==String(row.closed)||String(old?.early)!==String(row.early);
+  }
+  return changed;
+}
+function ux3IsSession(iso){ const row=nyseYears.get(iso.slice(0,4)); if(row?.closed.includes(iso.slice(5)))return false; const d = new Date(iso + 'T00:00:00Z'), w = d.getUTCDay(); return w >= 1 && w <= 5 && !ux3Holidays(d.getUTCFullYear()).has(iso); }
 function ux3PrevSession(iso){ const d = new Date(iso + 'T00:00:00Z'); do{ d.setUTCDate(d.getUTCDate() - 1); }while(!ux3IsSession(ux3Iso(d))); return ux3Iso(d); }
 const ux3Clock=new Intl.DateTimeFormat('en-CA', {timeZone:'America/New_York', year:'numeric', month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit', hourCycle:'h23'});
 function ux3Et(nowMs){
@@ -31882,7 +31909,9 @@ function ux3Et(nowMs){
 }
 // NYSE published half-days. Apply the same 15-minute settlement buffer as a full close.
 function ux3Cut(day){
-  return ['2025-07-03','2025-11-28','2025-12-24','2026-11-27','2026-12-24','2027-11-26','2028-07-03','2028-11-24'].includes(day) ? 13*60+15 : UX3_CLOSE_MIN;
+  const row=nyseYears.get(day.slice(0,4));
+  if(row)return row.early.includes(day.slice(5))?13*60+15:UX3_CLOSE_MIN;
+  return ['2025-07-03','2025-11-28','2025-12-24','2026-11-27','2026-12-24','2027-11-26','2028-07-03','2028-11-24','2029-07-03','2029-11-23','2029-12-24'].includes(day) ? 13*60+15 : UX3_CLOSE_MIN;
 }
 function ux3LastDone(nowMs){ const e = ux3Et(nowMs == null ? Date.now() : nowMs); return ux3IsSession(e.date) && e.mins >= ux3Cut(e.date) ? e.date : ux3PrevSession(e.date); }
 /* how many completed US sessions are newer than asOf · 0 = up to date · null = unreadable */
@@ -32214,10 +32243,30 @@ function rrgAutoOnce(){
   rrgRefresh(false);
 }
 /* RRG1c — แท็บกลับมามองเห็น / กลับจาก bfcache → ทำคิวต่อ · watchdog เช็คทุก 15 วิ */
-window.addEventListener('pageshow',refreshSetCalendar);
-window.addEventListener('online',refreshSetCalendar);
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshSetCalendar();});
-setInterval(()=>{if(!document.hidden)refreshSetCalendar();},30*60000);
+const nyseKey='investment.nyse.v1';
+try{installNyse(JSON.parse(localStorage.getItem(nyseKey)),thaiToday());}catch{}
+let nyseBusy=false,nyseAt=0;
+async function refreshNyse(){
+  if(nyseBusy||Date.now()-nyseAt<300000)return;
+  nyseBusy=true;
+  const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),8000);
+  try{
+    const result=await fetch('https://rb-delivery-7hf42.srtp.chatgpt.site/v1/us-calendar',{
+      signal:ctl.signal,cache:'no-store',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer'
+    });
+    if(!result.ok)return;
+    const changed=installNyse(await result.json(),thaiToday());
+    if(!nyseYears.size)return;
+    nyseAt=Date.now();
+    try{localStorage.setItem(nyseKey,JSON.stringify(Object.fromEntries(nyseYears)));}catch{}
+    if(changed&&state&&!document.querySelector('input:focus,textarea:focus,[contenteditable]:focus,dialog[open]'))render();
+  }catch{}finally{clearTimeout(timer);nyseBusy=false;}
+}
+function refreshMarkets(){refreshSetCalendar();refreshNyse();}
+window.addEventListener('pageshow',refreshMarkets);
+window.addEventListener('online',refreshMarkets);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshMarkets();});
+setInterval(()=>{if(!document.hidden)refreshMarkets();},30*60000);
 document.addEventListener('visibilitychange', ()=>{ if(!document.hidden) rrgResume('visible'); });
 window.addEventListener('pageshow', e=>{ if(e && e.persisted) rrgResume('pageshow'); });
 setInterval(rrgWatchdog, 15000);
