@@ -12,7 +12,7 @@ function fn(name) {   // whole top-level function by brace matching
   for (; i < src.length; i++) { if (src[i] === '{') d++; else if (src[i] === '}' && --d === 0) break; }
   return src.slice(a, i + 1);
 }
-const code = block('const RRG_BUILD', '/* ---------- ดึงราคาจาก Twelve Data') + '\n' + fn('rrgSeries') + '\n' + fn('rrgBuildRows') + '\nlet rrgTrimDate = "";\n' + fn('rrgEtNow') + '\n' + fn('rrgProvCut') + '\nlet REF = null; function rrgToday(){ return REF; }\n';
+const code = block('const UX3_CLOSE_MIN','function ux3DataAsOf(') + block('const RRG_BUILD', '/* ---------- ดึงราคาจาก Twelve Data') + '\n' + fn('rrgSeries') + '\n' + fn('rrgBuildRows') + '\nlet rrgTrimDate = "";\n' + fn('rrgEtNow') + '\n' + fn('rrgProvCut') + '\nlet REF = null; function rrgToday(){ return REF; }\n';
 let NOW = Date.UTC(2030, 0, 15, 12, 0);   // fixed fake clock (after the close in New York) so synthetic data is never "today"
 class FakeDate extends Date { constructor(...a) { a.length ? super(...a) : super(NOW); } static now() { return NOW; } }
 const ctx = vm.createContext({ Math, Date: FakeDate, Intl, Map, Array, Object, console, parseInt });

@@ -16,6 +16,7 @@ const api = new Function(`
   let coreCancelledList=[], coreCardsList=[];
   ${section('function pxYSym(', 'function pxStart(')}
   ${section('function portStockQuote(', '/* every account (the view')}
+  ${section('const UX3_CLOSE_MIN', 'function ux3DataAsOf(')}
   ${section('function mt1StaleDays(', 'function mt1Reached(')}
   ${section('function nt1bPx(', 'const nt1bFmt')}
   ${section('function nt1bLevelPx(', '/* ── NT2')}

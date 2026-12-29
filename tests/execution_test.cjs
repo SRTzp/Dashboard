@@ -18,6 +18,8 @@ const s=vm.createContext({
   re4Open:(...a)=>action=a,ex2bQuick:id=>action=['mark',id],
   RiskEngine:{mpFor:id=>({weekPct:id==='X'?1.5:1.2})}
 });
+s.Date=class extends Date {static now(){return Date.parse(today+'T22:00:00Z')}};
+vm.runInContext(html.slice(html.indexOf('const UX3_CLOSE_MIN'),html.indexOf('function ux3DataAsOf(')),s);
 for(const name of `todayTask todayEntryLabel vs2Price mt1StaleDays focusLegacy focusTodayReady focusTodayStage1 ex2Cfg ex2Base ex2Day ex2Hm ex2Log ex2Biz ex2NextBiz tdDow ex2PlanDays ex2Timed ex2Due ex2Decision ex2Reached ex2Wrap ex2Skip ex2bFoot ex2Later ex2Drop sx1Bias mp3S1 ex2BcGet ex2BcRows ex2BcTodo ex2BrokerItem ex2BrokerRender ex2Head ex2Ticket ex2BcCurrent ex2BcWrite ex2MatchRest ex2Tick ex2OrderAction bdFill bdCancelLv td6bDoNow au2Outcome au2Exec au2WeekExec au2ChipHtml ex2NotPlacedOpen ex2MarkPlaced re1Pct mpWeekCap mpWeekText`.split(' ')){
   const start=html.indexOf('function '+name+'(');assert.ok(start>=0,name);
   let script='',ok=false;

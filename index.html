@@ -15145,9 +15145,9 @@ function frRows(){
   const add = (key, name, age, lim, extra)=>{
     let st = age==null ? 'none' : age > lim ? (age > lim*2 ? 'old' : 'stale') : 'ok';
     if(extra && extra.force) st = extra.force;
-    rows.push({key, name, age, st, stale: st==='stale' || st==='old', txt: age==null ? '—' : age + 'd'});
+    rows.push({key, name, age, st, stale: st==='stale' || st==='old', txt: age==null ? '—' : age + (['rrg','regime'].includes(key)?(age===1?' session':' sessions'):'d')});
   };
-  try{ add('regime', 'Regime (fundflow.json)', ffJson ? rm1Regime().ageDays : null, RiskEngine.POLICY.regime.freshDays); }catch(e){ add('regime', 'Regime (fundflow.json)', null, RiskEngine.POLICY.regime.freshDays); }
+  try{ add('regime', 'Regime (fundflow.json)', ffJson ? ffBizDaysSince(rm1Regime().asOf) : null, RiskEngine.POLICY.regime.freshDays); }catch(e){ add('regime', 'Regime (fundflow.json)', null, RiskEngine.POLICY.regime.freshDays); }
   try{
     const cur = wiCurDoc(), oth = wiOtherDoc();
     if(cur) add('wi', 'Weekly Impact', 0, 0);
@@ -15161,13 +15161,13 @@ function frRows(){
   }catch(e){ add('pb', 'Macro Playbook', null, 30); }
   try{
     const r = (ffState().rrg) || {}, has = (r.rowsD||[]).length || (r.rowsW||[]).length;
-    const ag = has && r.day ? frDayDiff(r.day, rrgToday()) : null;
+    const ag = has ? ux3Behind(r.lastBar) : null;
     add('rrg', 'Relative-trend sectors', ag, 0, ag==null ? null : {force: ag<=0 ? 'ok' : ag>3 ? 'old' : 'stale'});
   }catch(e){ add('rrg', 'Relative-trend sectors', null, 0); }
   return rows;
 }
 function frTag(key){
-  try{ const r = frRows().find(x=>x.key===key); return r && r.stale ? `<small class="frTag" data-fr-tag="${key}" title="Data is ${r.age} day${r.age===1?'':'s'} old">${r.age}d</small>` : ''; }catch(e){ return ''; }
+  try{ const r = frRows().find(x=>x.key===key); return r && r.stale ? `<small class="frTag" data-fr-tag="${key}" title="Data age · ${r.txt}">${r.txt}</small>` : ''; }catch(e){ return ''; }
 }
 function frPanelHtml(){
   const dot = {ok:'🟢', stale:'🟡', old:'🔴', none:'⚪'};
@@ -17007,7 +17007,7 @@ function vs2Holding(it, pv, a){
   }
   const manual = sat || pv.priceSrc === 'manual';
   const stamp = pv.priceAt ? (sat ? hf5When(pv.priceAt) : String(pv.priceAt).slice(0,10)) : '';
-  const old = pv.price > 0 && (!stamp || (sat ? pv.stale : mt1StaleDays(stamp,thaiToday()) > 3));
+  const old = pv.price > 0 && (!stamp || (sat ? pv.stale : mt1StaleDays(stamp,undefined,it.ref?.market || it.ref?.ticker || it.sym) > 3));
   const date = pv.price > 0 ? (old ? 'Outdate · ' : '') + (stamp || 'Undated') : 'No price';
   const metrics = '<span class="vs2-prices">' + vs2Metric(manual ? 'Last' : 'Close',vs2Price(pv.price))
     + vs2Metric('SL',vs2Price(pv.stop)) + (goal > 0 ? vs2Metric(label,vs2Price(goal)) : '') + '</span>';
@@ -17883,7 +17883,7 @@ function todayTask(x,a,single){
   const near=a.k==='stop-near', move=a.k==='stop'||a.attr?.includes('="stop"');
   if(!near && !move && a.k!=='mt1' && a.dn!==11) return null;
   const sat=it.kind==='sat', stamp=pv.priceAt?(sat?hf5When(pv.priceAt):String(pv.priceAt).slice(0,10)):'';
-  const stale=!(pv.price>0)||!stamp||(sat?pv.stale:mt1StaleDays(stamp,thaiToday())>3);
+  const stale=!(pv.price>0)||!stamp||(sat?pv.stale:mt1StaleDays(stamp,undefined,it.ref?.market || it.ref?.ticker || it.sym)>3);
   const warning=stale?(stamp?'Outdate · '+stamp:'Price unverified'):'';
   if(near){
     const crossed=a.sortD<0, event=crossed?(pv.dir==='short'?'Above SL':'Below SL'):a.sortD===0?'At SL':'Near SL';
@@ -23943,7 +23943,7 @@ function lr5cData(){
             quote=portStockQuote(sym,card);
             if(!quote&&card?.pxSrc!=='auto'&&!card?.pxDate&&+card?.px>0)
               quote={source:'Manual',price:+card.px};
-            stale=!!quote&&(!quote.date||mt1StaleDays(quote.date,thaiToday())>3);
+            stale=!!quote&&(!quote.date||mt1StaleDays(quote.date,undefined,card?.market || coreMarketOf(sym))>3);
           }else{
             const last=(satIdeasList||[]).find(i=>i.accts?.[id]?.trade_id===t.id)?.lastPx;
             const at=Date.parse(last?.at);
@@ -31690,19 +31690,21 @@ function rrgEtNow(){
     .formatToParts(new Date(Date.now())).forEach(x=>{ p[x.type] = x.value; });
   return {date: p.year+'-'+p.month+'-'+p.day, mins: parseInt(p.hour,10)*60 + parseInt(p.minute,10)};
 }
-function rrgProvCut(){ const e = rrgEtNow(); return e.mins < 16*60+15 ? e.date : null; }
-/* RRG1 D — สดต้อง: ดึงวันนี้ + โมเดลปัจจุบัน + แท่งล่าสุดของตลาดไม่เก่าเกิน RRG_MAXAGE วันปฏิทิน (หลวม ๆ ไม่ผูกปฏิทินวันหยุด) */
+function rrgProvCut(){ const e = rrgEtNow(); return !ux3IsSession(e.date) || e.mins < ux3Cut(e.date) ? e.date : null; }
+// Fetch dates can change over a weekend without a new completed bar.
 const RRG_MAXAGE = 4;
 function rrgBarsFresh(r, today){
-  if(!r || !r.lastBar) return false;
-  const d = rrgDayDiff(r.lastBar, today || rrgToday());
-  return d >= -1 && d <= RRG_MAXAGE;
+  const age=marketAge(r?.lastBar,'US',Date.now(),today);
+  return age!==null && age<=RRG_MAXAGE;
+}
+function rrgCurrent(r){
+  return !!r && (r.day===rrgToday() || marketAge(r.lastBar,'US')===0);
 }
 function rrgOutdated(r){ return !!(r && ((r.rowsD||[]).length || (r.rowsW||[]).length) && r.model !== RRG_MODEL); }
 /* RRG1b — แถวที่มีแต่ผลโมเดลเก่า: ห้ามใส่กล่อง/ป้ายสถานะใหม่ (Leading เก่า ≠ Outperforming) */
 function rrgWaiting(x){ return !!(x && !x.err && x.model !== RRG_MODEL); }
 function rrgCacheFresh(f){
-  return !!(f && f.rrg && f.rrg.day === rrgToday() && (f.rrg.rowsD||[]).length && (f.rrg.rowsD||[]).some(r=>r && (r.tailF || r.tail)) && f.rrg.model === RRG_MODEL && rrgBarsFresh(f.rrg)
+  return !!(f && f.rrg && rrgCurrent(f.rrg) && (f.rrg.rowsD||[]).length && (f.rrg.rowsD||[]).some(r=>r && (r.tailF || r.tail)) && f.rrg.model === RRG_MODEL && rrgBarsFresh(f.rrg)
     && !(f.rrg.prov && rrgProvCut() !== f.rrg.prov));   /* RV1b — ดึงตอนตลาดยังเปิด (ทิ้งแท่งวันนี้) → หลังปิดถือว่าเก่า ดึงใหม่ */
 }
 function rrgTf(){ return ffState().rrgTf === 'W' ? 'W' : 'D'; }
@@ -31873,19 +31875,77 @@ function ux3Holidays(y){
 }
 function ux3IsSession(iso){ const d = new Date(iso + 'T00:00:00Z'), w = d.getUTCDay(); return w >= 1 && w <= 5 && !ux3Holidays(d.getUTCFullYear()).has(iso); }
 function ux3PrevSession(iso){ const d = new Date(iso + 'T00:00:00Z'); do{ d.setUTCDate(d.getUTCDate() - 1); }while(!ux3IsSession(ux3Iso(d))); return ux3Iso(d); }
+const ux3Clock=new Intl.DateTimeFormat('en-CA', {timeZone:'America/New_York', year:'numeric', month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit', hourCycle:'h23'});
 function ux3Et(nowMs){
-  const p = {}; new Intl.DateTimeFormat('en-CA', {timeZone:'America/New_York', year:'numeric', month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit', hourCycle:'h23'}).formatToParts(new Date(nowMs)).forEach(x=>{ p[x.type] = x.value; });
+  const p = {}; ux3Clock.formatToParts(new Date(nowMs)).forEach(x=>{ p[x.type] = x.value; });
   return {date:p.year + '-' + p.month + '-' + p.day, mins:parseInt(p.hour, 10) * 60 + parseInt(p.minute, 10)};
 }
-function ux3LastDone(nowMs){ const e = ux3Et(nowMs == null ? Date.now() : nowMs); return ux3IsSession(e.date) && e.mins >= UX3_CLOSE_MIN ? e.date : ux3PrevSession(e.date); }
+// NYSE published half-days. Apply the same 15-minute settlement buffer as a full close.
+function ux3Cut(day){
+  return ['2025-07-03','2025-11-28','2025-12-24','2026-11-27','2026-12-24','2027-11-26','2028-07-03','2028-11-24'].includes(day) ? 13*60+15 : UX3_CLOSE_MIN;
+}
+function ux3LastDone(nowMs){ const e = ux3Et(nowMs == null ? Date.now() : nowMs); return ux3IsSession(e.date) && e.mins >= ux3Cut(e.date) ? e.date : ux3PrevSession(e.date); }
 /* how many completed US sessions are newer than asOf · 0 = up to date · null = unreadable */
 function ux3Behind(asOf, nowMs){
-  const a = String(asOf == null ? '' : asOf).slice(0, 10); if(!/^\d{4}-\d{2}-\d{2}$/.test(a)) return null;
-  let d = ux3LastDone(nowMs), n = 0; while(d > a && n < 400){ n++; d = ux3PrevSession(d); } return n;
+  const a = String(asOf == null ? '' : asOf).slice(0, 10); if(!validSessionDate(a)) return null;
+  return marketAge(a,'US',nowMs ?? Date.now());
 }
 /* ── UX3 D · CR1 — a price run that does not silently miss: Today says so when the Screen data is more than 1 completed US session old ── */
 const UX3_ACTIONS_URL = 'https://github.com/SRTzp/Dashboard/actions/workflows/prices.yml';
 const ux3Data = {asOf:'', at:0, busy:false};
+function defaultSetDays(year){
+ return {
+  '2026':'01-01 01-02 03-03 04-06 04-13 04-14 04-15 05-01 05-04 06-01 06-03 07-28 07-29 08-12 10-13 10-16 10-23 12-07 12-10 12-16 12-31',
+  '2027':'01-01 02-22 04-06 04-13 04-14 04-15 05-03 05-04 05-20 06-03 07-19 07-28 08-12 10-13 10-25 12-06 12-10 12-31'
+ }[year]
+}
+// Same-origin public calendar, refreshed by Research Base after authenticated sync.
+const setCache=new Map();
+function setClosures(year){
+  const key='investment.set.closures.v1.'+year;
+  let raw=null;
+  try{raw=localStorage.getItem(key);}catch{}
+  const cached=setCache.get(year);
+  if(cached && cached.raw===raw)return cached.days;
+  const fallback=defaultSetDays(year)?.split(' ');
+  let days=fallback ? new Set(fallback) : null;
+  try{
+    const row=JSON.parse(raw);
+    if(row && validSessionDate(row.checked) && row.checked<=thaiToday() && typeof row.days==='string'){
+      const list=row.days.split(' ');
+      if(list.length>=15 && list.length<=32 && list.every((d,i)=>{
+        const iso=year+'-'+d;
+        return validSessionDate(iso) && ![0,6].includes(new Date(iso).getUTCDay()) && (!i||list[i-1]<d);
+      }) && (!fallback||fallback.every(d=>list.includes(d))))days=new Set(list);
+    }
+  }catch{}
+  setCache.set(year,{raw,days});
+  return days;
+}
+function validSessionDate(d){
+  return /^\d{4}-\d\d-\d\d$/.test(d)&&Number.isFinite(Date.parse(d))&&ux3Iso(new Date(d))===d;
+}
+function marketAge(asOf,market,now=Date.now(),end){
+  if(!validSessionDate(asOf))return null;
+  const thai=market==='TH';
+  const local=thai ? new Date(now+7*3600000) : null;
+  // SET's random closing auction ends by 16:40 Bangkok time.
+  if(thai && local.getUTCHours()*60+local.getUTCMinutes()<16*60+40)local.setUTCDate(local.getUTCDate()-1);
+  const through=end || (thai ? ux3Iso(local) : ux3LastDone(now));
+  if(!validSessionDate(through)||asOf>through)return null;
+  if(thai && !setClosures(asOf.slice(0,4)))return null;
+  let count=0,year='',closed;
+  const start=Date.parse(asOf);
+  for(let t=Date.parse(through);t>start&&count<400;t-=86400000){
+    const date=new Date(t),day=ux3Iso(date);
+    if(!thai){if(ux3IsSession(day))count++;continue;}
+    if(date.getUTCDay()===0||date.getUTCDay()===6)continue;
+    if(day.slice(0,4)!==year){year=day.slice(0,4);closed=setClosures(year);}
+    if(!closed)return null;
+    if(!closed.has(day.slice(5)))count++;
+  }
+  return count;
+}
 function ux3DataAsOf(){ return String((typeof rs2 !== 'undefined' && (rs2.asOf || (rs2.meta && rs2.meta.asOf))) || ux3Data.asOf || ''); }
 function ux3Stale(nowMs){   /* → {asOf, behind} when the newest data is > 1 completed US session old · null = fresh or unknown (never a false alarm) */
   const a = ux3DataAsOf().slice(0, 10), b = ux3Behind(a, nowMs);
@@ -32256,7 +32316,7 @@ function sdHasEv(n){ return !!(n && (n.evidence.summary.trim() || n.evidence.sou
 function sdCur(sym, tf){
   try{
     const r = ffState().rrg || {}, rows = tf === 'W' ? r.rowsW : r.rowsD;
-    if(!(r.day === rrgToday() && r.model === RRG_MODEL && rrgBarsFresh(r) && Array.isArray(rows) && rows.length && Array.isArray(r.rowsD) && r.rowsD.length)) return {ok:false, why:'stale'};
+    if(!(rrgCurrent(r) && r.model === RRG_MODEL && rrgBarsFresh(r) && Array.isArray(rows) && rows.length && Array.isArray(r.rowsD) && r.rowsD.length)) return {ok:false, why:'stale'};
     const x = rows.find(y=>y && y.sym === sym);
     if(!x) return {ok:false, why:'missing'};
     if(x.err || !SD_QPH[x.quad]) return {ok:false, why:'err'};
@@ -32536,9 +32596,9 @@ function rrgDetTog(sym, el){ if(el.open) rrgDetOpen[sym] = true; else delete rrg
 function rrgFreshTxt(r){
   r = r || ffState().rrg || {};
   if(rrgOutdated(r)) return 'Outdated model — refresh pending';
-  if(r.day !== rrgToday()) return 'Not fetched today · stale';
+  if(!rrgCurrent(r)) return 'Latest session missing · stale';
   if(!rrgBarsFresh(r)) return 'As of ' + (r.lastBar || '—') + ' close · stale';
-  return 'Fresh · as of ' + r.lastBar + ' close' + (r.prov && rrgProvCut() === r.prov ? " · today's bar is added after the 16:15 ET close" : '');
+  return 'Fresh · as of ' + r.lastBar + ' close' + (r.prov && rrgProvCut() === r.prov ? " · today's bar is added after the session closes" : '');
 }
 function rrgDetailsHtml(x, tf){
   if(x.err || x.model !== RRG_MODEL) return '';
@@ -32643,14 +32703,14 @@ function sdCurShow(sym, tf){
     if(!x) return {ok:false, why:'missing'};
     if(x.err || !SD_QPH[x.quad]) return {ok:false, why:'err'};
     if(rrgWaiting(x)) return {ok:false, why:'waiting'};   /* RRG1b */
-    return {ok:true, phase:SD_QPH[x.quad], tf, row:x, stale:r.day !== rrgToday() || r.model !== RRG_MODEL || !rrgBarsFresh(r), day:r.day};
+    return {ok:true, phase:SD_QPH[x.quad], tf, row:x, stale:!rrgCurrent(r) || r.model !== RRG_MODEL || !rrgBarsFresh(r), day:r.day};
   }catch(e){ return {ok:false, why:'error'}; }
 }
 function tdSectorsHtml(){
   try{
     const syms = sdFollowed(), tf = rrgTf(), TFL = tf === 'W' ? 'Weekly' : 'Daily';
     const r0 = ffState().rrg || {}, rows0 = tf === 'W' ? r0.rowsW : r0.rowsD, hasCache = Array.isArray(rows0) && rows0.length;
-    const stale = hasCache && (r0.day !== rrgToday() || r0.model !== RRG_MODEL || !rrgBarsFresh(r0));
+    const stale = hasCache && (!rrgCurrent(r0) || r0.model !== RRG_MODEL || !rrgBarsFresh(r0));
     const asOf = stale ? `<span class="sub" data-sd-asof>as of ${ffEsc(sdDateTxt(r0.day))}</span>` : '';
     const head = `<div class="sd-th" data-sd-th><b>Sectors · ${TFL}</b>${asOf}</div>`;   /* TD4c — หัวเดียว (ไม่มีป้าย SECTORS ซ้อนบน) */
     let body;
@@ -32743,7 +32803,7 @@ function ffRenderThemes(){
       msg = TF.label + ' · Data as of ' + ffEsc(d) + (r.src === 'job' ? ' · from the 05:30 job' : ' · ' + ok.length + '/' + rows.length + ' items')
           + (bad ? ' · <b style="color:var(--amber)">' + bad + ' could not be calculated</b>' : '');
       if(rrgOutdated(r) || wait.length){ msg += ' · <b>' + (wait.length ? wait.length + ' waiting for refresh (old model)' : 'Outdated model — refresh to update') + '</b>'; cls = 'amber'; }
-      else if(r.day !== rrgToday() || !rrgBarsFresh(r)){ msg += ' · <b>stale</b>'; cls = 'amber'; }
+      else if(!rrgCurrent(r) || !rrgBarsFresh(r)){ msg += ' · <b>stale</b>'; cls = 'amber'; }
       if(r.src === 'job' && rrgMissTxt(r.jobMiss)){ msg += ' · <b style="color:var(--amber)">' + ffEsc(rrgMissTxt(r.jobMiss)) + '</b>'; cls = 'amber'; }
       if(tf === 'W' && ok.some(x=>x.preview)){ const pv = ok.find(x=>x.preview).preview; msg += ' · latest week still open (to ' + ffEsc(sdDateTxt(pv.asOf)) + ') — classified on last completed week'; }
     }
@@ -32918,14 +32978,7 @@ function ffPoolFactor(pool){
     pool: pool==='ladder' ? 'ladder' : 'winner', equity: r.equity, credit: r.credit, asOf: r.asOf};
 }
 function ffCoreNow(){ return ffPoolFactor('winner'); }
-function ffBizDaysSince(iso){
-  const m = String(iso||'').match(/^(\d{4})-(\d{2})-(\d{2})/); if(!m) return null;
-  /* NUM2 — "วันนี้" = thaiToday() · นับแบบวันที่ล้วน (UTC) ไม่ขึ้นกับเขตเวลาเครื่อง */
-  const t = thaiToday().match(/^(\d{4})-(\d{2})-(\d{2})/); if(!t) return null;
-  const d = new Date(Date.UTC(+m[1], +m[2]-1, +m[3])), now = new Date(Date.UTC(+t[1], +t[2]-1, +t[3]));
-  let n=0; while(d < now){ d.setUTCDate(d.getUTCDate()+1); const w=d.getUTCDay(); if(w!==0 && w!==6) n++; }
-  return n;
-}
+function ffBizDaysSince(iso){return marketAge(String(iso||'').slice(0,10),'US');}
 async function ffLoadJson(force){
   if(ffJsonLoading) return;
   if(!force && ffJsonAt && (Date.now()-ffJsonAt) < 10*60000) return;
@@ -36779,9 +36832,9 @@ function hf5SatRow(it){
 /* ═══ MT1 B · Momentum scale-out in Today › Manage (from the daily close) · Sell 1/3 sheet ═══
    Per card: card.mt1 = {qty0, sales:[{k, at, qty, px, lock, stopTo}]} — one entry per mark handled (qty 0 = "raise the stop only"). Marks = R_MARKS.mmt on the ORIGINAL stop (rxItemMarks). Price = the card's daily close (c.px / c.pxDate). */
 function mt1Fmt(d){ const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(d || ''); return m ? (+m[3]) + ' ' + DD_MONTHS[+m[2] - 1] : '—'; }
-function mt1StaleDays(pxDate, today){   /* weekdays after the close date up to today (Thai date) — a close older than 3 trading days is stale */
-  const a = Date.parse((pxDate || '') + 'T00:00:00Z'), b = Date.parse((today || '') + 'T00:00:00Z'); if(!(a > 0) || !(b > 0)) return 99;
-  let n = 0; for(let t = a + 864e5; t <= b; t += 864e5){ const w = new Date(t).getUTCDay(); if(w !== 0 && w !== 6) n++; } return n;
+function mt1StaleDays(pxDate, through, market='US'){
+  const exchange=market==='TH'||/\.BK$/i.test(market)?'TH':'US';
+  return marketAge(pxDate,exchange,Date.now(),through) ?? 99;
 }
 function mt1Reached(dir, px, mark){ return px > 0 && mark > 0 && (dir === 'short' ? px <= mark + 1e-9 : px >= mark - 1e-9); }   /* Long ≥ · Short ≤ */
 function mt1Part(qty0, held, mk){   /* shares to sell at a mark: round(1/3 × the original lot) · US whole shares · Thai rounded DOWN to the 100-share board lot · 0 = too few to split (need at least 3 shares / 1 lot of 100 and something left) */
@@ -36795,7 +36848,7 @@ function mt1State(it){
   const pv = posView(it); if(!pv || !(pv.avgEntry > 0)) return null;
   const marks = rxItemMarks(it, pv); if(!marks.length) return null;
   const mt = c.mt1 && Array.isArray(c.mt1.sales) ? c.mt1 : {qty0:null, sales:[]}, n = mt.sales.length, held = +t.qty, qty0 = +mt.qty0 > 0 ? +mt.qty0 : held;
-  const px = +c.px > 0 ? +c.px : null, stale = px != null && mt1StaleDays(c.pxDate, thaiToday()) > 3, dir = pv.dir === 'short' ? 'short' : 'long';
+  const px = +c.px > 0 ? +c.px : null, stale = px != null && mt1StaleDays(c.pxDate,undefined,c.market || coreMarketOf(c.ticker)) > 3, dir = pv.dir === 'short' ? 'short' : 'long';
   const next = n < marks.length && n < MMT_SCALE_OUT.stopTo.length ? marks[n] : null;
   const reached = !!(next && !stale && mt1Reached(dir, px, next.px));
   const stopTo = next ? mt1StopTo(MMT_SCALE_OUT.stopTo[n], marks, pv.avgEntry) : null, canMove = stopTo > 0 && (dir === 'short' ? +t.sl > stopTo + 1e-9 : +t.sl < stopTo - 1e-9);
@@ -42693,12 +42746,12 @@ function nt1bPx(sub){ return nt1bStockClose(sub)?.v ?? null; }
 function nt1bStockClose(sub){   /* last close for a Watch / Plan stock (null when unknown) */
   try{
     if(!sub || sub.type !== 'stock') return null;
-    const t = wlSymKey(sub.key), a = pxAuto[pxYSym({ticker:t, market:coreMarketOf(t)})];
+    const t = wlSymKey(sub.key), a = pxAuto[pxYSym({ticker:t, market:sub.market || coreMarketOf(t)})];
     const today = new Date().toISOString().slice(0,10);
-    if(pxWeeklyUsable(a,today)) return {v:a.close, at:a.closeDate};
+    if(pxWeeklyUsable(a,today)) return {v:a.close, at:a.closeDate, market:sub.market || coreMarketOf(t)};
     const c = coreCardsList.find(x=>coreNorm(x.ticker) === coreNorm(t) && Number.isFinite(+x.px) && +x.px > 0
       && (!x.pxDate || pxValidClose(x.pxDate,+x.px,today)));
-    return c ? {v:+c.px, at:c.pxDate || null} : null;
+    return c ? {v:+c.px, at:c.pxDate || null, market:c.market} : null;
   }catch(e){ return null; }
 }
 const nt1bFmt = v=>{ const n = +v; return isFinite(n) ? String(+n.toFixed(n >= 100 ? 2 : 4)) : ''; };
@@ -42710,7 +42763,7 @@ function nt1bLevelPx(m){   /* stock → last close · everything else → the ma
   if(m.subject.type === 'stock'){
     const quote = nt1bStockClose(m.subject);
     if(!quote) return null;
-    return {...quote, src:'close', old:!quote.at || mt1StaleDays(quote.at,thaiToday()) > 3};
+    return {...quote, src:'close', old:!quote.at || mt1StaleDays(quote.at,undefined,quote.market || m.subject.market || coreMarketOf(m.subject.key)) > 3};
   }
   const l = m.lastPx; if(!l) return null;
   return {v:l.v, src:'manual', at:l.at, old:Date.now() - Date.parse(l.at) > 86400000};

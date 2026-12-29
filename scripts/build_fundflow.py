@@ -8,7 +8,7 @@ build_fundflow.py — คำนวณ 6 ratio ของแถบ Regime แล�
 
 ver 3 (RM1): ACWI_BIL และ HYG_IEI = สัญญาณ SMA 20/50 ของ ratio (ไม่ใช่ SMA ของแต่ละ ETF)
   ใช้ราคาปิดแบบ total-return-adjusted เท่านั้น (yfinance auto_adjust=True) — ไม่ fall back เป็นราคาดิบ · ขาดขา = unavailable
-  เฉพาะแท่งที่ตลาด US ปิดแล้ว (ตัดแท่งของวันที่ US ปัจจุบันทิ้ง ถ้ารันก่อน 16:15 America/New_York)
+  เฉพาะแท่งที่ตลาด US ปิดแล้ว (ตัดแท่งของวันที่ US ปัจจุบันทิ้ง ถ้ารันก่อน เวลาปิดตลาด + 15 นาที (America/New_York))
   state: SMA20 > SMA50 → green · < → red · เท่ากัน → state ก่อนหน้า (ไม่มี → neutral) · < 50 แท่งที่ align ได้ → unavailable
 ratio อื่น (HYG_IEF, HG_GC, SPHB_SPLV, RSP_SPY): ราคาปิดดิบ (auto_adjust=False) · EMA เร็ว vs ช้า · ver 2 เดิม
   up         = EMA เร็ว > EMA ช้า ที่แท่งล่าสุด (SMA keys: green→true · red→false · อื่น→null)
@@ -49,7 +49,6 @@ RAW_SYMS = sorted({s for k, v in RATIOS.items() if k not in SMA_KEYS for s in v[
 VER = 3
 MIN_BARS = 60          # น้อยกว่านี้ EMA ยังไม่นิ่ง → ไม่เขียนค่า ratio นั้น
 MIN_OBS_SMA = SMA_PAIR[1]   # RM1: the slow period = minimum aligned observations, otherwise unavailable
-NY_CLOSE = (16, 15)    # ตลาด US ปิด 16:00 + 15 นาที (America/New_York)
 
 
 def ema(vals, span):
@@ -100,11 +99,12 @@ def ratio_series(a, b):
 
 
 def drop_partial(series, now=None):
-    """RM1: ตัดแท่งของวันที่ US ปัจจุบันทิ้ง ถ้ายังไม่ถึง 16:15 America/New_York (แท่งยังไม่ปิด)"""
+    """RM1: ตัดแท่งของวันที่ US ปัจจุบันทิ้ง ถ้ายังไม่ถึง เวลาปิดตลาด + 15 นาที (America/New_York) (แท่งยังไม่ปิด)"""
     from zoneinfo import ZoneInfo
     now = now or datetime.datetime.now(datetime.timezone.utc)
     ny = now.astimezone(ZoneInfo('America/New_York'))
-    if (ny.hour, ny.minute) >= NY_CLOSE: return series
+    import us_sessions
+    if us_sessions.is_session(ny.date()) and ny.hour * 60 + ny.minute >= us_sessions.close_min(ny.date()): return series
     return {d: v for d, v in series.items() if d < ny.date()}
 
 

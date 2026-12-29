@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """UX3 · US (NYSE) trading calendar — no network, stdlib only.
 holidays(year) · is_session(d) · prev_session(d) · last_completed_session(now_utc) · sessions_behind(as_of, now_utc)
-A session counts as completed from 16:15 ET (same cut as the app's rrgProvCut). Half-days (13:00 close) are treated like full days.
+A session counts as completed from 16:15 ET (same cut as the app's rrgProvCut). Scheduled early closes count from 13:15 ET.
 The JS twin lives in index.html (ux3*) — both are tested against tests/fixtures/us_calendar.json."""
 import datetime as dt
 from zoneinfo import ZoneInfo
@@ -74,10 +74,18 @@ def prev_session(d):
     return d
 
 
+# https://www.nyse.com/trade/hours-calendars — scheduled equity half-days.
+EARLY = frozenset('2025-07-03 2025-11-28 2025-12-24 2026-11-27 2026-12-24 2027-11-26 2028-07-03 2028-11-24'.split())
+
+
+def close_min(day):
+    return 13 * 60 + 15 if day.isoformat() in EARLY else CLOSE_MIN
+
+
 def last_completed_session(now_utc):
     et = now_utc.astimezone(ET)
     d = et.date()
-    if is_session(d) and et.hour * 60 + et.minute >= CLOSE_MIN:
+    if is_session(d) and et.hour * 60 + et.minute >= close_min(d):
         return d
     return prev_session(d)
 

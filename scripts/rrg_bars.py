@@ -45,10 +45,10 @@ def clean(rows):
 
 
 def drop_partial(rows, now_utc):
-    """a bar dated today (ET) before 16:15 ET is an intraday bar — never keep it"""
+    """a bar dated today (ET) before the session close plus 15 minutes is an intraday bar — never keep it"""
     et = now_utc.astimezone(us_sessions.ET)
     today = et.date().isoformat()
-    if et.hour * 60 + et.minute < us_sessions.CLOSE_MIN:
+    if not us_sessions.is_session(et.date()) or et.hour * 60 + et.minute < us_sessions.close_min(et.date()):
         return [r for r in rows if r[0] < today]
     return rows
 
