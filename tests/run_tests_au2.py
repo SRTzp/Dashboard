@@ -174,7 +174,10 @@ def cd_case(pw, w, h):
         check(f"{tag} after the fill the chip counts it as placed (x +1)", c1["x"] == c0["x"] + 1 and c1["y"] == c0["y"], [c0, c1])
         js(page, "()=>{ document.getElementById('cbSave') && coreSheetClose(); }")
         # Not taken → reason, row disappears, chip updates
-        js(page, "(id)=>{ (%s)(id).querySelector('[data-re2-btn=cancel]').click(); }" % row, K2); page.wait_for_timeout(500)
+        # The fill can cause the mock feed to re-emit K2's original price.
+        # Seed the second passed entry and click its actual button in one browser task.
+        js(page, "(id)=>{ (%s)(id); (%s)(id).querySelector('[data-re2-btn=cancel]').click(); }" % (mk, row), K2)
+        page.wait_for_timeout(500)
         pre = js(page, "()=>{ const r = document.getElementById('cxReason'); return r ? r.value : null; }")
         check(f"{tag} Not taken › opens the reason picker (Missed preselected)", pre == "missed", pre)
         opts = js(page, "()=>[...document.getElementById('cxReason').options].map(o=>o.value).join()")
