@@ -7052,7 +7052,7 @@ html body #mainWrap #tabWatch .aiChips .seg button[data-key]{font-size:12px!impo
 <a class="skipContent" href="#tabToday" onclick="event.preventDefault();document.getElementById(TAB_MAP[activeTab]).focus()">ข้ามไปยังเนื้อหาหลัก</a>
 <header class="topbar">
   <div class="brand" title="Trading Dashboard — total risk + trading journal · THB base">
-    <span class="brandMark" aria-hidden="true"><i></i><i></i><i></i></span><span class="brandName">Trading</span><span class="phonePageName phoneToday" aria-hidden="true">Today</span><span class="phonePageName phoneJournal" aria-hidden="true">Journal</span><span class="phonePageName phonePort" aria-hidden="true">Port</span>
+    <span class="brandMark" aria-hidden="true"><i></i><i></i><i></i></span><span class="brandName">Trading</span><span class="phonePageName phoneJournal" aria-hidden="true">Journal</span><span class="phonePageName phonePort" aria-hidden="true">Port</span>
     <button type="button" class="brandSync" id="brandSync" onclick="brandSyncTap(event)" title="Sync"><span class="acctDot" id="acctDot"></span><span id="brandSyncTime">—</span></button>
   </div>
 
@@ -18021,13 +18021,16 @@ function todayBookSelect(id){
   todayRefresh(true);
   window.scrollTo(0,0);
 }
-function todayBooks(){
+function todayBooks(weekend=false){
   const ids=td6bAccts();
   if(ids.length<2||focusLegacy()||v491Parking.has('today.compactLayout'))return '';
-  const pick=todaySingle&&ids.includes(acctActive)?acctActive:'';
-  const compact= '<select class="compactBook" aria-label="Account" onchange="todayBookSelect(this.value)">'+['',...ids].map(id=>'<option value="'+escHtml(id)+'" '+(id===pick?'selected':'')+'>'+(id?escHtml(lr2AcctWord([id])):'Both')+'</option>').join('')+'</select>';
-  return compact+'<div class="today-books" role="group" aria-label="Today accounts">'+['',...ids].map(id=>
-    '<button type="button" value="'+escHtml(id)+'" onclick="todayBookSelect(this.value)" aria-pressed="'+(pick===id)+'">'+
+  // Weekend keeps the account switcher. Both is a Daily-only portfolio filter.
+  const options=weekend?ids:['',...ids];
+  const handler=weekend?'acctSwitch(this.value);this.value=acctActive':'todayBookSelect(this.value)';
+  const pick=weekend||todaySingle&&ids.includes(acctActive)?acctActive:'';
+  const compact= '<select class="compactBook" aria-label="Account" onchange="'+handler+'">'+options.map(id=>'<option value="'+escHtml(id)+'" '+(id===pick?'selected':'')+'>'+(id?escHtml(lr2AcctWord([id])):'Both')+'</option>').join('')+'</select>';
+  return compact+'<div class="today-books" role="group" aria-label="Today accounts">'+options.map(id=>
+    '<button type="button" value="'+escHtml(id)+'" onclick="'+handler+'" aria-pressed="'+(pick===id)+'">'+
     (id?escHtml(lr2AcctWord([id])):'Both')+'</button>').join('')+'</div>';
 }
 function v491DailyModel(M){
@@ -18046,10 +18049,10 @@ function v491DailyModel(M){
 }
 function v491TodayHeading(M, wk, mode, market, phone){
   let alerts = {risk:'', notices:''}; try{ alerts = td6cTitleHtml(true, !wk && todaySingle && !focusLegacy() && !v491Parking.has('today.compactLayout') ? acctActive : null); }catch(e){ console.warn('Today header:', e); }
-  if(!wk&&!focusLegacy()&&!v491Parking.has('today.compactLayout')){
+  if(!focusLegacy()&&!v491Parking.has('today.compactLayout')){
     return `<header class="dailyTools" data-ln4-status>
       <details><summary>Today</summary><div data-td6d-stat>${lr2DateHtml(phone)}${alerts.risk}${alerts.reminders||''}${nt1bGoal(M)}${mode}<button onclick="switchTab('plan')">Plan</button><button onclick="this.closest('details').open=false;toggleMoreMenu(event)">More ›</button><button onclick="brandSyncTap(event)">Sync</button></div></details>
-      ${todayBooks()}${market}<button class="newPlanDE" onclick="bdNewOpen()">＋ Plan</button>
+      ${todayBooks(wk)}${market}<button class="newPlanDE" onclick="bdNewOpen()">＋ Plan</button>
       ${alerts.limit||''}
     </header>`;
   }
@@ -49074,8 +49077,8 @@ html body #mainWrap #tabToday .dailyDE .oneTask .td6c-dl{justify-self:end}
 }
 @media(max-width:759px){
  html body #mainWrap #tabToday .dailyTools .today-books{display:none}
- html body #mainWrap:has(#tabsMain #tabBtnToday.on):has(#tabToday > .tdWrap .dailyDE) header.topbar{height:0!important;min-height:0!important;padding:0!important;margin:0!important;border:0;background:none}
- html body #mainWrap:has(#tabsMain #tabBtnToday.on):has(#tabToday > .tdWrap .dailyDE) header.topbar :is(.brand,.v491-header-controls){display:none!important}
+ html body #mainWrap:has(#tabsMain #tabBtnToday.on):has(#tabToday > .tdWrap .dailyTools) header.topbar{height:0!important;min-height:0!important;padding:0!important;margin:0!important;border:0;background:none}
+ html body #mainWrap:has(#tabsMain #tabBtnToday.on):has(#tabToday > .tdWrap .dailyTools) header.topbar :is(.brand,.v491-header-controls){display:none!important}
  html body #mainWrap #tabToday .dailyTools{padding-top:max(12px,env(safe-area-inset-top));margin-bottom:10px}
  html body #mainWrap #tabToday .dailyDE .oneTask{grid-template-rows:auto auto;row-gap:3px;min-height:58px}
  html body #mainWrap #tabToday .dailyDE .budgetTitle{margin-bottom:4px}
@@ -49083,7 +49086,7 @@ html body #mainWrap #tabToday .dailyDE .oneTask .td6c-dl{justify-self:end}
  html body #mainWrap #tabToday .dailyDE .dailyBudget .riskline[data-mp-hdr]>span:not(.v491-risk-status) b{font-weight:600}
 }
 @media(min-width:1024px){
- html body #mainWrap #tabToday .v491-today:has(.dailyDE){max-width:1248px;margin-inline:auto;padding-inline:24px}
+ html body #mainWrap #tabToday .v491-today:has(.dailyTools){max-width:1248px;margin-inline:auto;padding-inline:24px}
  html body #mainWrap #tabFlow.flowAdaptive[style*="display: block"]{grid-template-columns:minmax(0,1.32fr) minmax(0,1fr)!important;gap:16px}
  html body #mainWrap #tabFlow.flowAdaptive .agendaList{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;max-height:178px;overflow:auto}
  #tabFlow.flowAdaptive .agendaList .agendaDate{display:none}
@@ -49158,9 +49161,9 @@ html body #mainWrap #tabToday .dailyTools .compactBook{appearance:none;backgroun
  html body #mainWrap #tabToday .dailyTools{margin-bottom:9px}
  html body #mainWrap #tabToday .dailyDE .oneTask .taskSymbol b{font-size:16px}
  html body #mainWrap #tabToday .dailyDE .oneTask{padding-block:6px}
- html body #mainWrap:has(#tabsMain #tabBtnToday.on):has(#tabToday > .tdWrap .dailyDE) .topbar{max-width:100%;padding-inline:var(--padX,max(24px,calc((100% - 1200px)/2)))!important}
- html body #mainWrap:has(#tabsMain #tabBtnToday.on):has(#tabToday > .tdWrap .dailyDE) .topbar .v491-header-controls{display:none!important}
- html body #mainWrap:has(#tabsMain #tabBtnToday.on):has(#tabToday > .tdWrap .dailyDE) #topMid{margin-left:auto}
+ html body #mainWrap:has(#tabsMain #tabBtnToday.on):has(#tabToday > .tdWrap .dailyTools) .topbar{max-width:100%;padding-inline:var(--padX,max(24px,calc((100% - 1200px)/2)))!important}
+ html body #mainWrap:has(#tabsMain #tabBtnToday.on):has(#tabToday > .tdWrap .dailyTools) .topbar .v491-header-controls{display:none!important}
+ html body #mainWrap:has(#tabsMain #tabBtnToday.on):has(#tabToday > .tdWrap .dailyTools) #topMid{margin-left:auto}
 }
 @media(max-width:759px){
  html body #mainWrap #tabToday .dailyDE .td6b-bar.td6b-do{padding:10px 11px}
@@ -49170,7 +49173,7 @@ html body #mainWrap #tabToday .dailyTools .compactBook{appearance:none;backgroun
  html body #mainWrap #tabToday .dailyDE .portblock .tally{padding:0}
  html body #mainWrap #tabToday .dailyDE .tradeRow{min-height:61px}
  html body #mainWrap #tabToday .dailyDE .dailyBudget{padding-block:9px}
- html body #mainWrap #tabToday .dailyDE,html body #mainWrap #tabToday .dailyTools{margin-inline:-1px}
+ html body #mainWrap #tabToday .dailyDE,html body #mainWrap #tabToday .v491-today .td3-pn.wk,html body #mainWrap #tabToday .dailyTools{margin-inline:-1px}
  html body #mainWrap #tabToday .dailyTools{padding-top:max(16px,env(safe-area-inset-top))}
  html body #mainWrap #tabToday .dailyTools .compactBook{min-height:32px!important;height:32px!important}
  html body #mainWrap #tabToday .dailyTools{margin-bottom:10px}
@@ -51077,16 +51080,6 @@ window.todayChanges=(()=>{
 /* Compact phone header. Keep the original headings accessible and the account controls live. */
 :root{--trading-bottom-inset:env(safe-area-inset-bottom,0px)}
 .phonePageName{display:none}
-@media(max-width:759px){
-  html body #mainWrap:has(#tabBtnToday.on):has(#tabToday > .tdWrap .v491-title) > header.topbar .brandName{display:none!important}
-  html body #mainWrap:has(#tabBtnToday.on):has(#tabToday > .tdWrap .v491-title) .phoneToday{
-    display:block;font:750 19px/1.42 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;letter-spacing:-.65px;color:#14243a
-  }
-  html body #mainWrap #tabToday .v491-today .v491-title h1{
-    position:absolute!important;width:1px!important;height:1px!important;overflow:hidden;clip-path:inset(50%);white-space:nowrap
-  }
-  html body #mainWrap #tabToday .v491-heading-details > summary::before{content:"Details";margin-right:5px}
-}
 @media(max-width:759px) and (orientation:portrait){
  html body:has(#tabBtnToday.on) #mainWrap #tabToday .tdWrap .v491-today .dailyTools{
    --page-inset:0px;padding-top:0!important;height:auto!important;min-height:50px!important;box-sizing:border-box
