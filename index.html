@@ -18029,7 +18029,8 @@ function todayBooks(weekend=false){
   const handler=weekend?'acctSwitch(this.value);this.value=acctActive':'todayBookSelect(this.value)';
   const pick=weekend||todaySingle&&ids.includes(acctActive)?acctActive:'';
   const compact= '<select class="compactBook" aria-label="Account" onchange="'+handler+'">'+options.map(id=>'<option value="'+escHtml(id)+'" '+(id===pick?'selected':'')+'>'+(id?escHtml(lr2AcctWord([id])):'Both')+'</option>').join('')+'</select>';
-  return compact+'<div class="today-books" role="group" aria-label="Today accounts">'+options.map(id=>
+  const dailyOnly=weekend?'<button type="button" disabled title="Both is available in Daily only">Both</button>':'';
+  return compact+'<div class="today-books" role="group" aria-label="Today accounts">'+dailyOnly+options.map(id=>
     '<button type="button" value="'+escHtml(id)+'" onclick="'+handler+'" aria-pressed="'+(pick===id)+'">'+
     (id?escHtml(lr2AcctWord([id])):'Both')+'</button>').join('')+'</div>';
 }
@@ -50002,6 +50003,9 @@ html body #mainWrap #tabToday .dailyTools .newPlanDE{font-size:12px!important;pa
 html body #mainWrap #tabToday .dailyTools .today-books{background:#e4ebf3;padding:3px;border-radius:11px;gap:2px}
 html body #mainWrap #tabToday .dailyTools .today-books button{font:550 13px/1.42 var(--de-font)!important;color:#55687f;padding:6px 13px;border-radius:8px;min-height:30px}
 html body #mainWrap #tabToday .dailyTools .today-books button[aria-pressed=true]{color:#075ab7;background:white;box-shadow:0 1px 4px #17345118}
+@media(min-width:760px){
+ html body #mainWrap #tabToday .dailyTools .today-books button:disabled{opacity:.55;cursor:default}
+}
 html body #mainWrap #tabToday .dailyTools .day-risk strong{color:#142f4e}
 @media(min-width:1080px){
  html body #mainWrap #tabToday .dailyDE .dailyBudget{padding:15px 20px}
