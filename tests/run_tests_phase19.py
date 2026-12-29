@@ -104,12 +104,12 @@ KEEP_COUNTS = {"satConfig": 1, "macroPlaybook": 1, "watchlist": 1, "research": 1
 
 
 # ───────────────────────── launcher ─────────────────────────
-def launch(pw, w, h, doc, extra=None, wait="app"):
+def launch(pw, w, h, doc, extra=None, wait="app", *, webkit=False):
     launch_kwargs = {"headless": True}
     if base.CHROMIUM_PATH:
         launch_kwargs["executable_path"] = base.CHROMIUM_PATH
-    browser = pw.chromium.launch(**launch_kwargs)
-    context = browser.new_context(viewport={"width": w, "height": h})
+    browser = pw.webkit.launch() if webkit else pw.chromium.launch(**launch_kwargs)
+    context = browser.new_context(viewport={"width": w, "height": h}, is_mobile=webkit and w<600, has_touch=webkit and w<600)
     from ff_stub import FF_STUB; context.add_init_script(FF_STUB)
     page = context.new_page()
     ce, pe, dialogs = [], [], []
@@ -121,7 +121,7 @@ def launch(pw, w, h, doc, extra=None, wait="app"):
     page.route(re.compile(r"fundflow\.json|open\.er-api\.com|api\.twelvedata\.com"), lambda r: r.fulfill(status=200, content_type="application/json", body=json.dumps({})))
     page.goto("file://" + INDEX, wait_until="load")
     page.wait_for_timeout(150)
-    page.evaluate("() => localStorage.setItem('bkLastBackupAt', String(Date.now()))")   # กันรอบ backup อัตโนมัติ (Mac) ยิงเองระหว่างเทส
+    page.evaluate("() => localStorage.setItem('dashboard.backup.request:testuid', JSON.stringify({at:Date.now()}))")
     page.evaluate("""([doc, extra])=>{ window.__MOCK_UID='testuid'; const db=window.firebase.__mockDb;
         if(doc) db.__seedDoc(['users','testuid'], doc);
         (extra||[]).forEach(([p,d])=>db.__seedDoc(p, d));

@@ -1103,6 +1103,9 @@ tr:last-child td{border-bottom:none}
 .setsec[open]>summary.divlbl{color:var(--text)}
 .setsec[open]>summary.divlbl::before{transform:rotate(90deg)}
 .setsec>.secbody{padding:2px 0 16px}
+.bkActions{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0 8px}
+.bkActions button{min-height:44px;max-width:100%;white-space:normal}
+@media(max-width:600px){.bkActions button{flex:1 1 auto}}
 /* แถวลิงก์ข้ามไปหน้าตั้งค่าอีกฝั่ง */
 .setjump{
   display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;
@@ -7630,10 +7633,13 @@ html body #mainWrap #tabWatch .aiChips .seg button[data-key]{font-size:12px!impo
       <b style="color:var(--amber)">⚠ The file includes the API key (Twelve Data) — keep it private, do not share</b><br>
       Automatic run: <b>Mac only · every Sunday after 20:00</b> · a missed week is made up the next time the app opens<br>
       <b>Phone / iPad have no automatic run and no reminder bar</b> — the buttons below still work on every device</div>
-    <div class="btns" style="justify-content:flex-start;margin-top:8px">
+    <div class="bkActions">
       <button onclick="exportBackupNow(true)">⬇ Export JSON now</button>
-      <button onclick="bkRestoreOpen()" title="Choose a dashboard-backup-*.json file (schema 2/3) → preview vs now → pick the sections to restore">⟲ Restore from backup file…</button>
+      <button type="button" id="bkVerify" onclick="bkChooseVerify()">Verify backup</button>
+      <button onclick="bkRestoreOpen()" title="Preview a backup and choose sections to restore">⟲ Restore from backup file…</button>
     </div>
+    <div class="hint" style="margin-top:6px">Verify a saved JSON file on this device. Checks the login, contents and checksum without uploading or restoring data.</div>
+    <div class="hint" role="status" id="bkVerifyResult" style="overflow-wrap:anywhere"></div>
     <div class="hint" id="bkSummary" style="margin-top:6px"></div>
     <div class="hint" id="bkLastHint" style="margin-top:6px"></div>
 
@@ -11560,7 +11566,13 @@ function wlIndustryOfSym(sym){
   return (it && it.industry) || '';
 }
 
+let bkSession = 0;
 auth.onAuthStateChanged(user=>{
+  if((user?.uid || null)!==uid){
+    bkSession++;
+    bkHideBanner();
+    for(const id of ['bkLastHint','bkVerifyResult','bkSummary'])document.getElementById(id).textContent='';
+  }
   if(user){
     uid = user.uid;
     focusSyncStart(uid);
@@ -34167,8 +34179,12 @@ function ffDelProxy(list,i){
    ที่มา: 5 ส.ค. 2026 ข้อมูลถูกเขียนทับ 2 รอบ และทั้งสองรอบ "ไม่มีไฟล์ backup ให้กู้เลย"
    Firestore เก็บเป็นเอกสารเดียวและไม่มี version history ในตัว (PITR ต้องเปิดล่วงหน้า + ต้องเป็น Blaze plan)
    ถ้าเอกสารถูกเขียนทับเมื่อไหร่ ของเดิมหายถาวรทันที — จึงต้องมีสำเนาออฟไลน์เสมอ */
-const BK_LAST_KEY   = 'bkLastBackupAt';   /* epoch ms ของ backup ล่าสุดที่สำเร็จ */
-const BK_SNOOZE_KEY = 'bkSnoozeUntil';    /* กด "ไว้ก่อน" แล้วเงียบถึงเวลานี้ */
+// Legacy device-wide timestamps have no verifiable owner. Never assign them to a login.
+function bkStatusKey(kind){ return 'dashboard.backup.'+kind+':'+uid; }
+function bkStatus(kind){
+  if(!uid)return null;
+  try{return JSON.parse(localStorage.getItem(bkStatusKey(kind)));}catch{return null;}
+}
 const BK_HOUR       = 20;                 /* 20:00 น. */
 const BK_DOW        = 0;                  /* 0 = วันอาทิตย์ — รอบสำรองประจำสัปดาห์ */
 const BK_SNOOZE_MS  = 3*60*60*1000;       /* เลื่อนไป 3 ชม. */
@@ -34200,11 +34216,10 @@ function bkLastDeadline(){
   return d.getTime();
 }
 function bkDue(){
-  const last = parseInt(localStorage.getItem(BK_LAST_KEY) || '0', 10);
-  return last < bkLastDeadline();
+  return !!uid && !(bkStatus('request')?.at >= bkLastDeadline());
 }
 function bkSnoozed(){
-  const t = parseInt(localStorage.getItem(BK_SNOOZE_KEY) || '0', 10);
+  const t = bkStatus('snooze');
   return !!t && Date.now() < t;
 }
 
@@ -34319,6 +34334,7 @@ function bkTriggerDownload(json, filename){
    ★ BK1 — async (ดึง collection ย่อยสดก่อนดาวน์โหลด) · คืน Promise<boolean> */
 let bkBusy = false;
 async function exportBackupNow(manual){
+  const session=bkSession;
   if(!state){ if(manual) alert('There is no data to back up yet'); return false; }
   /* ★ ห้ามสำรองจาก state ที่ยังไม่ได้ยืนยันกับ server
      ถ้าปล่อยให้ backup ข้อมูลจาก cache เก่า จะได้ไฟล์ที่ "ดูเหมือนสำเนาที่ถูกต้อง" แต่เป็นของเก่า
@@ -34331,26 +34347,29 @@ async function exportBackupNow(manual){
   bkBusy = true;
   try{
     const b = await bkBuild();
+    if(session!==bkSession || b.obj._meta.uid!==uid)return false;
     if(!stateFromServer) return false;   /* ระหว่างรอ get() สถานะซิงก์หลุด — ไม่ปล่อยไฟล์จาก state ที่ไม่ยืนยัน */
     bkTriggerDownload(b.json, bkFilename());
     if(b.partial.length){
       bkShowBanner('Backup incomplete: '+b.partial.join(', '), 'This file cannot be used for migration. Retry after sync.');
       return false;
     }
-    localStorage.setItem(BK_LAST_KEY, String(Date.now()));
-    localStorage.removeItem(BK_SNOOZE_KEY);
+    // Throttle automatic downloads independently of read-back verification.
+    localStorage.setItem(bkStatusKey('request'),JSON.stringify({at:Date.now(),digest:b.obj._meta.sha256}));
+    localStorage.removeItem(bkStatusKey('snooze'));
+    document.getElementById('bkVerifyResult').textContent='';
     bkHideBanner();
     bkRenderLastHint();
     bkRenderSummary(b);
     return true;
-  }catch(e){ console.warn('backup download failed:', e); if(manual) bkShowBanner('Backup failed', 'Check sync and retry.'); return false; }
+  }catch(e){ console.warn('backup download failed:', e); if(manual && session===bkSession) bkShowBanner('Backup failed', 'Check sync and retry.'); return false; }
   finally{ bkBusy = false; }
 }
 /* สรุป 1 บรรทัดใต้ปุ่ม Export (หน้าตั้งค่า) */
 function bkSummaryText(b){
   const c = b.obj._meta.counts, n = v => v==null ? '?' : v;
   const ids = Object.keys(c.books);
-  return `สำรองแล้ว: ${ids.length} บัญชี · ${ids.reduce((s,id)=>s+c.books[id].trades,0)} ไม้ · แผน Sat ${n(c.satIdeas)} · สัปดาห์ ${n(c.satWeek)} · Playbook ${n(c.macroPlaybook)}`;
+  return `Export · ${ids.length} accounts · ${ids.reduce((s,id)=>s+c.books[id].trades,0)} trades · Sat ${n(c.satIdeas)} · Weekly ${n(c.satWeek)} · Playbook ${n(c.macroPlaybook)}`;
 }
 function bkRenderSummary(b){ const el = document.getElementById('bkSummary'); if(el) el.textContent = bkSummaryText(b); }
 
@@ -34579,25 +34598,68 @@ function bkShowBanner(title, sub){
 function bkHideBanner(){ const el = document.getElementById('bkBanner'); if(el) el.classList.remove('show'); }
 function bkDismiss(){
   /* ไม่บันทึกว่า backup แล้ว เพราะยังไม่ได้ backup จริง — แค่เงียบไป 3 ชม. แล้วเตือนซ้ำ */
-  localStorage.setItem(BK_SNOOZE_KEY, String(Date.now() + BK_SNOOZE_MS));
+  if(uid)localStorage.setItem(bkStatusKey('snooze'), String(Date.now() + BK_SNOOZE_MS));
   bkHideBanner();
 }
+function bkTime(at){
+  return new Date(at).toLocaleString('en-GB',{dateStyle:'medium',timeStyle:'short'});
+}
 function bkRenderLastHint(){
-  const el = document.getElementById('bkLastHint'); if(!el) return;
-  const last = parseInt(localStorage.getItem(BK_LAST_KEY) || '0', 10);
-  if(!last){ el.innerHTML = '<b style="color:var(--amber)">No backup from this device yet</b>'; return; }
-  const d = new Date(last), p = n => String(n).padStart(2,'0');
-  const stale = bkDue();
-  el.innerHTML = 'Last backup from this device: '
-    + `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())} `
-    + (stale ? ' · <b style="color:var(--amber)">weekly backup is overdue</b>' : '');
+  const el=document.getElementById('bkLastHint');
+  const req=bkStatus('request'), verified=bkStatus('verified');
+  const match=req?.digest && req.digest===verified?.digest;
+  el.style.whiteSpace='pre-line';
+  el.textContent=uid ? [
+    'This login on this device',
+    'Last download requested · '+(req?bkTime(req.at):'None')+(req?(match?' · Verified':' · Unverified'):''),
+    'Last file verified · '+(verified?bkTime(verified.at)+' · Exported '+bkTime(verified.exportedAt):'None'),
+    ...(bkIsMac()&&bkDue()?['Weekly download due']:[])
+  ].join('\n') : '';
+}
+let bkVerifyRun=0;
+function bkChooseVerify(){
+  if(!uid)return;
+  const owner=uid,session=bkSession,run=++bkVerifyRun;
+  const current=()=>owner===uid && session===bkSession && run===bkVerifyRun;
+  const result=document.getElementById('bkVerifyResult');
+  result.textContent='';
+  const input=document.createElement('input');
+  input.type='file'; input.accept='.json,application/json';
+  input.onchange=async()=>{
+    const file=input.files?.[0];
+    if(!file || !current())return;
+    result.textContent='Checking file…';
+    try{
+      const text=await file.text();
+      if(!current())return;
+      const parsed=bkRestoreParse(text);
+      if(!parsed.ok){result.textContent='Not verified · Invalid or incomplete backup. Choose a complete Dashboard export.';return;}
+      const meta=parsed.obj._meta;
+      if(meta.schema!==4){result.textContent='Not verified · Older formats have no checksum. Export a new backup.';return;}
+      if(!meta.uid || meta.uid!==owner){result.textContent='Not verified · File does not match this login.';return;}
+      const digest=await bkChecksum(parsed.obj);
+      if(!current())return;
+      if(digest!==meta.sha256 || typeof meta.exportedAt!=='string' || !Number.isFinite(Date.parse(meta.exportedAt))){
+        result.textContent='Not verified · File integrity check failed.';return;
+      }
+      const trades=Object.values(meta.counts.books).reduce((sum,c)=>sum+c.trades,0);
+      const msg='File verified · '+meta.accounts.length+' accounts · '+trades+' trades · '+BK_COLS.length+' collections. No data restored.';
+      try{
+        localStorage.setItem(bkStatusKey('verified'),JSON.stringify({at:Date.now(),exportedAt:meta.exportedAt,digest}));
+        bkRenderLastHint();
+        result.textContent=msg;
+      }catch{result.textContent=msg+' Verification status could not be saved.';}
+    }catch{if(current())result.textContent='Not verified · Unable to check this file.';}
+  };
+  input.click();
 }
 
 async function bkCheck(){
+  const session=bkSession;
   if(!state || !stateFromServer) return;              /* ยังไม่ยืนยันกับ server — รอรอบหน้า ห้าม backup ของเก่า */
   if(!bkIsMac()) return;                              /* ★ มือถือ/iPad — ปิดสนิท ไม่เตือน ไม่ดาวน์โหลด */
   if(!bkDue() || bkSnoozed()) return;
-  if(!(await exportBackupNow(false))){
+  if(!(await exportBackupNow(false)) && session===bkSession){
     bkShowBanner('Automatic backup failed', 'Tap “Download” to save the file yourself');
   }
 }
