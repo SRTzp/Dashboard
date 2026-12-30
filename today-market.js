@@ -149,9 +149,12 @@ const style=`
 .today-market .tm-hist i{position:relative;display:block;height:12px;background:linear-gradient(90deg,transparent 49.5%,#a3b1bf 49.5% 50.5%,transparent 50.5%)}
 .today-market .tm-hist b{height:100%}
 .today-market .tm-sum,.today-market .tm-note{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;background:#edf6ff;font-size:12px;border-radius:8px;padding:8px;margin-top:4px}
-.today-market .tm-rank{display:grid;grid-template-columns:1.1fr 1fr 1fr;gap:5px;align-items:center;margin:9px 0}
+.today-market .tm-rank{display:grid;grid-template-columns:minmax(0,1.1fr) repeat(2,minmax(0,1fr));gap:5px;align-items:center;margin:9px 0}
 .today-market .tm-rank>span{text-align:center;padding:5px 2px;border-radius:7px;background:#f3f7fa}
 .today-market .tm-rank small{font-size:11px}
+.today-market .tm-rank>b{min-width:0;overflow-wrap:anywhere}
+#tabToday .today-market .tm-rank button{min-height:44px;padding:4px;border:0;border-radius:9px;background:#edf3f8;color:#164e85;font:600 13px system-ui;cursor:pointer}
+#tabToday .today-market .tm-rank button[aria-pressed=true]{background:#1767ad;color:white}
 .today-market [data-today-rrg]{touch-action:pan-y pinch-zoom}
 .today-market .tm-tabs{display:flex;gap:5px;margin-bottom:6px}
 .today-market .tm-tabs button{padding:7px 16px;min-height:44px;border:none;border-radius:9px;background:#edf3f8;color:#153354;font:600 13px var(--sans,system-ui)}
@@ -162,23 +165,38 @@ const style=`
 `;
 const labels={lead:'Leading',imp:'Improving',lag:'Lagging',weak:'Weakening',flat:'Neutral'};
 let period='D', owner, open=new Set();
+let sortBy='D', descending=true, expanded=false;
 
 function rotation(){
   const r=ffState().rrg||{};
   const views={D:flowRrgView(r,'D'),W:flowRrgView(r,'W')};
-  const top=views.D.rows.filter(x=>Number.isFinite(x.relative5)).sort((a,b)=>b.relative5-a.relative5).slice(0,3);
+  const universe=new Map((typeof RRG_SYMS==='undefined'?[]:RRG_SYMS).map(x=>[x.s,{sym:x.s,name:x.n}]));
+  for(const k of ['D','W'])for(const row of views[k].rows){
+    if(!universe.has(row.sym))universe.set(row.sym,{sym:row.sym,name:row.name});
+    universe.get(row.sym)[k]=row;
+  }
+  const ranked=[...universe.values()].filter(x=>Number.isFinite(x[sortBy]?.relative5))
+    .sort((a,b)=>(descending?-1:1)*(a[sortBy].relative5-b[sortBy].relative5)||a.sym.localeCompare(b.sym));
+  const missing=[...universe.values()].filter(x=>!Number.isFinite(x[sortBy]?.relative5));
+  const top=expanded?ranked.concat(missing):ranked.slice(0,3);
   function cell(x){
     if(!Number.isFinite(x?.relative5))return '<span>—</span>';
     return '<span class="'+cls(x.relative5)+'">'+rrgSgn(x.relative5,2)+'<small>'+esc(labels[x.quad]||'')+'</small></span>';
   }
-  const head='<div class="tm-rank"><small>เทียบ SPY · pp</small><span>5D</span><span>5W</span></div>';
-  const list=top.map(x=>'<div class="tm-rank"><b>'+esc(x.sym)+'<small>'+esc(x.name||lr4Name(x.sym))+'</small></b>'+cell(x)+cell(views.W.rows.find(v=>v.sym===x.sym))+'</div>').join('');
+  const toggle=universe.size>3||missing.length?'<button type="button" data-tm-expand aria-expanded="'+expanded+'">'+
+    (expanded?'ย่อ':'ดูทั้งหมด '+universe.size)+'</button>':'<small>Sector</small>';
+  const head='<div class="tm-rank">'+toggle+['D','W'].map(k=>
+    '<button type="button" data-tm-sort="'+k+'" aria-pressed="'+(sortBy===k)+'">5'+k+
+    (sortBy===k?(descending?' ↓':' ↑'):' ↕')+'</button>').join('')+'</div>';
+  const list=top.map(x=>'<div class="tm-rank" data-tm-sector="'+esc(x.sym)+'"><b>'+esc(x.sym)+'<small>'+esc(x.name||lr4Name(x.sym))+'</small></b>'+cell(x.D)+cell(x.W)+'</div>').join('');
   const info=['D','W'].map(k=>{
     const v=views[k], date=v.rows.map(x=>x.date).filter(Boolean).sort()[0]||r.lastBar;
     return '5'+k+' '+(v.cached?'Cached · ':'')+(v.rows.length&&day(date)?esc(date):'—');
   }).join(' / ');
   const graph=views[period].rows;
-  return '<h3>RRG · Top 3 by 5D</h3><small>'+info+'</small>'+head+(list||'<small>รอข้อมูล 5D จาก Flow</small>')+
+  const title=expanded?'All':descending?'Top 3':'Bottom 3';
+  return '<h3>RRG · '+title+' by 5'+sortBy+'</h3><small>เทียบ SPY · pp · '+info+'</small>'+head+
+    (list||'<small>รอข้อมูล 5'+sortBy+' จาก Flow</small>')+
     '<details data-tm-id="rrg"><summary>Preview · '+(period==='D'?'Day':'Week')+'</summary><div class="tm-tabs">'+['D','W'].map(k=>
       '<button type="button" data-tm-period="'+k+'" aria-pressed="'+(period===k)+'">'+(k==='D'?'Day':'Week')+'</button>').join('')+'</div>'+
     (graph.length?lr4ChartHtml(graph,true,{w:335,h:240},false,period):'<small>ยังไม่มีข้อมูลช่วงนี้</small>')+'</details>';
@@ -195,7 +213,7 @@ function highlights(busy){
 function renderTodayMarket(host,busy){
   if(!host)return;
   const user=typeof uid==='string'?uid:'';
-  if(owner!==user){open.clear();period='D';owner=user}
+  if(owner!==user){open.clear();period=sortBy='D';descending=true;expanded=false;owner=user}
   if(!document.getElementById('today-market-style')){
     const css=document.createElement('style');css.id='today-market-style';css.textContent=style;document.head.append(css);
   }
@@ -216,15 +234,28 @@ function renderTodayMarket(host,busy){
   }
   const box=host.querySelector('[data-today-rrg]');
   function set(k){
-    period=k;host._markup=null;open.add('rrg');
+    const preview=!!k||box.querySelector('details')?.open;
+    if(k)period=k;
+    host._markup=null;
+    if(preview)open.add('rrg');else open.delete('rrg');
     box.innerHTML=rotation();
     const detail=box.querySelector('details');
-    detail.open=true;
+    detail.open=!!preview;
     detail.ontoggle=()=>{if(detail.isConnected)detail.open?open.add('rrg'):open.delete('rrg')};
   }
   box.onclick=e=>{
+    const sort=e.target.closest('[data-tm-sort]')?.dataset.tmSort;
+    if(sort||e.target.closest('[data-tm-expand]')){
+      if(sort){
+        descending=sort!==sortBy||!descending;
+        sortBy=sort;
+      }else expanded=!expanded;
+      set();
+      box.querySelector(sort?'[data-tm-sort="'+sort+'"]':'[data-tm-expand]')?.focus({preventScroll:true});
+      return;
+    }
     const b=e.target.closest('[data-tm-period]');
-    if(b){set(b.dataset.tmPeriod);box.querySelector('[aria-pressed=true]')?.focus({preventScroll:true})}
+    if(b){set(b.dataset.tmPeriod);box.querySelector('[data-tm-period][aria-pressed=true]')?.focus({preventScroll:true})}
   };
   let start;
   box.onpointerdown=e=>{

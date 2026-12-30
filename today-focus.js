@@ -84,7 +84,7 @@
     const position = v => high===low ? 50 : 3 + 94*(v-low)/(high-low);
     const mark = ([name,value,color]) => valid(value)
       ? '<i class="'+(name==='Now'?'tfNow':'')+'" style="background:'+color+';left:'+position(value)+'%"></i>' : '';
-    const rail = valid(last) && values.length > 1
+    const rail = values.length > 1
       ? '<div class="tfRail" aria-hidden="true">'+levels.map(mark).join('')+mark(['Now',last,'#1666ce'])+'</div>' : '';
     return rail+'<div class="tfLevels">'+levels.map(([name,value,color])=>
       '<span style="color:'+color+'">'+name+' '+(valid(value)?fmt(value):'—')+'</span>').join('')+'</div>';
@@ -106,7 +106,7 @@
     const stat = (name,value)=>'<div><span class="tfDim">'+name+'</span><b>'+value+'</b></div>';
     return '<div class="tfPair"><button type="button" class="tfSymbol" aria-label="ไปที่ '+esc(row.symbol)+' ใน Matrix">'+esc(row.symbol)+' ↗</button>'+
       '<span class="tfTag" data-level="'+esc(row.status)+'">'+esc(statuses[row.status]||row.status)+'</span></div>'+
-      '<div class="tfDim">'+context+'</div><div class="tfQuote"><b style="color:#1666ce">● '+price(row.last)+'</b><span>'+distance+'</span></div>'+
+      '<div class="tfDim">'+context+'</div><div class="tfQuote"><b style="color:#1666ce">'+(valid(row.last)?'● '+price(row.last):'รอยืนยันราคา')+'</b><span>'+distance+'</span></div>'+
       (row.asOf?'<div class="tfDim">'+esc(row.asOf)+'</div>':'')+
       visual(row)+'<div class="tfStats">'+stat('Qty',qty)+stat('Size',amount)+
       stat(holding?'เวลาเข้า':row.status==='fill'?'เวลาส่งคำสั่ง':'เวลา',esc(row.time||'—'))+'</div>';
