@@ -206,4 +206,49 @@ for(const width of [1440,390,430]){
   console.log('PASS',width,'duplicate and stale close guards, linked total, dates, lots');
 }
 
+// Use real snapshot code. Reading today's Watch at close would rewrite the entry thesis.
+const writes=[];
+Object.assign(env,{satIdeasList:[],bdLogMem:{},td3Num:String,bdMk:(k,txt)=>({k,txt}),
+  coreWrite:(id,patch)=>writes.push({id,patch}),sat7dWrite:()=>assert.fail('unexpected Lev write'),
+  wlItemOf:()=>({}),wlMyThesis:()=>({why:'later view',exit:'later stop'})});
+vm.runInContext(section('function bdTradeSnap(', '/* ── drawer'),env);
+const original={why:'initial view',exit:'initial invalidation'};
+for(const width of [390,1440]){
+  env.innerWidth=width;
+  writes.length=0;
+  env.coreCardsList=[{id:'wrong',acct:'fam',trade_id:'base'}, {id:'card',acct:'main',trade_id:'base',acc_trade_id:'extra',log:[{k:'create'}]}];
+  env.bdLogMem={};
+  reset({...base,planOrigin:{thesis:original}}, {...extra,planOrigin:{thesis:{why:'added later'}}});
+  set('cpQty',1);env.confirmClosePos();
+  const part=main[2];
+  assert.equal(part.thesis.why,original.why);
+  assert.equal(part.log.at(-1).k,'partial');
+  assert.equal(writes.length,0);
+  assert.equal(main[0].status,'open');
+  assert.equal(env.lr5Collect().find(r=>r.key==='main:'+part.id).thesis.exit,original.exit);
+  openForm(main[0]);env.confirmClosePos();
+  assert.equal(main[0].thesis.why,original.why);
+  assert.equal(main[1].thesis.why,'added later');
+  assert.equal(main[1].log.at(-1).k,'close');
+  assert.deepEqual(writes.map(w=>w.id),['card']);
+  assert.equal(env.lr5Collect().find(r=>r.ids.includes(part.id)).thesis.why,original.why);
+  // Older partial-first groups can have a snapshot on the final exit only.
+  delete part.thesis;delete part.planOrigin;part.exitDate='2026-12-23';
+  delete main[0].planOrigin;
+  main[0].orderSnap={acct:'main',entry:891};
+  const old=env.lr5Collect().find(r=>r.ids.includes(part.id));
+  assert.equal(old.thesis.why,original.why);assert.equal(old.snap.entry,891);
+  assert.equal(part.thesis,undefined);
+  reset({...base,planOrigin:{thesis:null}});
+  env.confirmClosePos();assert(!main[0].thesis);
+  env.coreCardsList=[];
+  env.satIdeasList=[{id:'sat',accts:{main:{trade_id:'base'}},ln4:{snap:{0:{acct:'fam',entry:11}}}}];
+  reset(current);set('cpQty',1);env.confirmClosePos();
+  assert.equal(main[1].orderSnap,undefined);
+  env.satIdeasList[0].ln4.snap[0].acct='main';
+  const sold=env.cpPartialLeg(main[0],'main',1,930,'2026-12-25',{});
+  assert.equal(sold.orderSnap.entry,11);
+  env.satIdeasList=[];
+  console.log('PASS',width,'entry thesis, partial and linked exits, legacy Journal and account-scoped Lev snapshots');
+}
 require('./position_changes.js');

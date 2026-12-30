@@ -17566,6 +17566,12 @@ function entryOptions(host,it,rows,current,sheet){
 }
 
 function td6bItemHtml(x, inDo){
+  if(x.coverage){
+    const e=td6bE, it=x.it;
+    return `<div class="tradeRow td6b-it" data-td6b-it="${e(x.key)}" data-v491-state="${x.sec}" data-re2-id="${e(it.id)}" data-lr2-acct="${e(it.acct)}"${todayOwner(it)}>
+      <span class="sym"><b>${e(x.sym)}</b>${todayTag(it)}</span>
+      <span class="state">${e(x.coverage)}</span><span class="vals">${e(x.detail)}</span></div>`;
+  }
   const it = x.it, v2 = !focusLegacy();
   if(v2 && focusTodayStage1(it)) return focusTodaySetupHtml(x);
   const e = td6bE, ready = v2 && focusTodayReady(it), orig = td6cAct(x), a = ready ? focusTodayReadyAction(it, orig) : entryAction(it,orig);
@@ -18075,6 +18081,53 @@ function todayBooks(weekend=false){
     '<button type="button" value="'+escHtml(id)+'" onclick="'+handler+'" aria-pressed="'+(pick===id)+'">'+
     (id?escHtml(lr2AcctWord([id])):'Both')+'</button>').join('')+'</div>';
 }
+// Reconcile by account and source ID, never by symbol. Additional portfolio
+// rows must not synthesize orders, broker alerts or actions for another book.
+function todayPortfolioRows(items, accounts){
+  const key=(kind,acct,id)=>JSON.stringify([kind,acct,id]);
+  const seen=new Set(items.filter(x=>x.it).map(({it})=>key(it.kind,lr2AcctOf(it),it.id)));
+  const rows=items.slice();
+  function include(kind,ref,acct,port,sym,status,coverage,detail){
+    const k=key(kind,acct,ref.id);
+    if(!accounts.includes(acct)||seen.has(k))return;
+    seen.add(k);
+    const it={id:ref.id,kind,acct,status,sym,ref};
+    rows.push({key:'coverage:'+k,it,sec:status,port,sym,coverage,detail,_a:{tone:'g'}});
+  }
+  for(const c of coreCardsList){
+    if(!c?.id||!accounts.includes(c.acct)||c.archived||bdMissed(c.id)||
+       !['plan','open'].includes(c.status)||seen.has(key('core',c.acct,c.id)))continue;
+    const trade=c.trade_id&&getBookSafe(c.acct)?.trades?.find(t=>t.id===c.trade_id);
+    if(trade && ['closed','cancelled'].includes(trade.status))continue;
+    const holding=c.status==='open', ladder=c.strategy==='L', port=coreTrackOfCard(c)==='ladder'?'comp':'mom';
+    const status=holding?'hold':c.ln4?.placedAt?'ord':'plan';
+    const levels=Array.isArray(c.ladder?.levels)?c.ladder.levels:[];
+    const verified=ladder&&(holding?trade?.status==='open':
+      c.ladder?.sl>0 && levels.some(l=>l?.status==='wait'&&l.px>0));
+    const info=holding?'Fill '+bdFmt(trade?.entry)+' · SL '+bdFmt(trade?.sl):
+      'Entry '+bdFmt(levels.find(l=>l?.status==='wait')?.px)+' · SL '+bdFmt(c.ladder?.sl);
+    include('core',c,c.acct,port,c.ticker,status,verified?'Ladder':'ตรวจสอบ Sync',
+      verified?info:'ข้อมูลแผนไม่ครบ · ตรวจสอบก่อนดำเนินการ');
+  }
+  // One Lev idea may link to positions in multiple books. Keep one row per
+  // owner, even when multiple fills or pyramid legs share that owner.
+  for(const i of satIdeasList){
+    if(!i?.id||!i.v3||bdMissed(i.id)||!i.accts||!hf8BooksReady())continue;
+    for(const acct of accounts){
+      const slot=i.accts[acct];
+      if(!slot||seen.has(key('sat',acct,i.id)))continue;
+      const ids=[slot.trade_id,...(Array.isArray(slot.pyr_trade_ids)&&slot.pyr_trade_ids.length?slot.pyr_trade_ids:[slot.pyr_trade_id])].filter(Boolean);
+      if(!ids.length)continue;
+      const trades=getBookSafe(acct)?.trades?.filter(t=>ids.includes(t.id))||[];
+      const t=trades.find(t=>t.status==='open')||trades.find(t=>t.status==='plan');
+      if(!t)continue;
+      const held=t.status==='open';
+      include('sat',i,acct,'sat',tdLabel(i.asset),held?'hold':'plan',held?'Holding':'Plan',
+        (held?'Fill ':'Entry ')+bdFmt(t.entry)+' · SL '+bdFmt(t.sl));
+    }
+  }
+  return rows;
+}
 function v491DailyModel(M){
   re2SameMap = null; td6cHot = null;
   const allBooks=td6bAccts(), account=acctActive;
@@ -18086,7 +18139,8 @@ function v491DailyModel(M){
   // Keep priority across books and add shared broker reconciliation only once.
   const actions = td6bDoNow(items.filter(row=>row.it && (combined || lr2AcctOf(row.it) === account)), single ? account : null);
   const pins = focusLegacy() ? [] : (combined ? accounts : [account]).flatMap(id=>focusTodaySelection(items, id));
-  return {accounts, account:combined ? null : account, items, actions, actionKeys:new Set(actions.map(x=>x.key)), pins,
+  const portfolio=showIdeas?items:todayPortfolioRows(items,accounts);
+  return {accounts, account:combined ? null : account, items, portfolio, actions, actionKeys:new Set(actions.map(x=>x.key)), pins,
     strategy:td6Ports(wpWeekKey()), newsWarning:td6bNewsWarn(), today:M.today};
 }
 function v491TodayHeading(M, wk, mode, market, phone){
@@ -18194,7 +18248,8 @@ function td6bDailyHtml(M){
     const row = M.tasks.find(t=>t.special === 'satdaily');
     focus += row ? tdRowHtml(row) : tdRowHtml({special:'satdaily', g:'a', ico:'', html:'Review Focus', sub:''});
   }
-  const cards = ['comp','mom','sat'].map(port=>td6bCardHtml(port, model.items, model.actionKeys, model.strategy, model.accounts,
+  const portfolio=model.portfolio||model.items;
+  const cards = ['comp','mom','sat'].map(port=>td6bCardHtml(port, portfolio, model.actionKeys, model.strategy, model.accounts,
     port === 'sat' && model.newsWarning ? ` <span class="td6b-a td6b-w">⚠ ${td6bE(model.newsWarning)}</span>` : '',
     port === 'mom' && focus ? `<div class="v491-focus">${focus}</div>` : '')).join('');
   let todo = ''; try{ if(focusLegacy())todo = td6cTodoHtml(M); }catch(e){ console.warn('Today to do:', e); }
@@ -18204,7 +18259,7 @@ function td6bDailyHtml(M){
       <div class="risk-accounts">${model.accounts.map(id=>mpHeaderHtml(id, true, false, true)).join('')}</div>
     </section>`;
   if(!focusLegacy()){
-    const totals=todayPhases(model.items,model.actionKeys,true);
+    const totals=todayPhases(portfolio,model.actionKeys,true);
     const headings=['Setup','เตรียมเข้า','Holding'].map((t,i)=>`<div class="phasehead">${t} <small>${totals[i].length}</small></div>`).join('');
     return `<div class="dailyDE">
       ${td6bDoNowHtml(model.actions,model.account,model.pins,model.items)}
@@ -22090,6 +22145,36 @@ function pc2RiskDraw(n, tk){
   if(host.dataset.h !== h){ host.innerHTML = h; host.dataset.h = h; }
 }
 function pc2RiskPick(v){ if(!coreNew) return; const x = +v; coreNew.riskPct = x > 0 && Math.abs(x - rk2Pol(coreNew.acct).comp.totalCapPct) > 1e-9 ? x : null; try{ coreNewIn(); }catch(e){} }
+// Freeze the user's own rationale, not a future Watch edit or generated commentary.
+function planContext(card,id,stage,idea=null){
+  const ticker=coreNorm(card.ticker), market=card.market||coreMarketOf(ticker);
+  const item=wlItems.find(w=>w && !w.archived && (w.market||coreMarketOf(w.ticker))===market &&
+    wlSymCmp(w.ticker)===wlSymCmp(ticker));
+  const {why,exit}=wlMyThesis(item);
+  const src=item?.src;
+  const origin={planId:id,acct:card.acct,ticker,market,stage,at:new Date().toISOString(),
+    thesis:why||exit?{why,exit}:null};
+  if(src?.from==='screen')origin.screen={preset:src.preset??null,at:src.at??null,
+    r12:src.r12??null,r3:src.r3??null,r1:src.r1??null};
+  if(idea && idea.ticker===ticker && idea.owner===uid)origin.ideaId=idea.id;
+  return origin;
+}
+function stockFillOrigin(t,c,working){
+  const snap=c.planOrigin;
+  const fresh=planContext(c,c.id,'fill');
+  const valid=snap && snap.planId===c.id && snap.acct===c.acct &&
+    snap.market===fresh.market && snap.ticker===fresh.ticker;
+  t.planOrigin=valid?{...snap}:fresh;
+  if(valid && fresh.thesis && (snap.thesis?.why!==fresh.thesis.why || snap.thesis?.exit!==fresh.thesis.exit)){
+    t.planOrigin.fillThesis=fresh.thesis;
+    if(!snap.thesis){
+      t.planOrigin.thesis=fresh.thesis;
+      t.planOrigin.thesisAtFill=true;
+    }
+  }
+  const entry=working?.entry??c.plan?.entry;
+  if(Number.isFinite(+entry)&&+entry>0)t.plannedEntry=+entry;
+}
 function coreNewSave(){
   if(coreNew && coreNew.mode === 'new' && re4Due(coreNew.acct)) return;   /* RE-D §6 — Execution review due for the selected account */
   if(coreNew?.watch)delete re1Cache[coreNew.acct];
@@ -22141,9 +22226,12 @@ function coreNewSave(){
   }
   coreSheetClose();
   try{ card.log = [bdMk('create', 'Plan created · Entry ' + (card.plan && +card.plan.entry > 0 ? td3Num(+card.plan.entry) : '—') + ' · SL ' + (card.plan && +card.plan.stop > 0 ? td3Num(+card.plan.stop) : '—'))]; }catch(e){}   /* PB1 */
-  coreWrite(id, card);
+  card.planOrigin=planContext(card,id,'plan',n.sourceIdea);
+  const saved=coreWrite(id, card);
+  if(n.sourceIdea)saved.then(ok=>{
+    if(ok && uid===n.sourceIdea.owner)nt1bLinkPlan(id,rd.ticker,n.sourceIdea);
+  }).catch(e=>console.warn('nt1b link:',e));
   if(card.plan)quickOrder(rd.ticker,copyType,card.plan.entry,card.plan.stop);
-  try{ nt1bLinkPlan(id, rd.ticker); }catch(e){ console.warn('nt1b link:', e); }   /* NT1b — Make plan › from an idea */
   try{ bdSavedToast(!au2PlaceNow()); }catch(e){}
   au2AfterSave(id);
   { const want = n.track==='ladder' ? 'ladder' : 'stock'; if(planScope!==want && (planScope==='stock' || planScope==='ladder')) setPlanScope(want); }   /* PL1·A8 — โชว์การ์ดใหม่ในหน้าของ track ตัวเอง */
@@ -22205,6 +22293,7 @@ function coreBuy1Save(){
   if(c.setup && Array.isArray(c.setup.acts) && c.setup.acts.length) t.setupTags = c.setup.acts.slice();   /* MP3 — Stage 1 tags → Journal stats per tag */
   try{ const fl = re1FillFlags(c, d.qty, d.px, d.stop); if(fl.length) t.re1Flags = fl; }catch(e){}   /* RE-C1 — fill accepted, breaches flagged */
   const working = mpStockWorking(c, 0);
+  stockFillOrigin(t,c,working);
   if(working) t.placedAt = working.at;
   B.trades.push(t);
   saveBook(A);
@@ -22826,10 +22915,15 @@ function lr5Collect(){
         const pending = newest.find(t=>!LR5_WHY.some(([key])=>key===t.review?.why));
         const reviewed = !pending, rev = newest.find(t=>t.review)?.review;
         const why = lr5WhyOf(pending || lead);
+        // A partial exit may precede the only recorded snapshot in an older group.
+        const hasThesis=m=>m && (m.why || m.exit);
+        const thesis=legs.find(t=>hasThesis(t.planOrigin?.thesis))?.planOrigin.thesis ||
+          legs.find(t=>hasThesis(t.thesis))?.thesis || null;
+        const snap=legs.find(t=>t.orderSnap && (!t.orderSnap.acct || t.orderSnap.acct===id))?.orderSnap || null;
         const a = acctList.find(x=>x.id === id);
         out.push({usd,estimateUsd,estimateThb,key:id + ':' + lead.id, acct:id, a, lead, first, legs, ids:legs.map(t=>t.id), sym:lead.sym, port:lead.port, bucket, cur:tradeCur(lead), cs:tradeSym(lead), pnl, thb, r, why, lesson:(rev && rev.lesson) || '', reviewed, plan:(reviewed||tradeOffPlan(lead))?lr5Plan(lead,why,pnl):{k:'pending',tx:'Pending'}, date:lead.exitDate || lead.date || '', dir:lead.bias,
           sl0:sl0Of(first), qty:legs.reduce((s, t)=>s + (t.qty || 0), 0), entry:legs.reduce((s, t)=>s + (t.entry || 0) * (t.qty || 0), 0) / Math.max(1e-9, legs.reduce((s, t)=>s + (t.qty || 0), 0)), exit:legs.reduce((s, t)=>s + (t.exitPrice || 0) * (t.qty || 0), 0) / Math.max(1e-9, legs.reduce((s, t)=>s + (t.qty || 0), 0)),
-          thesis:first.thesis || null, snap:first.orderSnap || null, plannedEntry:first.plannedEntry, mult:lead.mult || 1, sl:lead.sl, tp:lead.tp, openDate:first.date});
+          thesis, snap, plannedEntry:legs.find(t=>t.plannedEntry>0)?.plannedEntry, mult:lead.mult || 1, sl:lead.sl, tp:lead.tp, openDate:first.date});
       });
     });
   });
@@ -26803,7 +26897,7 @@ function wlAddSave(){
 function wlOpenCorePlan(sym){
   const t = wlNormTicker(sym); if(!t) return;
   const fromWatch=activeTab==='watch', dup=fromWatch&&deWatchPosition(t);
-  if(dup){nt1bPend=null;deWatchOpen(dup);return false}
+  if(dup){deWatchOpen(dup);return false}
   switchTab('plan');
   { const w0 = wlItemOf(t); setPlanScope(w0 && wlTrackOf(w0)==='ladder' ? 'ladder' : 'stock'); }
   coreNewOpen(fromWatch?acctActive:null, {ticker:t,watch:fromWatch?{ticker:t}:null});
@@ -28159,6 +28253,8 @@ function cpPartialLeg(t, A, q, ex, exitDate, rc){
   lr5CaptureFx(leg,getBook(A).settings);
   leg.closedAt = new Date().toISOString();   /* PS1b */
   leg.posGroup = t.posGroup;
+  // Shared by manual reductions, Lev TP1 and stock scale-outs. The remaining trade stays open.
+  if(typeof bdTradeSnap==='function')bdTradeSnap(leg,A,t.id);
   if(rc.fees != null) leg.fees = rc.fees; if(rc.swap != null) leg.swap = rc.swap;
   if(!re1CostsOn()) leg.costsOff = true;
   // The first exit owns the entry fee. Later exits pay only their own costs.
@@ -28186,6 +28282,9 @@ function confirmClosePos(){
     t.closedAt = new Date().toISOString();   /* PS1b */
     if(extra){
       extra.status='closed'; extra.exitPrice=ex; extra.exitDate=exitDate; extra.closedAt=t.closedAt;
+      // Same close event, independent entry thesis. Don't write a second plan close.
+      if(extra.planOrigin?.thesis)extra.thesis={...extra.planOrigin.thesis};
+      if(t.log)extra.log=t.log.slice();
       lr5CaptureFx(extra,getBook(closePosAcct).settings);
     }
   } else {
@@ -30695,6 +30794,9 @@ function satV3SaveSlot(ideaId, accId, offplanAcct){
     entry_condition: act ? (String(act.text||'').trim() || (satV3IsMrCond(act) ? '' : satAcLabel(act, idea))) : null,
     tp_zone: (act && (act.tp_from!=null || act.tp_to!=null)) ? {from: act.tp_from!=null?act.tp_from:null, to: act.tp_to!=null?act.tp_to:null} : null
   });
+  t.satIdea=ideaId;
+  const order=idea.ln4?.snap?.[0];
+  if(order && (!order.acct || order.acct===accId))t.orderSnap={...order};
   B.trades.push(t);
   saveBook(accId);
   sat7dWrite('satIdeas', ideaId, {accts:{[accId]: {trade_id: t.id, broker: c.chosen ? c.chosen.broker : null, lot: c.lot}}});
@@ -30970,7 +31072,8 @@ function satV2SaveSlot(ideaId, accId, offplanAcct){
     setup_note: String(idea.setup_note || '').trim().slice(0, SAT_V2_NOTE_MAX),
     size_limit: v.limit, deal_lot: v.lotDeal, tp1_pct: v.tac ? tps.pct : undefined, tac_type: v.tac ? (c.tacType || undefined) : undefined
   });
-  if(sn0){ t.orderSnap = sn0; t.satIdea = ideaId; }
+  if(sn0)t.orderSnap = sn0;
+  t.satIdea = ideaId;
   if(sn0 && sn0.orders && sn0.orders[1]) t.entry2Plan = {px:sn0.orders[1].entry, lot:sn0.orders[1].qty};
   else if(c.e2 && c.e2.ok) t.entry2Plan = {px:c.e2.px, lot:c.e2.lot2, share:c.e2.share};   /* PS1b §7f — "Buy" fills entry 1 · entry 2 stays a pending add on the same idea (part of the same budget) */
   if(re1Fl.length) t.re1Flags = re1Fl.slice(0, 6);   /* RE-C1 — breach flags (accepted fill) */
@@ -34987,6 +35090,11 @@ function bdItems(){
       const hold = rs === 'open', ord = !hold && hf8Ordered(i);
       let acct = ''; try{ const k = Object.keys(i.accts || {}).filter(a=>i.accts[a] && (i.accts[a].trade_id || i.accts[a].skip === false)); acct = k[0] || ''; }catch(e){}
       if(ord || hold) acct = pb2AcctOf(i) || acct;
+      else if(rs==='plan'){
+        // A previously closed slot can precede the other account's active plan.
+        const pending=hf8Linked(i).filter(x=>x.trade.status==='plan');
+        if(pending.length&&!pending.some(x=>x.accId===acct))acct=pending[0].accId;
+      }
       if(!acct && i.pb_acct) acct = i.pb_acct;   /* PB1b — account chosen in the popup form */
       const it = {id, kind:'sat', tag:'SAT', sym:r.sym, acct, fam:acct ? bdFam(acct) : false, row:r, ref:i, status:hold ? 'hold' : ord ? 'ord' : 'plan', entry:+i.entry, sl:+i.sl, tp:+i.tp, px:null, pct:null, R:null, inc:null, flags:{}, log:Array.isArray(i.log) ? i.log : []};
       if(ord){ it.k = 0; it.nl = 1; it.levels = [{px:+i.entry, qty:null}]; it.placed = new Set([0]); it.lvOrdered = true; it.firstPlaced = 0; }   /* PB1b — one level: Cancel order / Filled ✓ work on Sat too */
@@ -35779,19 +35887,22 @@ function bdClosePos(id){
   try{ const eff = satV3EffectiveTrades(it.ref).filter(x=>x.accId===lr2AcctOf(it) && x.trade.status === 'open')[0]; if(eff){ bdCloseCtx = {id, kind:'sat'}; openClosePos(eff.trade.id, eff.accId); } }catch(e){}
 }
 let bdCloseCtx = null;
-/* Journal §7 — on a FULL close the trade gets the thesis snapshot (① + ④) and the update log (called from confirmClosePos) */
-function bdTradeSnap(t, A){
+/* The trading book owns the entry rationale. A later Watch edit is not historical evidence. */
+function bdTradeSnap(t, A, partialOf=null){
   try{
-    let it = null, c = null, idea = null;
-    c = (coreCardsList || []).find(x=>x.acct === A && (x.trade_id === t.id || x.acc_trade_id === t.id));
-    if(!c) idea = (satIdeasList || []).find(i=>i.accts && i.accts[A] && i.accts[A].trade_id === t.id);
+    if(t.planOrigin?.thesis)t.thesis={...t.planOrigin.thesis};
+    const tid=partialOf ?? t.id;
+    const c=(coreCardsList || []).find(x=>x.acct===A && (x.trade_id===tid || x.acc_trade_id===tid));
+    const idea=!c && (satIdeasList || []).find(i=>i.accts?.[A]?.trade_id===tid);
     const ref = c || idea; if(!ref) return;
     const base = (bdLogMem[ref.id] && bdLogMem[ref.id].length >= (ref.log || []).length) ? bdLogMem[ref.id] : (Array.isArray(ref.log) ? ref.log : []);
     const ex = (+t.exitPrice > 0) ? td3Num(+t.exitPrice) : '—';
-    const log = base.concat([bdMk('close', `Closed @ ${ex}`)]).slice(-50);
-    t.log = log; bdLogMem[ref.id] = log;
-    if(idea && !t.orderSnap && idea.ln4 && idea.ln4.snap && idea.ln4.snap['0']) t.orderSnap = idea.ln4.snap['0'];   /* PB1b — Journal shows the order snapshot on close */
-    if(c){ const m = wlMyThesis(wlItemOf(c.ticker)); t.thesis = {why:m.why, exit:m.exit}; }
+    const event=partialOf!=null ? bdMk('partial',`Partial exit · ${t.qty} @ ${ex}`) : bdMk('close',`Closed @ ${ex}`);
+    const log=t.log=base.concat([event]).slice(-50);
+    const snap=idea?.ln4?.snap?.[0];
+    if(snap && !t.orderSnap && (!snap.acct || snap.acct===A))t.orderSnap={...snap};
+    if(partialOf!=null)return;
+    bdLogMem[ref.id] = log;
     if(c) coreWrite(c.id, {log}); else if(idea) sat7dWrite('satIdeas', idea.id, {log});
   }catch(e){ console.warn('bd trade snap:', e); }
 }
@@ -38291,7 +38402,6 @@ function pb2Filled(id){
     try{ satV3SaveSlot(id, acc); }catch(e){ console.warn('pb2 slot:', e); }
     const t = B.trades.length > n0 ? B.trades[B.trades.length - 1] : null;
     if(!t){ let why = ''; try{ const c = satV2PlanCalc(i, acc); why = (c.warns && c.warns[0]) || c.lotMsg || ''; }catch(e){} try{ ln4Toast('Cannot record the fill' + (why ? ' — ' + why : '')); }catch(e){} pb2OpenEdit(id, '', true); return; }
-    try{ const sn = i.ln4 && i.ln4.snap && i.ln4.snap['0']; if(sn) t.orderSnap = sn; t.satIdea = id; }catch(e){}
     i.accts = Object.assign({}, i.accts || {}, {[acc]:Object.assign({}, slot, {trade_id:t.id})});
   }
   sat7dMarkOpen(id, acc);
@@ -38350,8 +38460,8 @@ function mp3StockSave(){
     s1:true, bias:'Long', setup:{trend:true, acts}, setup_at:now, ema50_ok:true, structure_ok:true, mss:null, sx1_zone:z || null, sx1_note:n || null, ...sx1PhasePatch(s)};
   try{ card.log = [bdMk('create', 'Stage 1 · Long · ' + acts.map(mp3Short).join(' + ') + (z ? ' · zone ' + z : ''))]; }catch(e){}
   bdPopClose();
+  card.planOrigin=planContext(card,id,'setup');
   coreWrite(id, card);
-  try{ nt1bLinkPlan(id, tk); }catch(e){}
   try{ bdSavedToast(); }catch(e){}
   try{ bdRender(); }catch(e){} try{ todayRefresh(true); }catch(e){}
   { if(planScope !== 'stock' && (planScope === 'stock' || planScope === 'ladder')) setPlanScope('stock'); }
@@ -38503,7 +38613,6 @@ function sx2StockSave(s, tk, acts){
   bdWriteWithLog(it, patch, 'edit', 'Stage 1 edited · ' + acts.map(mp3Short).join(' + ') + (z ? ' · zone ' + z : ''));
   try{ const raw = (coreCardsRaw || []).find(x=>x.id === s.id); if(raw){ Object.assign(raw, patch); coreApplyPx(); } }catch(e){}
   if(!focusLegacy()) focusOrderClearDraft(s.id);
-  try{ nt1bLinkPlan(s.id, tk); }catch(e){}
   try{ bdSavedToast(); }catch(e){}
   try{ bdRender(); }catch(e){} try{ todayRefresh(true); }catch(e){}
 }
@@ -42849,7 +42958,7 @@ function nt1TodoItems(){ return []; }
    my ideas: + next (≤120) · level (number) · snoozeTo (date) · planId (core card id) · dropped — AI ideas keep snoozeTo / done in their existing doc (user.snoozeTo · user.done); no new collection, no rule change.
    due date = snoozeTo || checkOn || created + 3 trading days (computed, written only when the idea is edited) */
 const NT1B_NEAR = 3, NT1B_MAXROWS = 3, NT1B_STALE = 30;
-let nt1bMenu = '', nt1bSel = '', nt1bUndo = null, nt1bToastT = 0, nt1bPend = null;
+let nt1bMenu = '', nt1bSel = '', nt1bUndo = null, nt1bToastT = 0;
 function nt1bTD(iso, n){   /* iso + n trading days (Mon–Fri) */
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso || '')); if(!m) return '';
   const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
@@ -43159,17 +43268,18 @@ function nt1bAct(key, act){
 function nt1bMakePlan(id){
   const m = myList.find(x=>x.id === id); if(!m) return;
   if(m.subject.type !== 'stock'){ nt1OpenMy(id); return; }
-  nt1bPend = {id, ticker:coreNorm(m.subject.key), at:Date.now()}; nt1bMenu = '';
+  nt1bMenu = '';
   if(wlOpenCorePlan(m.subject.key)===false)return;
+  if(!coreNew || coreNew.mode!=='new')return;
+  coreNew.sourceIdea={id,ticker:coreNorm(m.subject.key),owner:uid};
   try{
     const scs = nt1Scs(m), side = nt1Side(m), f = nt1bLevelState(m).list.find(x=>x.hit), s = f ? f.s : scs[0];   /* entry = the scenario that fired (none fired → A) */
     if(s){ const el = coreEl('cnEntry'); if(el && !String(el.value || '').trim()){ el.value = nt1bFmt(nt1ScEdge(s, side)); coreNewIn(); } }
     if(m.invLevel > 0){ const sl = coreEl('cnStop'); if(sl && !String(sl.value || '').trim()){ sl.value = nt1bFmt(m.invLevel); coreNewIn(); } }   /* SL = Wrong if */
   }catch(e){ console.warn('nt1b level:', e); }
 }
-function nt1bLinkPlan(cardId, ticker){
-  const p = nt1bPend; nt1bPend = null;
-  if(!p || Date.now() - p.at > 2 * 3600000 || coreNorm(ticker) !== p.ticker) return;
+function nt1bLinkPlan(cardId, ticker, p){
+  if(!p || coreNorm(ticker)!==p.ticker)return;
   const m = myList.find(x=>x.id === p.id); if(!m) return;
   nt1bPatchMy(m, {planId:cardId}); nt1Refresh();
 }

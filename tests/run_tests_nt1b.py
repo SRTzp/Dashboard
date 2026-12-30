@@ -346,13 +346,13 @@ def part_plan(pw):
         row = page.locator('[data-nt1b-it="my:avgo"]')
         row.get_by_role("button", name="Make plan ›", exact=True).click()
         page.wait_for_timeout(500)
-        o = js(page, "()=>({tab:activeTab, mode:coreNew && coreNew.mode, tk:(coreEl('cnTicker')||{}).value, entry:(coreEl('cnEntry')||{}).value, pend:nt1bPend && nt1bPend.id})")
+        o = js(page, "()=>({tab:activeTab, mode:coreNew && coreNew.mode, tk:(coreEl('cnTicker')||{}).value, entry:(coreEl('cnEntry')||{}).value, pend:coreNew?.sourceIdea?.id})")
         check(f"{tag} M Make plan › opens the plan editor on Plan with the ticker + level as entry", o["tab"] == "plan" and o["mode"] == "new" and o["entry"] == "102" and o["pend"] == "avgo" and (o["tk"] or "").upper() in ("AMD", ""), o)
         tr0 = js(page, "()=>myList.find(x=>x.id==='avgo').planId")
         check(f"{tag} M …nothing is linked before the plan is saved", tr0 is None)
-        check(f"{tag} M coreNewSave calls the link hook right after the new card is written", js(page, "()=>/coreWrite\\(id, card\\);\\s*if\\(card\\.plan\\)quickOrder\\(rd\\.ticker,copyType,card\\.plan\\.entry,card\\.plan\\.stop\\);\\s*try\\{ nt1bLinkPlan\\(id, rd\\.ticker\\)/.test(coreNewSave.toString())"))
+        check(f"{tag} M link belongs only to this editor", js(page, "()=>coreNew.sourceIdea.ticker===coreNorm(coreEl('cnTicker').value) && coreNew.sourceIdea.owner===uid"))
         # the sandbox snapshot is stale, so the form cannot save here — write the card the way coreNewSave does, then run the hook it calls
-        js(page, "()=>{ coreWrite('ccnew1', {acct:tdHome(), ticker:'AMD', market:'US', strategy:'W', plan:{entry:102, stop:95}, stop:95, stopHistory:[], px:null, lots:[], status:'plan', created_at:new Date().toISOString()}); nt1bLinkPlan('ccnew1', 'AMD'); }"); page.wait_for_timeout(900)
+        js(page, "async()=>{ const source=coreNew.sourceIdea; if(await coreWrite('ccnew1', {acct:tdHome(), ticker:'AMD', market:'US', strategy:'W', plan:{entry:102, stop:95}, stop:95, stopHistory:[], px:null, lots:[], status:'plan', created_at:new Date().toISOString()})) nt1bLinkPlan('ccnew1', 'AMD',source); }"); page.wait_for_timeout(900)
         after = js(page, "()=>coreCardsList.filter(c=>coreNorm(c.ticker)==='AMD').map(c=>c.id)")
         pid = js(page, DOC, "avgo")["planId"]
         check(f"{tag} M saving the plan stores planId on the idea (id of the new card)", pid == "ccnew1" and pid in after, [after, pid])
@@ -363,7 +363,7 @@ def part_plan(pw):
         tr = js(page, "()=>document.querySelector('[data-nt1-foot] [data-nt1b-trail]').innerText.replace(/\\s+/g,' ')")
         check(f"{tag} M …and Holding ✓ once the plan has a fill", tr == "Idea → Plan ✓ → Holding ✓", tr)
         # a plan saved for another ticker is not linked
-        js(page, "()=>{ nt1bPend = {id:'avgo', ticker:'ZZZZ', at:Date.now()}; nt1bLinkPlan('cc999', 'AMD'); }")
+        js(page, "()=>nt1bLinkPlan('cc999', 'AMD', {id:'avgo',ticker:'ZZZZ'})")
         check(f"{tag} M a plan for a different ticker never links", js(page, "()=>myList.find(x=>x.id==='avgo').planId") == pid)
         check(f"{tag} M no page errors", not pe, pe[:3])
     finally:
