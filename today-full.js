@@ -1,0 +1,192 @@
+// Read-only Daily presentation. Preserve the original rows and account-guarded actions.
+(() => {
+'use strict';
+const ports={comp:'Core',mom:'Momentum Stock',sat:'Momentum Lev'};
+const labels={stop:'ถึง SL',near:'ใกล้ SL',fill:'รอ Fill',entry:'ถึง Entry',review:'ตรวจสอบ',normal:''};
+const order=Object.keys(labels);
+const mobile=matchMedia('(max-width:759px)');
+let model,current,owner,filter='',expanded=false,extra=new Set(),manage=false;
+let signature='',revision=0;
+function clear(){
+  signature='';
+  model=current=owner=null;filter='';manage=false;extra.clear();expanded=false;
+}
+function prepare(m){
+  if(owner!==uid){
+    clear(); owner=uid;
+    try{expanded=localStorage.getItem('dash.fullToday.expand')==='1'}catch{}
+  }
+  model=m;
+  try{
+    const urgent=new Set([...m.actions,...m.pins].map(x=>x.key));
+    const next=JSON.stringify((m.portfolio||m.items).filter(x=>x.it&&x.sec!=='ideas').map(x=>describe(x,urgent.has(x.key))));
+    if(signature!==next){signature=next;revision++}
+  }catch{revision++}
+}
+const positive=v=>Number.isFinite(+v)&&+v>0?+v:null;
+function describe(x,urgent){
+  const it=x.it,ref=it.ref||{},sat=it.kind==='sat',account=lr2AcctOf(it);
+  const tradeId=sat?ref.accts?.[account]?.trade_id:ref.trade_id;
+  const trade=tradeId?getBookSafe(account)?.trades?.find(t=>t.id===tradeId):null;
+  const hold=x.sec==='hold',stage=hold?'holding':bdSetup(it)?'setup':'ready';
+  const a=td6cAct(x),pv=x._vs2Pv||{},legs=pv.legs||[];
+  const leg=it.levels?.[it.firstPlaced]||legs.find(l=>!l.out&&!l.done)||ref.ladder?.levels?.find(l=>l.status==='wait');
+  const entry=positive(hold?pv.avgEntry||trade?.entry:leg?.px||it.entry||ref.plan?.entry);
+  const sl=positive(pv.stop||it.sl||(hold?trade?.sl:ref.ladder?.sl||ref.plan?.stop));
+  const sold=sat?0:legs.reduce((s,l)=>s+(l.out&&l.done?+l.qty||0:0),0);
+  const qty=positive(hold?(pv.heldQty!=null?pv.heldQty-sold:trade?.qty):leg?.qty||it.qty);
+  const last=positive(pv.price||ref.px),stamp=pv.priceAt||ref.pxDate;
+  const market=ref.market||coreMarketOf(ref.ticker||it.sym);
+  const recent=!!(last&&stamp&&!ref.suspect&&(sat?pv.stale===false:marketAge(String(stamp).slice(0,10),market)===0));
+  const short=pv.dir==='short'||ref.bias==='Short';
+  const target=positive(legs.find(l=>l.out&&!l.done)?.px);
+  const at=hold?ref.lots?.[0]?.date||trade?.date:x.sec==='ord'?ref.ln4?.placedAt:null;
+  const time=at?(String(at).includes('T')?ex2Hm(at):String(at).slice(0,10)):'';
+  let status='normal';
+  if(x.coverage==='ตรวจสอบ Sync')status='review';
+  else if(x.sec==='ord'||a.k==='fill')status='fill';
+  else if(recent&&hold&&sl&&(short?last>=sl:last<=sl))status='stop';
+  else if(recent&&a.k==='stop-near')status='near';
+  else if(recent&&!sat&&!a.blocked&&stage==='ready'&&entry&&ex2Reached(it)&&
+          (x.port==='comp'?last<=entry:last>=entry))status='entry';
+  else if(urgent||a.k==='stop-near')status='review';
+  const asOf=stamp?(recent?'':'ตรวจราคา · ')+(sat?hf5When(stamp):String(stamp).slice(0,10)):'ไม่มีวันยืนยันราคา';
+  return {id:JSON.stringify([account,it.kind,it.id,x.key]),symbol:x.sym,account:lr2AcctWord([account]),strategy:ports[x.port],
+    stage,status,entry,sl,qty,target,time,short,currency:sat||market==='US'?'$':'฿',last:recent?last:null,
+    size:!sat&&entry&&qty?entry*qty:null,asOf:x.coverage==='ตรวจสอบ Sync'?x.detail:asOf,
+    detail:x.coverage||(!recent&&last?'ตรวจราคา':labels[status]),key:x.key};
+}
+function button(title,fn,cls=''){
+  const el=document.createElement('button');el.type='button';el.textContent=title;el.className=cls;
+  el.addEventListener('click',e=>{e.stopPropagation();fn()});
+  return el;
+}
+function render(daily){
+  const board=daily.querySelector('.portview'),matrix=board?.querySelector('.matrix');
+  if(!matrix||!model||!window.renderTodayFocus)return;
+  const source=(model.portfolio||model.items).filter(x=>x.it&&x.sec!=='ideas');
+  const urgent=new Set([...model.actions,...model.pins].map(x=>x.key));
+  const nodes=[...matrix.querySelectorAll('[data-td6b-it]')];
+  const rows=source.map(x=>{
+    const row=describe(x,urgent.has(x.key));
+    row.el=nodes.find(n=>n.dataset.td6bIt===x.key&&(!n.dataset.todayOwner||n.dataset.todayOwner===lr2AcctOf(x.it)));
+    return row;
+  });
+  if(rows.some(r=>!r.el)||new Set(rows.map(r=>r.el)).size!==nodes.length)return;
+  const zone=document.createElement('div'),focus=document.createElement('aside'),bar=document.createElement('div');
+  zone.className='ftZone';zone.dataset.todayFocusScope='';
+  focus.dataset.fullFocus='';bar.className='ftBar';
+  board.before(bar,zone);zone.append(board,focus);
+  const perCell=[...matrix.querySelectorAll('.slot')].map(slot=>({
+    slot,items:rows.filter(r=>slot.contains(r.el)),more:document.createElement('div')
+  }));
+  const local={daily,board,zone,rows,bar,focus,perCell};
+  daily._full=local;
+  for(const row of rows){
+    const chip=button('',()=>select(local,row),'ftPick');
+    chip.dataset.fullPick='';chip.dataset.level=row.status;
+    chip.setAttribute('aria-label',[row.symbol,row.account,row.detail].filter(Boolean).join(' · '));
+    for(const [tag,txt] of [['b',row.symbol],['span',row.account],['small',row.detail]]){
+      if(!txt)continue;
+      const el=document.createElement(tag);el.textContent=txt;
+      if(tag==='span'){row.nativeTag=row.el.querySelector('.today-account');row.chipTag=el;}
+      chip.append(el);
+    }
+    row.chip=chip;
+    row.el.prepend(chip);
+    row.native=['tabindex','role','onclick'].map(k=>[k,row.el.getAttribute(k)]);
+  }
+  for(const c of perCell){c.more.className='ftMore';c.slot.append(c.more)}
+  update(local);
+}
+function select(local,row){
+  current=row.id;
+  drawFocus(local);
+  if(!mobile.matches)local.focus.querySelector('.tfCard')?.focus({preventScroll:true});
+}
+function drawFocus(local){
+  const {rows,focus,shown,queue}=local;
+  const selected=shown.find(r=>r.id===current)||queue[0]||(!mobile.matches&&shown[0]);
+  for(const r of rows)r.chip.setAttribute('aria-pressed',String(r===selected));
+  if(!selected||manage){focus.replaceChildren();local.zone.classList.add('ftNoFocus');return}
+  local.zone.classList.remove('ftNoFocus');
+  current=selected.id;
+  renderTodayFocus(focus,{rows:shown,queue,selected,phone:mobile.matches,showQuick:true,
+    onSelect:r=>select(local,r),onLocate:r=>{
+      if(r.el.classList.contains('ftAway')){
+        const c=local.perCell.find(x=>x.items.includes(r));
+        extra.add(local.perCell.indexOf(c));update(local);
+      }
+      r.chip.scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
+    }});
+}
+function update(local){
+  const {zone,rows,bar,perCell}=local;
+  const all=rows.filter(r=>r.status!=='normal').sort((a,b)=>order.indexOf(a.status)-order.indexOf(b.status));
+  const accepts=r=>!filter||(filter==='urgent'?r.status!=='normal':r.status===filter);
+  if(!rows.some(accepts))filter='';
+  local.shown=rows.filter(accepts);local.queue=all.filter(accepts);
+  bar.replaceChildren();
+  const add=(key,title,n)=>{
+    const b=button(title+' '+n,()=>{filter=filter===key?'':key;current=null;manage=false;update(local)},'ftFilter');
+    b.dataset.level=key;b.setAttribute('aria-pressed',String(filter===key));bar.append(b);
+  };
+  if(rows.length){
+    add('','ทั้งหมด',rows.length);
+    if(all.length)add('urgent','Do Now',all.length);
+    for(const k of order.slice(0,-1)){
+      const n=all.filter(r=>r.status===k).length;if(n)add(k,labels[k],n);
+    }
+  }
+  zone.classList.toggle('ftActive',!manage);
+  for(const r of rows){
+    r.nativeTag?.classList.toggle("today-account",manage);r.chipTag?.classList.toggle("today-account",!manage);
+    r.el.classList.toggle('ftAway',!manage&&!accepts(r));
+    for(const [key,val] of r.native)if(val!=null){if(manage)r.el.setAttribute(key,val);else r.el.removeAttribute(key)}
+  }
+  let canExpand=false;
+  perCell.forEach(({slot,items,more},index)=>{
+    const pool=items.filter(accepts),limit=Math.max(3,pool.filter(r=>r.status!=='normal').length);
+    const full=expanded||extra.has(index);
+    more.replaceChildren();
+    if(!manage&&mobile.matches&&pool.length>limit){
+      canExpand=true;
+      if(!full)pool.filter(r=>r.status==='normal').slice(limit-pool.filter(r=>r.status!=='normal').length).forEach(r=>r.el.classList.add('ftAway'));
+      if(!expanded)more.append(button(full?'ย่อ':'+'+(pool.length-limit)+' more',()=>{
+        if(full)extra.delete(index);else extra.add(index);update(local);
+      }));
+    }
+    slot.classList.toggle('ftEmpty',!pool.length&&!!items.length);
+  });
+  if(canExpand)bar.append(button(expanded?'Collapse All':'Expand All',()=>{
+    expanded=!expanded;extra.clear();try{localStorage.setItem('dash.fullToday.expand',expanded?'1':'0')}catch{}
+    update(local);
+  }));
+  if(rows.length)bar.append(button(manage?'กลับ Matrix':'จัดการแผน',()=>{
+    manage=!manage;filter='';update(local);
+    if(manage){
+      const el=rows.find(r=>r.id===current)?.el;
+      el?.closest('.portblock')?.classList.add('open');
+      el?.scrollIntoView({block:'center'});
+    }
+  },'ftManage'));
+  drawFocus(local);
+}
+function market(daily){
+  if(!window.renderTodayMarket)return;
+  let el=daily.querySelector('[data-full-market]');
+  if(!el){el=document.createElement('div');el.dataset.fullMarket='';daily.append(el)}
+  renderTodayMarket(el,(model?.portfolio||[]).filter(x=>x.it&&x.sec!=='ideas').map(x=>x.sym));
+}
+function mount(host){
+  const daily=host.querySelector('.dailyDE');if(!daily)return;
+  try{render(daily)}catch(err){daily.querySelector('.ftZone')?.classList.remove('ftActive');console.warn('Today matrix',err)}
+  try{market(daily)}catch(err){console.warn('Today market',err)}
+}
+function refresh(host){
+  const daily=host.querySelector('.dailyDE');
+  if(daily)try{market(daily)}catch(err){console.warn('Today market',err)}
+}
+mobile.addEventListener('change',()=>{const l=document.querySelector('#tabToday .dailyDE')?._full;if(l)update(l)});
+window.fullToday={get revision(){return revision},prepare,mount,refresh,clear};
+})();

@@ -11747,6 +11747,7 @@ auth.onAuthStateChanged(user=>{
   if((user?.uid || null)!==uid){
     bkSession++;
     todayShadow.clear();
+    window.fullToday?.clear();
     bkHideBanner();
     for(const id of ['bkLastHint','bkVerifyResult','bkSummary'])document.getElementById(id).textContent='';
   }
@@ -18005,6 +18006,7 @@ function todayOwner(it){
 // Switch through the normal sync guard only on explicit action. Re-resolve
 // the exact row after render, never match by ticker or replay a changed action.
 document.addEventListener('click', event=>{
+  if(event.target.closest?.('[data-full-pick]'))return;
   const row = event.target.closest?.('#tabToday [data-today-owner]');
   const action = event.target.closest?.('[onclick]');
   if(!row || !action || !row.contains(action) || event.target.closest('details,[data-lev-key]')) return;
@@ -18438,7 +18440,8 @@ function td6bDailyHtml(M){
   if(!focusLegacy()){
     const totals=todayPhases(portfolio,model.actionKeys,true);
     const headings=['Setup','เตรียมเข้า','Holding'].map((t,i)=>`<div class="phasehead">${t} <small>${totals[i].length}</small></div>`).join('');
-    return `<div class="dailyDE">
+    window.fullToday?.prepare(model);
+    return `<div class="dailyDE" data-full-rev="${window.fullToday?.revision||0}">
       ${td6bDoNowHtml(model.actions,model.account,model.pins,model.items)}
       <div class="dailyBudget"><div class="budgetTitle"><b>Momentum<small>Stock + Lev</small></b><button onclick="todayMomentumJump(this)">ดูแผน ↓</button></div><div class="budgetLabel"><b>บัญชี</b><span>Week risk</span><span>Day</span><span>Week</span><span>Open</span></div>${risk}</div>
       <div class="portview"><div class="matrix" data-td6b-cards><div class="phasehead">Portfolio</div>${headings}${cards}</div></div>
@@ -18803,10 +18806,11 @@ function todayRefresh(force){
       const h = tdHtml(tdLast);
       todayShadow.schedule();
       if(activeTab==='today'&&window.todayChanges)queueMicrotask(window.todayChanges.sync);
-      if(host._rrHtml===h && host.firstChild){ tdBalance(); try{ splitFit(TD_SPLIT); }catch(e){} rxFitMarks(host); return; }   /* RR1 — HTML เหมือนเดิมทุกตัวอักษร = ไม่แตะ DOM (PF3: แค่ตรวจสมดุลคอลัมน์ซ้ำ — ไม่ย้ายถ้าอยู่ถูกที่แล้ว) */
+      if(host._rrHtml===h && host.firstChild){ window.fullToday?.refresh(host); tdBalance(); try{ splitFit(TD_SPLIT); }catch(e){} rxFitMarks(host); return; }   /* RR1 — HTML เหมือนเดิมทุกตัวอักษร = ไม่แตะ DOM (PF3: แค่ตรวจสมดุลคอลัมน์ซ้ำ — ไม่ย้ายถ้าอยู่ถูกที่แล้ว) */
       const sy = (activeTab==='today' && !cl2aGateOn) ? (window.pageYOffset || document.documentElement.scrollTop || 0) : null;   /* TD4c — วาดใหม่แล้วอยู่ตำแหน่งเดิม (กด Change/US-TH/Next batch ฯลฯ ไม่เด้งขึ้นบน) */
       const offsets = new Map(Array.from(host.querySelectorAll('.v491-strategy[data-td6b-card]'),card=>[card.dataset.td6bCard,card.scrollTop]));
       const sn5 = td5Snap(); host.innerHTML = h; host._rrHtml = h; td5Restore(sn5);
+      window.fullToday?.mount(host);
       for(const card of host.querySelectorAll('.v491-strategy[data-td6b-card]')){
         const y = offsets.get(card.dataset.td6bCard);
         if(y)card.scrollTop=y;
@@ -19511,7 +19515,7 @@ function switchTab(t){
    • แนวตั้ง (portrait): เริ่มในแถบนำทางล่าง #tabsMain เท่านั้น (ไม่ใช่หัวหน้า/ขอบข้าง)
    • แนวนอน (landscape): เริ่มในแถบหัว .topbar (รวมสถานะซิงก์/พื้นที่ว่างรอบเมนู) หรือ "ขอบข้าง" = พื้นหลังว่างนอก #mainWrap ที่มองเห็น ≥ 8px (ไม่ทับการ์ด/ตาราง · ไม่มีขอบมองเห็น = ไม่มีโซนขอบ)
    • แถบแท็บย่อย/ตาราง/แถว Value Chain = เนื้อหาที่เลื่อนได้ → ไม่เป็นจุดเริ่ม · swipe ที่รู้จักแล้วจะกลืน click ที่ตามมา · ใช้ขอบที่มองเห็นของแอปเท่านั้น (ไม่แย่งท่า OS/เบราว์เซอร์) */
-const SWIPE_NEVER_SEL = '.dragHandle, .tablewrap, .ltTw, .ideaVc, .ltTabs, [data-idea-tabs], .scopeTabs, .ps1Seg, input, textarea, select, .scorePop';   /* PL2c·10 — สวิตช์ Momentum/Core/Sat ใน header = ปุ่มกด ไม่ใช่จุดเริ่ม swipe */
+const SWIPE_NEVER_SEL = '[data-today-rrg], [data-full-focus], .dragHandle, .tablewrap, .ltTw, .ideaVc, .ltTabs, [data-idea-tabs], .scopeTabs, .ps1Seg, input, textarea, select, .scorePop';   /* PL2c·10 — สวิตช์ Momentum/Core/Sat ใน header = ปุ่มกด ไม่ใช่จุดเริ่ม swipe */
 let swPortrait = true;
 try{ const mq = window.matchMedia('(orientation: portrait)'); swPortrait = mq.matches; const on = ()=>{ swPortrait = mq.matches; }; if(mq.addEventListener) mq.addEventListener('change', on); else if(mq.addListener) mq.addListener(on); }catch(e){}
 function swipeStartOk(e, t){
@@ -20051,6 +20055,7 @@ function kbHandle(e){
   }
   if(activeTab==='watch' && (e.key==='ArrowDown' || e.key==='ArrowUp') && hw1On()){ e.preventDefault(); hw1Scroll(e.key==='ArrowDown' ? 1 : -1); return; }   /* RS2a3 — Homework page: ↑/↓ scroll the page (like the Full thesis view), never change the stock or close it */
   if(wlFull && activeTab==='watch' && (e.key==='ArrowDown' || e.key==='ArrowUp')){ e.preventDefault(); wlFullScroll(e.key==='ArrowDown' ? 1 : -1); return; }
+  if(e.target?.closest?.('.tfCard:not(.tfPhone)') && ['ArrowLeft','ArrowRight'].includes(e.key))return;
   if(sk1Key(e)) return;   /* SK1 — Today: ←/→ = Daily/Weekend */
   if(activeTab==='watch' && watchListKeys(e)) return;
   /* RS2a3 — Screen: ←/→ switch the preset (stop at the ends) · Space ticks the selected row (desktop) · same guards as the other keys */
@@ -50909,9 +50914,10 @@ html body:has(#tabsMain #tabBtnWatch.on) #mainWrap #tabWatch .v491-watch-referen
 }
 @media(min-width:760px){
  html body #mainWrap #tabToday .dailyTools .market46 .day-risk{margin-inline:11px 6px}
+ html body:has(#tabsMain #tabBtnWatch.on) #mainWrap #tabWatch .v491-watch-reference .watch-toolbar>.heading{margin-bottom:10px!important}
  html body:has(#tabsMain #tabBtnWatch.on) #mainWrap #tabWatch [data-rs2-view-on=stocks]{
   & .screen-entry .screenrow[data-rs2-row]>b:first-child small{margin-left:0!important;padding-left:0!important}
-  & .watch-toolbar [data-wl1-segs]{position:relative;bottom:2.5px}
+
   & .screenModes .seg:first-child{position:relative;right:3.5px}
  }
  html body:has(#tabsMain #tabBtnFlow.on) #mainWrap #tabFlow #v491Agenda{
@@ -51966,5 +51972,9 @@ function mobilePopupTouch(){return matchMedia('(max-width: 950px) and (pointer: 
 })()
 
 </script>
+<link rel="stylesheet" href="today-full.css">
+<script src="today-focus.js"></script>
+<script src="today-market.js"></script>
+<script src="today-full.js"></script>
 </body>
 </html>

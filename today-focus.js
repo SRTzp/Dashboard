@@ -1,0 +1,226 @@
+// Daily portfolio inspection only. No writes to orders or account state.
+(function () {
+  'use strict';
+  const selectors = new WeakMap();
+  const statuses = { stop:'ถึง SL', near:'ใกล้ SL', fill:'รอ Fill', entry:'ถึง Entry', normal:'ติดตาม', review:'ตรวจสอบ' };
+  const stages = { setup:'Setup', ready:'เตรียมเข้า', holding:'Holding' };
+  const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({
+    '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'
+  })[c]);
+  const valid = x => Number.isFinite(x) && x > 0;
+  const fmt = (x, digits=2) => Number.isFinite(x)
+    ? x.toLocaleString('en-US', {minimumFractionDigits:digits, maximumFractionDigits:Math.max(digits, 4)}) : '—';
+
+  // Navigation depends on row identity (not ticker), independently of the chip strip.
+  function navigation(rows, queue, row) {
+    const list = queue.length ? queue : rows;
+    const at = list.findIndex(item => item.id === row.id);
+    function step(delta) {
+      if (!list.length) return null;
+      const start = at < 0 && delta < 0 ? 0 : at;
+      return list[(start + delta + list.length) % list.length];
+    }
+    return {list, at, step, canStep:list.length > 1 || at < 0};
+  }
+
+  function styles() {
+    if (document.getElementById('todayFocusStyle')) return;
+    const style = document.createElement('style');
+    style.id = 'todayFocusStyle';
+    style.textContent = `
+    .tfCard{font:13px/1.4 -apple-system,BlinkMacSystemFont,"Thonburi",sans-serif;color:#182d46;background:white;overflow:hidden;
+      font-variant-numeric:tabular-nums;border:1px solid #d3e1ef;border-radius:15px;box-shadow:0 3px 14px #1c3a6110;min-width:0}
+    .tfCard *{box-sizing:border-box;min-width:0}
+    .tfCard button{cursor:pointer;box-shadow:none;min-height:0;margin:0;padding:0;background:none;border:0;color:#195aa7;
+      font:inherit;font-weight:650;letter-spacing:normal;-webkit-tap-highlight-color:transparent}
+    .tfCard button:focus-visible{outline:2px solid #2062bd;outline-offset:-2px}
+    .tfCard button:hover{background:#e9f3ff}
+    .tfCard button:disabled{color:#9ba7b7;cursor:default}
+    .tfCard .tfHead,.tfCard .tfPair{display:flex;gap:6px;align-items:center;justify-content:space-between}
+    .tfCard .tfHead{background:#edf5ff;padding:0 10px;color:#1b5699;font-weight:650}
+    .tfCard .tfNav{display:flex;align-items:center;gap:1px;font-size:12px;white-space:nowrap}
+    .tfCard .tfNav button{width:40px;height:40px;font-size:22px;line-height:1;border-radius:8px}
+    .tfCard .tfSelect{display:flex;gap:5px;overflow:auto;scrollbar-width:thin;padding:10px 10px 0}
+    .tfCard .tfSelect button{flex:none;font-size:12px;border-radius:8px;padding:6px 9px}
+    .tfCard .tfSelect button[aria-pressed=true]{box-shadow:inset 0 0 0 2px currentColor}
+    .tfCard .tfTag,.tfCard .tfSelect button{color:#245ca3;background:#ebf3ff}
+    .tfCard .tfTag[data-level=review],.tfCard .tfSelect button[data-level=review]{color:#765126;background:#fff4df}
+    .tfCard .tfTag{padding:4px 7px;border-radius:7px;font-size:12px;font-weight:650;white-space:nowrap}
+    .tfCard [data-level=near].tfTag,.tfCard [data-level=stop].tfTag,.tfCard .tfSelect button:is([data-level=near],[data-level=stop]){color:#ab3326;background:#ffece6}
+    .tfCard [data-level=fill].tfTag,.tfCard .tfSelect button[data-level=fill]{color:#875000;background:#fff1d6}
+    .tfCard .tfTrack{display:flex;transform:translateX(-100%)}
+    .tfCard .tfPage{flex:0 0 100%;width:100%;padding:13px;overflow-wrap:anywhere}
+    .tfCard .tfSymbol{font-size:18px;text-align:left;overflow-wrap:anywhere;border-radius:5px}
+    .tfCard .tfDim{color:#536983;font-size:12px}
+    .tfCard .tfQuote{display:flex;align-items:baseline;gap:6px;flex-wrap:wrap;margin-top:7px}
+    .tfCard .tfQuote b{font-size:18px}
+    .tfCard .tfRail{position:relative;height:6px;border-radius:9px;background:#d7e4f1;margin:14px 4px 12px}
+    .tfCard .tfRail i{position:absolute;height:14px;top:-4px;width:3px;border-radius:3px;transform:translateX(-50%)}
+    .tfCard .tfRail .tfNow{height:12px;top:-3px;width:12px;box-shadow:0 0 0 2px white;border-radius:50%}
+    .tfCard .tfLevels,.tfCard .tfStats{display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap}
+    .tfCard .tfLevels{font-size:12px;font-weight:600}
+    .tfCard .tfStats{padding-top:10px;margin-top:10px;border-top:1px solid #e2eaf4}
+    .tfCard .tfStats b{display:block;font-size:14px}
+    .tfCard.tfPhone{touch-action:pan-y pinch-zoom;user-select:none;-webkit-user-select:none;box-shadow:0 -4px 14px #112c4912}
+    .tfCard.tfPhone .tfPage{padding:6px 11px 9px}
+    .tfCard.tfPhone .tfSymbol,.tfCard.tfPhone .tfQuote b{font-size:15px}
+    .tfCard.tfPhone .tfNav button{width:44px;height:44px}
+    .tfCard.tfPhone .tfStats{margin-top:6px;padding-top:4px}
+    .tfCard.tfPhone .tfStats b{font-size:13px}
+    .tfCard.tfPhone .tfRail{margin:10px 4px 8px}
+    .tfCard.tfPhone .tfQuote{margin-top:2px}
+    .tfCard.tfPhone .tfDim,.tfCard.tfPhone .tfLevels{font-size:11px}
+    `;
+    document.head.appendChild(style);
+  }
+
+  function visual(row) {
+    const {sl, entry, last, target, stage} = row;
+    const levels = [['SL', sl, '#b3382e'], [stage==='holding'?'Fill':'Entry', entry, '#435a77']];
+    if (valid(target)) levels.push(['Target',target,'#00755f']);
+    if (row.short) levels.reverse();
+    const values = levels.map(l=>l[1]).concat(last).filter(valid);
+    const low = Math.min(...values), high = Math.max(...values);
+    const position = v => high===low ? 50 : 3 + 94*(v-low)/(high-low);
+    const mark = ([name,value,color]) => valid(value)
+      ? '<i class="'+(name==='Now'?'tfNow':'')+'" style="background:'+color+';left:'+position(value)+'%"></i>' : '';
+    const rail = valid(last) && values.length > 1
+      ? '<div class="tfRail" aria-hidden="true">'+levels.map(mark).join('')+mark(['Now',last,'#1666ce'])+'</div>' : '';
+    return rail+'<div class="tfLevels">'+levels.map(([name,value,color])=>
+      '<span style="color:'+color+'">'+name+' '+(valid(value)?fmt(value):'—')+'</span>').join('')+'</div>';
+  }
+  function detail(row) {
+    const holding=row.stage==='holding';
+    const cur=esc(row.currency), price=value=>valid(value)?cur+fmt(value):'—';
+    const amount=Object.prototype.hasOwnProperty.call(row,'size')?price(row.size):
+      valid(row.qty)&&valid(row.entry)?price(row.qty*row.entry):'—';
+    const qty=valid(row.qty)?row.qty.toLocaleString('en-US',{maximumFractionDigits:12}):'—';
+    let distance='';
+    if (valid(row.last) && valid(row.sl) && holding) {
+      const passed=(row.short?row.last>row.sl:row.last<row.sl);
+      distance=(passed?'เลย SL ':'ห่าง SL ')+(Math.abs(row.last-row.sl)/row.last*100).toFixed(2)+'%';
+    } else if (valid(row.last)&&valid(row.entry)) {
+      distance=(row.last>row.entry?'เหนือ Entry ':'ห่าง Entry ')+(Math.abs(row.last-row.entry)/row.last*100).toFixed(2)+'%';
+    }
+    const context = [row.account,row.strategy,stages[row.stage],row.short?'Short':''].filter(Boolean).map(esc).join(' · ');
+    const stat = (name,value)=>'<div><span class="tfDim">'+name+'</span><b>'+value+'</b></div>';
+    return '<div class="tfPair"><button type="button" class="tfSymbol" aria-label="ไปที่ '+esc(row.symbol)+' ใน Matrix">'+esc(row.symbol)+' ↗</button>'+
+      '<span class="tfTag" data-level="'+esc(row.status)+'">'+esc(statuses[row.status]||row.status)+'</span></div>'+
+      '<div class="tfDim">'+context+'</div><div class="tfQuote"><b style="color:#1666ce">● '+price(row.last)+'</b><span>'+distance+'</span></div>'+
+      (row.asOf?'<div class="tfDim">'+esc(row.asOf)+'</div>':'')+
+      visual(row)+'<div class="tfStats">'+stat('Qty',qty)+stat('Size',amount)+
+      stat(holding?'เวลาเข้า':row.status==='fill'?'เวลาส่งคำสั่ง':'เวลา',esc(row.time||'—'))+'</div>';
+  }
+
+  function quickSelector(queue, selected, select) {
+    const strip=document.createElement('div');
+    strip.className='tfSelect';
+    strip.setAttribute('role','group');
+    strip.setAttribute('aria-label','Do Now');
+    const dup=new Set(),seen=new Set();
+    for (const row of queue) {
+      if (seen.has(row.symbol)) dup.add(row.symbol);
+      seen.add(row.symbol);
+    }
+    for (const row of queue) {
+      const chip=document.createElement('button');
+      chip.type='button';
+      chip.dataset.level=row.status;
+      chip.textContent=row.symbol+(dup.has(row.symbol)?' · '+row.account:'');
+      chip.setAttribute('aria-label',[row.symbol,row.account,row.strategy,statuses[row.status]].join(' · '));
+      chip.setAttribute('aria-pressed',String(row.id===selected.id));
+      chip.onclick=()=>select(row);
+      strip.appendChild(chip);
+    }
+    return strip;
+  }
+
+  function swipe(card,track,go) {
+    let drag;
+    const start=e=>{
+      e.stopPropagation();
+      if(e.touches.length!==1){reset();return;}
+      const t=e.touches[0];
+      drag={x:t.clientX,y:t.clientY,id:t.identifier,start:e.timeStamp};
+    };
+    function reset(){
+      drag=null;
+      track.style.transition='transform 140ms ease-out';
+      track.style.transform='';
+    }
+    card.addEventListener('touchstart',start,{passive:true});
+    card.addEventListener('touchmove',e=>{
+      if(!drag)return;
+      const t=e.touches[0];
+      if(!t||t.identifier!==drag.id||e.touches.length!==1)return reset();
+      const x=t.clientX-drag.x,y=t.clientY-drag.y;
+      if(Math.abs(y)>8&&Math.abs(y)>=Math.abs(x))return reset();
+      if(!e.cancelable||Math.abs(x)<Math.max(5,Math.abs(y)*1.3))return;
+      e.preventDefault();
+      track.style.transition='none';
+      track.style.transform='translateX(calc(-100% + '+Math.max(-track.clientWidth,Math.min(x,track.clientWidth))+'px))';
+    },{passive:false});
+    card.addEventListener('touchend',e=>{
+      if(!drag)return;
+      const t=e.changedTouches[0],d=drag;
+      if(!t||t.identifier!==d.id||e.touches.length)return reset();
+      const x=t.clientX-d.x,y=t.clientY-d.y;
+      if(Math.abs(x)<Math.max(20,Math.abs(y)*1.5)||(Math.abs(x)<45&&e.timeStamp-d.start>250))return reset();
+      drag=null;
+      if(e.cancelable)e.preventDefault();
+      const step=x<0?1:-1;
+      if(matchMedia('(prefers-reduced-motion: reduce)').matches)return go(step);
+      track.style.transition='transform 125ms ease-out';
+      track.style.transform='translateX('+(-100-step*100)+'%)';
+      setTimeout(()=>{if(card.isConnected)go(step);},130);
+    },{passive:false});
+    card.addEventListener('touchcancel',reset,{passive:true});
+  }
+
+  window.renderTodayFocus=function(host,{rows=[],queue=[],selected,onSelect,onLocate,phone,showQuick=true}) {
+    styles();
+    const current=selected||queue[0]||rows[0];
+    if(!current){host.replaceChildren();return;}
+    const nav=navigation(rows,queue,current);
+    const card=document.createElement('section');
+    card.className='tfCard'+(phone?' tfPhone':'');
+    card.tabIndex=-1;card.setAttribute('aria-label','Focus');
+    const go=delta=>{if(nav.canStep)onSelect(nav.step(delta));};
+    selectors.set(card,go);
+    const arrow=(dir,title)=>'<button type="button" aria-label="'+title+'" '+(nav.canStep?'':'disabled')+'>'+dir+'</button>';
+    card.innerHTML='<div class="tfHead"><span>Focus'+(queue.length?' · Do Now':'')+'</span><div class="tfNav">'+
+      arrow('‹','หุ้นก่อนหน้า')+'<span aria-live="polite">'+(nav.at<0?'—':nav.at+1)+' / '+nav.list.length+'</span>'+arrow('›','หุ้นถัดไป')+'</div></div>';
+    card.querySelectorAll('.tfNav button').forEach((b,i)=>b.onclick=()=>go(i?1:-1));
+    if(!phone&&showQuick&&queue.length)card.append(quickSelector(queue,current,onSelect));
+    const track=document.createElement('div');
+    track.className='tfTrack';
+    for(const row of [nav.step(-1),current,nav.step(1)]){
+      const page=document.createElement('div');
+      page.className='tfPage';
+      if(track.childElementCount!==1)page.inert=true;
+      page.innerHTML=detail(row||current);
+      page.querySelector('.tfSymbol').onclick=()=>onLocate(row||current);
+      track.append(page);
+    }
+    card.append(track);
+    host.replaceChildren(card);
+    const chip=card.querySelector('.tfSelect button[aria-pressed=true]');
+    if(chip)chip.parentElement.scrollLeft=chip.offsetLeft-chip.parentElement.offsetLeft-(chip.parentElement.clientWidth-chip.offsetWidth)/2;
+    if(phone&&nav.canStep)swipe(card,track,go);
+    else if(phone)card.addEventListener('touchstart',e=>e.stopPropagation(),{passive:true});
+  };
+
+  document.addEventListener('keydown', e=>{
+    if(e.defaultPrevented||e.isComposing||e.ctrlKey||e.altKey||e.metaKey||e.shiftKey||
+       !['ArrowLeft','ArrowRight'].includes(e.key))return;
+    if(!e.target.closest?.('.tfCard:not(.tfPhone)'))return;
+    if(e.target.isContentEditable||e.target.matches?.('input,textarea,select,[role=slider]')||
+       document.querySelector('dialog[open],.overlay.show,#bdPop,#bdDrawer,details.dePageMenu[open]'))return;
+    const card=document.querySelector('.tfCard:not(.tfPhone)');
+    if(!card||!card.getClientRects().length)return;
+    const rect=card.getBoundingClientRect();
+    if(rect.top>=innerHeight||rect.bottom<=0)return;
+    const go=selectors.get(card);
+    if(go){e.preventDefault();go(e.key==='ArrowRight'?1:-1);}
+  });
+})();
