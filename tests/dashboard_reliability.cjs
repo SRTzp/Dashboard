@@ -27,7 +27,7 @@ const api = new Function(`
   const sat7dLabel=String, bdE=escHtml, newsEvents=()=>[];
   ${section('const LR4_TR =', 'function lr4CalRender(')}
   return {doc, select:n=>{bdMacroWk=n}, events:lr4Events, grid:lr4CalGridHtml, agenda:key=>{v491AgendaFilter=key;return v491AgendaHtml()},
-    price:portStockQuote, level:()=>nt1bLevelPx({subject:{type:'stock',key:'ABC'}}),
+    quote:(market,f,now)=>{const clock=Date.now;Date.now=()=>RealDate.parse(now);try{return dashboardQuote({ticker:"ABC",market},f)}finally{Date.now=clock}},price:portStockQuote, level:()=>nt1bLevelPx({subject:{type:'stock',key:'ABC'}}),
     apply(feed,cards=[]){pxAuto.ABC=feed;coreCardsRaw.splice(0,coreCardsRaw.length,...cards);coreApplyPx();return coreCardsList;}};
 `)();
 let count=0;
@@ -50,6 +50,17 @@ api.apply({...feed,closeDate:'2026-12-14'});
 eq(api.level().old,true);
 api.apply({...feed,daily:{date:'2026-12-21',close:88,suspect:false}});
 eq(api.price('ABC',fam).price,88);
+// A close remains current until the next completed session in that instrument's market.
+const last=(market,date,now)=>api.quote(market,{daily:{date,close:110,suspect:false}},now);
+eq(last('TH','2026-04-10','2026-04-15T12:00Z').stale,false);
+eq(last('TH','2026-04-10','2026-04-16T09:40Z').stale,true);
+eq(last('TH','2026-04-15','2026-04-16T09:40Z'),null);
+eq(last('US','2026-11-25','2026-11-27T18:14Z').stale,false);
+eq(last('US','2026-11-25','2026-11-27T18:15Z').stale,true);
+eq(last('US','2026-11-27','2026-11-27T18:14Z'),null);
+eq(last('US','2026-11-27','2026-11-29T18:00Z').label,'Last Close · 2026-11-27');
+eq(api.quote('US',{rs:{last:92,lastDate:'2026-11-27'}},'2026-11-29T18:00Z').value,92);
+eq(api.quote('US',{daily:{date:'2026-11-27',suspect:true,close:110},rs:{last:92,lastDate:'2026-11-27'}},'2026-11-29T18:00Z'),null);
 const {events,assets}=api.doc;
 events.mpc={title:'MPC',date_local:'2026-12-23',time_status:'unknown'};
 events.eia={title:'Oil report',scheduled_at:'2026-12-24T14:00:00Z',time_status:'confirmed'};
@@ -106,6 +117,7 @@ const route = new Function('options', `
   const acctSwitch=account=>{if(!options.unsynced) acctActive=account;};
   ${section('// Switch through the normal sync guard', 'function todayRoute(')}
   listen({target:{closest:s=>{
+    if(s==='[data-full-pick]')return options.pick?row:null;
     if(s==='#tabToday [data-today-owner]')return row;
     if(s==='[onclick]')return action;
     if(s==='details,[data-lev-key]')return options.details||options.lev?row:null;
@@ -114,6 +126,7 @@ const route = new Function('options', `
     preventDefault(){stopped=true},stopImmediatePropagation(){}});
   return [acctActive,stopped,clicked];
 `);
+eq(route({pick:true}),['main',false,0]);
 eq(route({details:true}),['main',false,0]);
 eq(route({lev:true}),['main',false,0]);
 eq(route({}),['fam',true,1]);

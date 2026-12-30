@@ -58,8 +58,8 @@ def run(pw, w, h):
             return {text,width,manual,weekly,bad,daily,fallback};
           } finally {pxAuto=old; lr5cRender();}
         }""")
-        check(f"{tag} daily price and date visible without overflow", quotes["text"] == "Daily 110 · 2025-11-18" and quotes["width"], quotes)
-        check(f"{tag} weekly consumers, manual override and rejected dates", quotes["weekly"] == 100 and quotes["manual"] == 111 and quotes["bad"] == [100]*3, quotes)
+        check(f"{tag} daily price and date visible without overflow", quotes["text"] == "110 · Last Close · 2025-11-18" and quotes["width"], quotes)
+        check(f"{tag} Watch daily close, manual override and rejected dates", quotes["weekly"] == 110 and quotes["manual"] == 111 and quotes["bad"] == [100]*3, quotes)
         deltas = [a[3]-b[3] for a,b in zip(quotes["daily"],quotes["fallback"])]
         check(f"{tag} daily allocation per account, unchanged cost/cash/risk", deltas == [11*10*33,5*10*33] and all(a[:3]==b[:3] for a,b in zip(quotes["daily"],quotes["fallback"])), quotes)
         check(f"{tag} Unreported cash is not inferred from exposure",

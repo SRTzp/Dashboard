@@ -15,7 +15,7 @@ def check(pw, width):
         focus = page.locator(".tfPage").nth(1)
         print(width, focus.inner_text(), flush=True)
         assert focus.locator(".tfRail i").count() >= 2
-        assert focus.locator(".tfNow").count() == 0 and "รอยืนยันราคา" in focus.inner_text()
+        assert focus.locator(".tfNow").count() == 0 and "Manual · 2020-01-01 · Stale" in focus.inner_text() and "$71.00" in focus.inner_text()
         page.evaluate("""()=>{
           const node=document.createElement('div');
           renderTodayFocus(node,{rows:[{id:'a',symbol:'ABC',entry:70,sl:64,last:71,stage:'holding'}],queue:[],phone:innerWidth<760});

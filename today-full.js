@@ -35,9 +35,11 @@ function describe(x,urgent){
   const sl=positive(pv.stop||it.sl||(hold?trade?.sl:ref.ladder?.sl||ref.plan?.stop));
   const sold=sat?0:legs.reduce((s,l)=>s+(l.out&&l.done?+l.qty||0:0),0);
   const qty=positive(hold?(pv.heldQty!=null?pv.heldQty-sold:trade?.qty):leg?.qty||it.qty);
-  const last=positive(pv.price||ref.px),stamp=pv.priceAt||ref.pxDate;
+  const quote=sat?null:it.displayQuote===undefined?dashboardQuote(ref):it.displayQuote;
+  const stamp=sat?pv.priceAt:quote?.date;
+  const last=sat?(stamp&&Date.parse(stamp)<=Date.now()?positive(pv.price):null):quote?.value;
   const market=ref.market||coreMarketOf(ref.ticker||it.sym);
-  const recent=!!(last&&stamp&&!ref.suspect&&(sat?pv.stale===false:marketAge(String(stamp).slice(0,10),market)===0));
+  const recent=!!last&&(sat?pv.stale===false:!quote.stale);
   const short=pv.dir==='short'||ref.bias==='Short';
   const target=positive(legs.find(l=>l.out&&!l.done)?.px);
   const at=hold?ref.lots?.[0]?.date||trade?.date:x.sec==='ord'?ref.ln4?.placedAt:null;
@@ -49,15 +51,15 @@ function describe(x,urgent){
   else if(recent&&a.k==='stop-near')status='near';
   else if(recent&&!sat&&!a.blocked&&stage==='ready'&&entry&&ex2Reached(it)&&
           (x.port==='comp'?last<=entry:last>=entry))status='entry';
-  else if(urgent||a.k==='stop-near')status='review';
-  const asOf=stamp?(recent?'':'ตรวจราคา · ')+(sat?hf5When(stamp):String(stamp).slice(0,10)):'ไม่มีวันยืนยันราคา';
+  else if(urgent)status='review';
+  const asOf=quote?.label||(sat&&last?'Manual · '+hf5When(stamp)+(recent?'':' · Stale'):'ไม่มีวันยืนยันราคา');
   // Use the board's threshold for the displayed leg. This is presentation only.
   const closeToEntry=!!(recent&&stage==='ready'&&it.status==='plan'&&entry&&!a.blocked&&!it.blocked&&
     !x.coverage&&a.k==='place'&&nearEntry((entry-last)/last*100));
   return {closeToEntry,planId:it.id,book:account,kind:it.kind,planStatus:it.status,blocked:!!a.blocked,coverage:x.coverage,
     id:JSON.stringify([account,it.kind,it.id,x.key]),symbol:x.sym,account:lr2AcctWord([account]),strategy:ports[x.port],
-    stage,status,entry,sl,qty,target,time,short,currency:sat||market==='US'?'$':'฿',last:recent?last:null,
-    size:!sat&&entry&&qty?entry*qty:null,asOf:x.coverage==='ตรวจสอบ Sync'?x.detail:asOf,
+    stage,status,entry,sl,qty,target,time,short,currency:sat||market==='US'?'$':'฿',last:recent?last:null,reference:!recent&&last?last:null,
+    size:!sat&&entry&&qty?entry*qty:null,asOf:x.coverage==='ตรวจสอบ Sync'?[x.detail,asOf].filter(Boolean).join(' · '):asOf,
     detail:x.coverage||(!recent&&last?'ตรวจราคา':labels[status]),key:x.key};
 }
 function button(title,fn,cls=''){

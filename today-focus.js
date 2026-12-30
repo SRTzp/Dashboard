@@ -133,9 +133,10 @@
     }
     const context = [row.account,row.strategy,stages[row.stage],row.short?'Short':''].filter(Boolean).map(esc).join(' · ');
     const stat = (name,value)=>'<div><span class="tfDim">'+name+'</span><b>'+value+'</b></div>';
+    const display=valid(row.last)?'● '+price(row.last):valid(row.reference)?price(row.reference):'รอยืนยันราคา';
     return '<div class="tfPair"><button type="button" class="tfSymbol" aria-label="เปิดรายละเอียดแผน '+esc(row.symbol)+' '+esc(row.account)+'">'+esc(row.symbol)+' ↗</button>'+
       '<span class="tfTag" data-level="'+esc(row.status)+'">'+esc(statuses[row.status]||row.status)+'</span></div>'+
-      '<div class="tfDim">'+context+'</div><div class="tfQuote"><b style="color:#1666ce">'+(valid(row.last)?'● '+price(row.last):'รอยืนยันราคา')+'</b><span>'+distance+'</span></div>'+
+      '<div class="tfDim">'+context+'</div><div class="tfQuote"><b style="color:'+(valid(row.last)?'#1666ce':'#536983')+'">'+display+'</b><span>'+distance+'</span></div>'+
       (row.asOf?'<div class="tfDim">'+esc(row.asOf)+'</div>':'')+
       visual(row)+'<div class="tfStats">'+stat('Qty',qty)+stat('Size',amount)+
       stat(holding?'เวลาเข้า':row.status==='fill'?'เวลาส่งคำสั่ง':'เวลา',esc(row.time||'—'))+'</div>'+

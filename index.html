@@ -10957,8 +10957,8 @@ const todayShadow=(()=>{
       }
       for(const w of wlItems){
         if(w.archived)continue;
-        const px=pxAuto[pxYSym(w)];
-        if(!px||px.suspect||marketAge(px.closeDate,w.market)!==0)gaps.push('watch-price:'+w.market+':'+w.ticker);
+        const quote=watchLastQuote(w);
+        if(!quote||quote.stale)gaps.push('watch-price:'+w.market+':'+w.ticker);
       }
       let research=null,signals=[];
       try{if(parent!==window)research=parent.todayResearchSnapshot?.(window)}catch{}
@@ -10968,7 +10968,11 @@ const todayShadow=(()=>{
         if(!r||r.err||r.loading||!rrgBarsFresh(r)||r.model!==RRG_MODEL||marketAge(r.lastBar,'US')!==0)gaps.push('flow');
         signals=wcMarketData([],Infinity);
       }catch{gaps.push('market')}
-      const report=todayAudit({accounts,books,cards:coreCardsList,ideas:satIdeasList,watch:wlItems,rows,
+      const cards=coreCardsList.map(c=>{
+        const q=dashboardQuote(c);
+        return {...c,px:q?.value,pxDate:q?.date,_pxSuspect:!q||q.stale};
+      });
+      const report=todayAudit({accounts,books,cards,ideas:satIdeasList,watch:wlItems,rows,
         research,signals,active,owner:pb2AcctOf,missed:bdMissed,age:marketAge,day:thaiToday(),gaps});
       // Compare the rendered scope separately. Weekend and account filters are intentional.
       const grid=document.querySelector('#tabToday .dailyDE [data-td6b-cards]');
@@ -16341,9 +16345,9 @@ const td6bE = s => escHtml(s);
 const td6bPct = (v, d)=>(v >= 0 ? '+' : '−') + Math.abs(v).toFixed(d == null ? 0 : d) + '%';
 function td6bPortOf(it){ if(it.kind === 'sat') return 'sat'; try{ return coreTrackOfCard(it.ref) === 'ladder' ? 'comp' : 'mom'; }catch(e){ return 'mom'; } }
 function td6bAccts(){ try{ return lr2ActAccts(); }catch(e){ return []; } }
-function td6bRows(accts){   /* id → the existing Act row {it, o:{btn, fn, warn, chip, k, why, …}} */
+function td6bRows(accts,items){   /* id → the existing Act row {it, o:{btn, fn, warn, chip, k, why, …}} */
   const map = {};
-  accts.forEach(a=>{ try{ const M = re2Model(a); ['enter', 'check', 'manage'].forEach(g=>(M[g] || []).forEach(r=>{ if(r && r.it) map[r.it.id] = r; })); }catch(e){ console.warn('td6b rows:', e); } });
+  accts.forEach(a=>{ try{ const M = re2Model(a,items); ['enter', 'check', 'manage'].forEach(g=>(M[g] || []).forEach(r=>{ if(r && r.it) map[r.it.id] = r; })); }catch(e){ console.warn('td6b rows:', e); } });
   return map;
 }
 /* TD6c — priority for Do now: lower = more urgent (holding actions → stale Ordered → unplaced Planned → idea checks → homework prep). null = not a Do now candidate */
@@ -16372,6 +16376,7 @@ function ex2PlanDays(it){
   if(b && [0,6].includes(tdDow(b))) b = ex2NextBiz(b,1);
   return b ? ex2Biz(b, thaiToday()) : 0; }
 function ex2Reached(it){   /* stock plan: the LAST CLOSE reached the entry (Core pullback = at/below +1 % · Momentum breakout = at/above −1 %) */
+  if(it.kind==='core'&&it.displayQuote===undefined&&typeof todayQuotedItem==='function')it=todayQuotedItem(it);
   const px = +it.px, en = +it.entry, d = it.ref && it.ref.pxDate; if(!(px > 0 && en > 0) || !d) return null;
   const comp = td6bPortOf(it) === 'comp', ok = comp ? px <= en * 1.01 : px >= en * 0.99;
   return ok ? String(d) : null;
@@ -16379,12 +16384,14 @@ function ex2Reached(it){   /* stock plan: the LAST CLOSE reached the entry (Core
 function ex2HitSync(items){   /* remember the first close day the entry was reached (deferred write, once per change) */
   try{
     const H = ex2Cfg().hit || {}, add = {}, del = [];
-    items.forEach(x=>{ const it = x.it; if(!it || it.kind !== 'core' || it.status !== 'plan') return; const r = ex2Reached(it);
+    items.forEach(x=>{ const it = x.it; if(!it || it.kind !== 'core' || it.status !== 'plan'||it.priceUnavailable) return; const r = ex2Reached(it);
       if(r && !H[it.id] && !EX2.hitSent[it.id + r]){ EX2.hitSent[it.id + r] = 1; add[it.id] = r; } else if(!r && H[it.id] && !EX2.hitSent[it.id + '-']){ EX2.hitSent[it.id + '-'] = 1; del.push(it.id); } });
     if(Object.keys(add).length || del.length) setTimeout(()=>{ try{ ln4Write(o=>{ const e = o.ex2 = o.ex2 && typeof o.ex2 === 'object' ? o.ex2 : {}; e.hit = e.hit || {}; Object.assign(e.hit, add); del.forEach(k=>{ delete e.hit[k]; EX2.hitSent[k + '-'] = 0; }); }); }catch(er){} }, 0);
   }catch(e){}
 }
-function ex2Decision(it){   /* → null | {k:'hit'|'age'|'alert', n, txt} — why this Planned row needs a decision now */
+function ex2Decision(it){
+  if(it.kind==='core'&&it.displayQuote===undefined&&typeof todayQuotedItem==='function')it=todayQuotedItem(it);
+  /* → null | {k:'hit'|'age'|'alert', n, txt} — why this Planned row needs a decision now */
   const E = ex2Cfg(), today = thaiToday(); if(E.later && E.later[it.id] && today < E.later[it.id]) return null;
   if(typeof focusLegacy === 'function' && !focusLegacy() && (it.kind === 'core' ? mp3S1(it.ref) : sx1Bias(it.ref))) return null;
   if(it.kind === 'core' && mp3S1(it.ref)){ if(it.ref.alertAt){ const tv = ex2Log(it).some(l=>l && l.src === 'tva1'); return {k:'alert', n:0, txt:tv ? `alert ${ex2Hm(it.ref.alertAt)} · not placed` : 'alert hit · not placed'}; } return null; }   /* MP3 — a Stage 1 stock plan waits for its alert: no 3-day limit */
@@ -16393,7 +16400,7 @@ function ex2Decision(it){   /* → null | {k:'hit'|'age'|'alert', n, txt} — wh
     if(sx1Bias(it.ref)) return null;   /* SX1 — a bias plan waits for its alert all week: no 2-day limit */
     const n = ex2PlanDays(it)+1; return n >= EX2_AGE.sat+1 ? {k:'age', n, txt:`Day ${n} · not placed`} : null;
   }
-  const hit = (E.hit || {})[it.id] || ex2Reached(it), sk = (E.skipHit || {})[it.id];
+  const hit = !it.priceUnavailable && ((E.hit || {})[it.id] || ex2Reached(it)), sk = (E.skipHit || {})[it.id];
   if(hit && today > hit && ex2Biz(hit,today) && !(sk && sk >= hit)){ const n = ex2Biz(hit, today) || 1; return {k:'hit', n, txt:`entry hit ${n} d · not placed`}; }
   const n = ex2PlanDays(it) + 1; return n >= EX2_AGE.stock ? {k:'age', n, txt:`Day ${n} · not placed`} : null;
 }
@@ -16688,8 +16695,9 @@ function ex2bArrows(root){
   }catch(e){ console.warn('ex2b arrows:', e); }
 }
 function td6bItems(){
-  const accts = td6bAccts(), rows = td6bRows(accts), out = [];
-  let bd = []; try{ bd = bdItems(); }catch(e){ console.warn('td6b bd:', e); }
+  const accts = td6bAccts(), out = [];
+  let bd = []; try{ bd = bdItems().map(todayQuotedItem); }catch(e){ console.warn('td6b bd:', e); }
+  const rows=td6bRows(accts,bd);
   bd.forEach(it=>{
     const r = rows[it.id], o = r ? r.o : null, dist = it.pct == null ? 99 : Math.abs(it.pct);
     out.push({port:td6bPortOf(it), sec:it.status, it, o, dist, sym:it.sym, key:'b:' + it.id});
@@ -16737,6 +16745,13 @@ function td6cAct(x){
   if(x._a) return x._a;
   let a; try{ a = x.it ? td6cActBd(x) : td6cActIdea(x); }catch(er){ console.warn('td6c act:', er); a = {label:'Open ›', tone:'g', fn:'', l2:'', detail:'', dn:null}; }
   try{ a = ex2Wrap(x, a); }catch(er){ console.warn('ex2 wrap:', er); }
+  const it=x.it;
+  if(it?.priceUnavailable||it?.kind==='sat'&&x._vs2Pv?.stale!==false){
+    if(it.status==='hold'&&(['stop-near','mt1','stop','addon'].includes(a.k)||a.dn===11))
+      a={k:'manage',label:'Manage ›',fn:"bdOpen('"+td6cQ(it.id)+"')",tone:'g',dn:null,l2:'',detail:''};
+    if(it.status==='plan'&&a.k==='place'&&!it.ref?.plan?.ready&&!focusTodayReady(it))
+      a={...a,dn:null,ready:false};
+  }
   return (x._a = a);
 }
 /* TD6d — order ticket for Planned / Ordered rows: '#0.31 @ 59,350 · SL 59,720 · TP 58,610 (2R) · −฿3.9k' (Sat TP shows its R in grey · Momentum '3R 176' · Compounder '5R 97.5' · risk last, red) — every number from the saved plan */
@@ -20694,6 +20709,7 @@ function renderPlanSections(){
 let coreCardsList = [], coreCancelledList = [], coreErr = null, coreUnsub = null, coreUnsubUid = null, coreCardsLoaded = false;   /* RG2b §4.7 — DD ต่อถังแยกไม้ Ladder ด้วยการ์ด L → ไม่เขียน state ก่อนโหลดการ์ดเสร็จ */
 /* PX1 — ราคาปิดสัปดาห์อัตโนมัติ (หุ้น Core) · GitHub Actions + yfinance เขียน users/{uid}/prices/{ySym} + _meta · แอปอ่านอย่างเดียว
    coreCardsRaw = การ์ดจาก Firestore ตามจริง · coreCardsList = การ์ดที่ใส่ราคา effective แล้ว (px/pxDate/emaW ทุกจุดที่อ่านเห็นค่าเดียวกัน · ค่ากรอกเองเก็บใน _pxMan) · ไม่เขียนค่า auto ลง coreCards */
+let pxOffline=null;  // Last in-session prices for display after a transient listener failure.
 let coreCardsRaw = [], pxAuto = {}, pxMeta = null, pxErr = null, pxUnsub = null, pxUnsubUid = null;
 const coreShowReason = new Set();   /* id ที่กางเหตุผล Tier A */
 let coreNew = null;                 /* สถานะ sheet แผนใหม่ {acct, strat:'W'|'L', mode:'new'|'convert'|'edit', id, f, showAll, nlv, lv[], bud} */
@@ -20737,6 +20753,48 @@ function pxWeeklyUsable(feed, today){
   return !!feed && !feed.suspect && !(feed.daily?.suspect && feed.daily.date === feed.closeDate)
     && pxValidClose(feed.closeDate, feed.close, today);
 }
+// Read-only quote for Dashboard surfaces. Do not replace the weekly sizing input.
+function dashboardQuote(card, optionalFeed){
+  if(!card?.ticker)return null;
+  const key=pxYSym(card), market=key.endsWith('.BK')?'TH':'US';
+  const fallback=typeof pxOffline!=='undefined'&&pxOffline?.[key];
+  const feed=optionalFeed??pxAuto[key]??(fallback||{}), daily=feed.daily, rs=feed.rs;
+  const now=Date.now(), today=new Date(now).toISOString().slice(0,10);
+  const manual=card._pxMan||(card.pxSrc!=='auto'?card:null);
+  const denied=date=>(feed.suspect&&feed.closeDate===date)||(daily?.suspect&&daily.date===date);
+  let best=null;
+  function consider(value,date,source){
+    if(!pxValidClose(date,value,today)||best&&date<=best.date)return;
+    const close=source!=='Manual';
+    if(close&&denied(date))return;
+    if(close){
+      const weekday=new Date(date+'T00:00:00Z').getUTCDay();
+      if(!weekday||weekday===6)return;
+      if(market==='TH'){
+        if(setClosures(date.slice(0,4))?.has(date.slice(5)))return;
+        if(Date.parse(date+'T16:40:00+07:00')>now)return;
+      }else if(!ux3IsSession(date)||date>ux3LastDone(now))return;
+    }
+    const stale=(close&&feed===fallback)||marketAge(date,market,now)!==0;
+    best={value,date,source,close,stale,label:(close?'Last Close':'Manual')+' · '+date+(stale?' · Stale':'')};
+  }
+  // Same-day manually recorded values remain scoped to the selected account.
+  if(manual&&!manual.suspect&&!card.suspect)consider(+manual.px,manual.pxDate,'Manual');
+  if(daily?.suspect===false)consider(daily.close,daily.date,'Daily');
+  if(!rs?.suspect)consider(rs?.last,rs?.lastDate,'Daily');
+  if(!feed.suspect)consider(feed.close,feed.closeDate,'Weekly');
+  return best;
+}
+// Decorate the Today copy only. Stale quotes cannot supply proximity or price events.
+function todayQuotedItem(it){
+  if(it.kind!=='core')return it;
+  const q=dashboardQuote(it.ref);
+  const px=q&&!q.stale?q.value:null;
+  const entry=it.levels?.[it.firstPlaced??it.k]?.px||it.entry;
+  const pct=px&&entry>0?(entry-px)/px*100:null;
+  return {...it,displayQuote:q,priceUnavailable:!px,px,pct,
+    ref:{...it.ref,px,pxDate:px?q.date:null}};
+}
 function coreApplyPx(){
   const today = new Date().toISOString().slice(0,10);
   coreCancelledList = coreCardsRaw.filter(c=>c.status === 'cancelled');   /* RE-D §6 — cancelled plans leave every live list (kept in the data, shown in Journal › Not taken) */
@@ -20761,13 +20819,16 @@ function pxStart(){
     pxUnsub = db.collection('users').doc(uid).collection('prices').onSnapshot(snap=>{
       const m = {}; let meta = null;
       snap.docs.forEach(d=>{ if(d.id==='_meta') meta = d.data()||null; else m[d.id] = Object.assign({}, d.data()||{}, {ySym:d.id}); });
-      pxAuto = m; pxMeta = meta; pxErr = null; coreApplyPx(); coreRefresh(); try{ if(nt1bHitSweep()) nt1Refresh(); }catch(e){}
-    }, err=>{ console.warn('prices listener:', err); pxErr = String((err && (err.code||err.message)) || err); pxAuto = {}; pxMeta = null; coreApplyPx(); coreRefresh(); });
+      pxOffline=null; pxAuto = m; pxMeta = meta; pxErr = null; coreApplyPx(); coreRefresh(); try{ if(nt1bHitSweep()) nt1Refresh(); }catch(e){}
+    }, err=>{
+      if(pxUnsubUid!==uid)return;
+      pxOffline=['unavailable','deadline-exceeded','aborted','internal'].includes(err?.code)?pxAuto:null;
+      console.warn('prices listener:', err); pxErr = String((err && (err.code||err.message)) || err); pxAuto = {}; pxMeta = null; coreApplyPx(); coreRefresh(); });
   }catch(e){ pxErr = String((e && (e.code||e.message)) || e); }
 }
 function pxStop(){
   if(pxUnsub){ try{ pxUnsub(); }catch(e){} }
-  pxUnsub = null; pxUnsubUid = null; pxAuto = {}; pxMeta = null; pxErr = null;
+  pxUnsub = null; pxUnsubUid = null; pxOffline=null; pxAuto = {}; pxMeta = null; pxErr = null;
 }
 const PX_WD = ['อา.','จ.','อ.','พ.','พฤ.','ศ.','ส.'];
 function pxDateTxt(iso){ const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso||''); if(!m) return '—'; const d = new Date(Date.UTC(+m[1], +m[2]-1, +m[3])); return `${PX_WD[d.getUTCDay()]} ${+m[3]} ${DD_MONTHS[+m[2]-1]}`; }
@@ -24239,8 +24300,10 @@ function lr5cData(){
           const sym=String(t.sym||'').toUpperCase(),pr=lr5cIsFut(sym,t.port);
           const card=coreCardOfTrade(t,id),stock=t.port==='core'&&!pr;
           const b=stock?(jBucketOf(t,card)==='ladder'?'COMP':'MMT'):'SAT';
-          let quote=null,stale=false;
+          let quote=null,stale=false,display=null;
           if(stock){
+            // Use the same display as Today and Watch, independently of valuation and risk.
+            display=dashboardQuote({...card,ticker:sym,market:card?.market||coreMarketOf(sym)});
             quote=portStockQuote(sym,card);
             if(!quote&&card?.pxSrc!=='auto'&&!card?.pxDate&&+card?.px>0)
               quote={source:'Manual',price:+card.px};
@@ -24260,7 +24323,10 @@ function lr5cData(){
             o.rows.set(sym,row);
           }
           row.sides.add(t.bias==='Short'?'Short':'Long');
-          row.quotes.add(quote?[quote.source,quote.price.toLocaleString('en-US',{maximumFractionDigits:6}),quote.date?'· '+quote.date:'',stale?'· Old price':''].filter(Boolean).join(' '):'No price');
+          // A manual Lev quote (or an undated manual stock price) is never a market close.
+          if(!display && quote?.source==='Manual' && (!stock || !quote.date) && Number.isFinite(quote.price))
+            display={value:quote.price,label:['Manual',quote.date,stale?'Stale':''].filter(Boolean).join(' · ')};
+          row.quotes.add(display?display.value.toLocaleString('en-US',{maximumFractionDigits:6})+' · '+display.label:'No price');
           if(!leg){o.incomplete=row.incomplete=true;row.pnl=row.atStop=row.risk=null;continue;}
           if(pr){o.fut+=leg.amount;o.nFut++;}else o.held+=leg.amount;
           o.costByBucket[b]=(o.costByBucket[b]||0)+leg.amount;
@@ -37395,8 +37461,8 @@ function hf5QueueRun(act, id){
 }
 function hf5QueueBtnHtml(f){ return f ? `<button type="button" data-hf3-fix data-hf5-fix onclick="hf5QueueRun('${f.act}','${hf5Q(f.id)}')">${bdE(f.t)}</button>` : ''; }
 function hf5QueueGo(id){ const i = sat7dIdea(id); if(!i) return; const f = hf5QueueFix(pb2Calc(i, pb2AcctOf(i))); if(f) hf5QueueRun(f.act, f.id); }
-function re2Model(acct){
-  const now = Date.now(), L = re1L(acct), all = (()=>{ try{ return bdItems().filter(x=>(x.acct || tdHome()) === acct); }catch(e){ return []; } })();
+function re2Model(acct,items){
+  const now = Date.now(), L = re1L(acct), all = (()=>{ try{ return (items||bdItems()).filter(x=>(x.acct || tdHome()) === acct); }catch(e){ return []; } })();
   const by = {plan:[], ord:[], hold:[]}; all.forEach(x=>{ if(by[x.status]) by[x.status].push(x); });
   const enter = [], check = [], manage = []; let nothing = 0;
   by.plan.forEach(it=>{
@@ -41172,7 +41238,11 @@ function wrRange(btn){
 }
 function wrPrice(it,mini,range=0,readOnly=false){
   const m=wrChartMarket(it,!mini),h=m?.closes;
-  if(!Array.isArray(h)||h.length<2||h.length>460||!h.every(n=>Number.isFinite(n)&&n>0))return '';
+  // The selected close can be newer than the saved chart. Never synthesize a bar or a return.
+  const quote=!mini&&!it.screenMarket&&typeof watchLastQuote==='function'?watchLastQuote(it,m):null;
+  const chartable=Array.isArray(h)&&h.length>=2&&h.length<=460&&h.every(n=>Number.isFinite(n)&&n>0);
+  const quoteLine=quote?watchQuoteLine(it,quote,chartable&&m.asOf===quote.date&&h.at(-1)===quote.value):'';
+  if(!chartable)return quoteLine;
   const core=!readOnly&&typeof wl1TrkOf==='function'&&wl1TrkOf(it)==='ladder';
   const full=Array.isArray(m.dates)&&m.dates.length===Math.min(260,h.length)&&m.dates.at(-1)===m.asOf&&
     m.dates.every((d,i)=>typeof d==='string'&&/^\d{4}-\d\d-\d\d$/.test(d)&&Number.isFinite(Date.parse(d))&&(!i||d>m.dates[i-1]));
@@ -41249,6 +41319,7 @@ function wrPrice(it,mini,range=0,readOnly=false){
   const rv=Number.isFinite(m.relativeVolume)?Math.round((m.relativeVolume-1)*100):null;
   return `<span class="br-price watchChart" data-price-style="${useBars?'ohlc':'close'}" style="--axis-space:${91+Math.max(0,hi.toFixed(1).length-5)*7}px" data-readonly="${+readOnly}">
     <span class="wcRow">${focus}<span class="br-range">${toggle}</span></span>
+    ${quoteLine}
     <span class="wcRow"><span class="quote">${p[0]}</span><b class="delta" style="color:${p[5]}">${p[1]}</b><small class="date">${escHtml(p[2])}</small></span>
     <span class="wcRow key"><span style="color:#245fcc">━ EMA ${period} <b class="ma">${p[3]}</b></span><span class="vol">${p[4]}</span></span>
     <span class="plot" tabindex="0" role="slider" aria-label="${useBars?'Daily OHLC':'ราคาปิดรายวัน'}" aria-valuemin="0" aria-valuemax="${last}" aria-valuenow="${last}" aria-valuetext="${escHtml(p.slice(0,5).concat(p[7]||[]).join(', '))}" data-points="${escHtml(JSON.stringify(bars.map(point)))}"
@@ -41788,20 +41859,23 @@ function v491WatchStocks(host, rows, selected, archived, error){
     const missing=wl1HwMissing(it).length;
     const hw = done ? '✓' : core&&!missing?'Confirm':`${req.length - missing}/${req.length}`;
     const market=wrChartMarket(it), closes=market?.closes;
-    const mini=wrPrice(it,true);
+    const mini=wrPrice(it,true), quote=watchLastQuote(it,market);
     if(mini){
-      const last=closes.at(-1), change=(last/closes.at(-2)-1)*100;
+      const last=quote?.value??closes.at(-1);
+      const change=quote?.stale?'Stale':!quote||quote.date===market.asOf&&quote.value===closes.at(-1)?(last/closes.at(-2)-1)*100:quote.close?'Close':'Manual';
       const value=(it.market==='TH'?'฿':it.market==='US'?'$':'')+last.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:4});
       const industry=it.industry||wl5Sec(it)?.name||status.label;
       const setup=wrData(it)?.analysis?.setup||reason.trigger||status.label;
       const info='<span title="'+escHtml([industry,status.label,conviction,reason.trigger].filter(Boolean).join(' · '))+'"><b><span class="mobileSymbol">'+escHtml(wl1Bare(sym))+'</span>'+'</b><small class="wSetup">'+escHtml(String(setup))+'</small><small class="wMobile">'+escHtml(industry)+'</small><small class="wMobile">RS '+escHtml(String(wrDisplayRs(it,rs)))+'</small></span>';
-      const price='<span class="dePrice"><span class="wSetup">RS '+escHtml(String(wrDisplayRs(it,rs)))+'<small>'+value+'</small></span><b class="wMobile">'+value+'</b><small class="wMobile" style="color:'+(change>=0?'#06745e':'#b04459')+'">'+(change>0?'+':'')+change.toFixed(2)+'%</small><small class="wMobile">'+(core&&!done&&!missing?'3/3 · Confirm':'งาน '+hw)+'</small></span><span class="wMobile wArrow">›</span>';
+      const move=typeof change==='number'?(change>0?'+':'')+change.toFixed(2)+'%':change;
+      const color=typeof change==='number'?(change>=0?'#06745e':'#b04459'):'#865507';
+      const price='<span class="dePrice" title="'+escHtml(quote?.label||'')+'"><span class="wSetup">'+(quote?.stale?'Stale':'RS '+escHtml(String(wrDisplayRs(it,rs))))+'<small>'+value+'</small></span><b class="wMobile">'+value+'</b><small class="wMobile" style="color:'+color+'">'+move+'</small><small class="wMobile">'+(core&&!done&&!missing?'3/3 · Confirm':'งาน '+hw)+'</small></span><span class="wMobile wArrow">›</span>';
       return '<div class="stock deStock'+(selected?.sym===sym?' choice':'')+'" data-v491-watch-stock data-sym="'+escHtml(sym)+'">'+v491WatchFocus(it)+
         v491WatchBtn(info+mini+price+(earn?'<span class="amber" role="status">'+escHtml(earn)+'</span>':''),'v491WatchStockOpen(this.dataset.key)','row',v491WatchKey(sym))+'</div>';
     }
     const title = escHtml(wl1Bare(sym)) + '　' + v491WatchTag('RS ' + (wrData(it)?wrDisplayRs(it,rs):(rs.ok?rs.rating:'—')));
     return `<div class="stock${selected?.sym === sym ? ' choice' : ''}" data-v491-watch-stock data-sym="${escHtml(sym)}">${v491WatchFocus(it)}
-      ${v491WatchRow(title, [status.label, conviction && 'มั่นใจ'+conviction, reason.trigger].filter(Boolean).join(' · '),
+      ${v491WatchRow(title, [quote&&watchQuoteText(it,quote),status.label, conviction && 'มั่นใจ'+conviction, reason.trigger].filter(Boolean).join(' · '),
         (earn ? `<span class="amber" role="status">${escHtml(earn)}</span> ` : '') + wrPrice(it,true) + v491WatchNav(hw),
         'v491WatchStockOpen(this.dataset.key)', v491WatchKey(sym))}</div>`;
   }).join('');
@@ -43034,7 +43108,10 @@ function nt1ScAdd(){ if(!nt1Form || nt1Form.rows.length >= 3) return; nt1Form.ro
 function nt1ScRm(i){ if(!nt1Form) return; nt1Form.rows.splice(i, 1); if(!nt1Form.rows.length) nt1Form.rows.push(nt1ScNew()); nt1ScPaint(); }   /* the rest are re-lettered by position · hitAt travels with its row */
 function nt1FormPx(){   /* the price the hints compare with: stock → daily close · else the typed Now */
   const sj = (document.getElementById('nt1fSubj') || {}).value || '';
-  if(/^stock:/.test(sj)) return nt1bPx({type:'stock', key:sj.slice(6)}) || 0;
+  if(/^stock:/.test(sj)){
+    const q=nt1bStockClose({type:'stock',key:sj.slice(6)});
+    return q&&!q.old?q.v:0;
+  }
   return +nt1Form.last > 0 ? +nt1Form.last : 0;
 }
 function nt1SheetSync(){
@@ -43154,15 +43231,31 @@ const nt1bDays = (a, b)=>Math.round((Date.UTC(+b.slice(0, 4), +b.slice(5, 7) - 1
 function nt1bEffRaw(m){ return m.checkOn || nt1bTD(nt1DayOf(m) || thaiToday(), 3); }
 function nt1bEff(m){ return m.snoozeTo || nt1bEffRaw(m); }
 function nt1bPx(sub){ return nt1bStockClose(sub)?.v ?? null; }
-function nt1bStockClose(sub){   /* last close for a Watch / Plan stock (null when unknown) */
+function watchLastQuote(it,history){
+  if(!it?.ticker)return null;
+  const ticker=wlSymKey(it.ticker),market=it.market||coreMarketOf(it.ticker);
+  const key=pxYSym({ticker,market}),feed=pxAuto[key];
+  const acct=typeof acctActive==='undefined'?null:acctActive;
+  const card=coreCardsList.find(c=>!c.archived&&(!acct||c.acct===acct)&&pxYSym(c)===key);
+  const current=dashboardQuote(card||{ticker,market},feed);
+  if(!history?.asOf||!Array.isArray(history.closes)||!history.closes.length||history.suspect||
+     feed?.suspect||feed?.daily?.suspect&&feed.daily.date===history.asOf||
+     current&&current.date>=history.asOf)return current;
+  return dashboardQuote({ticker,market},{close:history.closes.at(-1),closeDate:history.asOf})||current;
+}
+function watchQuoteText(it,q){
+  const currency=it.market==='TH'?'฿':it.market==='US'?'$':'';
+  return currency+q.value.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:4})+' · '+q.label;
+}
+function watchQuoteLine(it,q,same=false){
+  return '<small class="wcRow" data-watch-close="'+(q.stale?'stale':'current')+'">'+escHtml(same?q.label:watchQuoteText(it,q))+'</small>';
+}
+function nt1bStockClose(sub){
   try{
     if(!sub || sub.type !== 'stock') return null;
-    const t = wlSymKey(sub.key), a = pxAuto[pxYSym({ticker:t, market:sub.market || coreMarketOf(t)})];
-    const today = new Date().toISOString().slice(0,10);
-    if(pxWeeklyUsable(a,today)) return {v:a.close, at:a.closeDate, market:sub.market || coreMarketOf(t)};
-    const c = coreCardsList.find(x=>coreNorm(x.ticker) === coreNorm(t) && Number.isFinite(+x.px) && +x.px > 0
-      && (!x.pxDate || pxValidClose(x.pxDate,+x.px,today)));
-    return c ? {v:+c.px, at:c.pxDate || null, market:c.market} : null;
+    const ticker=wlSymKey(sub.key), market=sub.market||coreMarketOf(sub.key);
+    const quote=watchLastQuote({ticker,market});
+    return quote?{v:quote.value,at:quote.date,market,old:quote.stale,src:quote.close?'close':'manual',label:quote.label}:null;
   }catch(e){ return null; }
 }
 const nt1bFmt = v=>{ const n = +v; return isFinite(n) ? String(+n.toFixed(n >= 100 ? 2 : 4)) : ''; };
@@ -43173,11 +43266,11 @@ function nt1bLevelPx(m){   /* stock → last close · everything else → the ma
   if(!m || !m.subject) return null;
   if(m.subject.type === 'stock'){
     const quote = nt1bStockClose(m.subject);
-    if(!quote) return null;
-    return {...quote, src:'close', old:!quote.at || mt1StaleDays(quote.at,undefined,quote.market || m.subject.market || coreMarketOf(m.subject.key)) > 3};
+    return quote;
   }
   const l = m.lastPx; if(!l) return null;
-  return {v:l.v, src:'manual', at:l.at, old:Date.now() - Date.parse(l.at) > 86400000};
+  const age=Date.now()-Date.parse(l.at);
+  return {v:l.v, src:'manual', at:l.at, old:!Number.isFinite(age)||age<0||age>86400000};
 }
 /* ── NT2 · scenarios (docs/briefs/NT2-brief.md): a scenario is a WAY IN — Pullback = a zone, Breakout = one level · side comes from My view ── */
 function nt1ScParse(a){
@@ -43223,8 +43316,10 @@ function nt1bLevelState(m){   /* → {state:'wrong'|'hit'|'near'|'none', sc (fir
   if(!m || m.old) return none;
   const scs = nt1Scs(m); if(!scs.length && !(m.invLevel > 0)) return none;
   const side = nt1Side(m), p = nt1bLevelPx(m), px = p ? p.v : null;
-  const list = scs.map(s=>{ const r = px ? nt1ScEval(s, side, px) : {hit:false, dist:null}; return {id:s.id, s, cond:r.hit, dist:r.dist, hit:!!s.hitAt || r.hit}; });
-  const invCond = !!(px && m.invLevel > 0 && (side === 'sell' ? px >= m.invLevel : px <= m.invLevel));
+  // Older quotes may explain an existing hit but cannot create or re-arm an alert.
+  const eligible=!!px&&!p.old;
+  const list = scs.map(s=>{ const r = eligible ? nt1ScEval(s, side, px) : {hit:false, dist:null}; return {id:s.id, s, cond:r.hit, dist:r.dist, hit:!!s.hitAt || r.hit}; });
+  const invCond = !!(eligible && m.invLevel > 0 && (side === 'sell' ? px >= m.invLevel : px <= m.invLevel));
   const acked = !!(m.invHitAt && m.invAckAt && Date.parse(m.invAckAt) >= Date.parse(m.invHitAt));
   const invNow = (!!m.invHitAt && !acked) || (invCond && !m.invAckAt);
   const fired = list.filter(x=>x.hit).sort((a, b)=>(Date.parse(b.s.hitAt || '') || Date.now()) - (Date.parse(a.s.hitAt || '') || Date.now()))[0] || null;
@@ -43265,6 +43360,7 @@ function nt1bHitSweep(){   /* a price condition became true → write hitAt / in
   myList.forEach(m=>{
     if(m.old || m.review || m.dropped || nt1bInPlan(m)) return;
     const ls = nt1bLevelState(m), side = nt1Side(m);
+    if(ls.old||ls.px==null)return;
     ls.list.forEach(x=>{
       const k = m.id + ':' + x.id;
       if(x.cond && !x.s.hitAt && !nt1bHitDone.has(k)){ nt1bHitDone.add(k); n++; nt1bScWrite(m, x.id, new Date().toISOString()); nt1bNotify(nt1HitTx(x.s, side), m, nt1ScLine(x.s), 'hit-' + x.id); }
@@ -43302,7 +43398,7 @@ function nt1Ruler(m){
   const up = items.filter(i=>i.slot[0] === 'u').map(lab).join(''), dn = items.filter(i=>i.slot[0] === 'd').map(lab).join('');
   const bands = scs.map(s=>s.kind === 'pullback' ? `<div class="zn" data-nt1r-band="${s.id}" style="left:${f(pos(s.lo))};width:${f(Math.max(pos(s.hi) - pos(s.lo), 0))}"></div>` : `<div class="tk ta" data-nt1r-tick="${s.id}" style="left:${f(pos(s.level))}"></div>`).join('');
   const noPx = !px && m.subject.type !== 'stock' ? '<div class="nopx" data-nt1r-nopx>Add a Now price in Edit to see how far away each one is</div>' : '';
-  return `<div class="rl" data-nt1-ruler><div class="lbs u" style="height:${ru * 16}px">${up}</div><div class="trk"><div class="bar"></div>${bands}${iv ? `<div class="tk ti" data-nt1r-tick="wrong" style="left:${f(pos(iv))}"></div>` : ''}${px ? `<div class="dot" data-nt1r-now style="left:${f(pos(px))}"></div>` : ''}</div><div class="lbs d" style="height:${rd * 16}px">${dn}</div>${noPx}</div>`;
+  return `<div class="rl" data-nt1-ruler><div class="lbs u" style="height:${ru * 16}px">${up}</div><div class="trk"><div class="bar"></div>${bands}${iv ? `<div class="tk ti" data-nt1r-tick="wrong" style="left:${f(pos(iv))}"></div>` : ''}${px ? `<div class="dot" data-nt1r-now style="left:${f(pos(px))}"></div>` : ''}</div><div class="lbs d" style="height:${rd * 16}px">${dn}</div>${noPx}${p?.label?'<small data-watch-close>'+e(p.label)+'</small>':''}</div>`;
 }
 /* ── due items: My ideas + AI generated (theme / trade) ── */
 function nt1bDueMy(m, today){   /* rank: wrong 0 · scenario hit 1 · near 2 · late 4 · check today 5 · AI 6 — ideas in a plan never appear (the Plan board owns the trade) · Drafts only through their Check-again date */
@@ -51973,8 +52069,8 @@ function mobilePopupTouch(){return matchMedia('(max-width: 950px) and (pointer: 
 
 </script>
 <link rel="stylesheet" href="today-full.css">
-<script src="today-focus.js?v=4"></script>
+<script src="today-focus.js?v=5"></script>
 <script src="today-market.js?v=2"></script>
-<script src="today-full.js?v=4"></script>
+<script src="today-full.js?v=5"></script>
 </body>
 </html>
