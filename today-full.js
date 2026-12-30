@@ -51,7 +51,10 @@ function describe(x,urgent){
           (x.port==='comp'?last<=entry:last>=entry))status='entry';
   else if(urgent||a.k==='stop-near')status='review';
   const asOf=stamp?(recent?'':'ตรวจราคา · ')+(sat?hf5When(stamp):String(stamp).slice(0,10)):'ไม่มีวันยืนยันราคา';
-  return {planId:it.id,book:account,kind:it.kind,planStatus:it.status,blocked:!!a.blocked,coverage:x.coverage,
+  // Use the board's threshold for the displayed leg. This is presentation only.
+  const closeToEntry=!!(recent&&stage==='ready'&&it.status==='plan'&&entry&&!a.blocked&&!it.blocked&&
+    !x.coverage&&a.k==='place'&&nearEntry((entry-last)/last*100));
+  return {closeToEntry,planId:it.id,book:account,kind:it.kind,planStatus:it.status,blocked:!!a.blocked,coverage:x.coverage,
     id:JSON.stringify([account,it.kind,it.id,x.key]),symbol:x.sym,account:lr2AcctWord([account]),strategy:ports[x.port],
     stage,status,entry,sl,qty,target,time,short,currency:sat||market==='US'?'$':'฿',last:recent?last:null,
     size:!sat&&entry&&qty?entry*qty:null,asOf:x.coverage==='ตรวจสอบ Sync'?x.detail:asOf,

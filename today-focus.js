@@ -54,9 +54,18 @@
     .tfCard .tfDim{color:#536983;font-size:12px}
     .tfCard .tfQuote{display:flex;align-items:baseline;gap:6px;flex-wrap:wrap;margin-top:7px}
     .tfCard .tfQuote b{font-size:18px}
-    .tfCard .tfRail{position:relative;height:6px;border-radius:9px;background:#d7e4f1;margin:14px 4px 12px}
-    .tfCard .tfRail i{position:absolute;height:14px;top:-4px;width:3px;border-radius:3px;transform:translateX(-50%)}
-    .tfCard .tfRail .tfNow{height:12px;top:-3px;width:12px;box-shadow:0 0 0 2px white;border-radius:50%}
+    .tfCard .tfPage{--level:#536983;--dot:8px;--tick:10px;--line:2px}
+    .tfCard .tfPage[data-emphasis=stop]{--level:#b3382e}
+    .tfCard .tfPage[data-emphasis=entry]{--level:#1666ce}
+    .tfCard .tfPage:not([data-emphasis=quiet]){--dot:12px;--tick:14px;--line:3px}
+    .tfCard .tfPage:not([data-emphasis=quiet]) .tfQuote span{font-weight:650;color:var(--level)}
+    .tfCard .tfRail{position:relative;height:6px;margin:14px 4px 12px}
+    .tfCard .tfRail:before,.tfCard .tfRail em,.tfCard .tfRail i{position:absolute;top:50%;transform:translateY(-50%);border-radius:9px}
+    .tfCard .tfRail:before{content:"";left:0;right:0;height:var(--line);background:#d7e4f1}
+    .tfCard .tfRail em{height:5px;background:var(--level)}
+    .tfCard .tfRail i{height:var(--tick);width:var(--line);transform:translate(-50%,-50%)}
+    .tfCard .tfRail .tfNow{height:var(--dot);width:var(--dot);background:var(--level);box-shadow:0 0 0 2px white}
+    .tfCard .tfRail:empty{visibility:hidden}
     .tfCard .tfLevels,.tfCard .tfStats{display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap}
     .tfCard .tfLevels{font-size:12px;font-weight:600}
     .tfCard .tfStats{padding-top:10px;margin-top:10px;border-top:1px solid #e2eaf4}
@@ -79,9 +88,17 @@
     document.head.appendChild(style);
   }
 
+  function emphasis(row){
+    if(!valid(row.last))return 'quiet';
+    if(row.stage==='holding'&&valid(row.sl)&&['near','stop'].includes(row.status))return 'stop';
+    if(row.stage==='ready'&&valid(row.entry)&&!row.blocked&&(row.closeToEntry||row.status==='entry'))return 'entry';
+    return 'quiet';
+  }
   function visual(row) {
     const {sl, entry, last, target, stage} = row;
-    const levels = [['SL', sl, '#b3382e'], [stage==='holding'?'Fill':'Entry', entry, '#435a77']];
+    const tone=emphasis(row);
+    const levels = [['SL', sl, tone==='stop'?'var(--level)':'#536983'],
+      [stage==='holding'?'Fill':'Entry', entry, tone==='entry'?'var(--level)':'#435a77']];
     if (valid(target)) levels.push(['Target',target,'#00755f']);
     if (row.short) levels.reverse();
     const values = levels.map(l=>l[1]).concat(last).filter(valid);
@@ -89,8 +106,15 @@
     const position = v => high===low ? 50 : 3 + 94*(v-low)/(high-low);
     const mark = ([name,value,color]) => valid(value)
       ? '<i class="'+(name==='Now'?'tfNow':'')+'" style="background:'+color+';left:'+position(value)+'%"></i>' : '';
-    const rail = values.length > 1
-      ? '<div class="tfRail" aria-hidden="true">'+levels.map(mark).join('')+mark(['Now',last,'#1666ce'])+'</div>' : '';
+    const endpoint=tone==='stop'?sl:tone==='entry'?entry:null;
+    let segment='';
+    if(valid(endpoint)){
+      const from=position(last),to=position(endpoint);
+      segment='<em style="left:'+Math.min(from,to)+'%;width:'+Math.abs(from-to)+'%"></em>';
+    }
+    // Reserve the same space for every slide, including incomplete plans.
+    const marks=values.length>1?segment+levels.map(mark).join('')+mark(['Now',last,'var(--level)']):'';
+    const rail='<div class="tfRail" aria-hidden="true">'+marks+'</div>';
     return rail+'<div class="tfLevels">'+levels.map(([name,value,color])=>
       '<span style="color:'+color+'">'+name+' '+(valid(value)?fmt(value):'—')+'</span>').join('')+'</div>';
   }
@@ -203,6 +227,7 @@
     for(const row of [nav.step(-1),current,nav.step(1)]){
       const page=document.createElement('div');
       page.className='tfPage';
+      page.dataset.emphasis=emphasis(row||current);
       if(track.childElementCount!==1)page.inert=true;
       page.innerHTML=detail(row||current);
       page.querySelector('.tfSymbol').onclick=()=>onOpen(row||current);
@@ -212,6 +237,26 @@
     }
     card.append(track);
     host.replaceChildren(card);
+    // Measure longer labels once per queue and width so a later slide cannot move the card.
+    const candidates=rows;
+    if(candidates.length>3||candidates.length!==nav.list.length){
+      const width=track.clientWidth;
+      if(width&&(!host._focusFit||host._focusFit.rows!==rows||host._focusFit.width!==width)){
+        const probe=document.createElement('div');
+        probe.className='tfTrack';
+        probe.inert=true;
+        probe.style.cssText='position:absolute;visibility:hidden;transform:none;width:'+width+'px';
+        for(const r of candidates){
+          const item=document.createElement('div');
+          item.className='tfPage';item.dataset.emphasis=emphasis(r);item.innerHTML=detail(r);
+          probe.append(item);
+        }
+        card.append(probe);
+        host._focusFit={rows,width,height:probe.getBoundingClientRect().height};
+        probe.remove();
+      }
+      if(width)track.style.minHeight=host._focusFit.height+'px';
+    }
     const chip=card.querySelector('.tfSelect button[aria-pressed=true]');
     if(chip)chip.parentElement.scrollLeft=chip.offsetLeft-chip.parentElement.offsetLeft-(chip.parentElement.clientWidth-chip.offsetWidth)/2;
     if(phone&&nav.canStep)swipe(card,track,go);

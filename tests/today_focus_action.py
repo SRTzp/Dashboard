@@ -44,6 +44,8 @@ def check(pw, width):
         js("todayRefresh(true)")
         pick('order')
         assert 'Manage Position' in action.inner_text()
+        assert focus.get_attribute('data-emphasis')=='quiet'
+        assert not focus.locator('.tfNow').count()
         action.click()
         assert js("bdOpenId==='order'") and p.locator('#bdDrawer').is_visible()
         js('bdClose()')
@@ -53,9 +55,18 @@ def check(pw, width):
             js("todayRefresh(true)")
             pick('order')
             assert label in action.inner_text()
+            assert focus.get_attribute('data-emphasis')=='stop'
+            assert focus.locator('.tfRail em').count()==1
             action.click()
             assert js("bdOpenId==='order'") and p.locator('#bdDrawer').is_visible()
             js('bdClose()')
+        # A Core pullback 2% above entry uses the same nearEntry rule as the board.
+        for price,tone in [(71.4,'entry'),(75,'quiet')]:
+            js("px=>coreWrite('main',{px,pxDate:ux3LastDone(Date.now())})",price)
+            p.wait_for_function("px=>bdById('main').ref.px===px",arg=price)
+            js('todayRefresh(true)')
+            pick('main')
+            assert focus.get_attribute('data-emphasis')==tone,(price,focus.inner_text())
         pick('setup')
         assert 'Edit Plan' in action.inner_text()
         action.click()
