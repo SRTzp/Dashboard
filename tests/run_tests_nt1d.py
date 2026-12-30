@@ -92,21 +92,30 @@ def part_desktop(pw, w, h):
         # Check the NT1d change itself, then guard the current engine against display-only inputs.
         sizing_files = ("risk-engine.js", "core-size.js", "ps1-size.js", "pos-view.js", "re1-adapter.js")
         root = os.path.join(HERE, "..")
-        nt1d_diff = subprocess.run(
-            ["git", "diff-tree", "--no-commit-id", "--name-only", "-r", "4e6ed6b"],
-            capture_output=True, text=True, cwd=root,
-        )
-        changed = nt1d_diff.stdout.splitlines()
+        # Archives have no .git. Never inspect an unrelated parent checkout.
+        # The offline runner may supply the original checkout for this audit.
+        history = os.environ.get("NT1D_HISTORY_ROOT", root)
+        commit = "4e6ed6b44126068377faed113bf9adc84748209e"
+        if os.path.exists(os.path.join(history, ".git")):
+            nt1d_diff = subprocess.run(
+                ["git", "diff-tree", "--no-commit-id", "--name-only", "-r", commit],
+                capture_output=True, text=True, cwd=history,
+            )
+            changed = nt1d_diff.stdout.splitlines()
+            check(f"{tag} D historical NT1d changes display and alerts only",
+                  nt1d_diff.returncode == 0 and "index.html" in changed
+                  and not set(changed).intersection(sizing_files),
+                  [changed, nt1d_diff.stderr])
+        else:
+            check(f"{tag} D historical NT1d diff requires Git history", False,
+                  "Set NT1D_HISTORY_ROOT to the original Trading Dashboard checkout")
         with_fields = []
         for name in sizing_files:
             with open(os.path.join(root, name), encoding="utf-8") as source:
                 content = source.read()
             if "lastPx" in content or "invLevel" in content:
                 with_fields.append(name)
-        check(f"{tag} D NT1d changes display and alerts only; current sizing ignores display-only inputs",
-              nt1d_diff.returncode == 0 and "index.html" in changed
-              and not set(changed).intersection(sizing_files) and not with_fields,
-              [changed, with_fields])
+        check(f"{tag} D current sizing ignores display-only inputs", not with_fields, with_fields)
 
         # ───── E · Settings hints
         e1 = js(page, """()=>[...document.querySelectorAll('.ps1Rg')].map(e=>{ const s = getComputedStyle(e); return [s.fontFamily.split(',')[0].replace(/["']/g, ''), s.fontSize, s.textOverflow, s.fontFamily.includes('mono')]; })""")

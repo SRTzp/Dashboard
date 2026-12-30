@@ -76,7 +76,9 @@ def restore_watch_table(page):
     js(page, "()=>{ v491Parking.set('watch.stockTable'); v491Parking.set('watch.inlineToolbar'); renderWatchlist(); }")
 def stock_rows(page):
     return page.locator('[data-v491-watch-stock]:visible').evaluate_all("""rows=>rows.map(row=>[
-        row.dataset.sym, row.querySelector('.grow small').innerText.split(' · ')[0],
+        // A dated price can precede the visible plan status.
+        row.dataset.sym, row.querySelector('.grow small').innerText.split(' · ')
+            .find(part=>['Holding','Plan ready','No plan','Add-on planned'].includes(part)),
         row.querySelector('.right b').innerText.trim()
     ])""")
 def rows(page): return js(page, "()=>[...document.querySelectorAll('[data-wl1-row]')].map(e=>e.dataset.sym)")

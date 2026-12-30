@@ -61,9 +61,15 @@ SPY = """()=>{
 }"""
 
 
+def current_backup(page):
+    # Isolate report downloads from the weekly backup timer for this mock login.
+    page.evaluate("""()=>localStorage.setItem('dashboard.backup.request:'+window.__MOCK_UID,
+                     JSON.stringify({at:Date.now()}))""")
+
+
 def run(pw):
     # ── A · without the flag: no entry point, no overlay, function inert
-    b, ctx, page, ce, pe, dl = P39.launch(pw, 1440, 900, doc=doc(), cards=cards(), clean=True)
+    b, ctx, page, ce, pe, dl = P39.launch(pw, 1440, 900, doc=doc(), cards=cards(), clean=True, extra=current_backup)
     try:
         js(page, "()=>{ openSettings() }"); page.wait_for_timeout(600)
         check("no flag: no dry-run row in Settings", js(page, "()=>document.querySelectorAll('[data-re1-dry-row],[data-re1-run],#re1DryOv').length") == 0)
@@ -73,7 +79,7 @@ def run(pw):
         b.close()
     # ── B · with ?re1dry=1
     P39.INDEX = P39.INDEX.split("?")[0] + "?re1dry=1"
-    b, ctx, page, ce, pe, dl = P39.launch(pw, 1440, 900, doc=doc(), cards=cards(), clean=True)
+    b, ctx, page, ce, pe, dl = P39.launch(pw, 1440, 900, doc=doc(), cards=cards(), clean=True, extra=current_backup)
     downloads = []
     page.on("download", lambda d: downloads.append(d))
     try:

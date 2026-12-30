@@ -53,7 +53,7 @@ def quiet_fixture_ai(page):
 
 
 def px(page, sym, v):
-    js(page, "([s,v])=>{ pxAuto[s] = {close:v, closeDate:thaiToday()}; coreApplyPx(); todayRefresh(true); }", [sym, v]); page.wait_for_timeout(200)
+    js(page, "([s,v])=>{ pxAuto[s] = {close:v, closeDate:ux3LastDone()}; coreApplyPx(); todayRefresh(true); }", [sym, v]); page.wait_for_timeout(200)
 
 
 def to_today(page):
@@ -387,12 +387,13 @@ def lrf_page(pw, w, h, working=True, extra_cards=None):
 
 
 def seed_today_ideas(page):
+    # Use a stock without a manual price override in the layout fixture.
     t0 = td(page)
-    seed_my(page, {"a": mkmy(1, ("stock", "AVGO"), "Breakout over 190", add(t0, -1), add(t0, 6), next="Close above 190 on volume", level=102, levelDir="up"),
+    seed_my(page, {"a": mkmy(1, ("stock", "TSLA"), "Breakout over 190", add(t0, -1), add(t0, 6), next="Close above 190 on volume", level=102, levelDir="up"),
                    "b": mkmy(2, ("market", "US"), "Risk-off until CPI", add(t0, -2), t0, next="Read CPI → still bear?", view="bear"),
                    "c": mkmy(3, ("sat", "XAU"), "Range before CPI", add(t0, -4), add(t0, -2), next="Wait for the break")})
     seed_ai(page, "ai-1", "AI power: grid", "need_evidence", recheck=t0)
-    px(page, "AVGO", 103.0)
+    px(page, "TSLA", 103.0)
 
 
 def part_layout(pw, w, h):

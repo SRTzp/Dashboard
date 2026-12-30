@@ -118,7 +118,7 @@ function drawFocus(local){
   if(!selected||manage){focus.replaceChildren();local.zone.classList.add('ftNoFocus');return}
   local.zone.classList.remove('ftNoFocus');
   current=selected.id;
-  renderTodayFocus(focus,{rows:shown,queue,selected,phone:mobile.matches,showQuick:true,
+  renderTodayFocus(focus,{rows:shown,queue,selected,phone:mobile.matches,
     onSelect:r=>select(local,r),onOpen:r=>route(r,false),onAction:r=>route(r,true)});
 }
 function primary(r){

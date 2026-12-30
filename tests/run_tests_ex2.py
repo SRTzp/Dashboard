@@ -39,6 +39,10 @@ def run(pw, w):
         js(page, "()=>{ const s = document.createElement('style'); s.textContent = '#tabsMain{display:none!important}'; document.head.appendChild(s); }")
         H.mk(page, "s1", "XAUUSD", "Short", created_at="2026-10-02T01:00:00Z"); page.wait_for_timeout(300)
         # ---------- stocks: waiting → decide
+        set_card(page, "KO", {"pxDate": "2026-09-18"})
+        stale = row(page, "KO")
+        check(f"{t} stale quote cannot trigger entry", stale and stale["st"] == "waiting" and stale["re2"] == "place", stale)
+        set_card(page, "KO", {"pxDate": js(page, "()=>ux3LastDone()")})
         r = row(page, "KO")
         check(f"{t} stock plan before a trigger: grey 'n.n% to entry' on line 1 next to the ticker · ticket stays on line 2 · action stays Place ›", r and r["st"].endswith("% to entry") and r["l1"].startswith("KO") and r["l2"].startswith(("#", "Entry")) and ("SL" in r["l2"] or "Stop" in r["l2"]) and (r["btn"].startswith("Place") or r["btn"] == "ดูคำสั่ง ›" and r["re2"] == "place"), r)
         grey = r["stc"]

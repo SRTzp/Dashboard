@@ -21130,7 +21130,9 @@ function mpPick(id){ mpAcctSel = id; try{ localStorage.setItem('dash.mpAcct', id
 /* the strip over the two Momentum cards (Today + Weekend): week −x/1.2% · today n/2 · entries n/6 · open n/3 (two per type) · [Streak] — numbers only from mpRules */
 function todayMomentumJump(button){
   const today=button.closest('#tabToday');
-  const start=today?.querySelector('[data-td6b-card="mom"]') || today?.querySelector('[data-td6b-card="sat"]');
+  const row=today?.querySelector('[data-td6b-card="mom"]') || today?.querySelector('[data-td6b-card="sat"]');
+  // Matrix rows use display:contents, so scroll to their first visible label.
+  const start=row?.getClientRects().length ? row : row?.querySelector('.labelcell');
   if(!start)return;
   const tools=today.querySelector('.dailyTools');
   const inset=tools && getComputedStyle(tools).position==='sticky' ? tools.offsetHeight+(parseFloat(getComputedStyle(tools).top)||0)+12 : 0;
@@ -52069,8 +52071,8 @@ function mobilePopupTouch(){return matchMedia('(max-width: 950px) and (pointer: 
 
 </script>
 <link rel="stylesheet" href="today-full.css">
-<script src="today-focus.js?v=5"></script>
+<script src="today-focus.js?v=6"></script>
 <script src="today-market.js?v=2"></script>
-<script src="today-full.js?v=5"></script>
+<script src="today-full.js?v=6"></script>
 </body>
 </html>

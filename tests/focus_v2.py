@@ -224,6 +224,8 @@ def run(playwright, width):
         expect(main.locator("[data-focus-method]")).to_have_count(0)
         assert not idea(page, main_id).get("sx1_in_zone")
 
+        # Pin and zone controls are in Manage Plans, behind the default Matrix.
+        page.locator("#tabToday .ftManage").click()
         main.locator("[data-focus-pin]").click()
         focus = setup(page, main_id, top=True)
         expect(focus).to_be_visible()

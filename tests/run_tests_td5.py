@@ -103,19 +103,34 @@ def run(pw, w, h):
         page.fill("[data-td5-edit]", "  "); page.press("[data-td5-edit]", "Enter"); page.wait_for_timeout(150)
         check(f"{tag} 5 empty = no change", js(page, LIST)[0] == "Call broker today" and js(page, "()=>!document.querySelector('[data-td5-edit]')"))
         # ---- tick → done + Undo
-        js(page, "()=>document.querySelector('[data-td5-row] [data-td5-tick]').click()"); page.wait_for_timeout(120)
-        st = js(page, "()=>{ const r = document.querySelector('[data-td5-row]'); return {done:r.classList.contains('done'), tick:r.querySelector('.td5-ck i').textContent, td:getComputedStyle(r.querySelector('.td5-t')).textDecorationLine} }")
+        # Sample the transient strike-through in the same browser turn as the click.
+        st = js(page, """()=>{ const r = document.querySelector('[data-td5-row]');
+            r.querySelector('[data-td5-tick]').click();
+            return {done:r.classList.contains('done'), tick:r.querySelector('.td5-ck i').textContent,
+                    td:getComputedStyle(r.querySelector('.td5-t')).textDecorationLine} }""")
         check(f"{tag} 6 tick → row shows ✓ + strikethrough first", st["done"] and st["tick"] == "✓" and "line-through" in st["td"], st)
-        page.wait_for_timeout(600)
-        check(f"{tag} 6 …then leaves · toast 'Done: <text> · Undo'", js(page, LIST) == ["x" * 120] and js(page, TOAST) == "Done: Call broker today · Undo", [js(page, LIST), js(page, TOAST)])
-        page.click("[data-td5-undo]"); page.wait_for_timeout(300)
-        check(f"{tag} 6 Undo restores it in its old place", js(page, LIST) == ["Call broker today", "x" * 120], js(page, LIST))
-        js(page, "()=>document.querySelectorAll('[data-td5-row] [data-td5-del]')[1].click()") if js(page, "()=>document.querySelectorAll('[data-td5-row]').length") > 1 else js(page, "()=>{ ln4TodoAll = true; todayRefresh(true); document.querySelectorAll('[data-td5-row] [data-td5-del]')[1].click(); }")
-        page.wait_for_timeout(700)
-        check(f"{tag} 7 × removes · toast 'Deleted: <text> · Undo'", js(page, "()=>td5List().length") == 1 and js(page, TOAST).startswith("Deleted: xxx") and js(page, TOAST).endswith("· Undo"), [js(page, "()=>td5List().length"), js(page, TOAST)])
-        page.click("[data-td5-undo]"); page.wait_for_timeout(300)
-        check(f"{tag} 7 Undo restores it in its old place", js(page, "()=>td5List().map(x=>x.t)") == ["Call broker today", "x" * 120])
-        js(page, "()=>{ ln4TodoAll = true; todayRefresh(true); document.querySelectorAll('[data-td5-row] [data-td5-del]')[1].click(); }"); page.wait_for_timeout(7000)
+        # Completion is deferred. Wait for the actual Undo button, then read both
+        # the remaining rows and toast in a single snapshot under parallel load.
+        undo = page.locator("#td5Toast [data-td5-undo]")
+        snapshot = f"()=>[({LIST})(), ({TOAST})()]"
+        original = ["Call broker today", "x" * 120]
+        undo.wait_for(state="visible", timeout=4000)
+        state = js(page, snapshot)
+        check(f"{tag} 6 …then leaves · toast 'Done: <text> · Undo'", state == [[original[1]], "Done: Call broker today · Undo"], state)
+        undo.click()
+        undo.wait_for(state="hidden", timeout=4000)
+        check(f"{tag} 6 Undo restores it in its old place", js(page, LIST) == original, js(page, LIST))
+        delete_second = page.locator("[data-td5-row] [data-td5-del]").nth(1)
+        delete_second.click()
+        undo.wait_for(state="visible", timeout=4000)
+        state = js(page, f"()=>[td5List().map(x=>x.t), ({TOAST})()]")
+        check(f"{tag} 7 × removes · toast 'Deleted: <text> · Undo'", state == [[original[0]], f"Deleted: {original[1]} · Undo"], state)
+        undo.click()
+        undo.wait_for(state="hidden", timeout=4000)
+        check(f"{tag} 7 Undo restores it in its old place", js(page, "()=>td5List().map(x=>x.t)") == original)
+        delete_second.click()
+        undo.wait_for(state="visible", timeout=4000)
+        page.wait_for_timeout(7000)
         check(f"{tag} 7 the toast goes after ~6 s", js(page, TOAST) is None, js(page, TOAST))
         # ---- 30 cap
         js(page, "()=>{ ln4TodoAll = true; todayRefresh(true); }")

@@ -11,7 +11,7 @@
   const fmt = (x, digits=2) => Number.isFinite(x)
     ? x.toLocaleString('en-US', {minimumFractionDigits:digits, maximumFractionDigits:Math.max(digits, 4)}) : '—';
 
-  // Navigation depends on row identity (not ticker), independently of the chip strip.
+  // Navigation depends on row identity (not ticker), independently of the selected symbol.
   function navigation(rows, queue, row) {
     const list = queue.length ? queue : rows;
     const at = list.findIndex(item => item.id === row.id);
@@ -40,14 +40,11 @@
     .tfCard .tfHead{background:#edf5ff;padding:0 10px;color:#1b5699;font-weight:650}
     .tfCard .tfNav{display:flex;align-items:center;gap:1px;font-size:12px;white-space:nowrap}
     .tfCard .tfNav button{width:40px;height:40px;font-size:22px;line-height:1;border-radius:8px}
-    .tfCard .tfSelect{display:flex;gap:5px;overflow:auto;scrollbar-width:thin;padding:10px 10px 0}
-    .tfCard .tfSelect button{flex:none;font-size:12px;border-radius:8px;padding:6px 9px}
-    .tfCard .tfSelect button[aria-pressed=true]{box-shadow:inset 0 0 0 2px currentColor}
-    .tfCard .tfTag,.tfCard .tfSelect button{color:#245ca3;background:#ebf3ff}
-    .tfCard .tfTag[data-level=review],.tfCard .tfSelect button[data-level=review]{color:#765126;background:#fff4df}
+    .tfCard .tfTag{color:#245ca3;background:#ebf3ff}
+    .tfCard .tfTag[data-level=review]{color:#765126;background:#fff4df}
     .tfCard .tfTag{padding:4px 7px;border-radius:7px;font-size:12px;font-weight:650;white-space:nowrap}
-    .tfCard [data-level=near].tfTag,.tfCard [data-level=stop].tfTag,.tfCard .tfSelect button:is([data-level=near],[data-level=stop]){color:#ab3326;background:#ffece6}
-    .tfCard [data-level=fill].tfTag,.tfCard .tfSelect button[data-level=fill]{color:#875000;background:#fff1d6}
+    .tfCard [data-level=near].tfTag,.tfCard [data-level=stop].tfTag{color:#ab3326;background:#ffece6}
+    .tfCard [data-level=fill].tfTag{color:#875000;background:#fff1d6}
     .tfCard .tfTrack{display:flex;transform:translateX(-100%)}
     .tfCard .tfPage{flex:0 0 100%;width:100%;padding:13px;overflow-wrap:anywhere}
     .tfCard .tfSymbol{font-size:18px;text-align:left;overflow-wrap:anywhere;border-radius:5px}
@@ -67,7 +64,8 @@
     .tfCard .tfRail .tfNow{height:var(--dot);width:var(--dot);background:var(--level);box-shadow:0 0 0 2px white}
     .tfCard .tfRail:empty{visibility:hidden}
     .tfCard .tfLevels,.tfCard .tfStats{display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap}
-    .tfCard .tfLevels{font-size:12px;font-weight:600}
+    .tfCard .tfLevels{font-size:12px;font-weight:600;margin:0 4px;justify-content:flex-start}
+    .tfCard .tfLevels span{flex:none;max-width:100%;overflow-wrap:anywhere}
     .tfCard .tfStats{padding-top:10px;margin-top:10px;border-top:1px solid #e2eaf4}
     #tabToday .tfCard button.tfAction{display:block;width:100%;margin-top:8px;min-height:44px;border-radius:10px;background:#145798;color:white;font-size:14px}
     #tabToday .tfCard button.tfAction:hover{background:#104575}
@@ -100,7 +98,8 @@
     const levels = [['SL', sl, tone==='stop'?'var(--level)':'#536983'],
       [stage==='holding'?'Fill':'Entry', entry, tone==='entry'?'var(--level)':'#435a77']];
     if (valid(target)) levels.push(['Target',target,'#00755f']);
-    if (row.short) levels.reverse();
+    // Prices increase left to right, even if the stop has moved above cost.
+    levels.sort((a,b)=>(valid(a[1])?a[1]:Infinity)-(valid(b[1])?b[1]:Infinity));
     const values = levels.map(l=>l[1]).concat(last).filter(valid);
     const low = Math.min(...values), high = Math.max(...values);
     const position = v => high===low ? 50 : 3 + 94*(v-low)/(high-low);
@@ -116,7 +115,24 @@
     const marks=values.length>1?segment+levels.map(mark).join('')+mark(['Now',last,'var(--level)']):'';
     const rail='<div class="tfRail" aria-hidden="true">'+marks+'</div>';
     return rail+'<div class="tfLevels">'+levels.map(([name,value,color])=>
-      '<span style="color:'+color+'">'+name+' '+(valid(value)?fmt(value):'—')+'</span>').join('')+'</div>';
+      '<span data-at="'+(valid(value)?position(value):100)+'" style="color:'+color+'">'+name+' '+(valid(value)?fmt(value):'—')+'</span>').join('')+'</div>';
+  }
+  // Centre captions on ticks, leaving space for neighbours at both edges.
+  function alignLevels(card){
+    for(const line of card.querySelectorAll('.tfLevels')){
+      const labels=Array.from(line.children);
+      const width=line.getBoundingClientRect().width;
+      const sizes=labels.map(el=>el.getBoundingClientRect().width);
+      const gap=parseFloat(getComputedStyle(line).columnGap)||0;
+      const spare=width-sizes.reduce((a,b)=>a+b,0)-gap*(labels.length-1);
+      let origin=0, shift=0;
+      labels.forEach((el,i)=>{
+        const ideal=width*Number(el.dataset.at)/100-sizes[i]/2;
+        shift=Math.max(shift,Math.min(spare,ideal-origin));
+        el.style.transform=shift?'translateX('+shift+'px)':'';
+        origin+=sizes[i]+gap;
+      });
+    }
   }
   function detail(row) {
     const holding=row.stage==='holding';
@@ -141,29 +157,6 @@
       visual(row)+'<div class="tfStats">'+stat('Qty',qty)+stat('Size',amount)+
       stat(holding?'เวลาเข้า':row.status==='fill'?'เวลาส่งคำสั่ง':'เวลา',esc(row.time||'—'))+'</div>'+
       (row.action?'<button class="tfAction" type="button">'+esc(row.action.label)+' ›</button>':'');
-  }
-
-  function quickSelector(queue, selected, select) {
-    const strip=document.createElement('div');
-    strip.className='tfSelect';
-    strip.setAttribute('role','group');
-    strip.setAttribute('aria-label','Do Now');
-    const dup=new Set(),seen=new Set();
-    for (const row of queue) {
-      if (seen.has(row.symbol)) dup.add(row.symbol);
-      seen.add(row.symbol);
-    }
-    for (const row of queue) {
-      const chip=document.createElement('button');
-      chip.type='button';
-      chip.dataset.level=row.status;
-      chip.textContent=row.symbol+(dup.has(row.symbol)?' · '+row.account:'');
-      chip.setAttribute('aria-label',[row.symbol,row.account,row.strategy,statuses[row.status]].join(' · '));
-      chip.setAttribute('aria-pressed',String(row.id===selected.id));
-      chip.onclick=()=>select(row);
-      strip.appendChild(chip);
-    }
-    return strip;
   }
 
   function swipe(card,track,go) {
@@ -208,7 +201,8 @@
     card.addEventListener('touchcancel',reset,{passive:true});
   }
 
-  window.renderTodayFocus=function(host,{rows=[],queue=[],selected,onSelect,onOpen,onAction,phone,showQuick=true}) {
+  window.renderTodayFocus=function(host,{rows=[],queue=[],selected,onSelect,onOpen,onAction,phone}) {
+    host._levelObserver?.disconnect();
     styles();
     const current=selected||queue[0]||rows[0];
     if(!current){host.replaceChildren();return;}
@@ -219,10 +213,9 @@
     const go=delta=>{if(nav.canStep)onSelect(nav.step(delta));};
     selectors.set(card,go);
     const arrow=(dir,title)=>'<button type="button" aria-label="'+title+'" '+(nav.canStep?'':'disabled')+'>'+dir+'</button>';
-    card.innerHTML='<div class="tfHead"><span>Focus'+(queue.length?' · Do Now':'')+'</span><div class="tfNav">'+
-      arrow('‹','หุ้นก่อนหน้า')+'<span aria-live="polite">'+(nav.at<0?'—':nav.at+1)+' / '+nav.list.length+'</span>'+arrow('›','หุ้นถัดไป')+'</div></div>';
+    card.innerHTML='<div class="tfHead"><span>Focus'+(queue.length&&nav.at>=0?' · Do Now':'')+'</span><div class="tfNav">'+
+      arrow('‹','หุ้นก่อนหน้า')+'<span aria-live="polite">'+(nav.at<0?'Do Now '+nav.list.length:(nav.at+1)+' / '+nav.list.length)+'</span>'+arrow('›','หุ้นถัดไป')+'</div></div>';
     card.querySelectorAll('.tfNav button').forEach((b,i)=>b.onclick=()=>go(i?1:-1));
-    if(!phone&&showQuick&&queue.length)card.append(quickSelector(queue,current,onSelect));
     const track=document.createElement('div');
     track.className='tfTrack';
     for(const row of [nav.step(-1),current,nav.step(1)]){
@@ -258,8 +251,9 @@
       }
       if(width)track.style.minHeight=host._focusFit.height+'px';
     }
-    const chip=card.querySelector('.tfSelect button[aria-pressed=true]');
-    if(chip)chip.parentElement.scrollLeft=chip.offsetLeft-chip.parentElement.offsetLeft-(chip.parentElement.clientWidth-chip.offsetWidth)/2;
+    alignLevels(card);
+    host._levelObserver=new ResizeObserver(()=>alignLevels(card));
+    host._levelObserver.observe(card);
     if(phone&&nav.canStep)swipe(card,track,go);
     else if(phone)card.addEventListener('touchstart',e=>e.stopPropagation(),{passive:true});
   };

@@ -20,7 +20,12 @@ def check(pw, width):
         assert find('.ftPick').count()==30 and find('.tm-flow details').count()==4
         assert no_overflow(page)
         assert find('.tfCard').count()==1
+        assert find('.tfSelect').count()==0
         picks=find('.ftPick:visible')
+        picks.last.click()
+        selected=find('.ftPick[aria-pressed=true]')
+        assert selected.count()==1
+        assert selected.locator('b').first.inner_text() in find('.tfPage:not([inert]) .tfSymbol').inner_text()
         if width<760:
             assert 6<=picks.count()<30
             find('.ftBar').get_by_text('Expand All').click()
@@ -28,8 +33,7 @@ def check(pw, width):
             find('.ftBar').get_by_text('Collapse All').click()
         else:
             assert picks.count()==30
-            assert find('.tfSelect button').count()>=6
-            find('.tfSelect button').nth(1).click()
+            find('.tfNav button').last.click()
             active=find('.tfPage').nth(1).locator('.tfSymbol')
             chosen=active.inner_text()
             page.keyboard.press('ArrowRight')

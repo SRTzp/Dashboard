@@ -14,7 +14,8 @@ def check(pw, width):
           host.style.cssText='position:fixed;bottom:65px;left:10px;width:min(355px,calc(100% - 20px));z-index:9000';
           document.body.append(host);
           const rows=[
-            {symbol:'AAPL',stage:'holding',status:'normal',last:55},
+            {symbol:'GOOGL',stage:'holding',status:'normal',sl:250,entry:279,last:285.55},
+            {symbol:'TIGHT',stage:'holding',status:'normal',sl:278.99,entry:279,last:285.55,target:279.01},
             {symbol:'NVDA',stage:'holding',status:'near',last:46},
             {symbol:'AMD',stage:'ready',status:'normal',closeToEntry:true,last:49},
             {symbol:'SHORT',stage:'holding',status:'near',short:true,sl:55,last:54,target:40},
@@ -31,7 +32,18 @@ def check(pw, width):
         card=page.locator('#focusFixture .tfCard')
         slide=card.locator('.tfPage').nth(1)
         baseline=card.bounding_box()
-        for wanted in ['quiet','stop','entry','stop','quiet','quiet','quiet']:
+        for wanted in ['quiet','quiet','stop','entry','stop','quiet','quiet','quiet']:
+            assert slide.evaluate("""el=>{
+              const box=e=>e.getBoundingClientRect(), mid=e=>box(e).left+box(e).width/2;
+              const labels=[...el.querySelectorAll('.tfLevels span')];
+              const ticks=el.querySelectorAll('.tfRail i:not(.tfNow)');
+              if(el.querySelector('.tfSymbol').textContent.includes('GOOGL')){
+                const fill=labels.find(e=>e.textContent.includes('Fill 279'));
+                if(!fill||Math.abs(mid(fill)-mid(ticks[1]))>1||box(fill).right>=mid(el.querySelector('.tfNow')))return false;
+              }
+              return labels.every((e,i)=>box(e).left>=box(el).left && box(e).right<=box(el).right &&
+                (!i||box(e).left>=box(labels[i-1]).right+5));
+            }""")
             assert slide.get_attribute('data-emphasis')==wanted
             assert abs(card.bounding_box()['y']-baseline['y'])<0.5
             assert abs(card.bounding_box()['height']-baseline['height'])<0.5

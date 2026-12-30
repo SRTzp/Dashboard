@@ -50,11 +50,11 @@ def check_momentum_jump(page, phone):
         page.locator('[data-td4-rsheet-x]').tap()
         page.locator('#td4RiskSheet').wait_for(state='detached')
         buttons.first.tap()
-        page.wait_for_function("""()=>{const el=document.querySelector('#tabToday [data-td6b-card="mom"]');
+        page.wait_for_function("""()=>{const el=document.querySelector('#tabToday [data-td6b-card="mom"] .labelcell');
           return el.getBoundingClientRect().top<document.querySelector('#tabsMain').getBoundingClientRect().top-30 && scrollY>0}""")
         page.wait_for_timeout(600)
-        stock=page.locator('#tabToday [data-td6b-card="mom"]').bounding_box()
-        lev=page.locator('#tabToday [data-td6b-card="sat"]').bounding_box()
+        stock=page.locator('#tabToday [data-td6b-card="mom"] .labelcell').bounding_box()
+        lev=page.locator('#tabToday [data-td6b-card="sat"] .labelcell').bounding_box()
         assert 0<=stock['y']<lev['y'], (stock,lev)
         positions.append(stock['y'])
         assert not page.locator('#td4RiskSheet').count()
@@ -201,6 +201,8 @@ def run(pw, w, h, top, bottom, engine='webkit'):
                         check_new_plan(page, phone, name)
                 if name == 'Today':
                     check_momentum_jump(page, phone)
+                    # Entry history is available in Manage Plans.
+                    page.locator("#tabToday .ftManage").click()
                     btn = page.locator('#tabToday button.entryDots[data-entry-id="held"]:visible')
                     more = page.locator('[data-td6d-head="comp"]:visible')
                     if not btn.count() and more.count():

@@ -48,7 +48,7 @@ def run(pw):
         js(page, """()=>{ const idea=sat7dIdea('isolated-lev');
           sat7dWrite('satIdeas',idea.id,{pb_acct:'main'}); idea.pb_acct='main'; }""")
         js(page, "()=>pb2Filled('isolated-lev')")
-        page.locator("[data-cl2-fillsave]:visible").click()
+        page.locator("[data-cl2-fillsave]:visible").click(timeout=15000)
         page.wait_for_function("""()=>getBook('fam').trades.some(t=>t.satIdea==='isolated-lev' && t.status==='open')""")
         trade = js(page, """()=>getBook('fam').trades.find(t=>t.satIdea==='isolated-lev')""")
         check("Lev Fill preserves the order quantity, account and time after a stale account change",

@@ -96,7 +96,7 @@ RISK_LINK = ".v491-today .v491-risk-link"
 def today_probe(pw):
     # Default V4.9.1 views: scroll each target clear of fixed navigation first.
     selectors = {
-        "Today · Daily": [".v491-today .market46[data-td3-rg]", ".v491-today .td6c-act.a[data-td6b-act]", DO_NOW, RISK_LINK],
+        "Today · Daily": [".v491-today .market46[data-td3-rg]", ".v491-today .ftZone.ftActive .ftPick", DO_NOW, RISK_LINK],
         "Today · Weekend": [".v491-today [data-td3-wk=wk_stops] :is(summary,button[data-td3-wgo])", ".v491-today .td3-wk:not([data-td3-wk=wk_stops]) .td3-lk[data-td3-wgo]"],
     }
     rows = []
@@ -107,13 +107,23 @@ def today_probe(pw):
             for nm, setup, kind in AU.views():
                 if nm not in selectors: continue
                 js(page,R.RESET); js(page,setup); page.wait_for_timeout(400)
+                if nm == "Today · Daily":
+                    page.locator(".ftZone.ftActive .ftPick:visible").first.wait_for(timeout=10000)
                 for sel in selectors[nm]:
                     targets = page.locator(sel)
                     n = targets.count()
                     for k in range(n):
                         target=targets.nth(k)
                         if not target.is_visible(): continue
-                        target.evaluate("e=>{e.scrollIntoView({block:'center'});e.dataset.v491Probe='1'}")
+                        # On short phones the sticky Focus panel covers the viewport centre.
+                        target.evaluate("""e=>{
+                            e.scrollIntoView({block:'center',behavior:'instant'});
+                            if(e.matches('.ftPick')){
+                                const r=e.getBoundingClientRect();
+                                window.scrollBy({top:r.top+r.height/2-innerHeight*0.30,behavior:'instant'});
+                            }
+                            e.dataset.v491Probe='1';
+                        }""")
                         page.wait_for_timeout(100)
                         for row in js(page,PROBE,[["[data-v491-probe]"],IPH]):
                             row.update(sel=sel,w=w,view=nm); rows.append(row)

@@ -209,7 +209,15 @@ def place_ui(pw, w, h):
     def fresh(trades):
         d = K.doc_c(equity=5000000, fam_equity=15000000); d["books"]["main"]["settings"]["shared"].pop("mp1", None)
         d["books"]["main"]["trades"] = trades; d["books"]["fam"]["trades"] = []
-        b, page, ce, pe = L2(pw, w, h, d=d, c=LF.cards_today())
+        # Keep planned US entries near their levels at the simulated Bangkok noon.
+        cards = LF.cards_today()
+        for plan in cards.values():
+            if plan.get("market") == "US" and plan.get("px"):
+                plan["pxDate"] = "2026-10-01"
+                # Within the near band, outside the one-percent breakout trigger.
+                if plan.get("track") != "ladder" and plan["plan"].get("entry"):
+                    plan["px"] = plan["plan"]["entry"] * 0.98
+        b, page, ce, pe = L2(pw, w, h, d=d, c=cards)
         js(page, "()=>{v491Parking.set('today.compactLayout',true);}")
         LF.today(page); settle(page, 600)
         return b, page, ce, pe

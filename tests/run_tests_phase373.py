@@ -87,7 +87,10 @@ def launch(pw, w, h):
     js(page, "()=>{ try{ localStorage.removeItem('dash.ps1Off'); localStorage.removeItem('dash.bdChip'); localStorage.removeItem('dash.bdSeg'); }catch(e){} }")
     js(page, "(t)=>{ const B=getBook('main'); B.trades=t; saveBook('main'); render(); }", [
         P13.T("tST", "core", "open", sym="NVDA", entry=171.4, sl=171.4, qty=10, cur="USD", date="2026-09-10"),
-        P13.T("tFU", "core", "open", sym="MSFT", entry=400, sl=380, qty=5, cur="USD", date="2026-09-10"),
+        # The historical fill owns its thesis. Watch now contains different text.
+        dict(P13.T("tFU", "core", "open", sym="MSFT", entry=400, sl=380, qty=5, cur="USD", date="2026-09-10"),
+             planOrigin={"planId": "ccFU", "acct": "main", "ticker": "MSFT", "market": "US", "stage": "fill",
+                         "thesis": {"why": "entry thesis", "exit": "original exit"}}),
         P13.T("tMH", "core", "open", sym="ADBE", entry=500, sl=470, qty=10, cur="USD", date="2026-09-10")])
     js(page, "()=>{ const S=sh(); S.mp1={version:2,byAcct:{main:{risk:0.4,levRisk:0.4,weekPct:5},fam:{risk:0.3,levRisk:0.3,weekPct:5}},maxOpen:10,maxLev:10,perDay:10,perWeek:30}; rk1Sync(S); re1Cache={}; }")   # MP1: these PB1b flows hold 3 open trades — generous Momentum limits so the flow under test (not the new open-3 rule) is what gets tested
     return b, page, ce, pe
@@ -202,15 +205,13 @@ def run(pw, w, h):
         js(page, "()=>render()"); settle(page, 400)
         check(f"{tag} 3 plan that breaks a cap → amber 'Fix size ›' (PV1: names the fix)", pill("ccFA").startswith("fix|go fx") or pill("ccFA").startswith("fix"), pill("ccFA"))
         # ── 13 close trade → Journal with thesis + log ──
-        js(page, "()=>{ const it = wlItemOf('MSFT'); }")
-        js(page, "()=>glWrite(S=>{}) ")
         js(page, "()=>{ bdOpen('ccFU'); }"); settle(page, 300)
         check(f"{tag} 13 Holding with no pending action → 'Close trade' in the drawer", cnt(page, "[data-bd-close]") == 1)
         js(page, "()=>bdClosePos('ccFU')"); settle(page, 400)
         page.fill("#cpExitPrice", "430"); settle(page, 200)
         page.locator("#cpConfirmBtn").click(); settle(page, 800)
-        tr = js(page, "()=>{ const t = getBook('main').trades.find(x=>x.id==='tFU'); return t ? {s:t.status, log:(t.log||[]).map(x=>x.txt), th:!!t.thesis} : null; }")
-        check(f"{tag} 13 closed trade carries the update log + thesis snapshot, last log = Closed", tr and tr["s"] == "closed" and tr["th"] and tr["log"] and tr["log"][-1].startswith("Closed @"), tr)
+        tr = js(page, "()=>{ const t = getBook('main').trades.find(x=>x.id==='tFU'); return t ? {s:t.status, log:(t.log||[]).map(x=>x.txt), th:t.thesis} : null; }")
+        check(f"{tag} 13 closed trade carries the update log + thesis snapshot, last log = Closed", tr and tr["s"] == "closed" and tr.get("th") == {"why": "entry thesis", "exit": "original exit"} and tr["log"] and tr["log"][-1].startswith("Closed @"), tr)
         tab(page, "journal"); js(page, "()=>{ document.getElementById('lr5Det').open = true; }")   # LR5b: old Journal under Details
         check(f"{tag} 13 Journal shows 'log N entries ›' collapsed under the trade", cnt(page, "[data-bd-jlog]") >= 1 and "entr" in txt(page, "[data-bd-jlog] summary"), txt(page, "[data-bd-jlog] summary"))
         # ── 7 Flow / Plan placement ──
