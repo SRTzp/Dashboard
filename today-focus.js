@@ -60,7 +60,12 @@
     .tfCard .tfLevels,.tfCard .tfStats{display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap}
     .tfCard .tfLevels{font-size:12px;font-weight:600}
     .tfCard .tfStats{padding-top:10px;margin-top:10px;border-top:1px solid #e2eaf4}
+    #tabToday .tfCard button.tfAction{display:block;width:100%;margin-top:8px;min-height:44px;border-radius:10px;background:#145798;color:white;font-size:14px}
+    #tabToday .tfCard button.tfAction:hover{background:#104575}
     .tfCard .tfStats b{display:block;font-size:14px}
+    @media(max-width:759px){
+      html body:has(#tabBtnToday.on):has(.ftZone.ftActive .tfPhone .tfAction) #scrollTopBtn.show{bottom:calc(310px + env(safe-area-inset-bottom,0px))}
+    }
     .tfCard.tfPhone{touch-action:pan-y pinch-zoom;user-select:none;-webkit-user-select:none;box-shadow:0 -4px 14px #112c4912}
     .tfCard.tfPhone .tfPage{padding:6px 11px 9px}
     .tfCard.tfPhone .tfSymbol,.tfCard.tfPhone .tfQuote b{font-size:15px}
@@ -104,12 +109,13 @@
     }
     const context = [row.account,row.strategy,stages[row.stage],row.short?'Short':''].filter(Boolean).map(esc).join(' · ');
     const stat = (name,value)=>'<div><span class="tfDim">'+name+'</span><b>'+value+'</b></div>';
-    return '<div class="tfPair"><button type="button" class="tfSymbol" aria-label="ไปที่ '+esc(row.symbol)+' ใน Matrix">'+esc(row.symbol)+' ↗</button>'+
+    return '<div class="tfPair"><button type="button" class="tfSymbol" aria-label="เปิดรายละเอียดแผน '+esc(row.symbol)+' '+esc(row.account)+'">'+esc(row.symbol)+' ↗</button>'+
       '<span class="tfTag" data-level="'+esc(row.status)+'">'+esc(statuses[row.status]||row.status)+'</span></div>'+
       '<div class="tfDim">'+context+'</div><div class="tfQuote"><b style="color:#1666ce">'+(valid(row.last)?'● '+price(row.last):'รอยืนยันราคา')+'</b><span>'+distance+'</span></div>'+
       (row.asOf?'<div class="tfDim">'+esc(row.asOf)+'</div>':'')+
       visual(row)+'<div class="tfStats">'+stat('Qty',qty)+stat('Size',amount)+
-      stat(holding?'เวลาเข้า':row.status==='fill'?'เวลาส่งคำสั่ง':'เวลา',esc(row.time||'—'))+'</div>';
+      stat(holding?'เวลาเข้า':row.status==='fill'?'เวลาส่งคำสั่ง':'เวลา',esc(row.time||'—'))+'</div>'+
+      (row.action?'<button class="tfAction" type="button">'+esc(row.action.label)+' ›</button>':'');
   }
 
   function quickSelector(queue, selected, select) {
@@ -177,7 +183,7 @@
     card.addEventListener('touchcancel',reset,{passive:true});
   }
 
-  window.renderTodayFocus=function(host,{rows=[],queue=[],selected,onSelect,onLocate,phone,showQuick=true}) {
+  window.renderTodayFocus=function(host,{rows=[],queue=[],selected,onSelect,onOpen,onAction,phone,showQuick=true}) {
     styles();
     const current=selected||queue[0]||rows[0];
     if(!current){host.replaceChildren();return;}
@@ -199,7 +205,9 @@
       page.className='tfPage';
       if(track.childElementCount!==1)page.inert=true;
       page.innerHTML=detail(row||current);
-      page.querySelector('.tfSymbol').onclick=()=>onLocate(row||current);
+      page.querySelector('.tfSymbol').onclick=()=>onOpen(row||current);
+      const action=page.querySelector('.tfAction');
+      if(action)action.onclick=()=>onAction(row||current);
       track.append(page);
     }
     card.append(track);
