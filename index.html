@@ -10835,6 +10835,177 @@ function re1BoxHtml(m, o){
 </script>
 
 <script>
+// Shadow reconciliation only. Never change Today rows, ordering, reads or alerts.
+function todayAudit(input){
+  const {accounts,books,cards,ideas,watch,rows,research,signals,day,age}=input;
+  const expected=new Map(), actual=new Map(), issues=[], prices=[], changes=new Set();
+  const key=(kind,acct,id)=>JSON.stringify([kind,acct,id]);
+  const linked=new Set(), stocks=new Set(), watched=new Set(), unresolved=new Set();
+  const symbol=(s,m)=>(m==='TH'||/\.BK$/i.test(s)?'TH:':'US:')+wcSymbol(String(s).replace(/\.BK$/i,''));
+  const issue=(reason,id)=>issues.push({reason,id});
+  const trades=new Map();
+  for(const a of accounts){
+    const list=books[a]?.trades;
+    if(!Array.isArray(list))issue('missing-book',a);
+    for(const t of list||[]){
+      const k=key('trade',a,t.id);
+      if(trades.has(k))issue('duplicate-trade',k);
+      trades.set(k,t);
+    }
+  }
+  function expect(kind,a,id,state){
+    const k=key(kind,a,id);
+    if(expected.has(k))issue('duplicate-source',k);
+    expected.set(k,state);
+  }
+  for(const c of cards){
+    if(!accounts.includes(c.acct)||c.archived||input.missed(c.id)||!['plan','open'].includes(c.status))continue;
+    const k=key('trade',c.acct,c.trade_id),t=c.trade_id&&trades.get(k);
+    if(t&&['closed','cancelled'].includes(t.status))continue;
+    if(c.status==='open'&&t?.status!=='open'){const id=key('core',c.acct,c.id);unresolved.add(id);issue('unresolved-holding',id);continue}
+    if(t)linked.add(k);
+    if(c.acc_trade_id)linked.add(key('trade',c.acct,c.acc_trade_id));
+    expect('core',c.acct,c.id,c.status==='open'?'hold':'plan');
+    const sym=symbol(c.ticker,c.market);
+    stocks.add(sym);
+    const lag=c.px>0&&!c._pxSuspect?age(c.pxDate,sym.slice(0,2)):null;
+    if(lag!==0)prices.push({sym,lag});
+  }
+  for(const i of ideas){
+    if(!i.v3||input.missed(i.id)||['closed','cancelled','expired'].includes(i.status))continue;
+    let assigned=false;
+    for(const a of accounts){
+      const slot=i.accts?.[a];
+      if(!slot)continue;
+      const ids=[slot.trade_id,slot.pyr_trade_id,...(slot.pyr_trade_ids||[])].filter(Boolean);
+      if(!ids.length)continue;
+      assigned=true;
+      const legs=[...new Set(ids)].map(id=>{
+        const k=key('trade',a,id);
+        linked.add(k);
+        if(!trades.has(k))issue('unresolved-leg',k);
+        return trades.get(k)?.status;
+      });
+      if(legs.includes('open')||legs.includes('plan'))expect('sat',a,i.id,legs.includes('open')?'hold':'plan');
+    }
+    if(!assigned&&input.active.has(i.id)){
+      const a=input.owner(i);
+      if(accounts.includes(a))expect('sat',a,i.id,'plan');
+      else issue('unknown-owner',i.id);
+    }
+  }
+  for(const [k,t] of trades){
+    if(['open','plan'].includes(t.status)&&!linked.has(k))issue('unlinked-'+t.status,k);
+  }
+  for(const r of rows){
+    const k=key(r.kind,r.acct,r.id);
+    if(actual.has(k))issue('duplicate-row',k);
+    actual.set(k,r.state);
+    if(unresolved.has(k))continue;
+    if(!expected.has(k))issue('unexpected-row',k);
+    if(r.incomplete)issue('incomplete-row',k);
+  }
+  for(const [k,v] of expected){
+    if(!actual.has(k))issue('missing-row',k);
+    else if(actual.get(k)!==v)issue('wrong-state',k);
+  }
+  for(const w of watch){
+    if(w.archived)continue;
+    const s=symbol(w.ticker,w.market);
+    if(watched.has(s))issue('duplicate-watch',s);
+    watched.add(s);
+  }
+  for(const x of signals){
+    if(age(x.day,'US')===0&&(x.kind==='flow'||watched.has('US:'+wcSymbol(x.sym))||stocks.has('US:'+wcSymbol(x.sym))))
+      changes.add(x.id);
+  }
+  const fresh=research?.date===day&&research.complete;
+  if(fresh){
+    const universe=new Set([...stocks,...watched]),seen=new Set();
+    for(const s of research.feed){
+      if(seen.has(s))issue('duplicate-feed',s);
+      if(!universe.has(s))issue('outside-feed',s);
+      seen.add(s);
+    }
+    for(const s of universe)if(!seen.has(s))issue('missing-feed',s);
+    for(const id of research.changes)changes.add(id);
+  }
+  return {mandatory:{expected:expected.size+issues.filter(x=>x.reason.startsWith('unlinked-')).length,matched:[...expected].filter(([k,v])=>actual.get(k)===v).length},
+    changes:[...changes],coverage:issues,freshness:{prices,research:fresh?'current':research?'stale-or-partial':'unavailable',
+    sources:input.gaps},status:!fresh||prices.length||input.gaps.length?'partial':issues.length?'review':'checked'};
+}
+const todayShadow=(()=>{
+  let result=null,timer,owner,session,confirmed=new Set();
+  function clear(){clearTimeout(timer);result=null;owner=null;confirmed.clear()}
+  function mark(k,snap){
+    if(snap.metadata?.fromCache||snap.metadata?.hasPendingWrites)confirmed.delete(k);
+    else confirmed.add(k);
+    schedule();
+  }
+  function run(){
+    if(!uid||!state||!hf8BooksReady()||cl2aGateOn||owner!==uid||session!==bkSession){result=null;return}
+    try{
+      const accounts=td6bAccts(), books=Object.fromEntries(accounts.map(a=>[a,getBookSafe(a)]));
+      const gaps=['core','sat','watch'].filter(k=>!confirmed.has(k));
+      if(!serverConfirmed||!stateFromServer||!coreCardsLoaded||coreErr||satErr||!wlStoreReady||wlStoreErr||pxErr||!navigator.onLine)gaps.push('sync');
+      if(!accounts.length||acctList.some(a=>!accounts.includes(a.id)&&a.ports?.some(p=>['core','satB'].includes(p))))gaps.push('accounts');
+      const rows=todayPortfolioRows(bdItems().map(it=>({it,sec:it.status})),accounts).map(x=>({
+        kind:x.it.kind,acct:lr2AcctOf(x.it),id:x.it.id,state:x.sec==='hold'?'hold':'plan',incomplete:x.coverage==='ตรวจสอบ Sync'}));
+      const active=new Set(satV3ShownIdeas().map(i=>i.id));
+      for(const idea of satIdeasList){
+        if(rows.some(r=>r.kind==='sat'&&r.id===idea.id)&&!levLive.quoteFresh(idea.asset))gaps.push('lev-quote-unverified');
+      }
+      for(const w of wlItems){
+        if(w.archived)continue;
+        const px=pxAuto[pxYSym(w)];
+        if(!px||px.suspect||marketAge(px.closeDate,w.market)!==0)gaps.push('watch-price:'+w.market+':'+w.ticker);
+      }
+      let research=null,signals=[];
+      try{if(parent!==window)research=parent.todayResearchSnapshot?.(window)}catch{}
+      try{
+        if(marketAge(rs2Chg.doc?.asOf,'US')!==0||!rs2Chg.doc?.prevAsOf)gaps.push('screen');
+        const r=ffState().rrg;
+        if(!r||r.err||r.loading||!rrgBarsFresh(r)||r.model!==RRG_MODEL||marketAge(r.lastBar,'US')!==0)gaps.push('flow');
+        signals=wcMarketData([],Infinity);
+      }catch{gaps.push('market')}
+      const report=todayAudit({accounts,books,cards:coreCardsList,ideas:satIdeasList,watch:wlItems,rows,
+        research,signals,active,owner:pb2AcctOf,missed:bdMissed,age:marketAge,day:thaiToday(),gaps});
+      // Compare the rendered scope separately. Weekend and account filters are intentional.
+      const grid=document.querySelector('#tabToday .dailyDE [data-td6b-cards]');
+      if(grid&&activeTab==='today'){
+        const visible=new Map();
+        for(const el of grid.querySelectorAll('[data-td6b-it][data-re2-id]')){
+          const k=JSON.stringify([el.dataset.lr2Acct,el.dataset.re2Id]);
+          visible.set(k,(visible.get(k)||0)+1);
+        }
+        for(const r of rows){
+          if(todaySingle&&r.acct!==acctActive)continue;
+          const k=JSON.stringify([r.acct,r.id]),n=visible.get(k)||0;
+          if(n!==1)report.coverage.push({reason:n?'render-duplicate':'render-missing',id:k});
+        }
+        if(report.coverage.length&&report.status==='checked')report.status='review';
+      }
+      result={at:Date.now(),...report};
+    }catch{result={at:Date.now(),status:'partial',error:'snapshot-unavailable'}}
+  }
+  function schedule(){
+    if(owner!==uid||session!==bkSession)result=null;
+    clearTimeout(timer);
+    owner=uid;session=bkSession;
+    timer=setTimeout(run,250);
+  }
+  // No network polling, storage, notification or trading side effects.
+  window.addEventListener('online',schedule);
+  window.addEventListener('offline',schedule);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)schedule()});
+  return {clear,mark,schedule,read(){
+    if(!uid||owner!==uid||session!==bkSession||!result)return null;
+    if(Date.now()-result.at>60000){schedule();return {at:result.at,status:'partial',error:'refreshing'}}
+    return structuredClone(result);
+  }};
+})();
+
+
 /* ================= Firebase init ================= */
 const firebaseConfig = {
   apiKey: "AIzaSyAOeaGfP408Slnsd-mFKHhdp8Jq6-AjafI",
@@ -11348,7 +11519,11 @@ const levLive = (()=>{
   window.addEventListener('pagehide',reset);
   window.addEventListener('pageshow',schedule);
   schedule();
-  return {html,schedule,reset,act,paint,priority,signature,renderEvent,connect,satReady,disconnect};
+  function quoteFresh(asset){
+    const q=quotes.get(({BTC:'BTCUSD',XAU:'XAUUSD'})[asset]||asset);
+    return owner===uid&&q?.price>0&&Date.now()-q.at<=maxAge;
+  }
+  return {html,schedule,reset,act,paint,priority,signature,renderEvent,connect,satReady,disconnect,quoteFresh};
 })();
 
 let unsubDoc = null;
@@ -11471,6 +11646,7 @@ function wlStart(){
   const owner=uid;
   wlUnsub = wlCol().onSnapshot(snap=>{
     if(owner!==uid || wlUnsubUid!==owner)return;
+    todayShadow.mark('watch',snap);
     wlItems = snap.docs.map(d=>{
       const x = d.data() || {};
       const t = wlNormTicker(x.ticker || d.id);
@@ -11570,6 +11746,7 @@ let bkSession = 0;
 auth.onAuthStateChanged(user=>{
   if((user?.uid || null)!==uid){
     bkSession++;
+    todayShadow.clear();
     bkHideBanner();
     for(const id of ['bkLastHint','bkVerifyResult','bkSummary'])document.getElementById(id).textContent='';
   }
@@ -18624,6 +18801,7 @@ function todayRefresh(force){
     const host = document.getElementById('tabToday'); if(!host) return;
     try{
       const h = tdHtml(tdLast);
+      todayShadow.schedule();
       if(activeTab==='today'&&window.todayChanges)queueMicrotask(window.todayChanges.sync);
       if(host._rrHtml===h && host.firstChild){ tdBalance(); try{ splitFit(TD_SPLIT); }catch(e){} rxFitMarks(host); return; }   /* RR1 — HTML เหมือนเดิมทุกตัวอักษร = ไม่แตะ DOM (PF3: แค่ตรวจสมดุลคอลัมน์ซ้ำ — ไม่ย้ายถ้าอยู่ถูกที่แล้ว) */
       const sy = (activeTab==='today' && !cl2aGateOn) ? (window.pageYOffset || document.documentElement.scrollTop || 0) : null;   /* TD4c — วาดใหม่แล้วอยู่ตำแหน่งเดิม (กด Change/US-TH/Next batch ฯลฯ ไม่เด้งขึ้นบน) */
@@ -20530,6 +20708,7 @@ function coreStart(){
   /* ★ handler อ่านอย่างเดียว: เก็บข้อมูล + วาดใหม่ — ไม่เขียนกลับ (กันลูป snapshot→write→snapshot) */
   try{
     coreUnsub = coreCol().onSnapshot(snap=>{
+      todayShadow.mark('core',snap);
       coreCardsRaw = snap.docs.map(d=>({...(d.data()||{}), id:d.id}));
       coreCardsLoaded = true;
       coreApplyPx();
@@ -29531,6 +29710,7 @@ function sat7dStart(){
   try{
     satUnsubs.push(c1.onSnapshot({includeMetadataChanges:true},snap=>{
       levLive.satReady(!snap.metadata?.fromCache&&!snap.metadata?.hasPendingWrites);
+      todayShadow.mark('sat',snap);
       satIdeasList = snap.docs.map(d=>({...(d.data()||{}), id:d.id}));
       try{ hf6RepairSlots(); }catch(e){ console.warn('hf6 repair', e); }
       hf8Repair();
@@ -51295,11 +51475,11 @@ function wcLeaderReason(x,doc,rules,rows){
     reasons.push('Now within '+near+'% of 52w high');
   return {summary:reasons.join(' · '),why:'Leaders requires RS ≥ '+rs12Min+' and a close '+within+'. New Leader alerts also require RS ≥ 90. Latest RS '+to+'.'};
 }
-function wcHighlights(doc,changes,watch,busy,flow,allowed,leaderRules,rows){
+function wcHighlights(doc,changes,watch,busy,flow,allowed,leaderRules,rows,limit=3){
   const out=[], used=new Set(busy.map(wcSymbol)), symbols=new Set(watch.map(w=>wcSymbol(w.sym)));
   function add(item){
     const sym=wcSymbol(item.sym);
-    if(!sym||used.has(sym)||out.length>=3)return;
+    if(!sym||used.has(sym)||out.length>=limit)return;
     used.add(sym);
     out.push({...item,id:item.day+'|'+item.kind+'|'+sym});
   }
@@ -51348,7 +51528,7 @@ function wcHighlights(doc,changes,watch,busy,flow,allowed,leaderRules,rows){
   for(const k of ['a','d','c','e'])changes.filter(x=>x.k===k).forEach(stock);
   return out;
 }
-function wcMarketData(busy){
+function wcMarketData(busy,limit=3){
   const watch=(wlItems||[]).filter(w=>w&&!w.archived&&w.market!=='TH'&&!/\.BK$/i.test(w.ticker))
     .map(w=>({sym:w.ticker,etf:w.sector_etf||sectorSuggest(w.industry||'')}));
   const d=rs2Chg.doc;
@@ -51365,7 +51545,7 @@ function wcMarketData(busy){
   // A missing previous snapshot makes rs2ChgItems fall back to the job's default rules.
   const leaders=doc?.pv&&rs2AnyCustom()?rs2Presets().leaders:RS2_PRESET_DEFAULTS.leaders;
   return wcHighlights(doc,changes,watch,busy,flow,k=>rs2AlertOn(k==='price'?'a':k==='cross'?'d':k),
-    leaders,doc&&rs2.asOf===doc.asOf?rs2.rows:null);
+    leaders,doc&&rs2.asOf===doc.asOf?rs2.rows:null,limit);
 }
 function wcChart(item){
   const data=item.values;
@@ -51582,6 +51762,10 @@ window.todayChanges=(()=>{
  }
 }
 
+/* Momentum budget: same blue treatment at phone and desktop widths. */
+html body:has(#tabsMain #tabBtnToday.on) #mainWrap #tabToday .v491-today.page .dailyDE .dailyBudget{
+ background:radial-gradient(ellipse at 90% -25%,#ffffff19,transparent 53%),linear-gradient(115deg,#102852,#194986 58%,#1563ad)!important
+}
 /* Desktop finish */
 @media (min-width:960px) and (pointer:fine){
 html body{background-color:#f1f4f9!important}
