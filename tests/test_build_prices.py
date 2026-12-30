@@ -101,5 +101,55 @@ out = {}
 B.run([{"ticker":"AAA","status":"open"}],lambda _:bars, out.__setitem__,U(2026,10,6,22))
 check("Tuesday quote alongside unchanged Friday close and EMA", out["AAA"]["daily"] == {"close":109,"date":"2026-10-06","suspect":False} and out["AAA"]["close"] == 100 and out["AAA"]["closeDate"] == "2026-10-02" and out["AAA"]["ema10w"] == B.ema10([100]))
 
+# Portfolio coverage is independent of the US scanner's date.
+import set_sessions as SET
+from unittest.mock import patch
+one = [{"ticker":"AAA","status":"open"}]
+tue = U(2026,10,6,22)
+check("Complete coverage permits backup skip", B.prices_fresh(out["_meta"], one, tue))
+check("Partial run triggers retry even when RS2 and RRG are current",
+      B.is_fresh("2026-10-02","2026-10-02",NOW) and not B.prices_fresh(writes["_meta"], cards, NOW))
+check("New holdings and legacy metadata force refresh",
+      not B.prices_fresh(out["_meta"], cards, tue) and not B.prices_fresh({}, one, tue))
+eve = U(2026,12,24,23)
+christmas = U(2026,12,25,23)
+check("SET advances on US holiday and US weekly ends Thursday",
+      B.is_fresh("2026-12-24","2026-12-24",christmas)
+      and not B.prices_fresh(dict(out["_meta"], expectedSessions=B.expected_sessions(eve)),one,christmas)
+      and B.expected_sessions(christmas) == {
+          "us":{"daily":"2026-12-24","weekly":"2026-12-24"},
+          "th":{"daily":"2026-12-25","weekly":"2026-12-25"}})
+check("SET Friday holiday uses Thursday close", B.expected_sessions(U(2026,10,16,23))["th"]
+      == {"daily":"2026-10-15","weekly":"2026-10-15"})
+for desc, feed, preserved, updated in [
+    ("stale daily", bars[:2], "daily", "closeDate"),
+    ("stale weekly", [(D(2026,10,1),98)] + bars[1:], "closeDate", "daily"),
+    ("missing weekly", bars[1:], "closeDate", "daily"),
+    ("invalid EMA input", [(D(2026,9,25),math.nan)] + bars, "closeDate", "daily"),
+]:
+    partial = {}
+    rc = B.run(one,lambda _:feed,partial.__setitem__,tue)
+    check(desc+" preserves prior field, refreshes other component, retries",
+          rc == 1 and preserved not in partial["AAA"] and updated in partial["AAA"]
+          and not B.prices_fresh(partial["_meta"],one,tue))
+jump = {}
+B.run(one,lambda _:bars[:2]+[(D(2026,10,6),180)],jump.__setitem__,tue)
+check("Suspect daily does not count as complete",jump["AAA"]["daily"]["suspect"]
+      and not B.prices_fresh(jump["_meta"],one,tue))
+special = SET.FALLBACK[2026].replace("10-13","10-06 10-13")
+reply = io.BytesIO(json.dumps({"2026":{"days":special,"checked":"2026-01-01"}}).encode())
+reply.geturl = lambda: SET.CALENDAR_URL
+with patch.dict(SET._calendar), patch("urllib.request.urlopen",return_value=reply) as fetch_set:
+    SET.refresh_calendar()
+    fetch_set.assert_called_once_with(SET.CALENDAR_URL,timeout=6)
+    check("SET special closure excludes provider bar",B.portfolio_daily(bars,"PTT.BK",tue)["date"]=="2026-10-05")
+    for bad in [special+" 12-31",special.replace("10-06","10-10"),SET.FALLBACK[2026],special.replace("10-06","09-31")]:
+        check("Reject invalid SET row or removal of known closure",
+              not SET.install_calendar({"2026":{"days":bad,"checked":"2026-10-06"}},tue.date()))
+    check("Reject future check date",not SET.install_calendar({"2026":{"days":special,"checked":"2026-10-07"}},tue.date()))
+    with patch("urllib.request.urlopen",side_effect=TimeoutError()):
+        SET.refresh_calendar()
+    check("Timeout retains latest accepted SET closures",not SET.is_session(tue.date()))
+
 n_ok = sum(res); print(f"\n==== SUMMARY (test_build_prices) ====\nPASS: {n_ok}  FAIL: {len(res) - n_ok}  TOTAL: {len(res)}")
 sys.exit(0 if n_ok == len(res) else 1)

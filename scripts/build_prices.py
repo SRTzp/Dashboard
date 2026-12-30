@@ -13,6 +13,9 @@ import math
 import os
 import sys
 
+import set_sessions
+import us_sessions
+
 VER = 2
 SPAN = 10
 
@@ -123,15 +126,35 @@ def pick_tickers(cards):
     return seen
 
 
+def expected_sessions(now):
+    # Preserve weekly_closes' Friday 22:00 UTC boundary, including short weeks.
+    friday = now.date() - dt.timedelta(days=(now.weekday() - 4) % 7)
+    if friday == now.date() and now.hour < 22:
+        friday -= dt.timedelta(days=7)
+    expected = {}
+    for market, calendar in (('th', set_sessions), ('us', us_sessions)):
+        weekly = friday
+        while not calendar.is_session(weekly):
+            weekly -= dt.timedelta(days=1)
+        expected[market] = {'daily': calendar.last_completed_session(now).isoformat(),
+                            'weekly': weekly.isoformat()}
+    return expected
+
+
+def prices_fresh(meta, cards, now):
+    """A completed US scan says nothing about portfolio coverage or the SET session."""
+    syms = pick_tickers(cards)
+    return (meta.get('expectedSessions') == expected_sessions(now)
+            and meta.get('failed') == [] and meta.get('n') == len(syms)
+            and isinstance(meta.get('ok'), list) and len(meta['ok']) == len(syms)
+            and all(y in meta['ok'] for y in syms))
+
+
 def portfolio_daily(rows, ysym, now):
     """Unadjusted bars, using the dashboard US cutoff or 18:00 Bangkok."""
-    if ysym.endswith('.BK'):
-        last = now.date() if now.hour >= 11 else now.date() - dt.timedelta(days=1)
-        days = [(d, v) for d, v in rows if d <= last and d.weekday() < 5]
-    else:
-        import us_sessions
-        last = us_sessions.last_completed_session(now)
-        days = [(d, v) for d, v in rows if d <= last and us_sessions.is_session(d)]
+    calendar = set_sessions if ysym.endswith('.BK') else us_sessions
+    last = calendar.last_completed_session(now)
+    days = [(d, v) for d, v in rows if d <= last and calendar.is_session(d)]
     if not days:
         return None
     day, close = days[-1]
@@ -145,26 +168,50 @@ def run(cards, fetch, write, now):
     """fetch(ySym)->daily (list/Series) หรือ raise · write(docId, dict) · now = datetime UTC
     คืน exit code: 1 ถ้าล้มทุกตัว (มีอย่างน้อย 1 ตัวให้ดึง) ไม่งั้น 0"""
     syms = pick_tickers(cards)
+    expected = expected_sessions(now)
     ok, failed = [], []
     for y, tk in syms.items():
         try:
-            rows = _rows(fetch(y))
+            market = rs_market(y)
+            calendar = set_sessions if market == 'th' else us_sessions
+            target = expected[market]
+            rows = [(d, v) for d, v in _rows(fetch(y)) if calendar.is_session(d)]
             wk = weekly_closes(rows, now)
-            if not wk:
-                raise ValueError('no completed week')
-            last = wk[-1]
-            prev = wk[-2]['close'] if len(wk) > 1 else None
-            good, suspect = check(last['close'], prev)
-            if not good:
-                raise ValueError('bad close')
-            e = ema10([w['close'] for w in wk])
-            write(y, {'sym': tk, 'ySym': y, 'daily': portfolio_daily(rows, y, now),
-                      'close': round(last['close'], 4), 'closeDate': last['closeDate'],
-                      'ema10w': None if e is None else round(e, 4), 'weeks': len(wk), 'suspect': suspect, 'src': 'yfinance'})
-            ok.append(y)
-        except Exception as ex:           # ตัวที่ดึงไม่ได้ → ไม่เขียนทับ doc เดิม · ทำตัวอื่นต่อ
+            daily = portfolio_daily(rows, y, now)
+            # Firestore merges fields. Preserve each prior component independently
+            # when the provider omits a session or returns an invalid close.
+            data = {'sym': tk, 'ySym': y, 'src': 'yfinance'}
+            issues = []
+            if not daily or daily['date'] != target['daily']:
+                issues.append('missing or stale daily')
+            else:
+                data['daily'] = daily
+                if daily['suspect']:
+                    issues.append('suspect daily')
+            if not wk or wk[-1]['closeDate'] != target['weekly']:
+                issues.append('missing or stale weekly')
+            elif not all(check(w['close'])[0] for w in wk) or round(wk[-1]['close'], 4) <= 0:
+                issues.append('invalid weekly')
+            else:
+                last = wk[-1]
+                _, suspect = check(last['close'], wk[-2]['close'] if len(wk) > 1 else None)
+                e = ema10([w['close'] for w in wk])
+                data.update(close=round(last['close'], 4), closeDate=last['closeDate'],
+                            ema10w=None if e is None else round(e, 4), weeks=len(wk), suspect=suspect)
+                if suspect:
+                    issues.append('suspect weekly')
+            if market == 'th' and not set_sessions.covered(now.year):
+                issues.append('SET calendar unavailable')
+            if 'daily' in data or 'closeDate' in data:
+                write(y, data)
+            if issues:
+                failed.append({'ySym': y, 'why': ', '.join(issues)})
+            else:
+                ok.append(y)
+        except Exception as ex:
             failed.append({'ySym': y, 'why': str(ex)[:120]})
-    write('_meta', {'runAt': now.isoformat(), 'ok': ok, 'failed': failed, 'n': len(syms), 'ver': VER})
+    write('_meta', {'runAt': now.isoformat(), 'ok': ok, 'failed': failed, 'n': len(syms),
+                    'ver': VER, 'expectedSessions': expected})
     print(f'prices: ok {len(ok)}/{len(syms)}' + (' · failed ' + ','.join(f['ySym'] for f in failed) if failed else ''))
     return 1 if (syms and not ok) else 0
 
@@ -482,8 +529,7 @@ def _yf_sector(ysym):
 
 
 def is_fresh(rs2_asof, rrg_asof, now_utc):
-    """CR1 — True when rs2/_meta.asOf AND rrg/bars.asOf are both the latest completed US session (then the run has nothing to do)"""
-    import us_sessions
+    """CR1 — True when rs2/_meta.asOf AND rrg/bars.asOf are both the latest completed US session"""
     last = us_sessions.last_completed_session(now_utc).isoformat()
     return str(rs2_asof or '')[:10] == last and str(rrg_asof or '')[:10] == last
 
@@ -513,18 +559,23 @@ def main():
     db = firestore.client()
     base = db.collection('users').document(uid)
     now = dt.datetime.now(dt.timezone.utc)
-    if os.environ.get('PRICES_FORCE', '').strip() not in ('', '0'):          # a manual 'Run workflow' always runs
-        print('forced run')
-    elif is_fresh(*read_asofs(base), now):                                  # CR1 — the backup run (and any repeat) ends here in seconds
-        print('already fresh — nothing to do')
-        return 0
     cards = [d.to_dict() or {} for d in base.collection('coreCards').stream()]
+    if os.environ.get('PRICES_FORCE', '').strip() not in ('', '0'):
+        print('forced run')
+    elif is_fresh(*read_asofs(base), now):
+        try:
+            meta = base.collection('prices').document('_meta').get().to_dict() or {}
+            if prices_fresh(meta, cards, now):
+                print('already fresh — nothing to do')
+                return 0
+        except Exception:
+            print('price coverage unavailable, retrying')
 
     def write(doc_id, data):
         data = dict(data)
-        if doc_id == '_meta':
+        if doc_id == '_meta' and 'runAt' in data:
             data['runAt'] = firestore.SERVER_TIMESTAMP
-        else:
+        elif doc_id != '_meta':
             data['at'] = firestore.SERVER_TIMESTAMP
         base.collection('prices').document(doc_id).set(data, merge=True)   # RS1 — merge: คงฟิลด์เดิม (rs ↔ ราคารายสัปดาห์)
 
@@ -563,6 +614,6 @@ def main():
 
 
 if __name__ == '__main__':
-    import us_sessions
+    set_sessions.refresh_calendar()
     us_sessions.refresh_calendar()
     sys.exit(main())

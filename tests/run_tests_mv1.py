@@ -40,6 +40,12 @@ def part_a(pw, w):
         # seed: GE gets Focus + a note; AVGO is Planned, AAPL Holding; BRK pair for the duplicate rule
         js(page, "()=>{ const col = wlCol(); col.doc('GE').update({focus:true, note:'keep me'}); col.doc('BRK-B').set({ticker:'BRK-B', market:'US', port:'core', note:'', added_at:'2026-10-01T00:00:00Z', exch:'NYSE'}); col.doc('BRK.B').set({ticker:'BRK.B', market:'US', port:'core', note:'', added_at:'2026-10-01T00:00:00Z', exch:'NYSE', ladder_watch:true, ladder_watch_set:true}); }"); page.wait_for_timeout(500)
         menu(page, "GE")
+        # Exercise the real temporary anchor while the menu is open.
+        with page.expect_download(timeout=5000) as download:
+            js(page, "()=>bkTriggerDownload('{}', 'offline-menu-test.json')")
+        check(f"{tag} backup download keeps the Watch menu open",
+              download.value.suggested_filename == 'offline-menu-test.json' and
+              js(page, "()=>wlMenu==='GE' && !!document.querySelector('[data-bk-download][aria-hidden=true][tabindex=\"-1\"]')"))
         m = mv(page)
         check(f"{tag} 1 Momentum No-plan stock: item 'Move to Core' + 'Keeps notes, homework and alerts'", m and m["t"] == "Move to Core Keeps notes, homework and alerts" and not m["off"], m)
         order = js(page, "()=>[...document.querySelectorAll('[data-lr5-det] .ltMenu > *')].map(e=>e.getAttribute('role') === 'separator' ? '|' : (e.innerText || '').split('\\n')[0].trim())")

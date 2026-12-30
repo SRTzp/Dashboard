@@ -8,7 +8,8 @@ from re1d_common import js, launch, check, results
 import run_tests_lr3 as L3
 
 SHOTS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "screenshots")
-COLORS = """()=>[...document.querySelectorAll('body *')].filter(e=>e.getBoundingClientRect().width>0).map((e,i)=>{const c=getComputedStyle(e);return i+':'+e.tagName+'|'+c.color+'|'+c.backgroundColor+'|'+c.borderTopColor+'|'+c.fill})"""
+# The transparent Safari download anchor lives for 3 seconds independently of the theme.
+COLORS = """()=>[...document.querySelectorAll('body *:not([data-bk-download])')].filter(e=>e.getBoundingClientRect().width>0).map((e,i)=>{const c=getComputedStyle(e);return i+':'+e.tagName+'|'+c.color+'|'+c.backgroundColor+'|'+c.borderTopColor+'|'+c.fill})"""
 
 def snap(page, name):
     return page.screenshot()

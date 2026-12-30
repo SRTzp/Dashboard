@@ -16148,7 +16148,7 @@ function nt1bStatusHtml(M){
   let rowMac = ''; try{ rowMac = `<div class="nt1b-wrap" data-nt1b-row="macro">${ln4MacroLine(M)}</div>`; }catch(err){}
   let rowStale = ''; try{ if(td3Mode !== 'w') rowStale = ux3StaleHtml(); }catch(err){}   /* UX3 D — Daily view only, only when stale */
   const det = ln4GoalOpen ? `<div class="ln4-det" data-ln4-goaldet>${td3GoalsHtml(M)}</div>` : '';
-  return `<section class="card ln4-card nt1b-st" data-nt1b-status data-lr2-glance aria-label="Market at a glance">${rowMood}${rowToday}${rowHot}${rowMac}${rowStale}${det}</section>`;
+  return `<section class="card ln4-card nt1b-st" data-nt1b-status data-lr2-glance aria-label="Market at a glance">${rowMood}${rowToday}${rowHot}${rowMac}${rowStale}${pxStatusHtml()}${det}</section>`;
 }
 /* ═══ TD6b — Today (Daily) = Do now · Market · 3 port cards (heads from the Weekend plan). Every number the old Act / Risk-room / Mood blocks showed is reused (re2Model rows · re2Room · bdItems) — nothing recalculated here.
    Priority levels: 1 protect money · 2 time · 3 opportunity · 4 prep · 5 info ═══ */
@@ -22341,15 +22341,35 @@ function coreStopSave(){
 }
 
 /* อัปเดตราคาปิดสัปดาห์ */
+function pxFailedSymbols(){
+  return Array.isArray(pxMeta?.failed) ? [...new Set(pxMeta.failed.map(x=>x?.ySym).filter(x=>typeof x==='string' && x))] : [];
+}
+function pxStatusHtml(){
+  const failed = pxFailedSymbols();
+  if(!pxErr && !failed.length) return '';
+  const names = failed.slice(0,3).map(escHtml).join(', ') + (failed.length>3 ? ' +' + (failed.length-3) : '');
+  const msg = pxErr ? 'Automatic prices unavailable' : 'Last price refresh missed ' + names + ' · check close dates';
+  return `<div class="nt1b-wrap ux3-stale" role="status">⚠ ${msg}</div>`;
+}
+/* Only remove a manual price when both sides still match the confirmation. */
+function corePxReview(c, a){
+  if(c?.pxSrc!=='manual' || pxErr || !pxWeeklyUsable(a, new Date().toISOString().slice(0,10))) return null;
+  const sym = pxYSym(c), m = c._pxMan || c;
+  if(pxFailedSymbols().includes(sym)) return null;
+  return JSON.stringify([sym, m.px, m.pxDate, m.emaW, a.close, a.closeDate, a.ema10w]);
+}
 function corePxOpen(id){
   const c = coreCardsList.find(x=>x.id===id); if(!c) return;
   coreDlg = {kind:'px', id};
   const useAuto = c.pxSrc==='auto';   /* NUM2 — การ์ดกำลังใช้ราคาอัตโนมัติ → ช่องเติมค่า auto + วันที่ของ auto (กันค่ากรอกเองเก่าชนะด้วยวันที่ใหม่) */
   const man = useAuto ? {px:c.px, emaW:c.emaW} : (c._pxMan || c), a = pxAuto[pxYSym(c)];
   const fillDate = useAuto ? c.pxDate : coreLastFriday();
-  const autoLine = useAuto ? `<div class="ccSub" data-px-usingauto>Using the automatic price now — change the number and save to use your own instead</div>` : a && +a.close>0 ? `<div class="ccSub" data-px-autoline>Latest automatic price: ${fmt2(+a.close)}${+a.ema10w>0 ? ` · EMA10 ${fmt2(+a.ema10w)}` : ''} (${escHtml(pxDateTxt(a.closeDate))}) — yours is used until a newer automatic price arrives</div>` : '';
-  const useBtn = (c.pxSrc==='manual' && a && !a.suspect && +a.close>0) ? `<div class="ccBtns"><button type="button" class="ccBtn" data-c-useauto onclick="corePxAutoAsk('${escHtml(id)}')">Use the automatic price</button></div>` : '';
-  coreSheet('px', `<h3>Weekly close price · ${escHtml(c.ticker)}</h3>${autoLine}
+  const available = pxWeeklyUsable(a, new Date().toISOString().slice(0,10));
+  const refreshFailed = pxErr || pxFailedSymbols().includes(pxYSym(c));
+  const warning = refreshFailed || (a && !available) ? '<div class="ccSub warnTxt">Automatic price unavailable or unverified · check the close date</div>' : '';
+  const autoLine = useAuto ? `<div class="ccSub" data-px-usingauto>Using the automatic price now — change the number and save to use your own instead</div>` : available && !refreshFailed ? `<div class="ccSub" data-px-autoline>Latest automatic price: ${fmt2(+a.close)}${+a.ema10w>0 ? ` · EMA10 ${fmt2(+a.ema10w)}` : ''} (${escHtml(pxDateTxt(a.closeDate))}) — yours is used until a newer automatic price arrives</div>` : '';
+  const useBtn = corePxReview(c, a) ? `<div class="ccBtns"><button type="button" class="ccBtn" data-c-useauto onclick="corePxAutoAsk('${escHtml(id)}')">Use the automatic price</button></div>` : '';
+  coreSheet('px', `<h3>Weekly close price · ${escHtml(c.ticker)}</h3>${warning}${autoLine}
     ${useBtn}
     <div class="ccF"><label>Close price</label><input type="text" inputmode="decimal" id="cpxPx" value="${man.px>0?escHtml(String(man.px)):''}" oninput="corePxIn()"></div>
     <div class="ccF"><label>Date (last Friday)</label><input type="date" id="cpxDate" value="${escHtml(fillDate)}" oninput="corePxIn()"></div>
@@ -22361,18 +22381,21 @@ function corePxOpen(id){
 /* PX2 — ลบราคาที่กรอกเอง → ใช้ auto (ยืนยันในตัว sheet) */
 function corePxAutoAsk(id){
   const c = coreCardsList.find(x=>x.id===id), a = c && pxAuto[pxYSym(c)];
-  if(!c || c.pxSrc!=='manual' || !a || a.suspect || !(+a.close>0)) return;
+  const review = corePxReview(c, a);
+  if(!review){ sdToast('Price changed or unavailable · reopen to review'); return; }
   const m = c._pxMan || c;
-  coreDlg = {kind:'pxauto', id};
+  coreDlg = {kind:'pxauto', id, review};
   coreSheet('pxauto', `<h3>Use the automatic price · ${escHtml(c.ticker)}</h3>
     <div class="ccSub" data-pxauto-msg>Remove your own price (${fmt2(+m.px)} · ${escHtml(pxDateTxt(m.pxDate))}) and use the automatic price ${fmt2(+a.close)} · EMA10 ${+a.ema10w>0 ? fmt2(+a.ema10w) : '—'} (${escHtml(pxDateTxt(a.closeDate))})</div>
-    <div class="ccSub warnTxt">If the automatic price stops updating, this card has no price until you type one again</div>
+    <div class="ccSub warnTxt">${a.closeDate<m.pxDate ? 'This close is older than your manual price. ' : ''}If the automatic price stops updating, this card has no price until you type one again</div>
     <div class="ccFoot"><button type="button" class="ccBtn" data-pxauto-cancel onclick="coreSheetClose()">Cancel</button><button data-enter-primary type="button" class="ccBtn pri" data-pxauto-ok onclick="corePxAutoGo('${escHtml(id)}')">OK</button></div>`);
 }
 function corePxAutoGo(id){
   const c = coreCardsList.find(x=>x.id===id), a = c && pxAuto[pxYSym(c)];
+  if(coreDlg?.kind!=='pxauto' || coreDlg.id!==id) return;
+  const review = coreDlg.review;
   coreSheetClose();
-  if(!c || c.pxSrc!=='manual' || !a || a.suspect || !(+a.close>0)) return;
+  if(!review || review!==corePxReview(c, a)){ sdToast('Price changed or unavailable · reopen to review'); return; }
   coreWrite(id, {px:null, pxDate:null, emaW:null});
 }
 function corePxIn(){
@@ -34458,6 +34481,11 @@ function bkTriggerDownload(json, filename){
   const url  = URL.createObjectURL(blob);
   const a    = document.createElement('a');
   a.href = url; a.download = filename || bkFilename();
+  // A scheduled download must not trigger the document's outside-click handlers.
+  a.dataset.bkDownload = '';
+  a.tabIndex = -1;
+  a.setAttribute('aria-hidden','true');
+  a.addEventListener('click', ev=>ev.stopPropagation(), {once:true});
   /* อย่าใช้ display:none และอย่า removeChild ทันทีหลัง click() — เจอจริงบน macOS Safari (5 ส.ค.):
      Safari เล่นอนิเมชัน "ไอคอนไฟล์บินไปที่ปุ่ม Downloads" โดยใช้ตำแหน่งของ element ต้นทางเป็นจุดเริ่ม
      ถ้า element ไม่มีตำแหน่ง (display:none) แล้วยังถูกลบทิ้งกลางคัน อนิเมชันจะค้างเป็นไอคอนบนจอ
