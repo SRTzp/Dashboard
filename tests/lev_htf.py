@@ -87,6 +87,14 @@ def check(pw, width, short):
             p.wait_for_function('()=>sat7dIdea(pid).ln4?.placedAt')
         assert js('()=>sat7dIdea(pid).structure_ok && sat7dIdea(pid).ema50_ok')
         expect(p.locator('#sx1Ticket')).to_be_hidden()
+        js("()=>pb2OpenEdit(pid,'',true)")
+        if short:
+            p.locator('[data-lev-edit-cancel]').click()
+            expect(p.locator('[data-re4-reason]')).to_be_visible()
+            p.locator('[data-re4-keep]').click()
+        else:
+            expect(p.locator('[data-lev-edit-cancel]')).to_have_count(0)
+            js("()=>bdPopClose()")
         js("()=>focusOrder(pid)")
         expect(p.locator('#sx1Ticket')).to_be_visible()
         if short:

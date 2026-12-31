@@ -38295,12 +38295,33 @@ function pb2OpenAsset(key, opt){   /* create (or edit when a plan exists) for on
   pb2 = {step:2, a:key, id:null, direct:!!(opt && opt.direct), dir:sx1FocusDir(key) || 'Buy', acct, entry:'', sl:'', tp:'', last:'', ema:null, str:null, mss:null, acts:[], err:'', sx1:true, htf:!focusLegacy()&&!v491Parking.has('plan.fullPicker'), zone:'', note:'', manual:true};
   pb2Render(true);
 }
+function pb2CancelTarget(id){
+  const it=bdById(id);
+  if(!it||it.kind!=='sat'||it.status!=='plan'||it.ref.ln4?.placedAt||hf8Ordered(it.ref))return null;
+  return {id,key:JSON.stringify([uid,id,sx2Acct(it),it.ref.asset,sx1OrderRevision(it)]),setup:!!it.sx1b};
+}
+function pb2CancelEditedPlan(){
+  const saved=pb2?.cancelTarget;
+  if(!saved||pb2.step!==2||pb2.id!==saved.id)return;
+  const current=pb2CancelTarget(saved.id);
+  if(!current||current.key!==saved.key||current.setup!==saved.setup){
+    bdPopClose();ln4Toast('แผนเปลี่ยนแล้ว กรุณาเปิดใหม่');return;
+  }
+  if(!tdCanWrite()){ln4Toast('รอ Sync แล้วลองอีกครั้ง');return}
+  bdPopClose();
+  if(current.setup)sx2CancelAsk(saved.id);
+  else re4Open(saved.id,'plan');
+}
+function pb2EditCancelButton(){
+  return pb2.cancelTarget?'<button type="button" data-lev-edit-cancel onclick="pb2CancelEditedPlan()">ยกเลิกแผน</button>':'';
+}
 function pb2OpenEdit(id, focus, direct, s1){   /* s1 = MP3 'Needs setup check ›' / Stage 1 edit */
   const i = sat7dIdea(id); if(!i) return;
   const v = ln4VerifyOf(i);
   if(bdPopOpen()) pb2 = null;
   const n = x=>(+x > 0 ? String(+x) : '');
   pb2 = {step:2, a:i.asset, id, direct:direct !== false, dir:pb2Side(i), acct:pb2AcctOf(i), entry:n(i.entry), sl:n(i.sl), tp:n(i.tp), last:n(i.lastPx && i.lastPx.v), ema:v.ema, str:v.st, mss:v.st === false ? v.mss : null, acts:mp3Tags(i), err:'', focus:focus || '', manual:true, sx1:sx1Bias(i) || !!s1, s1keep:!!s1 && !sx1Bias(i), zone:i.sx1_zone || '', note:i.sx1_note || '', inside:i.sx1_in_zone === true};
+  pb2.cancelTarget=pb2CancelTarget(id);
   if(i.setup?.htf&&sx1Bias(i)) Object.assign(pb2,{htf:true,htTrend:i.setup.trend,htKey:i.setup.keyConfirmed,htPrice:i.setup.keyLevel??''});
   pb2Render(true);
 }
@@ -38353,7 +38374,7 @@ function pb2StepHtml(){
   if(pb2.sx1) return sx1FormHtml();
   const amend = pb2.id && hf8Ordered(sat7dIdea(pb2.id)) ?
     `<label class="pb2-q"><input type="checkbox" data-mp-lev-replace ${pb2.replaceWorking ? 'checked' : ''} onchange="pb2.replaceWorking=this.checked"> Also update the working order</label>` : '';
-  return `<div data-pb2-step="form">${pb2Hd(pb2Label(pb2.a), true)}<div id="pb2A"></div>${pb2InputsHtml()}<div id="pb2C"></div>${amend}<div class="pb2-ft"><button type="button" class="go" data-pb2-draft onclick="pb2Save(true)">Save draft</button><button type="button" class="go p" data-enter-primary data-pb2-save onclick="pb2Save(false)">Save plan</button></div>${!pb2.id ? au2PlaceChoiceHtml() : ''}</div>`;
+  return `<div data-pb2-step="form">${pb2Hd(pb2Label(pb2.a), true)}${pb2EditCancelButton()}<div id="pb2A"></div>${pb2InputsHtml()}<div id="pb2C"></div>${amend}<div class="pb2-ft"><button type="button" class="go" data-pb2-draft onclick="pb2Save(true)">Save draft</button><button type="button" class="go p" data-enter-primary data-pb2-save onclick="pb2Save(false)">Save plan</button></div>${!pb2.id ? au2PlaceChoiceHtml() : ''}</div>`;
 }
 function pb2Render(focusFirst){
   let ov = document.getElementById('bdPop');
@@ -38949,9 +38970,9 @@ function sx1FormHtml(){
   const note = `<label class="sx1-f"><span class="sx1-l">Note <i>(optional)</i></span><input type="text" autocomplete="off" data-sx1-note placeholder="wait pullback to zone" value="${e(pb2.note || '')}" oninput="pb2.note=this.value"></label>`;
   const phase = `<label class="sx1-f"><span class="sx1-l">สถานะ</span><select data-sx1-phase onchange="pb2.inside=this.value==='in';pb2.phaseChanged=true"><option value="zone"${pb2.inside ? '' : ' selected'}>Waiting for Zone</option><option value="in"${pb2.inside ? ' selected' : ''}>In Zone</option></select></label>`;
   const details = `<div id="sx1Tr"></div>`;
-  return `<div data-pb2-step="form" data-sx1-form>${hd}<div id="sx1Top"></div>
+  return `<div data-pb2-step="form" data-sx1-form>${hd}${pb2EditCancelButton()}<div id="sx1Top"></div>
     ${pb2.htf || legacy || pb2.s1keep ? details : zone + details}${pb2.htf?'':legacy ? zone + note : pb2.s1keep ? '' : note + phase}
-    <div class="pb2-ft sx1-sv"><button type="button" class="go" data-pb2-cancel onclick="bdPopClose()">Cancel</button><button type="button" class="go p" data-enter-primary data-pb2-save data-sx1-save onclick="pb2Save(false)">${pb2.s1keep ? 'Save setup' : legacy ? 'Save · wait for pullback alert' : 'บันทึกแผน'}</button></div>
+    <div class="pb2-ft sx1-sv"><button type="button" class="go" data-pb2-cancel onclick="bdPopClose()">${pb2.cancelTarget?'ปิด':'Cancel'}</button><button type="button" class="go p" data-enter-primary data-pb2-save data-sx1-save onclick="pb2Save(false)">${pb2.s1keep ? 'Save setup' : legacy ? 'Save · wait for pullback alert' : 'บันทึกแผน'}</button></div>
     ${legacy ? `<div class="sx1-sub">${pb2.s1keep ? 'Entry / SL / TP stay as they are.' : 'No Entry / SL / TP yet — they come at the alert.'}</div>` : ''}</div>`;
 }
 function sx1Refresh(){
@@ -39073,7 +39094,7 @@ async function sx2CancelDo(id){
   const at = new Date().toISOString(), w = SX2_WHY.find(r=>r[0] === (SX2C && SX2C.id === id ? SX2C.why : '')), txt = w ? w[1] : '';
   const patch = {status:'cancelled', cancelled_at:at, cancel_reason:w ? w[0] : null, cancel_reason_text:txt || null, alertAt:null, alertLog:ex2Log(it).concat([{at, action:'skip', reason:txt || 'cancelled Stage 1 plan', src:'sx2'}]).slice(-50)};
   const request=SX2C, label='Stage 1 plan cancelled' + (txt ? ' · ' + txt : '');
-  if(levHtf(it)){
+  if(it.kind==='sat'){
     if(!request||request.id!==id||request.pending)return;
     const fail=msg=>{const el=document.querySelector('[data-sx2-error]');if(el&&SX2C===request)el.textContent=msg};
     if(request.owner!==uid||request.acct!==sx2Acct(it)||request.revision!==sx1OrderRevision(it)||
@@ -50729,6 +50750,7 @@ html body #deDraft .levSide button{flex:1;min-height:44px;border:0;background:tr
 html body #deDraft .levSide [aria-pressed=true]{background:white;color:#097656;box-shadow:0 1px 4px #102c5028}
 html body #deDraft .levSide [data-side=Sell][aria-pressed=true]{color:#b33936}
 #sx1Ticket.levTicket .sx1-ticket-help{display:block;margin:10px 0;padding:10px 12px;background:#eff6ff;color:#095eab;border-radius:12px;line-height:1.5}
+#pb2Body [data-lev-edit-cancel]{display:block;margin-left:auto;min-height:44px;padding:6px 10px;color:#ac3434;background:transparent;border:0;font:600 14px system-ui}
 #sx1Ticket.levTicket .levPlanTools{display:flex;align-items:center}
 #sx1Ticket.levTicket [data-lev-cancel]{color:#ac3434;min-height:44px}
 #sx1Ticket.levTicket [data-lev-edit]{display:block;margin-left:auto;color:#095eab;min-height:44px}
