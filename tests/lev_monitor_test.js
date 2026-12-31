@@ -41,14 +41,14 @@ const gas={Date:Clock,PROJECT_ID:'mock',PropertiesService:{getScriptProperties:(
 vm.runInNewContext(read('tools/lev-monitor.gs'),gas);
 const zone={v3:true,id:'a',asset:'XAUUSD',sx1:true,sx1_zone:'3590-3600',bias:'Long',pb_acct:'main'};
 const entry={v3:true,id:'b',asset:'BTC',entry:44000,sx1_method:'Pivot',bias:'Long',pb_acct:'fam'};
-function device(){
+function device(ideas=[zone,entry]){
  const store=()=>{const m=new Map();return {getItem:k=>m.get(k),setItem:(k,v)=>m.set(k,v)}};
  const env={db,Date:Clock,AbortController,sessionStorage:store(),localStorage:store(),console,
   setTimeout:()=>1,clearTimeout(){},window:{addEventListener(){}},document:{addEventListener(){},querySelectorAll:()=>[],
   getElementById:()=>null,querySelector:()=>null},navigator:{onLine:true},uid:'user',satUnsubUid:'user',satErr:null,
   serverConfirmed:true,stateFromServer:true,hf8BooksReady:()=>true,sat7dAccts:()=>[{id:'main'},{id:'fam'}],
   bdMissed:()=>false,satV3ClosedKind:()=>null,satV3PlanRowState:()=> 'draft',td3ToastQ:null,
-  satIdeasList:[zone,entry],td3SheetUp:()=>true,fetch:async()=>({ok:false})};
+  satIdeasList:ideas,td3SheetUp:()=>true,fetch:async()=>({ok:false})};
  vm.runInNewContext(helpers+'\n'+src.replace('return {html,schedule,reset,act','return {tick,html,schedule,reset,act')+'\nthis.live=levLive',env);
  const api=env.live,off=api.connect('user',ref);
  api.satReady(true);api.tick();
@@ -82,6 +82,21 @@ const tick=()=>{now+=60000;gas.levMonitorTick()};
  mac.api.satReady(true);mac.api.tick();await settle();assert.equal(doc.rows.length,0);
  lagging.api.tick();await settle();assert.equal(doc.rows.length,0);lagging.close();mac.close();
  console.log('PASS lagging client cannot republish unchanged plans');
+ const level={...zone,id:'level',setup:{htf:true,trend:true,keyLevel:3555}};
+ const watcher=device([level]);await settle();
+ assert.equal(doc.rows.length,1);const point=doc.rows[0].plan;
+ assert.equal(point.lo,3554.995);assert(point.hi<3555.005&&point.hi>3555.004999);
+ for(const price of [3554.9949,3554.995,3554.996,3555,3555.00499,3555.005]){
+   const r=gas.levStep_({plan:point,armedAt:now},{price,at:now});
+   assert.equal(!!r.event,price>=3554.995&&price<3555.005);
+ }
+ watcher.close();
+ gold=3552;tick();assert(!doc.rows[0].event);
+ gold=3557;tick();assert.equal(doc.rows[0].event.message,'ข้าม Zone');
+ const reader=device([level]);await settle();
+ assert.equal(reader.api.priority('main')[0].p.kind,'Key Level');
+ reader.close();
+ console.log('PASS background Key Level crossing and retrieval');
  gas.stopLevMonitor();assert.equal(fakeTriggers.length,0);assert(!doc.enabled);
  console.log('PASS re-arm, competing writes, feed failure, cached-plan guard, cleanup and shutdown');
 })().catch(e=>{console.error(e);process.exitCode=1});

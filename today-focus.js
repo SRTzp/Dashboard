@@ -9,7 +9,7 @@
   })[c]);
   const valid = x => Number.isFinite(x) && x > 0;
   const fmt = (x, digits=2) => Number.isFinite(x)
-    ? x.toLocaleString('en-US', {minimumFractionDigits:digits, maximumFractionDigits:Math.max(digits, 4)}) : '—';
+    ? x.toLocaleString('en-US', {minimumFractionDigits:digits, maximumFractionDigits:digits}) : '—';
 
   // Navigation depends on row identity (not ticker), independently of the selected symbol.
   function navigation(rows, queue, row) {

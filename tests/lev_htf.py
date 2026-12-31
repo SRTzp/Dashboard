@@ -1,5 +1,5 @@
 """Offline Momentum Lev setup and ticket checks."""
-from plan_handoff import webkit_fixture, fixture, sync_playwright, no_overflow, doc_c
+from plan_handoff import webkit_fixture, fixture, sync_playwright, no_overflow, doc_c, seed
 from playwright.sync_api import expect
 
 
@@ -9,12 +9,21 @@ def check(pw, width, short):
         book["trades"] = []
         book["settings"].setdefault("psRisk", {})["minStop"] = {"XAUUSD": 0.3}
     b, _, p, _, errors, _ = fixture.launch(webkit_fixture(pw, width < 760), width,
-        844 if width < 760 else 960, doc=doc, cards={}, clean=True)
+        844 if width < 760 else 960, doc=doc, cards={}, clean=True, extra=seed)
     try:
         p.set_default_timeout(3500)
         js = p.evaluate
-        js("()=>{switchTab('today');td3SetMode('d');pb2OpenType()}")
+        js("()=>{switchTab('today');td3SetMode('d');acctSwitch('fam');pb2OpenType()}")
         f = p.locator('#deDraft')
+        assert js("()=>acctActive==='fam'")
+        expect(f.locator('[name=account]')).to_have_value('main')
+        js("()=>{bdPopClose();todayBookSelect('fam');pb2OpenType()}")
+        expect(f.locator('[name=account]')).to_have_value('fam')
+        js("()=>{bdPopClose();switchTab('watch');deWatchPlan('ABC')}")
+        expect(f.locator('[name=account]')).to_have_value('fam')
+        expect(f.locator('[name=symbol]')).to_have_value('ABC')
+        js("()=>{bdPopClose();switchTab('today');todayBookSelect('');pb2OpenType()}")
+        expect(f.locator('[name=account]')).to_have_value('main')
         f.locator('[name=strategy]').select_option('S')
         expect(f.locator('[name=low]')).to_be_visible()
         expect(f.locator('[name=htTrend]')).to_be_hidden()

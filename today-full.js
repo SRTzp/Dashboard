@@ -228,7 +228,7 @@ function reviewUnlinked(row){
      (card.status==='open')!==(row.stage==='holding')||!getBookSafe(row.book))return false;
   const currency=card.market==='TH'||/\.BK$/i.test(card.ticker)?'฿':'$';
   const num=n=>positive(n)?Number(n).toLocaleString('en-US',{maximumFractionDigits:4}):'—';
-  const cash=n=>positive(n)?currency+num(n):'—';
+  const cash=n=>positive(n)?currency+Number(n).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}):'—';
   const lots=Array.isArray(card.lots)?card.lots.filter(Boolean):[];
   const lines=lots.map(l=>'<p>'+escHtml(String(l.date||'—'))+' · Fill '+cash(l.px)+' · Qty '+num(l.qty)+
     ' · Size '+cash(positive(l.px)*positive(l.qty))+'</p>').join('');

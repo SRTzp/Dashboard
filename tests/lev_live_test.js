@@ -35,6 +35,28 @@ vm.runInNewContext(helpers+'\n'+src.replace('return {html,schedule,reset,act,pai
 const live=env.live;
 const zone={v3:true,id:'one',pb_acct:'main',asset:'XAUUSD',bias:'Long',sx1:true,sx1_zone:'3,600–3,590'};
 const entry={v3:true,id:'two',pb_acct:'fam',asset:'BTC',bias:'Long',entry:44000,sx1_method:'Pivot'};
+const levelPlan={...zone,id:'htf',setup:{htf:true,trend:true,keyLevel:3595.5}};
+for(const keyLevel of [null,undefined,0,-1,NaN,Infinity,true])
+ assert(!live.target({...levelPlan,setup:{...levelPlan.setup,keyLevel}},'main'));
+for(const asset of ['XAUUSD','BTCUSD']){
+ const point=live.target({...levelPlan,asset},'main');
+ assert.equal(point.kind,'Key Level');
+ for(const price of [3595.4949,3595.495,3595.496,3595.5,3595.50499,3595.505]){
+   assert.equal(live.observe(point,{price,at:now}).notify,price>=3595.495&&price<3595.505);
+ }
+ let prev={},t=now;
+ const sample=price=>{prev=live.observe(point,{price,at:t+=30000},prev);return prev.notify};
+ assert.deepEqual([3595.496,3595.501,3595.49,3595.51,3595.49,3595.5].map(sample),[true,false,false,false,false,false]);
+ assert.deepEqual([3594,3596,3594,3596,3594].map(sample),[false,false,true,false,true]);
+ assert(live.observe(point,{price:3595.5,at:now}).notify);
+ assert(!live.observe(point,{price:3596,at:now}).notify);
+ for(const sign of [-1,1]){
+   const q={price:3595.5+sign,at:now};
+   assert(live.observe(point,q,{price:3595.5-sign,at:now-30000}).notify);
+   assert(!live.observe(point,q,{price:3595.5-sign,at:now-91000}).notify);
+ }
+ assert.equal(live.target({...levelPlan,asset,entry:3600},'main').kind,'Entry');
+}
 const z=live.target(zone,'main');
 assert.equal(z.lo,3590);assert.equal(z.hi,3600);
 for(const price of [3590,3595,3600])assert(live.observe(z,{price,at:now}).notify);
@@ -113,6 +135,14 @@ async function step(ms=30000){now+=ms;live.tick();await new Promise(setImmediate
  ack();assert(!live.read(main).seen);
  assert.equal(live.read(live.target({...zone,id:'persist',sx1_zone:'3700'},'main')),null);
  env.satIdeasList=[];await step();assert.equal(live.plans().length,0);
+ env.satIdeasList=[levelPlan];gold=3594;await step();
+ assert.equal(live.priority().length,0);
+ gold=3596;await step();
+ assert.match(live.renderEvent(live.priority('main')[0]),/ข้าม Key Level 3,595[.]50/);
+ assert.match(received.at(-1),/ข้าม Key Level/);
+ const count=received.length;
+ gold=3595.5;await step();assert.equal(received.length,count);
+ console.log('PASS Key Level exact, crossing, debounce, stale gap and checkbox-only setup');
  console.log('PASS Do now survives restart and exit, scoped acknowledgement, re-entry, changed levels and cancellation');
 })().catch(e=>{console.error(e);process.exitCode=1});
 

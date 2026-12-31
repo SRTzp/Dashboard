@@ -18,7 +18,7 @@ def check(pw,width):
             if(!gold&&!String(url).includes('coinbase'))return orig(url,...rest);
             if(window.failQuote)return {ok:false};
             const at=new Date(Date.now()-(window.oldQuote?180000:0)).toISOString();
-            return {ok:true,json:async()=>gold?{price:2340,symbol:'XAU',currency:'USD',updatedAt:at}:{price:'90000',time:at}};
+            return {ok:true,json:async()=>gold?{price:2340.1267,symbol:'XAU',currency:'USD',updatedAt:at}:{price:'90000',time:at}};
           };
           window.oldQuote=true;
         }""")
@@ -28,13 +28,13 @@ def check(pw,width):
         p.wait_for_timeout(400)
         js("()=>{todayRefresh(true);levLive.schedule()}")
         focus=p.locator('.tfPage').nth(1)
-        for key,asset,price in [(x,'XAUUSD','2,340.00'),(btc,'BTCUSD','90,000.00')]:
+        for key,asset,price in [(x,'XAUUSD','2,340.13'),(btc,'BTCUSD','90,000.00')]:
             p.locator(f'[data-today-id="{key}"] .ftPick').click()
             expect(focus).to_contain_text(price)
             expect(focus).to_contain_text('Stale')
             expect(focus).to_contain_text('Zone')
             expect(focus.locator('.tfStale')).to_have_count(1)
-            assert abs(focus.locator('.tfStale').evaluate('el=>parseFloat(el.style.left)')-50)<0.01
+            assert abs(focus.locator('.tfStale').evaluate('el=>parseFloat(el.style.left)')-(50.59549 if key==x else 50))<0.01
             assert not js("asset=>levLive.quoteFresh(asset)",asset)
             assert not js("()=>levLive.priority().length")
         js("()=>{window.oldQuote=false;levLive.reset();levLive.schedule()}")
@@ -50,6 +50,7 @@ def check(pw,width):
         expect(focus).not_to_contain_text('Zone')
         js("()=>{window.failQuote=false;levLive.reset();levLive.schedule()}")
         expect(focus).to_contain_text('Gold API')
+        expect(focus).to_contain_text('2,340.13')
         expect(focus).not_to_contain_text('Stale')
         assert js("()=>levLive.quoteFresh('XAU')")
         assert no_overflow(p) and not errors,errors

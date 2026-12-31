@@ -11193,7 +11193,7 @@ const levLive = (()=>{
   const maxAge=90000, interval=30000;
   const quotes=new Map(), requests=new Map(), states=new Map(), pending=new Map();
   let owner=null, timer, wake, generation=0, noticeText='';
-  const fmt=n=>n.toLocaleString('en-US',{maximumFractionDigits:2});
+  const fmt=n=>n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
   function quote(asset,json,now,displayOnly=false){
     if(!json||!Object.hasOwn(feeds,asset))return null;
     const gold=asset==='XAUUSD';
@@ -11231,14 +11231,23 @@ const levLive = (()=>{
     const z=sx1ZoneParse(raw); if(!z||!Number.isFinite(z.hi))return;
     return z;
   }
+  // Match the decimal rounding users see on Focus, including half-cent boundaries.
+  const cents=new Intl.NumberFormat('en-US',{useGrouping:false,minimumFractionDigits:2,maximumFractionDigits:2});
+  const displayed=v=>Number(cents.format(v));
   function target(i,acct){
     const asset=assetKey(i.asset);
     if(!Object.hasOwn(feeds,asset)||!acct||!i.id||!['Long','Short'].includes(i.bias))return;
     let kind,lo,hi,up;
     if(sx1Bias(i)){
       if(i.sx1_in_zone||i.ln4?.placedAt)return;
-      const z=zoneBounds(i);if(!z)return;
-      kind='Zone';lo=z.lo;hi=z.hi;
+      if(i.setup?.htf===true){
+        const level=i.setup.keyLevel;
+        if(!Number.isFinite(level)||level<=0||i.setup.trend!==true)return;
+        kind='Key Level';lo=hi=displayed(level);if(!(lo>0))return;
+      }else{
+        const z=zoneBounds(i);if(!z)return;
+        kind='Zone';lo=z.lo;hi=z.hi;
+      }
     }else{
       if(!(Number.isFinite(+i.entry)&&+i.entry>0))return;
       kind='Entry';lo=hi=+i.entry;
@@ -11270,11 +11279,24 @@ const levLive = (()=>{
   // Stay latched until two distinct fresh observations outside the trigger.
   function observe(p,q,prior={}){
     if(prior.at>=q.at)return prior;
-    const v=q.price, zone=p.kind==='Zone';
+    const keyLevel=p.kind==='Key Level',zone=p.kind==='Zone'||keyLevel;
+    const v=keyLevel?displayed(q.price):q.price;
+    const prev=keyLevel?displayed(prior.price):prior.price;
     const inside=zone?v>=p.lo&&v<=p.hi:p.up?v>=p.lo:v<=p.lo;
     const crossed=zone&&!inside&&q.at-prior.at<=maxAge&&
-      ((prior.price<p.lo&&v>p.hi)||(prior.price>p.hi&&v<p.lo));
-    const hit=inside||crossed, outside=hit?0:(prior.outside||0)+1;
+      ((prev<p.lo&&v>p.hi)||(prev>p.hi&&v<p.lo));
+    const hit=inside||crossed;
+    // A cross can land well outside the level. Count that observation towards
+    // re-arming, but keep one-tick chatter latched and never reuse a stale sample.
+    if(keyLevel){
+      const fresh=q.at-prior.at<=maxAge;
+      const outside=Math.abs(Math.round(v*100)-Math.round(p.lo*100))>=2?
+        Math.min(2,1+(fresh?prior.outside||0:0)):0;
+      const notify=hit&&!prior.latched;
+      return {...q,outside,latched:notify||!!prior.latched&&outside<2,
+        message:crossed?'ข้าม Zone':inside?'เข้า Zone':'',notify};
+    }
+    const outside=hit?0:(prior.outside||0)+1;
     return {...q,outside,latched:hit||!!prior.latched&&outside<2,
       message:crossed?'ข้าม Zone':inside?(zone?'เข้า Zone':'ถึง Entry'):'',notify:hit&&!prior.latched};
   }
@@ -11304,12 +11326,20 @@ const levLive = (()=>{
   }
   function sharedPlan(p){
     const {key,asset,kind,lo,hi,up}=p;
+    // Existing relay compares inclusive bounds. Send the exact interval that
+    // prints as this cent, excluding the first value of the next interval.
+    if(kind==='Key Level'){
+      const center=Math.round(lo*100)*10;
+      const upper=(center+5)/1000;
+      const ulp=2**(Math.floor(Math.log2(upper))-52);
+      return {key,asset,kind:'Zone',lo:(center-5)/1000,hi:upper-ulp,up:false};
+    }
     return {key,asset,kind,lo,hi,up:!!up};
   }
   function mergeMonitor(data,list,now,receive){
     const rows=list.map(p=>{
       const old=data.rows.find(r=>r.plan.key===p.key);
-      const row=old?{...old}:{plan:sharedPlan(p),armedAt:now,last:null,event:null};
+      const row=old?{...old,plan:sharedPlan(p)}:{plan:sharedPlan(p),armedAt:now,last:null,event:null};
       const local=read(p), remote=row.event;
       const state=states.get(p.key);
       if(remote&&(!Number.isFinite(remote.at)||remote.at>now+10000||!Number.isFinite(remote.price)||remote.price<=0||
@@ -11434,21 +11464,24 @@ const levLive = (()=>{
       if(!event||event.seen)continue;
       const state=states.get(p.key);
       const fresh=navigator.onLine!==false&&quotes.get(p.asset)?.price&&state&&Date.now()-state.at<=maxAge;
-      const status=!fresh?'รอตรวจราคา':state.message==='ข้าม Zone'?'นอก Zone แล้ว':state.message?'':p.kind==='Zone'?'นอก Zone แล้ว':'พ้นระดับแล้ว';
+      const status=!fresh?'รอตรวจราคา':p.kind==='Key Level'?(displayed(state.price)===p.lo?'':'พ้นระดับแล้ว'):state.message==='ข้าม Zone'?'นอก Zone แล้ว':state.message?'':p.kind==='Zone'?'นอก Zone แล้ว':'พ้นระดับแล้ว';
       hits.push({p,event,status});
     }
     return hits.sort((a,b)=>b.event.at-a.event.at);
+  }
+  function noticeLabel(p,message){
+    return p.kind==='Key Level'?(message==='ข้าม Zone'?'ข้าม Key Level':'แตะ Key Level'):message;
   }
   function renderEvent({p,event,status}){
     const e=td6bE, date=new Date(event.at), tz={timeZone:'Asia/Bangkok'};
     const day=d=>d.toLocaleDateString('en-GB',{...tz,day:'numeric',month:'short',year:'numeric'});
     const time=(day(date)===day(new Date(Date.now()))?'':day(date)+' ')+date.toLocaleTimeString('en-GB',{...tz,hour:'2-digit',minute:'2-digit'});
-    return '<span class="lev-event">'+e(event.message)+' '+fmt(event.price)+'</span> · '+e(time)+' ICT'+(status?' · '+e(status):'')+
+    return '<span class="lev-event">'+e(noticeLabel(p,event.message))+' '+fmt(p.kind==='Key Level'?p.lo:event.price)+(p.kind==='Key Level'&&displayed(event.price)!==p.lo?' · ราคา '+fmt(event.price):'')+'</span> · '+e(time)+' ICT'+(status?' · '+e(status):'')+
       ' <button type="button" data-lev-key="'+e(p.key)+'" data-at="'+event.at+'" onclick="event.stopPropagation();levLive.act(this)">รับทราบ</button>';
   }
   function text(p,s){
     const level=fmt(p.lo)+(p.lo===p.hi?'':'–'+fmt(p.hi));
-    return lr2AcctWord([p.acct])+' · '+p.asset+' '+p.side+' · '+s.message+' '+level+'\nราคา '+fmt(s.price);
+    return lr2AcctWord([p.acct])+' · '+p.asset+' '+p.side+' · '+noticeLabel(p,s.message)+' '+level+'\nราคา '+fmt(s.price);
   }
   function html(account){
     // No ticker strip. Only show unavailable feeds here.
@@ -38244,17 +38277,20 @@ function dePlanSubmit(form){
   }
 }
 
-function pb2OpenType(){
+function pb2OpenType(contextAcct){
   if(bdPopOpen() || bdSheetsOpen()) return;
   closeMoreMenu(); bdPopSel = 0;
-  const nacct=acctList.some(a=>a.id==='main')?'main':acctActive;
+  const context=contextAcct||(activeTab==='today'?(td3Mode==='w'?weekendAccount():todaySingle?acctActive:''):acctActive);
+  const nacct=acctList.some(a=>a.id===context)?context:acctList.some(a=>a.id==='main')?'main':acctActive;
   if(activeTab === 'plan' && bdChip !== 'all'){ const i = lrBdNew(nacct).findIndex(x=>x[2] === bdChip); if(i >= 0) bdPopSel = i; }
   const compact=!focusLegacy()&&!window.v491Parking?.has('plan.fullPicker')&&['today','flow','watch'].includes(activeTab);
-  pb2 = {step:0,nacct:compact?acctActive:nacct,compact}; pb2Render();
+  pb2 = {step:0,nacct:compact&&!context&&!dePlanOptions(nacct).some(([k])=>k==='F')?acctActive:nacct,compact}; pb2Render();
 }
 function pb2OpenAsset(key, opt){   /* create (or edit when a plan exists) for one asset — straight to the form */
-  const acct = !focusLegacy() && sat7dAccts().some(x=>x.id === acctActive) ? acctActive : pb2AcctOf(null);
-  const ex = pb2ExistingIdea(key, acct); if(ex){ pb2OpenEdit(ex.id, opt && opt.focus, true); return; }
+  const eligible=sat7dAccts().map(a=>a.id);
+  const current=!focusLegacy()&&eligible.includes(acctActive)?acctActive:pb2AcctOf(null);
+  const acct=activeTab==='today'&&!todaySingle&&!focusLegacy()&&eligible.includes('main')?'main':current;
+  const ex = pb2ExistingIdea(key,acct); if(ex){ pb2OpenEdit(ex.id, opt && opt.focus, true); return; }
   if(bdPopOpen()) pb2 = null;
   pb2 = {step:2, a:key, id:null, direct:!!(opt && opt.direct), dir:sx1FocusDir(key) || 'Buy', acct, entry:'', sl:'', tp:'', last:'', ema:null, str:null, mss:null, acts:[], err:'', sx1:true, htf:!focusLegacy()&&!v491Parking.has('plan.fullPicker'), zone:'', note:'', manual:true};
   pb2Render(true);
@@ -38861,11 +38897,14 @@ function sx1ZoneTxt(i){
   const raw = String(i && i.sx1_zone || '').trim(), z = sx1ZoneParse(raw);
   return z ? (z.lo === z.hi ? td3Num(z.lo) : td3Num(z.lo) + '–' + td3Num(z.hi)) : raw;
 }
+function levLevelText(setup){
+  return Number.isFinite(setup.keyLevel)?setup.keyLevel.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}):'✓';
+}
 function levHtf(it){return it?.kind==='sat'&&it.ref?.setup?.htf===true}
 function levFields(s){
   return `<label class="trend"><input name="htTrend" type="checkbox" ${s.htTrend?'checked':''}> Higher Time Frame Trend</label>
     <label class="trend"><input name="htKey" type="checkbox" ${s.htKey?'checked':''}> Higher Time Frame Key Level</label>
-    <input type="number" name="htPrice" aria-label="Higher Time Frame Key Level price" min="0.000001" step="any" inputmode="decimal" placeholder="หรือกรอกราคา Key Level" value="${bdE(String(s.htPrice??''))}">`;
+    <input type="number" name="htPrice" aria-label="Higher Time Frame Key Level price" min="0.000001" step="any" inputmode="decimal" placeholder="กรอกราคาเพื่อเตือนเมื่อแตะหรือข้าม" value="${bdE(String(s.htPrice??''))}">`;
 }
 function levRead(root){
   const price=root.querySelector('[name=htPrice]');
@@ -38965,7 +39004,7 @@ function sx2Open(id){
   const zone = sx1ZoneTxt(it.ref) || 'ยังไม่ระบุ', status = focusInZone(it) ? 'In Zone' : 'รอเข้า Zone';
   const setup = mp3Tags(it.ref).map(mp3ActLbl).join(' · '), note = it.ref.sx1_note;
   ex2Sheet(ex2Head(it.sym + ' · ' + side) + `<div class="ex2-m" data-sx2-details>
-    ${levHtf(it)?`HTF Trend ✓ · Key Level ${e(String(it.ref.setup.keyLevel??'✓'))}`:`<b>Zone ${e(zone)}</b> · ${status}`}
+    ${levHtf(it)?`HTF Trend ✓ · Key Level ${e(levLevelText(it.ref.setup))}`:`<b>Zone ${e(zone)}</b> · ${status}`}
     ${setup&&!levHtf(it) ? `<p>${e(setup)}</p>` : ''}${note ? `<p>${e(note)}</p>` : ''}
     </div><div class="sx2-detail-actions">${sx2ActionsHtml(it)}</div>
     ${activeTab === 'today' && sx2Acct(it) === acctActive ? `<button type="button" class="ex2-o" data-focus-detail-pin onclick="ex2Close();focusTodayToggle('${q}')">${focusTodayPinned(id) ? 'ยกเลิก Focus' : 'Focus ไว้บนสุดของ Do now'}</button>` : ''}
@@ -38980,7 +39019,7 @@ function sx2RowHtml(it){
   const acT = (()=>{ try{ if(acctList.length < 2) return ''; const a = acctList.find(y=>y.id === sx2Acct(it)); return a ? `<span data-sx2-acct-tag>${lrAcctTag(a)}</span>` : ''; }catch(er){ return ''; } })();
   return `<div class="sx2-r" data-sx2-row="${e(it.id)}" data-sx2-kind="${stock ? 'stock' : 'lev'}" data-sx2-acct="${e(sx2Acct(it))}">
     <div class="sx2-m">${ticker}<span class="v49-side" data-v49-side="${up ? 'Long' : 'Short'}"><span class="${up ? 'ex2b-up' : 'ex2b-dn'}" data-sx2-dir aria-hidden="true">${up ? '↑' : '↓'}</span> ${up ? 'Long' : 'Short'}</span><span class="v491-plan-kind">${stock ? 'Stock' : 'Lev'} ›</span><span data-v491-park="plan.setupContext" class="sc ${stock ? 'mom' : 'sat'}" data-sx2-type>${stock ? 'STOCK' : 'LEV'}</span>${ref.sx1_counter ? '<span class="sx1-ct" data-sx1-counter>counter-trend</span>' : ''}<span data-v491-park="plan.setupContext">${acT}<span class="sx2-age" data-sx2-age>${n} d</span></span></div>
-    <div class="sx2-l2" data-sx2-l2><span data-v491-park="plan.setupContext" data-sx2-tags>${e(tg || '—')}</span><span data-sx2-zone>${levHtf(it)?'HTF Key Level':'Zone'} <b>${e(levHtf(it)?String(it.ref.setup.keyLevel??'✓'):zt || 'ยังไม่ระบุ')}</b></span><span class="state47" data-sx2-phase="${inside ? 'in' : 'zone'}">${levHtf(it)?'รอ Entry':inside ? 'In Zone' : 'รอเข้า Zone'}</span>${draft ? '<span class="state47" data-sx2-draft>Draft</span>' : ''}</div>
+    <div class="sx2-l2" data-sx2-l2><span data-v491-park="plan.setupContext" data-sx2-tags>${e(tg || '—')}</span><span data-sx2-zone>${levHtf(it)?'HTF Key Level':'Zone'} <b>${e(levHtf(it)?levLevelText(it.ref.setup):zt || 'ยังไม่ระบุ')}</b></span><span class="state47" data-sx2-phase="${inside ? 'in' : 'zone'}">${levHtf(it)?'รอ Entry':inside ? 'In Zone' : 'รอเข้า Zone'}</span>${draft ? '<span class="state47" data-sx2-draft>Draft</span>' : ''}</div>
     <div class="sx2-a"${legacy ? '' : ' data-sx2-flow'}>${action}<button type="button" class="sx2-b" data-sx2-edit onclick="sx2Edit('${id}')">Edit</button>${sx2MoreBtn(it.id, 'plan')}</div>
   </div>`;
 }
@@ -39048,8 +39087,17 @@ function quickNumber(value){
   const n=Number(value);
   return Number.isFinite(n)&&n>0?n.toLocaleString('en-US',{useGrouping:false,maximumSignificantDigits:15}):'';
 }
+function quickText(sym,field,value){
+  const raw=quickNumber(value);
+  if(!raw||!['Entry','SL','TP1','TP2','Stop loss'].includes(field))return raw;
+  const spec=typeof productFor==='function'?productFor(sym):null;
+  const digits=spec?.priceDecimals??2;
+  const n=Number(raw);
+  if(n<10**-digits)return raw;
+  return n.toLocaleString('en-US',{useGrouping:false,minimumFractionDigits:digits,maximumFractionDigits:digits});
+}
 function quickCopy(sym,field,value){
-  const text=quickNumber(value);
+  const text=quickText(sym,field,value);
   if(!text)return;
   const seq=++quickCopySeq;
   const notice=ok=>{
@@ -39069,8 +39117,9 @@ function quickOrder(sym,type,entry,sl){
   else if(type==='Limit'||type==='Stop')quickCopy(sym,'Entry',entry);
 }
 function quickValue(sym,field,value,display){
-  const text=quickNumber(value);
+  const text=quickText(sym,field,value);
   if(!text)return display;
+  if(['Entry','SL','TP1','TP2','Stop loss'].includes(field))display=text;
   return `<button type="button" class="quickValue" data-symbol="${bdE(sym)}" data-field="${field}" data-number="${text}" aria-label="Copy ${field} ${text}" onclick="event.stopPropagation();quickCopy(this.dataset.symbol,this.dataset.field,this.dataset.number)">${display}${field==='TP1'||field==='TP2'?QUICK_COPY_ICON:''}</button>`;
 }
 function quickInputsEnabled(root,enabled){
@@ -39182,7 +39231,7 @@ function sx1TicketRender(){
   }
   const checks = s.htf?['Break Blocker','EMA50 Support']:[`Trend · Neutral / ${sell ? 'Bearish' : 'Bullish'}`, `Price ${sell ? 'below' : 'above'} EMA50`, 'EMA50 = HVN'];
   const price = (key, label, hint)=>`<label>${label}<input type="text" inputmode="decimal" autocomplete="off" enterkeyhint="${hint}" data-sx1-in="${key}" value="${e(s[key])}" placeholder="0.00"></label>`;
-  box.innerHTML = `<header class="sx1-ticket-head"><div><b id="sx1TicketTitle" data-sx1-title>${e(it.sym)}</b> ${v491Side(dirs)}<small data-sx1-grey>${e(name)} · Execution TF · ${s.htf?'HTF Key Level '+e(String(i.setup.keyLevel??'✓')):z ? e(z) : 'Zone —'}</small></div><button type="button" class="sx1-ticket-close" data-ex2-close aria-label="Close" onclick="sx1Close()">✕</button></header>
+  box.innerHTML = `<header class="sx1-ticket-head"><div><b id="sx1TicketTitle" data-sx1-title>${e(it.sym)}</b> ${v491Side(dirs)}<small data-sx1-grey>${e(name)} · Execution TF · ${s.htf?'HTF Key Level '+e(levLevelText(i.setup)):z ? e(z) : 'Zone —'}</small></div><button type="button" class="sx1-ticket-close" data-ex2-close aria-label="Close" onclick="sx1Close()">✕</button></header>
     <div class="sx1-ticket-body">
       ${s.htf&&it.sx1b?'<button type="button" data-lev-edit>แก้ Setup</button>':''}
       <div class="sx1-ticket-methods" role="group" aria-label="Order method">${Object.entries(SX1_METHODS).map(([m, order])=>`<button type="button" data-sx1-method="${m}" aria-pressed="${s.method === m}">${s.htf?order:m==='Market'?'Market':m+' · '+order}</button>`).join('')}</div>
@@ -41884,7 +41933,7 @@ function deWatchPlan(sym){
   if(wlMobOpen||wl5FullSym)wlBack();
   if(existing)return deWatchOpen(existing);
   if(!item||bdPopOpen())return;
-  pb2OpenType();
+  pb2OpenType(acctActive);
   const form=document.getElementById('deDraft');
   if(!form)return;
   const el=form.elements, core=wl1TrkOf(item)==='ladder', seed=deWatchSeed(item);
@@ -42027,7 +42076,7 @@ function v491WatchStocks(host, rows, selected, archived, error){
     if(mini){
       const last=quote?.value??closes.at(-1);
       const change=quote?.stale?'Stale':!quote||quote.date===market.asOf&&quote.value===closes.at(-1)?(last/closes.at(-2)-1)*100:quote.close?'Close':'Manual';
-      const value=(it.market==='TH'?'฿':it.market==='US'?'$':'')+last.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:4});
+      const value=(it.market==='TH'?'฿':it.market==='US'?'$':'')+last.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
       const industry=it.industry||wl5Sec(it)?.name||status.label;
       const setup=wrData(it)?.analysis?.setup||reason.trigger||status.label;
       const info='<span title="'+escHtml([industry,status.label,conviction,reason.trigger].filter(Boolean).join(' · '))+'"><b><span class="mobileSymbol">'+escHtml(wl1Bare(sym))+'</span>'+'</b><small class="wSetup">'+escHtml(String(setup))+'</small><small class="wMobile">'+escHtml(industry)+'</small><small class="wMobile">RS '+escHtml(String(wrDisplayRs(it,rs)))+'</small></span>';
@@ -43409,7 +43458,7 @@ function watchLastQuote(it,history){
 }
 function watchQuoteText(it,q){
   const currency=it.market==='TH'?'฿':it.market==='US'?'$':'';
-  return currency+q.value.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:4})+' · '+q.label;
+  return currency+q.value.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})+' · '+q.label;
 }
 function watchQuoteLine(it,q,same=false){
   return '<small class="wcRow" data-watch-close="'+(q.stale?'stale':'current')+'">'+escHtml(same?q.label:watchQuoteText(it,q))+'</small>';
@@ -52337,8 +52386,8 @@ function mobilePopupTouch(){return matchMedia('(max-width: 950px) and (pointer: 
 <link rel="stylesheet" href="today-full.css?v=2">
 <link rel="stylesheet" href="today-research.css?v=1">
 <script src="today-research.js?v=2"></script>
-<script src="today-focus.js?v=9"></script>
+<script src="today-focus.js?v=10"></script>
 <script src="today-market.js?v=5"></script>
-<script src="today-full.js?v=13"></script>
+<script src="today-full.js?v=15"></script>
 </body>
 </html>
