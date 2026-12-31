@@ -57,3 +57,10 @@ test('SET: Dec 16 closure makes 20 sessions complete with the configured fallbac
   assert.equal(series.length,20);
   assert.equal(rolling(series,20),-2749.08);
 });
+
+test('expanded Research compares adjacent verified periods and refuses to bridge a gap',()=>{
+  const gold=rows=>flowCard('Gold ETF',3,{rows});
+  assert.match(gold([['2026-12-18',10],['2026-12-25',5]]),/เงินไหลเข้าชะลอลง/);
+  assert.match(gold([['2026-12-18',10],['2027-01-01',5]]),/ยังเทียบแนวโน้มไม่ได้/);
+  assert.match(gold([['2026-12-18',10],['2026-12-25',-5]]),/พลิกเป็นขายสุทธิ/);
+});

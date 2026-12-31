@@ -56,7 +56,8 @@ function describe(x,urgent){
   // Use the board's threshold for the displayed leg. This is presentation only.
   const closeToEntry=!!(recent&&stage==='ready'&&it.status==='plan'&&entry&&!a.blocked&&!it.blocked&&
     !x.coverage&&a.k==='place'&&nearEntry((entry-last)/last*100));
-  return {closeToEntry,planId:it.id,book:account,kind:it.kind,planStatus:it.status,blocked:!!a.blocked,coverage:x.coverage,
+  const researchKey=sat?'':(market==='TH'||/\.BK$/i.test(x.sym)?'TH:':'US:')+String(x.sym).toUpperCase().replace(/\.BK$/,'');
+  return {researchKey,closeToEntry,planId:it.id,book:account,kind:it.kind,planStatus:it.status,blocked:!!a.blocked,coverage:x.coverage,
     id:JSON.stringify([account,it.kind,it.id,x.key]),symbol:x.sym,account:lr2AcctWord([account]),strategy:ports[x.port],
     stage,status,entry,sl,qty,target,time,short,currency:sat||market==='US'?'$':'฿',last:recent?last:null,reference:!recent&&last?last:null,
     size:!sat&&entry&&qty?entry*qty:null,asOf:x.coverage==='ตรวจสอบ Sync'?[x.detail,asOf].filter(Boolean).join(' · '):asOf,
@@ -120,6 +121,7 @@ function drawFocus(local){
   current=selected.id;
   renderTodayFocus(focus,{rows:shown,queue,selected,phone:mobile.matches,
     onSelect:r=>select(local,r),onOpen:r=>route(r,false),onAction:r=>route(r,true)});
+  window.dailyResearch?.focus(focus,selected);
 }
 function primary(r){
   return r.el.querySelector('.state [data-td6b-act]');
@@ -241,6 +243,13 @@ function update(local){
   drawFocus(local);
 }
 function market(daily){
+  const research=window.dailyResearch;
+  if(research){
+    research.refresh();
+    research.morning(daily);
+    const local=daily._full;
+    if(local)research.focus(local.focus,local.rows.find(r=>r.id===current));
+  }
   if(!window.renderTodayMarket)return;
   let el=daily.querySelector('[data-full-market]');
   if(!el){el=document.createElement('div');el.dataset.fullMarket='';daily.append(el)}

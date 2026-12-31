@@ -90,6 +90,22 @@ function paired(){
     return result;
   }catch{return {}}
 }
+function flowResearch(name,series){
+  const prev=series.at(-2),last=series.at(-1);
+  if(!prev?.verified||!last?.verified||!Number.isFinite(prev.value)||!Number.isFinite(last.value))
+    return '<div class="tm-note">Research · ยังเทียบแนวโน้มไม่ได้ ข้อมูลงวดติดกันไม่ครบ</div>';
+  const a=prev.value,b=last.value;
+  const delta=a===b?'ไม่เปลี่ยนแปลง':!b?'ยอดสุทธิเป็นศูนย์':!a?(b>0?'เริ่มไหลเข้า':'เริ่มไหลออก'):
+    a*b<0?(b>0?'พลิกเป็นซื้อสุทธิ':'พลิกเป็นขายสุทธิ'):
+    (b>0?'เงินไหลเข้า':'เงินไหลออก')+(Math.abs(b)>Math.abs(a)?'เร่งขึ้น':'ชะลอลง');
+  const test={
+    'SET':'เทียบกับทิศทาง SET และยอดต่างชาติวันถัดไป แรงซื้อหุ้นใหญ่ระยะสั้นอาจทำให้ภาพคลาดเคลื่อน',
+    'US Equity':'ยอด ICI เป็นประมาณการของกองทุนหุ้นในประเทศ รอดูการปรับยอดและงวดถัดไปก่อนสรุปภาพตลาดสหรัฐฯ',
+    'BTC ETF':'เป็นกระแสเงินผ่าน Spot ETF สหรัฐฯ เท่านั้น รอรายงานครบงวดถัดไปแล้วเทียบกับราคา Bitcoin',
+    'Gold ETF':'ยอด ETF รายสัปดาห์ไม่ครอบคลุมความต้องการทองทั้งหมด เทียบงวดถัดไปกับดอลลาร์และผลตอบแทนพันธบัตรจริง'
+  };
+  return '<div class="tm-note"><b>Research · '+delta+'</b><small>'+short(prev.date)+' → '+short(last.date)+' · '+amount(a)+' → '+amount(b)+'</small>'+test[name]+'</div>';
+}
 function flowCard(name,index,live){
   const weeklyRow=weekly(name),unit=name==='SET'?'ล้านบาท':'ล้าน USD';
   const data=live?.rows?.at(-1)?.[0]>=publicRows[name].at(-1)[0]?live:null;
@@ -123,7 +139,7 @@ function flowCard(name,index,live){
   return '<details data-tm-id="flow'+index+'"><summary><span>'+name+'<small>'+short(last.date)+' '+last.date.slice(0,4)+'</small><small>'+
     (weeklyRow?'สัปดาห์ · ประมาณการ':'รายวัน')+(data?'':' · สำรอง')+'</small></span><span class="tm-bars" role="img" aria-label="'+mini.map(x=>x.value===null?'ไม่มีข้อมูล':short(x.date)+' '+amount(x.value)).join(', ')+'">'+bars+
     '</span><span class="'+cls(last.value)+'">'+amount(last.value)+'<small>'+unit+'</small></span></summary>'+
-    '<small>'+['SET ต่างชาติ · InfoQuest','ICI Domestic','Farside','World Gold Council'][index]+' · '+(weeklyRow?'สัปดาห์สิ้นสุด':'วันซื้อขาย')+' · '+unit+'</small>'+totals+history+'</details>'+
+    '<small>'+['SET ต่างชาติ · InfoQuest','ICI Domestic','Farside','World Gold Council'][index]+' · '+(weeklyRow?'สัปดาห์สิ้นสุด':'วันซื้อขาย')+' · '+unit+'</small>'+flowResearch(name,series)+totals+history+'</details>'+
     (caption?'<div class="tm-note">'+caption+(flip?' · รอยืนยันความต่อเนื่อง':'')+'</div>':'');
 }
 
@@ -229,6 +245,7 @@ function renderTodayMarket(host){
     const css=document.createElement('style');css.id='today-market-style';css.textContent=style;document.head.append(css);
   }
   const snapshot=paired();
+  window.dailyResearch?.flows(snapshot);
   const flows=markets.map((name,i)=>flowCard(name,i,snapshot[name])).join('');
   let rrg='';
   try{rrg=rotation()}catch{rrg='<h3>RRG</h3><small>รอข้อมูลจาก Flow</small>'}
