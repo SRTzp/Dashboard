@@ -42,6 +42,36 @@ class Health(unittest.TestCase):
         for bad in (None, -1, True, float('nan')):
             self.assertFalse(health.valid(dict(BAR,close=bad), BAR['date']))
 
+    def test_short_window_and_identity(self):
+        import io, json
+        from unittest.mock import patch
+        data = {'meta':{'symbol':'A','currency':'USD'},
+                'timestamp':[int(NOW.replace(day=day, hour=15).timestamp()) for day in (29,30)],
+                'indicators':{'quote':[{'close':[100,105]}]}}
+        def reply(*args, **kwargs):
+            return io.StringIO(json.dumps({'chart':{'result':[data]}}))
+        with patch('urllib.request.urlopen', reply):
+            db, issues = {}, {}
+            self.assertTrue(health.repair(['A'], NOW, db.get, lambda _:[], db.__setitem__,
+                                          lambda _:None, lambda s:health.daily_chart(s,NOW), issues))
+            self.assertEqual(db['A'], BAR)
+            self.assertFalse(issues)
+            with self.assertRaises(ValueError):
+                health.daily_chart('OTHER', NOW)
+
+    def test_missing_daily_requires_matching_regular_close(self):
+        from unittest.mock import patch
+        for date, hour in [(NOW.replace(day=30),21), (NOW.replace(month=11,day=27),18)]:
+            close = date.replace(hour=hour).timestamp()
+            now = date.replace(hour=23)
+            for offset, delta, value, allowed in [(1,0,105,True),(0,300,105,False),
+                                                  (60,0,105,False),(2,0,106,False),(-1,0,105,False)]:
+                daily = {'timestamp':[close-2*86400,close], 'meta':{'regularMarketTime':close+offset,
+                         'regularMarketPrice':105}, 'indicators':{'quote':[{'close':[100,None]}]}}
+                tape = {'timestamp':[close+delta], 'indicators':{'quote':[{'close':[value]}]}}
+                with patch.object(health,'chart',side_effect=[daily,tape]):
+                    self.assertEqual((date.date(),105) in health.daily_chart('A',now),allowed)
+
     def test_market_boundaries(self):
         # SET holiday Dec 31, US early close Nov 27 and weekend.
         for day,hour,expected in [(27,18,'2026-11-25'),(27,19,'2026-11-27'),(29,19,'2026-11-27')]:
