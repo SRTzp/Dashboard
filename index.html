@@ -6456,6 +6456,10 @@ html body .td6b-it .btn:not(.pri),html body .td6b-it .btn:not(.pri) span{color:v
 .sx1-ticket-methods{display:flex;gap:3px;background:#e9edf4;border-radius:14px;padding:3px}
 #sx1Ticket .sx1-ticket-methods button{flex:1;color:#505e74}
 #sx1Ticket .sx1-ticket-methods [aria-pressed=true]{color:#0865c8;background:#fff;box-shadow:0 1px 5px #11315712}
+.deLev:not([hidden]),#sx1Tr:has([name=htTrend]){display:grid;gap:12px}
+#sx1Tr .trend{display:flex;align-items:center;gap:8px;min-height:42px}
+#sx1Tr .trend input{width:20px;height:20px}
+#sx1Tr [name=htPrice]{width:100%;padding:10px;border:1px solid #cad9e7;border-radius:10px;font-size:16px}
 .sx1-ticket-help{display:flex;align-items:center;min-height:44px;color:#586782;font-size:13px}
 .sx1-ticket-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .sx1-ticket-grid label{color:#586782;font-size:13px;min-width:0}
@@ -16473,6 +16477,7 @@ function ex2Wrap(x, a){   /* the row's one action on a Planned row that is ready
   const it = x.it; if(!it || it.status !== 'plan' || a.k !== 'place') return a;
   const id = td6cQ(it.id), d = ex2Decision(it);
   if(it.sx1b && typeof focusLegacy === 'function' && !focusLegacy()){
+  if(levHtf(it))return {...a,label:'Entry ›',dark:'Entry ›',fn:`focusOrder('${id}')`,doFn:'',k:'zone',st:{txt:'รอ Entry',tone:'g'},detail:'รอ Entry',dn:null,ready:false,ex2:'zone'};
     const inside = focusInZone(it), label = inside ? 'Signal / Pivot ›' : 'เข้า Zone แล้ว ›';
     const status = inside ? 'In Zone' : 'รอเข้า Zone';
     return {...a, label, dark:label, fn:inside ? `sx2Open('${id}')` : `focusEnterZone('${id}')`, doFn:'', k:'zone', st:{txt:status, tone:'g'}, detail:status, dn:null, ready:false, ex2:'zone'};
@@ -16490,6 +16495,7 @@ function ex2Patch(it, patch){ return it.kind === 'core' ? coreWrite(it.id, patch
 function ex2AlertHit(id){
   const it = bdById(id); if(!it) return;
   if(it.sx1b && !focusLegacy()){
+    if(levHtf(it))return focusOrder(id);
     if(focusInZone(id)) sx2Open(id);
     else focusEnterZone(id);
     return;
@@ -16982,7 +16988,7 @@ function focusInZone(id){
 const focusZoneWrites = new Set();
 async function focusEnterZone(id){
   const it = bdById(id);
-  if(!it?.sx1b || it.status !== 'plan' || focusInZone(it) || focusZoneWrites.has(id)) return false;
+  if(!it?.sx1b || levHtf(it) || it.status !== 'plan' || focusInZone(it) || focusZoneWrites.has(id)) return false;
   if(sx2Acct(it) !== acctActive){ re1Toast('สลับไปบัญชีของแผนก่อน'); return false; }
   if(!tdCanWrite()){ re1Toast('รอซิงก์ข้อมูลก่อนบันทึก'); return false; }
   if(!String(it.ref.sx1_zone || '').trim()){
@@ -17407,12 +17413,12 @@ function focusTodaySetupHtml(x, top = false, folded = false, shortcuts = top, si
   const it = x.it, e = td6bE, id = e(it.id), ac = lr2AcctOf(it);
   const inside = focusInZone(it.id), draft = focusOrderDraft(it.id), pinned = focusTodayPinned(it.id, ac);
   const direction = sx2Dir(it) === 'Sell' ? 'Short' : 'Long';
-  const status = `${inside ? 'In Zone' : 'รอ Zone'} · ${sx1ZoneTxt(it.ref) || '—'}${draft ? ' · Draft' : ''}`;
+  const status = levHtf(it)?'รอ Entry':`${inside ? 'In Zone' : 'รอ Zone'} · ${sx1ZoneTxt(it.ref) || '—'}${draft ? ' · Draft' : ''}`;
   const rowAttrs = folded ? ` data-td6d-sr="${e(x.key)}" data-td6d-sec="plan"` : ` data-td6b-it="${e(x.key)}" data-v491-state="plan" data-td6b-lvl="9"${td6bAttr(x)}`;
   const pin = `<button type="button" class="pinQ" data-focus-pin aria-pressed="${pinned}" title="${pinned ? 'ยกเลิก Focus' : 'Focus ไว้บนสุดของ Do now'}" aria-label="${pinned ? 'Remove focus from' : 'Focus'} ${e(x.sym)}" onclick="focusTodayToggle(this.closest('[data-focus-setup]').dataset.focusSetup)"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="8.5" stroke="currentColor" stroke-width="1.65"/>${pinned ? '<circle cx="12" cy="12" r="3" fill="currentColor"/>' : ''}</svg></button>`;
   if(top || !folded){
     const methodLink=(m,key)=>`<button type="button" data-focus-method="${m}"${shortcuts?` aria-keyshortcuts="${key}"`:''} aria-pressed="${m===draft}" onclick="focusOrder(this.closest('[data-focus-setup]').dataset.focusSetup,this.dataset.focusMethod)">${m}</button>`;
-    const actions=inside ? methodLink('Signal','S')+methodLink('Pivot','P') :
+    const actions=levHtf(it)?`<button type="button" onclick="focusOrder(this.closest('[data-focus-setup]').dataset.focusSetup)">Entry ›</button>`:inside ? methodLink('Signal','S')+methodLink('Pivot','P') :
       `<button type="button" data-focus-zone onclick="focusEnterZone(this.closest('[data-focus-setup]').dataset.focusSetup)">${top?'In zone':'Mark in zone'} ›</button>`;
     if(!top) return `<div class="tradeRow td6b-it" data-focus-setup="${id}"${todayOwner(it)}${rowAttrs} onclick="if(!event.target.closest('button')) this.querySelector('[data-focus-open]').click()">
       <span class="sym"><button type="button" data-focus-open aria-haspopup="dialog" onclick="sx2Open(this.closest('[data-focus-setup]').dataset.focusSetup)"><b>${e(x.sym)}</b></button>${todayTag(it)}<em class="${direction==='Short'?'short':''}" aria-label="${direction}">${direction==='Long'?'↑':'↓'}</em>${pin}</span>
@@ -35448,7 +35454,7 @@ function bdItems(){
         { const w = M.wrong ? sdWrongOf(i) : null; if(w){ it.sd = w; if(i.wrongSide) it.sdDraft = true; } }   /* SD1 — wrong side = Blocked + one-tap switch (nothing is changed until the tap) */
         if(!M.complete && !it.sd) it.inc = {need:M.need, text:M.text, first:M.first};
         if(it.inc && !(+i.entry > 0)){ it.known = (i.zone || i.note) ? String(i.zone || '') : ''; }
-        if(sx1Bias(i)){ it.sx1b = true; it.sd = null; it.blocked = false; it.inc = {need:[], text:focusLegacy() ? 'waiting for alert' : i.sx1_in_zone === true ? 'In Zone' : 'รอเข้า Zone', first:'', sx1:true}; it.known = sx1ZoneTxt(i); }   /* SX1 — bias plan: no prices until the alert */
+        if(sx1Bias(i)){ it.sx1b = true; it.sd = null; it.blocked = false; it.inc = {need:[], text:i.setup?.htf?'รอ Entry':focusLegacy() ? 'waiting for alert' : i.sx1_in_zone === true ? 'In Zone' : 'รอเข้า Zone', first:'', sx1:true}; it.known = sx1ZoneTxt(i); }   /* SX1 — bias plan: no prices until the alert */
       }
       out.push(it);
     }catch(e){ console.warn('bd sat item:', e); }
@@ -35465,6 +35471,7 @@ function bdPill(it, force){
     if(it.kind === 'sat' && mp3Needs(it.ref)) return {t:'Needs setup check ›', cls:'fx', fn:`mp3Check('${q(id)}')`, k:'fix'};   /* MP3 — an unplaced older plan that fails Trend ✓ + action */
     if(it.sx1b){
       if(focusLegacy()) return {t:'Alert hit ›', cls:'p', fn:`ex2AlertHit('${q(id)}')`, k:'alert'};
+      if(levHtf(it))return {t:'Entry ›',cls:'',fn:`focusOrder('${q(id)}')`,k:'zone'};
       if(focusInZone(it)) return {t:'Signal / Pivot ›', cls:'', fn:`sx2Open('${q(id)}')`, k:'zone'};
       return {t:'เข้า Zone แล้ว ›', cls:'p', fn:`focusEnterZone('${q(id)}')`, k:'zone'};
     }
@@ -38137,6 +38144,12 @@ function dePlanForm(){
     <label>Account<select name="account" onchange="dePlanFields(this.form,true)">${acctList.map(a=>`<option value="${bdE(a.id)}"${a.id===acct?' selected':''}>${bdE(lr2AcctWord([a.id]))}</option>`).join('')}</select></label></div>
     <div class="pair"><label>Ticker<input type="text" name="symbol" autocomplete="off" autocapitalize="characters" maxlength="18" pattern="[a-zA-Z0-9.]{1,18}" placeholder="เช่น AAPL"></label><label hidden>Asset<select name="asset" aria-label="Asset">${asset}</select></label>
     <label>Direction<select name="dir"><option value="Buy">Long</option><option value="Sell">Short</option></select></label></div>
+    <div class="deLev" hidden>
+      <div class="levSide" role="group" aria-label="Direction">
+        <button type="button" data-side="Buy">↑ Long</button><button type="button" data-side="Sell">↓ Short</button>
+      </div>
+      ${levFields({})}
+    </div>
     <div class="deSetup"><label class="trend"><input name="trend" type="checkbox"> Trend checked</label><label>Break / Retest<select name="reason"></select></label>
     <div class="pair"><label>Zone low<input type="number" name="low" min="0.000001" step="any" inputmode="decimal"></label><label>Zone high<input type="number" name="high" min="0.000001" step="any" inputmode="decimal"></label></div></div>
     <div class="deCore" hidden><div class="pair"><label>Entry<input type="number" name="entry" min="0.000001" step="any" inputmode="decimal"></label><label>Stop<input type="number" name="stop" min="0.000001" step="any" inputmode="decimal"></label></div><small>คำนวณจำนวนหุ้นตามงบเสี่ยงในขั้นตรวจแผน</small></div>
@@ -38159,19 +38172,37 @@ function dePlanFields(form,accountChange=false){
   el.dir.disabled=!lev;
   if(!lev)el.dir.value='Buy';
   if(lev)el.dir.value=sx1FocusDir(el.asset.value)||'Buy';
-  el.asset.onchange=()=>{el.dir.value=sx1FocusDir(el.asset.value)||'Buy'};
+  const resetHT=()=>{el.htTrend.checked=el.htKey.checked=false;el.htPrice.value=''};
+  resetHT();
+  el.dir.closest('label').hidden=lev;
+  form.classList.toggle('levPlan',lev);
+  const sides=form.querySelectorAll('[data-side]');
+  function syncLev(){
+    for(const b of sides)b.setAttribute('aria-pressed',String(el.dir.value===b.dataset.side));
+    if(lev)form.querySelector('.primary').disabled=!el.asset.value||!levValid(levRead(form));
+  }
+  for(const b of sides)b.onclick=()=>{
+    if(el.dir.value!==b.dataset.side){el.dir.value=b.dataset.side;el.dir.onchange()}
+  };
+  el.dir.onchange=()=>{resetHT();syncLev()};
+  el.asset.onchange=()=>{el.dir.value=sx1FocusDir(el.asset.value)||'Buy';el.dir.onchange()};
+  form.querySelector('.deLev').oninput=syncLev;
   el.reason.replaceChildren(new Option('เลือกเงื่อนไข',''),...mp3Actions(!lev).map(([key,label])=>new Option(label,key)));
   if(form.watch)el.reason.value=reason;
-  form.querySelector('.deSetup').hidden=core;
+  form.querySelector('.deSetup').hidden=core||lev;
+  form.querySelector('.deLev').hidden=!lev;
+  el.htTrend.required=lev;
+  el.htTrend.disabled=el.htKey.disabled=el.htPrice.disabled=!lev;
   form.querySelector('.deCore').hidden=!core;
   for(const field of ['low','high','trend','reason','entry','stop']){
-    const needed=core===['entry','stop'].includes(field);
+    const needed=!lev&&core===['entry','stop'].includes(field);
     el[field].required=needed;el[field].disabled=!needed;
   }
   const btn=form.querySelector('.primary');
-  btn.textContent=core?'ตรวจแผน Core ›':'บันทึก Setup · รอ Pullback';
+  btn.textContent=lev?'บันทึก Setup':core?'ตรวจแผน Core ›':'บันทึก Setup · รอ Pullback';
   btn.disabled=!k||lev&&!el.asset.value;
   form.querySelector('[role=alert]').textContent=btn.disabled?'ไม่มีสินทรัพย์ที่ใช้ได้ในพอร์ตนี้':'';
+  syncLev();
   if(accountChange&&form.watch){
     watchQtyAccount(el.shares,form.watch,acct);
     deWatchCheck(form);
@@ -38196,14 +38227,16 @@ function dePlanSubmit(form){
     return;
   }
   const low=el.low.valueAsNumber,high=el.high.valueAsNumber;
-  if(!(low>0&&high>low&&Number.isFinite(high)))return fail('Zone high ต้องมากกว่า Zone low');
+  if(stock&&!(low>0&&high>low&&Number.isFinite(high)))return fail('Zone high ต้องมากกว่า Zone low');
   if(stock&&!wlReady(tk))return fail(wlReadyMsg(tk));
   const asset=stock?'':el.asset.value;
   if(!stock&&(!pb2Assets().some(a=>a.key===asset)||pb2ExistingIdea(asset,acct)))return fail('ตรวจสินทรัพย์หรือเปิดแผนเดิมในบัญชีนี้');
-  if(!el.trend.checked||!mp3Actions(stock).some(a=>a[0]===el.reason.value))return fail('ตรวจ Trend และเงื่อนไข');
+  if(stock&&(!el.trend.checked||!mp3Actions(stock).some(a=>a[0]===el.reason.value)))return fail('ตรวจ Trend และเงื่อนไข');
+  const ht=stock?{}:levRead(form);
+  if(!stock&&!levValid(ht))return fail('ยืนยัน Higher Time Frame Trend และติ๊ก Key Level หรือกรอกราคา');
   const prior=pb2;
   pb2={step:2,stock,a:asset,tk:stock?tk:'',id:null,direct:true,dir:stock?'Buy':el.dir.value,acct,
-    entry:'',sl:'',tp:'',ema:true,str:null,mss:null,acts:[el.reason.value],err:'',sx1:true,zone:low+' – '+high,note:'',manual:true};
+    entry:'',sl:'',tp:'',...ht,ema:stock?true:null,str:null,mss:null,acts:stock?[el.reason.value]:['htfKey'],err:'',sx1:true,zone:stock?low+' – '+high:'',note:'',manual:true};
   bdNewFrom=activeTab;
   if(stock)planScope='stock';
   try{pb2Save(false)}finally{
@@ -38223,7 +38256,7 @@ function pb2OpenAsset(key, opt){   /* create (or edit when a plan exists) for on
   const acct = !focusLegacy() && sat7dAccts().some(x=>x.id === acctActive) ? acctActive : pb2AcctOf(null);
   const ex = pb2ExistingIdea(key, acct); if(ex){ pb2OpenEdit(ex.id, opt && opt.focus, true); return; }
   if(bdPopOpen()) pb2 = null;
-  pb2 = {step:2, a:key, id:null, direct:!!(opt && opt.direct), dir:sx1FocusDir(key) || 'Buy', acct, entry:'', sl:'', tp:'', last:'', ema:null, str:null, mss:null, acts:[], err:'', sx1:true, zone:'', note:'', manual:true};
+  pb2 = {step:2, a:key, id:null, direct:!!(opt && opt.direct), dir:sx1FocusDir(key) || 'Buy', acct, entry:'', sl:'', tp:'', last:'', ema:null, str:null, mss:null, acts:[], err:'', sx1:true, htf:!focusLegacy()&&!v491Parking.has('plan.fullPicker'), zone:'', note:'', manual:true};
   pb2Render(true);
 }
 function pb2OpenEdit(id, focus, direct, s1){   /* s1 = MP3 'Needs setup check ›' / Stage 1 edit */
@@ -38232,6 +38265,7 @@ function pb2OpenEdit(id, focus, direct, s1){   /* s1 = MP3 'Needs setup check �
   if(bdPopOpen()) pb2 = null;
   const n = x=>(+x > 0 ? String(+x) : '');
   pb2 = {step:2, a:i.asset, id, direct:direct !== false, dir:pb2Side(i), acct:pb2AcctOf(i), entry:n(i.entry), sl:n(i.sl), tp:n(i.tp), last:n(i.lastPx && i.lastPx.v), ema:v.ema, str:v.st, mss:v.st === false ? v.mss : null, acts:mp3Tags(i), err:'', focus:focus || '', manual:true, sx1:sx1Bias(i) || !!s1, s1keep:!!s1 && !sx1Bias(i), zone:i.sx1_zone || '', note:i.sx1_note || '', inside:i.sx1_in_zone === true};
+  if(i.setup?.htf&&sx1Bias(i)) Object.assign(pb2,{htf:true,htTrend:i.setup.trend,htKey:i.setup.keyConfirmed,htPrice:i.setup.keyLevel??''});
   pb2Render(true);
 }
 function pb2Back(){
@@ -38255,7 +38289,7 @@ function pb2Pick(n){
   const L = pb2Assets(), a = L[n]; if(!a) return;
   if(a.plan){ pb2OpenEdit(a.plan.id, '', false); return; }
   const na = pb2 && pb2.nacct, ac = (na && sat7dAccts().some(x=>x.id === na)) ? na : pb2AcctOf(null);   /* LR1 — Momentum · Lev opens with the chosen account's slot */
-  pb2 = {step:2, a:a.key, id:null, direct:false, dir:sx1FocusDir(a.key) || 'Buy', acct:ac, entry:'', sl:'', tp:'', ema:null, str:null, mss:null, acts:[], err:'', sx1:true, zone:'', note:'', manual:true}; pb2Render(true);
+  pb2 = {step:2, a:a.key, id:null, direct:false, dir:sx1FocusDir(a.key) || 'Buy', acct:ac, entry:'', sl:'', tp:'', ema:null, str:null, mss:null, acts:[], err:'', sx1:true, htf:!focusLegacy()&&!v491Parking.has('plan.fullPicker'), zone:'', note:'', manual:true}; pb2Render(true);
 }
 /* ── rendering ── */
 function lrfPlaceHd(it, title){   /* LR-F B — drag handle · 'Place order' + symbol + port tag · bordered ✕ (Back stays in the DOM, hidden) */
@@ -38473,7 +38507,7 @@ function pb2SaveDo(draft){
   const patch = {asset:s.a, bias:i.bias, entry:i.entry, sl:i.sl, tp:i.tp, ema50_ok:V.ema, structure_ok:V.st, mss:V.st === false ? V.mss : null, pb_acct:s.acct || null, pb2:true, wrongSide:!!sdWrongOf(i), updated_at:now};   /* SD1 — a wrong-side draft is flagged; it never reaches Today / Place */
   if(s.sx1) Object.assign(patch, sx1Patch(s));   /* SX1 — bias plan */
   /* PV1b — Last price field hidden: lastPx is never read or written by this save */
-  const txt = s.sx1 ? (s.s1keep ? 'Setup checked · ' : `Bias plan · ${s.dir === 'Sell' ? 'Sell ↓' : 'Buy ↑'} · `) + (s.acts || []).map(mp3Short).join(' + ') + (patch.sx1_zone ? ' · zone ' + patch.sx1_zone : '') : `Levels · Entry ${i.entry ? td3Num(i.entry) : '—'} · SL ${i.sl ? td3Num(i.sl) : '—'} · TP ${i.tp ? td3Num(i.tp) : '—'}`;
+  const txt = s.sx1 ? (s.s1keep ? 'Setup checked · ' : `Bias plan · ${s.dir === 'Sell' ? 'Sell ↓' : 'Buy ↑'} · `) + (s.htf?['htfKey']:s.acts || []).map(mp3Short).join(' + ') + (patch.sx1_zone ? ' · zone ' + patch.sx1_zone : '') : `Levels · Entry ${i.entry ? td3Num(i.entry) : '—'} · SL ${i.sl ? td3Num(i.sl) : '—'} · TP ${i.tp ? td3Num(i.tp) : '—'}`;
   let id = s.id;
   if(id){
     const it = bdById(id), ix = sat7dIdea(id);
@@ -38496,6 +38530,10 @@ function pb2SaveDo(draft){
   bdPopClose();
   try{ bdRender(); }catch(e){}
   try{ todayRefresh(true); }catch(e){}
+  if(s.htf&&!s.id&&!draft){
+    if(acctActive!==s.acct)acctSwitch(s.acct);
+    if(acctActive===s.acct&&focusOrder(id))return;
+  }
   try{ bdSavedToast(); }catch(e){}
   if(!draft&&!s.sx1&&i.entry>0&&i.sl>0)quickOrder(s.a,i.sx1_order_type||'Limit',i.entry,i.sl);
   if(!s.id && !draft && !s.sx1) au2AfterSave(id);
@@ -38768,15 +38806,15 @@ function sx1Bias(i){ return !!(i && i.sx1 === true && i.status !== 'cancelled' &
    Old data: a placed / closed trade keeps its stored condition (ln4VerifyOf returns the pre-MP3 answer for it); an unplaced plan that fails the rule shows 'Needs setup check ›' (opens Stage 1, nothing is deleted or rewritten). ═══ */
 const MP3_ACTS = [['ema50', 'Break EMA50'], ['range', 'Break price range'], ['vp', 'Break VP range (mode)'], ['gap', 'Gap up on surprise']];
 const mp3Actions = stock=>MP3_ACTS.filter(a=>stock || a[0] !== 'gap');
-const mp3ActLbl = k=>{ const a = MP3_ACTS.find(x=>x[0] === k); return a ? a[1] : k; };
-const mp3Short = k=>({ema50:'Break EMA50', range:'Break range', vp:'Break VP', gap:'Gap up'})[k] || k;
+const mp3ActLbl = k=>{ if(k==='htfKey')return 'HTF Key Level'; const a = MP3_ACTS.find(x=>x[0] === k); return a ? a[1] : k; };
+const mp3Short = k=>({htfKey:'HTF Key Level',ema50:'Break EMA50', range:'Break range', vp:'Break VP', gap:'Gap up'})[k] || k;
 function mp3Ok(trend, acts){ return trend === true && Array.isArray(acts) && acts.length > 0; }
 function mp3Line(trend, acts){
   if(mp3Ok(trend, acts)) return {ok:true, txt:'✓ Setup OK · Trend + ' + acts.map(mp3ActLbl).join(' + ') + ' · full size'};
   return {ok:false, txt:'Not a setup · ' + (trend !== true ? 'trend must be ✓ (no counter-trend trades)' : 'pick at least 1 action')};
 }
 function mp3Placed(i){ try{ return !!(i && ((i.ln4 && i.ln4.placedAt) || i.status === 'closed' || (i.accts && Object.keys(i.accts).some(a=>i.accts[a] && i.accts[a].trade_id)))); }catch(e){ return false; } }
-function mp3Needs(i){ try{ return !!(i && !mp3Placed(i) && !ln4VerifyOf(i).ok); }catch(e){ return false; } }
+function mp3Needs(i){ try{ if(i?.setup?.htf&&sx1Bias(i))return false; return !!(i && !mp3Placed(i) && !ln4VerifyOf(i).ok); }catch(e){ return false; } }
 function mp3Tags(i){ return i && i.setup && Array.isArray(i.setup.acts) ? i.setup.acts.slice() : []; }
 function mp3S1(c){ return !!(c && c.s1 === true && c.status !== 'cancelled' && !(c.plan && +c.plan.entry > 0)); }   /* a Momentum · Stock Stage 1 plan (a core card with a setup and no prices yet) */
 function sx1Idea(id){ return sat7dIdea(id) || (coreCardsList || []).find(x=>x && x.id === id) || null; }
@@ -38823,7 +38861,21 @@ function sx1ZoneTxt(i){
   const raw = String(i && i.sx1_zone || '').trim(), z = sx1ZoneParse(raw);
   return z ? (z.lo === z.hi ? td3Num(z.lo) : td3Num(z.lo) + '–' + td3Num(z.hi)) : raw;
 }
+function levHtf(it){return it?.kind==='sat'&&it.ref?.setup?.htf===true}
+function levFields(s){
+  return `<label class="trend"><input name="htTrend" type="checkbox" ${s.htTrend?'checked':''}> Higher Time Frame Trend</label>
+    <label class="trend"><input name="htKey" type="checkbox" ${s.htKey?'checked':''}> Higher Time Frame Key Level</label>
+    <input type="number" name="htPrice" aria-label="Higher Time Frame Key Level price" min="0.000001" step="any" inputmode="decimal" placeholder="หรือกรอกราคา Key Level" value="${bdE(String(s.htPrice??''))}">`;
+}
+function levRead(root){
+  const price=root.querySelector('[name=htPrice]');
+  return {htf:true,htTrend:root.querySelector('[name=htTrend]').checked,htKey:root.querySelector('[name=htKey]').checked,htPrice:price.value,invalidPrice:!price.validity.valid};
+}
+function levValid(s){
+  return s.htTrend===true&&!s.invalidPrice&&(s.htPrice===''?s.htKey===true:Number.isFinite(+s.htPrice)&&+s.htPrice>0);
+}
 function sx1CanSave(s){
+  if(s.htf)return levValid(s);
   return mp3Ok(s.ema, s.acts) && (focusLegacy() || s.s1keep || !!String(s.zone || '').trim()) && (!s.stock || !!coreNorm(s.tk));
 }
 function sx1PhasePatch(s, prior){
@@ -38835,6 +38887,7 @@ function sx1PhasePatch(s, prior){
   return changed ? {sx1_in_zone:false} : {};
 }
 function sx1ResetPhase(){
+  if(pb2.htf)Object.assign(pb2,{htTrend:false,htKey:false,htPrice:'',invalidPrice:false});
   if(!pb2.sx1 || pb2.s1keep || focusLegacy() || !pb2.inside) return;
   pb2.inside = false;
   pb2.phaseChanged = true;
@@ -38858,7 +38911,7 @@ function sx1FormHtml(){
   const phase = `<label class="sx1-f"><span class="sx1-l">สถานะ</span><select data-sx1-phase onchange="pb2.inside=this.value==='in';pb2.phaseChanged=true"><option value="zone"${pb2.inside ? '' : ' selected'}>Waiting for Zone</option><option value="in"${pb2.inside ? ' selected' : ''}>In Zone</option></select></label>`;
   const details = `<div id="sx1Tr"></div>`;
   return `<div data-pb2-step="form" data-sx1-form>${hd}<div id="sx1Top"></div>
-    ${legacy || pb2.s1keep ? details : zone + details}${legacy ? zone + note : pb2.s1keep ? '' : note + phase}
+    ${pb2.htf || legacy || pb2.s1keep ? details : zone + details}${pb2.htf?'':legacy ? zone + note : pb2.s1keep ? '' : note + phase}
     <div class="pb2-ft sx1-sv"><button type="button" class="go" data-pb2-cancel onclick="bdPopClose()">Cancel</button><button type="button" class="go p" data-enter-primary data-pb2-save data-sx1-save onclick="pb2Save(false)">${pb2.s1keep ? 'Save setup' : legacy ? 'Save · wait for pullback alert' : 'บันทึกแผน'}</button></div>
     ${legacy ? `<div class="sx1-sub">${pb2.s1keep ? 'Entry / SL / TP stay as they are.' : 'No Entry / SL / TP yet — they come at the alert.'}</div>` : ''}</div>`;
 }
@@ -38871,14 +38924,18 @@ function sx1Refresh(){
     + (pb2.err ? `<div class="pb2-bad" data-pb2-err role="alert">${e(pb2.err)}</div>` : '') + (fd ? `<div class="sx1-hint" data-sx1-hint>from Weekend focus: ${e(sat7dLabel(pb2.a))} <span class="${fd === 'Buy' ? 'ex2b-up' : 'ex2b-dn'}">${sx1Arrow(fd)}</span>${counter ? ' · <span class="sx1-ct" data-sx1-counter>counter-trend</span>' : ''}</div>` : '');
   const tg = k=>`<span class="pb2-tg" role="group"><button type="button" class="${pb2[k] === true ? 'yes' : ''}" aria-pressed="${pb2[k] === true}" data-pb2-tg="${k}" data-v="1" onclick="pb2Tg('${k}',true)">✓</button><button type="button" class="${pb2[k] === false ? 'no' : ''}" aria-pressed="${pb2[k] === false}" data-pb2-tg="${k}" data-v="0" onclick="pb2Tg('${k}',false)">✗</button></span>`;
   const acts = pb2.acts || [], ln = mp3Line(pb2.ema, acts);
-  tr.innerHTML = `<div class="mp3-k">${legacy ? '1 · Trend (EMA50, Daily)' : 'Trend · EMA50 Daily'}</div><div class="pb2-trow" data-pb2-trend><span class="pb2-p"><span>EMA50</span>${tg('ema')}</span></div>
+  tr.innerHTML = pb2.htf?levFields(pb2):`<div class="mp3-k">${legacy ? '1 · Trend (EMA50, Daily)' : 'Trend · EMA50 Daily'}</div><div class="pb2-trow" data-pb2-trend><span class="pb2-p"><span>EMA50</span>${tg('ema')}</span></div>
     <div class="mp3-k">${legacy ? '2 · Structure action (Daily) · pick 1 or more' : 'Structure · เลือกอย่างน้อย 1 ข้อ'}</div><div class="mp3-acts" data-mp3-acts>${mp3Actions(!!pb2.stock).map(a=>`<button type="button" class="mp3-act${acts.indexOf(a[0]) >= 0 ? ' on' : ''}" role="checkbox" aria-checked="${acts.indexOf(a[0]) >= 0}" data-mp3-act="${a[0]}" onclick="pb2Act('${a[0]}')"><i>${acts.indexOf(a[0]) >= 0 ? '✓' : ''}</i>${bdE(a[1])}</button>`).join('')}</div>
     <div class="mp3-line ${ln.ok ? 'ok' : 'no'}" data-mp3-line data-mp3-ok="${ln.ok ? 1 : 0}">${bdE(ln.txt)}</div>`;
+  tr.oninput=pb2.htf?()=>{Object.assign(pb2,levRead(tr));document.querySelector('[data-pb2-save]').disabled=!sx1CanSave(pb2)}:null;
   document.querySelectorAll('[data-pb2-save]').forEach(b=>{ b.disabled = !sx1CanSave(pb2); });
   try{ ex2bArrows(top); }catch(x){}
 }
 function sx1Patch(s){
   const fd = sx1FocusDir(s.a), z = String(s.zone || '').trim(), n = String(s.note || '').trim();
+  if(s.htf)return {setup:{htf:true,trend:s.htTrend,keyConfirmed:s.htKey,keyLevel:+s.htPrice||null,acts:['htfKey']},
+    setup_at:new Date().toISOString(),sx1:true,sx1_zone:null,sx1_in_zone:false,sx1_counter:!!fd&&fd!==s.dir,
+    entry:null,sl:null,tp:null,tp2:null,ema50_ok:null,structure_ok:null,mss:null};
   const setup = {setup:{trend:true, acts:(s.acts || []).slice()}, setup_at:new Date().toISOString(), ema50_ok:true, structure_ok:true, mss:null};   /* MP3 */
   if(s.s1keep) return setup;   /* an older plan that already has prices: only the setup is written */
   return {...setup, sx1:true, sx1_zone:z || null, sx1_note:n || null, sx1_counter:!!(fd && fd !== s.dir), entry:null, sl:null, tp:null, tp2:null, ...sx1PhasePatch(s, s.id ? sat7dIdea(s.id) : null)};
@@ -38895,6 +38952,7 @@ function sx2For(acct){ return sx2Items().filter(it=>sx2Acct(it) === acct); }
 function sx2MoreBtn(id, from){ return `<button type="button" class="sx2-more" data-sx2-more aria-label="More" aria-haspopup="dialog" onclick="event.stopPropagation();sx2Menu('${td6cQ(id)}','${from}')">⋯</button>`; }
 function sx2ActionsHtml(it){
   const id = td6cQ(it.id);
+  if(levHtf(it))return `<button type="button" class="sx2-b p" onclick="ex2Close();focusOrder('${id}')">Entry ›</button>`;
   if(!focusInZone(it)) return `<button type="button" class="sx2-b p" data-sx2-hit onclick="ex2Close();focusEnterZone('${id}')">เข้า Zone แล้ว ›</button>`;
   const draft = focusOrderDraft(it.id);
   const method = (name, type)=>`<button type="button" class="sx2-b${draft === name ? ' p' : ''}" data-sx2-method="${name}" aria-label="${name} · ${type}" onclick="ex2Close();focusOrder('${id}','${name}')">${name}</button>`;
@@ -38907,8 +38965,8 @@ function sx2Open(id){
   const zone = sx1ZoneTxt(it.ref) || 'ยังไม่ระบุ', status = focusInZone(it) ? 'In Zone' : 'รอเข้า Zone';
   const setup = mp3Tags(it.ref).map(mp3ActLbl).join(' · '), note = it.ref.sx1_note;
   ex2Sheet(ex2Head(it.sym + ' · ' + side) + `<div class="ex2-m" data-sx2-details>
-    <b>Zone ${e(zone)}</b> · ${status}
-    ${setup ? `<p>${e(setup)}</p>` : ''}${note ? `<p>${e(note)}</p>` : ''}
+    ${levHtf(it)?`HTF Trend ✓ · Key Level ${e(String(it.ref.setup.keyLevel??'✓'))}`:`<b>Zone ${e(zone)}</b> · ${status}`}
+    ${setup&&!levHtf(it) ? `<p>${e(setup)}</p>` : ''}${note ? `<p>${e(note)}</p>` : ''}
     </div><div class="sx2-detail-actions">${sx2ActionsHtml(it)}</div>
     ${activeTab === 'today' && sx2Acct(it) === acctActive ? `<button type="button" class="ex2-o" data-focus-detail-pin onclick="ex2Close();focusTodayToggle('${q}')">${focusTodayPinned(id) ? 'ยกเลิก Focus' : 'Focus ไว้บนสุดของ Do now'}</button>` : ''}
     <div class="ex2-two"><button type="button" class="ex2-o" data-sx2-edit onclick="sx2Edit('${q}')">Edit</button><button type="button" class="ex2-o" data-sx2-m-cancel onclick="sx2CancelAsk('${q}')">Cancel plan…</button></div>`, 'sx2-details');
@@ -38922,7 +38980,7 @@ function sx2RowHtml(it){
   const acT = (()=>{ try{ if(acctList.length < 2) return ''; const a = acctList.find(y=>y.id === sx2Acct(it)); return a ? `<span data-sx2-acct-tag>${lrAcctTag(a)}</span>` : ''; }catch(er){ return ''; } })();
   return `<div class="sx2-r" data-sx2-row="${e(it.id)}" data-sx2-kind="${stock ? 'stock' : 'lev'}" data-sx2-acct="${e(sx2Acct(it))}">
     <div class="sx2-m">${ticker}<span class="v49-side" data-v49-side="${up ? 'Long' : 'Short'}"><span class="${up ? 'ex2b-up' : 'ex2b-dn'}" data-sx2-dir aria-hidden="true">${up ? '↑' : '↓'}</span> ${up ? 'Long' : 'Short'}</span><span class="v491-plan-kind">${stock ? 'Stock' : 'Lev'} ›</span><span data-v491-park="plan.setupContext" class="sc ${stock ? 'mom' : 'sat'}" data-sx2-type>${stock ? 'STOCK' : 'LEV'}</span>${ref.sx1_counter ? '<span class="sx1-ct" data-sx1-counter>counter-trend</span>' : ''}<span data-v491-park="plan.setupContext">${acT}<span class="sx2-age" data-sx2-age>${n} d</span></span></div>
-    <div class="sx2-l2" data-sx2-l2><span data-v491-park="plan.setupContext" data-sx2-tags>${e(tg || '—')}</span><span data-sx2-zone>Zone <b>${e(zt || 'ยังไม่ระบุ')}</b></span><span class="state47" data-sx2-phase="${inside ? 'in' : 'zone'}">${inside ? 'In Zone' : 'รอเข้า Zone'}</span>${draft ? '<span class="state47" data-sx2-draft>Draft</span>' : ''}</div>
+    <div class="sx2-l2" data-sx2-l2><span data-v491-park="plan.setupContext" data-sx2-tags>${e(tg || '—')}</span><span data-sx2-zone>${levHtf(it)?'HTF Key Level':'Zone'} <b>${e(levHtf(it)?String(it.ref.setup.keyLevel??'✓'):zt || 'ยังไม่ระบุ')}</b></span><span class="state47" data-sx2-phase="${inside ? 'in' : 'zone'}">${levHtf(it)?'รอ Entry':inside ? 'In Zone' : 'รอเข้า Zone'}</span>${draft ? '<span class="state47" data-sx2-draft>Draft</span>' : ''}</div>
     <div class="sx2-a"${legacy ? '' : ' data-sx2-flow'}>${action}<button type="button" class="sx2-b" data-sx2-edit onclick="sx2Edit('${id}')">Edit</button>${sx2MoreBtn(it.id, 'plan')}</div>
   </div>`;
 }
@@ -38961,7 +39019,7 @@ function sx2StockSave(s, tk, acts){
 }
 function sx2Menu(id, from){
   const it = bdById(id); if(!it || !it.sx1b) return; const q = td6cQ(id);
-  ex2Sheet(ex2Head(it.sym + ' ' + (sx2Dir(it) === 'Buy' ? '↑' : '↓') + ' · ' + (focusLegacy() ? 'waiting for alert' : focusInZone(it) ? 'In Zone' : 'รอเข้า Zone')) + `<div class="ex2-two sx2-menu" data-sx2-menu="${from}">${from === 'today' ? `<button type="button" class="ex2-o" data-sx2-m-edit onclick="sx2Edit('${q}')">Edit</button>` : ''}<button type="button" class="ex2-o" data-sx2-m-cancel onclick="sx2CancelAsk('${q}')">Cancel plan…</button></div>`, 'sx2-menu');
+  ex2Sheet(ex2Head(it.sym + ' ' + (sx2Dir(it) === 'Buy' ? '↑' : '↓') + ' · ' + (levHtf(it) ? 'รอ Entry' : focusLegacy() ? 'waiting for alert' : focusInZone(it) ? 'In Zone' : 'รอเข้า Zone')) + `<div class="ex2-two sx2-menu" data-sx2-menu="${from}">${from === 'today' ? `<button type="button" class="ex2-o" data-sx2-m-edit onclick="sx2Edit('${q}')">Edit</button>` : ''}<button type="button" class="ex2-o" data-sx2-m-cancel onclick="sx2CancelAsk('${q}')">Cancel plan…</button></div>`, 'sx2-menu');
 }
 let SX2C = null;
 function sx2CancelAsk(id){
@@ -39035,7 +39093,7 @@ function sx1DraftKey(id, acct){ return JSON.stringify([uid, acct, id]); }
 function sx1OrderRevision(it){
   const i = it.ref;
   return JSON.stringify([it.status, i.bias, i.sx1_in_zone, i.sx1_zone, i.sx1_method, i.setup_at,
-    i.setup?.trend, i.setup?.acts, i.ema50_ok, i.structure_ok, it.entry, it.sl, it.tp,
+    i.setup?.htf,i.setup?.keyLevel,i.setup?.keyConfirmed,i.setup?.trend, i.setup?.acts, i.ema50_ok, i.structure_ok, it.entry, it.sl, it.tp,
     i.ln4?.placedAt, i.entrySplit], (key, value)=>typeof value === 'number' && !Number.isFinite(value) ? null : value);
 }
 function focusOrderDraft(id){
@@ -39056,7 +39114,10 @@ function focusOrder(id, method){
   if(!it || !['plan', 'ord'].includes(it.status) || td6bPortOf(it) === 'comp') return false;
   const i = it.ref, stock = it.kind === 'core', acct = stock ? i.acct : pb2AcctOf(i);
   if(acct !== acctActive){ re1Toast('Switch to this plan’s account first'); return false; }
-  if(it.sx1b ? !focusInZone(id) : !Object.hasOwn(SX1_METHODS, i.sx1_method)) return false;
+  if(levHtf(it)&&!levValid({htTrend:i.setup.trend,htKey:i.setup.keyConfirmed,htPrice:i.setup.keyLevel??''})){
+    re1Toast('ตรวจสอบ HTF Trend และ Key Level ใน Setup');return false;
+  }
+  if(it.sx1b ? !levHtf(it)&&!focusInZone(id) : !Object.hasOwn(SX1_METHODS, i.sx1_method)) return false;
   const key = sx1DraftKey(id, acct), revision = sx1OrderRevision(it);
   const same = SX1 && SX1.focus && SX1.key === key;
   if(SX1 && SX1.focus && SX1.pending) return false;
@@ -39077,7 +39138,7 @@ function focusOrder(id, method){
   sx1Drafts.set(key, store);
   const d = store.methods[m], savedRates = stock ? i.plan?.tp_r : i.tp_r;
   const rates = savedRates && mp3TpOk(savedRates[0], savedRates[1]) ? savedRates.slice() : mp3Tp(stock ? 'stock' : 'lev');
-  SX1 = {id, key, revision, stock, acct, method:m, d, entry:d.entry, sl:d.sl, ck:d.ck,
+  SX1 = {htf:levHtf(it),id, key, revision, stock, acct, method:m, d, entry:d.entry, sl:d.sl, ck:d.ck,
     focus:true, symbol:i.asset||it.sym, editing:it.status === 'ord', rates, rep:stock ? null : efPickState(i).cands?.[0] || null};
   sx1TicketRender();
   return true;
@@ -39119,12 +39180,13 @@ function sx1TicketRender(){
     window.visualViewport?.addEventListener('resize', sx1TicketViewport);
     window.visualViewport?.addEventListener('scroll', sx1TicketViewport);
   }
-  const checks = [`Trend · Neutral / ${sell ? 'Bearish' : 'Bullish'}`, `Price ${sell ? 'below' : 'above'} EMA50`, 'EMA50 = HVN'];
+  const checks = s.htf?['Break Blocker','EMA50 Support']:[`Trend · Neutral / ${sell ? 'Bearish' : 'Bullish'}`, `Price ${sell ? 'below' : 'above'} EMA50`, 'EMA50 = HVN'];
   const price = (key, label, hint)=>`<label>${label}<input type="text" inputmode="decimal" autocomplete="off" enterkeyhint="${hint}" data-sx1-in="${key}" value="${e(s[key])}" placeholder="0.00"></label>`;
-  box.innerHTML = `<header class="sx1-ticket-head"><div><b id="sx1TicketTitle" data-sx1-title>${e(it.sym)}</b> ${v491Side(dirs)}<small data-sx1-grey>${e(name)} · Execution TF · ${z ? e(z) : 'Zone —'}</small></div><button type="button" class="sx1-ticket-close" data-ex2-close aria-label="Close" onclick="sx1Close()">✕</button></header>
+  box.innerHTML = `<header class="sx1-ticket-head"><div><b id="sx1TicketTitle" data-sx1-title>${e(it.sym)}</b> ${v491Side(dirs)}<small data-sx1-grey>${e(name)} · Execution TF · ${s.htf?'HTF Key Level '+e(String(i.setup.keyLevel??'✓')):z ? e(z) : 'Zone —'}</small></div><button type="button" class="sx1-ticket-close" data-ex2-close aria-label="Close" onclick="sx1Close()">✕</button></header>
     <div class="sx1-ticket-body">
-      <div class="sx1-ticket-methods" role="group" aria-label="Order method">${Object.entries(SX1_METHODS).map(([m, order])=>`<button type="button" data-sx1-method="${m}" aria-pressed="${s.method === m}">${m==='Market'?'Market':m+' · '+order}</button>`).join('')}</div>
-      <div class="sx1-ticket-help">${type==='Market'?'Entry for sizing only · Save copies SL':(s.method==='Signal'?'After a reversal alert':'Stop ahead of pivot')+' · Save copies Entry'}</div>
+      ${s.htf&&it.sx1b?'<button type="button" data-lev-edit>แก้ Setup</button>':''}
+      <div class="sx1-ticket-methods" role="group" aria-label="Order method">${Object.entries(SX1_METHODS).map(([m, order])=>`<button type="button" data-sx1-method="${m}" aria-pressed="${s.method === m}">${s.htf?order:m==='Market'?'Market':m+' · '+order}</button>`).join('')}</div>
+      <div class="sx1-ticket-help">${s.htf?`วาง Order ใน <b>Broken Block Zone</b><br>${dirs} · วาง SL ${sell?'เหนือ':'ใต้'} Zone`:type==='Market'?'Entry for sizing only · Save copies SL':(s.method==='Signal'?'After a reversal alert':'Stop ahead of pivot')+' · Save copies Entry'}</div>
       <div class="sx1-ticket-grid">${price('entry', type==='Market'?'Entry estimate':'Entry · ' + (sell ? 'Sell ' : 'Buy ') + type, 'next')}${price('sl', 'Stop loss', 'done')}</div>
       <div id="sx1Live" data-sx1-live></div>
       <h3>Execution TF · Confirm on chart</h3>
@@ -39145,10 +39207,10 @@ function sx1TicketRender(){
   for(const input of [entry, sl]) input.addEventListener('input', ()=>{
     const key = input.dataset.sx1In;
     s[key] = s.d[key] = input.value;
-    s.ck.fill(false);
+    if(!s.htf)s.ck.fill(false);
     s.d.reentry = false;
     s.needsReentry = false;
-    box.querySelectorAll('input[type=checkbox]').forEach(ck=>{ ck.checked = false; });
+    box.querySelectorAll(s.htf?'[data-sx1-reentry]':'input[type=checkbox]').forEach(ck=>{ ck.checked = false; });
     sx1TicketChanged(s);
   });
   entry.addEventListener('keydown', ev=>{ if(ev.key === 'Enter'){ ev.preventDefault(); sl.focus(); sl.select(); } });
@@ -39161,9 +39223,12 @@ function sx1TicketRender(){
     s.d.reentry = ev.target.checked;
     sx1TicketChanged(s);
   });
+  const edit=box.querySelector('[data-lev-edit]');
+  if(edit)edit.onclick=()=>{if(!s.pending){sx1Close();sx2Edit(s.id)}};
+  box.classList.toggle('levTicket',s.htf);
   const heading=box.querySelector('.sx1-ticket-head');
   const originalMeta=heading.firstElementChild;
-  todayPanelHead(heading,s.editing?'แก้ไขคำสั่ง':'เตรียมคำสั่ง',' ',heading.querySelector('button'),sx1Close);
+  todayPanelHead(heading,s.editing?'แก้ไขคำสั่ง':s.htf?'2 / 2 · Entry':'เตรียมคำสั่ง',' ',heading.querySelector('button'),sx1Close);
   heading.querySelector('.uMeta').replaceChildren(...originalMeta.childNodes);
   heading.querySelector('.uTitle').id='sx1OrderPurpose';
   box.setAttribute('aria-labelledby','sx1OrderPurpose sx1TicketTitle');
@@ -39225,7 +39290,7 @@ function sx1TicketRefresh(){
   const reentry = s.needsReentry;
   box.querySelector('[data-sx1-reentry-row]').hidden = !reentry;
   const status = box.querySelector('[data-sx1-status]');
-  const warning = s.error || o.msg || (!o.e || !o.sl ? 'Enter the entry and stop loss' : !s.ck[0] || !s.ck[1] ? 'Confirm trend and price relative to EMA50' : reentry && !s.d.reentry ? 'Confirm the re-entry conditions' : '');
+  const warning = s.error || o.msg || (!o.e || !o.sl ? 'Enter the entry and stop loss' : !s.ck[0] || !s.ck[1] ? s.htf?'ยืนยัน Break Blocker และ EMA50 Support':'Confirm trend and price relative to EMA50' : reentry && !s.d.reentry ? 'Confirm the re-entry conditions' : '');
   const notices = [o.c?.c?.newsWarn, o.c?.c?.macroWarn ? 'Against Macro' : ''].filter(Boolean);
   const tight = o.ok&&!s.stock&&ps1MinInfo(s.acct,o.i.asset,o.e,o.sl);
   if(tight)notices.unshift('Tight SL · size based on '+tight.pct+'% minimum');
@@ -39234,7 +39299,7 @@ function sx1TicketRefresh(){
   const confirm = box.querySelector('[data-sx1-mark]');
   confirm.disabled = s.pending || !o.ok || !s.ck[0] || !s.ck[1] || (reentry && !s.d.reentry);
   const save = box.querySelector('[data-sx1-ready]');
-  if(save) save.disabled = s.pending || !o.ok;
+  if(save) save.disabled = s.pending || !o.ok || (s.htf&&(!s.ck[0]||!s.ck[1]));
   for(const x of box.querySelectorAll('input, [data-sx1-method], [data-ex2-close], [data-ex2-skip]')) x.disabled = !!s.pending;
   const picks = !s.stock && !s.editing ? efPickState(o.i) : null;
   const select = box.querySelector('[data-sx1-pick]');
@@ -39248,6 +39313,7 @@ function sx1TicketPatch(it, o, s, place){
   const rates = sx1Mk();
   const now = new Date().toISOString();
   const patch = {sx1_method:s.method, sx1_order_type:SX1_METHODS[s.method], sx1_ck:s.ck.slice(), updated_at:now};
+  if(s.htf)Object.assign(patch,{structure_ok:s.ck[0],ema50_ok:s.ck[1],sx1_ck:s.ck.slice(0,2)});
   const ready = {ready:place ? null : true, readyAt:place ? null : now};
   if(s.stock){
     patch.plan = {...(it.ref.plan || {}), entry:o.e, stop:o.sl, tp:o.mk[0].px, tp2:o.mk[1].px,
@@ -39281,7 +39347,7 @@ async function sx1Commit(place){
   }
   re1Cache = {};
   const o = sx1Calc();
-  if(!o.ok || place && (!s.ck[0] || !s.ck[1] || (o.c?.c?.re1NeedsReentry && !s.editing && !s.d.reentry))){ sx1TicketRefresh(); return; }
+  if(!o.ok || (s.htf&&(!s.ck[0]||!s.ck[1])) || place && (!s.ck[0] || !s.ck[1] || (o.c?.c?.re1NeedsReentry && !s.editing && !s.d.reentry))){ sx1TicketRefresh(); return; }
   const patch = sx1TicketPatch(it, o, s, place), prospective = {...it.ref, ...patch}, at = new Date().toISOString();
   let admin = null, snap = null;
   s.error = '';
@@ -39352,6 +39418,7 @@ function sx1PlacementUndo(s, prior, patch, snap){
     previous.ln4.stockOrders = {0:snap.ln4?.stockOrders?.[0] || null};
   }else{
     for(const k of ['entry', 'sl', 'tp', 'tp2', 'tp_r', 'ready', 'readyAt']) previous[k] = old[k] ?? null;
+    if(old.setup?.htf)Object.assign(previous,{structure_ok:old.structure_ok??null,ema50_ok:old.ema50_ok??null});
     previous.ln4.reentry = snap.ln4?.reentry ?? null;
     if(patch.week){ previous.week = old.week ?? null; previous.carried_from = old.carried_from || []; }
   }
@@ -39427,6 +39494,7 @@ async function sx1Skip(){
   }
 }
 function sx1Open(it, mode){
+  if(levHtf(it))return focusOrder(it.id);
   try{
     const i = it && it.ref; if(!i) return false;
     if(bdPopOpen()) bdPopClose();
@@ -39475,6 +39543,10 @@ function sx1Calc(){
   if(!(side && mk.length === 2)) return o;
   o.msg=sx1PriceIssue(e,sl,product);
   if(o.msg)return o;
+  if(s.htf){
+    if(!s.ck[0]||!s.ck[1]){o.msg='ยืนยัน Break Blocker และ EMA50 Support';return o}
+    tmp.structure_ok=s.ck[0];tmp.ema50_ok=s.ck[1];
+  }
   const acc = pb2AcctOf(i0), M = pb2Model(tmp); o.M = M;
   const priorReentry = re1ReTap;
   let c;
@@ -50566,6 +50638,17 @@ html body #deDraft :is(select,input){display:block;box-sizing:border-box;min-wid
 html body #deDraft [hidden]{display:none!important}
 html body #deDraft .trend{display:flex;align-items:center;gap:7px}
 html body #deDraft .trend input{width:auto;margin:0}
+html body #deDraft.levPlan .pair:nth-child(2){grid-template-columns:1fr}
+html body #deDraft.levPlan .pair:first-child:before{content:'1 / 2 · Setup';grid-column:1/-1;color:#516784;font-size:13px}
+html body #deDraft.levPlan .trend{margin:0;min-height:44px;color:#142942;font-size:15px}
+html body #deDraft.levPlan .trend input{width:21px;height:21px;accent-color:#1063b6}
+html body #deDraft.levPlan .deLev{gap:4px}
+html body #deDraft .levSide{display:flex;background:#f0f5fb;border-radius:12px;padding:4px;margin:4px 0 10px}
+html body #deDraft .levSide button{flex:1;min-height:44px;border:0;background:transparent;border-radius:10px;color:#516784;font-weight:600}
+html body #deDraft .levSide [aria-pressed=true]{background:white;color:#097656;box-shadow:0 1px 4px #102c5028}
+html body #deDraft .levSide [data-side=Sell][aria-pressed=true]{color:#b33936}
+#sx1Ticket.levTicket .sx1-ticket-help{display:block;margin:10px 0;padding:10px 12px;background:#eff6ff;color:#095eab;border-radius:12px;line-height:1.5}
+#sx1Ticket.levTicket [data-lev-edit]{display:block;margin-left:auto;color:#095eab;min-height:44px}
 html body #deDraft .primary{background:#076bd1;color:white;border:0;border-radius:14px;padding:13px;width:100%;font:600 14px/1.42 -apple-system,system-ui;margin-top:16px}
 html body #deDraft [role=alert]{font:500 13px/1.42 -apple-system,system-ui;color:#a33e43}
 html body #bdDrawer .review .tradeRoutes{display:grid;grid-template-columns:1fr 1.3fr 1fr;gap:6px;margin:12px 0}
@@ -52256,6 +52339,6 @@ function mobilePopupTouch(){return matchMedia('(max-width: 950px) and (pointer: 
 <script src="today-research.js?v=2"></script>
 <script src="today-focus.js?v=9"></script>
 <script src="today-market.js?v=5"></script>
-<script src="today-full.js?v=12"></script>
+<script src="today-full.js?v=13"></script>
 </body>
 </html>

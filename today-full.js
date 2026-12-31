@@ -83,7 +83,7 @@ function describe(x,urgent){
     return {last:q.fresh?q.price:null,reference:q.fresh?null:q.price,
       asOf:q.source+' · '+when+' ICT'+(q.fresh?'':' · Stale')};
   }:null;
-  return {asset,zone,focusPrice,researchKey,readyOrder,closeToEntry,planId:it.id,book:account,kind:it.kind,planStatus:it.status,blocked:!!a.blocked,coverage:x.coverage,
+  return {htf:!!(it.sx1b&&levHtf(it)),asset,zone,focusPrice,researchKey,readyOrder,closeToEntry,planId:it.id,book:account,kind:it.kind,planStatus:it.status,blocked:!!a.blocked,coverage:x.coverage,
     id:JSON.stringify([account,it.kind,it.id,x.key]),symbol:x.sym,account:lr2AcctWord([account]),strategy:ports[x.port],
     stage,status,entry,sl,qty,target,time,short,currency:sat||market==='US'?'$':'฿',last:recent?last:null,reference:!recent&&last?last:null,
     size:!sat&&entry&&qty?entry*qty:null,asOf:x.coverage==='ตรวจสอบ Sync'?[x.detail,asOf].filter(Boolean).join(' · '):asOf,
@@ -210,6 +210,7 @@ function actionFor(r){
   const native=button?.dataset.re2Btn;
   const review={label:'Review Plan',mode:'detail'};
   if(r.coverage)return review;
+  if(r.htf)return {label:'Entry',mode:'entry'};
   if(r.status==='stop')return {label:'Review Exit',mode:button?.dataset.verify?'native':'detail'};
   if(r.status==='near')return {label:'Review Stop',mode:button?.dataset.verify?'native':'detail'};
   if(r.status==='fill')return native==='fill'?{label:'Record Fill',mode:'native'}:review;
@@ -256,10 +257,11 @@ function route(row,action){
   const local=document.querySelector('#tabToday .dailyDE')?._full;
   const fresh=local?.rows.find(r=>r.id===row.id);
   if(!fresh||!valid()||owner!==uid)return stale();
-  if(!action)return bdOpen(row.planId);
+  if(!action)return fresh.htf?sx2Open(row.planId):bdOpen(row.planId);
   if(fresh.status!==row.status||fresh.action.mode!==row.action.mode||
      fresh.action.label!==row.action.label||fresh.entry!==row.entry||fresh.sl!==row.sl||
      fresh.qty!==row.qty||fresh.blocked!==row.blocked)return stale();
+  if(fresh.action.mode==='entry')return focusOrder(row.planId);
   if(fresh.action.mode==='native'){
     const button=primary(fresh);
     if(!button||button.disabled||!original||button.dataset.verify!==original.dataset.verify||
