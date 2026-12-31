@@ -62,6 +62,7 @@
     .tfCard .tfRail em{height:5px;background:var(--level)}
     .tfCard .tfRail i{height:var(--tick);width:var(--line);transform:translate(-50%,-50%)}
     .tfCard .tfRail .tfNow{height:var(--dot);width:var(--dot);background:var(--level);box-shadow:0 0 0 2px white}
+    .tfCard .tfRail .tfStale{height:10px;width:10px;border:2px solid #808b99;background:white;box-shadow:0 0 0 2px white}
     .tfCard .tfRail:empty{visibility:hidden}
     .tfCard .tfLevels,.tfCard .tfStats{display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap}
     .tfCard .tfLevels{font-size:12px;font-weight:600;margin:0 4px;justify-content:flex-start}
@@ -100,7 +101,9 @@
     if (valid(target)) levels.push(['Target',target,'#00755f']);
     // Prices increase left to right, even if the stop has moved above cost.
     levels.sort((a,b)=>(valid(a[1])?a[1]:Infinity)-(valid(b[1])?b[1]:Infinity));
-    const values = levels.map(l=>l[1]).concat(last).filter(valid);
+    // A reference affects only the scale and hollow marker, never the signal.
+    const reference=!valid(last)&&valid(row.reference)?row.reference:null;
+    const values = levels.map(l=>l[1]).concat(last,reference).filter(valid);
     const low = Math.min(...values), high = Math.max(...values);
     const position = v => high===low ? 50 : 3 + 94*(v-low)/(high-low);
     const mark = ([name,value,color]) => valid(value)
@@ -112,7 +115,8 @@
       segment='<em style="left:'+Math.min(from,to)+'%;width:'+Math.abs(from-to)+'%"></em>';
     }
     // Reserve the same space for every slide, including incomplete plans.
-    const marks=values.length>1?segment+levels.map(mark).join('')+mark(['Now',last,'var(--level)']):'';
+    const dot=reference?'<i class="tfStale" style="left:'+position(reference)+'%"></i>':mark(['Now',last,'var(--level)']);
+    const marks=values.length>1?segment+levels.map(mark).join('')+dot:'';
     const rail='<div class="tfRail" aria-hidden="true">'+marks+'</div>';
     return rail+'<div class="tfLevels">'+levels.map(([name,value,color])=>
       '<span data-at="'+(valid(value)?position(value):100)+'" style="color:'+color+'">'+name+' '+(valid(value)?fmt(value):'—')+'</span>').join('')+'</div>';
@@ -149,7 +153,7 @@
     }
     const context = [row.account,row.strategy,stages[row.stage],row.short?'Short':''].filter(Boolean).map(esc).join(' · ');
     const stat = (name,value)=>'<div><span class="tfDim">'+name+'</span><b>'+value+'</b></div>';
-    const display=valid(row.last)?'● '+price(row.last):valid(row.reference)?price(row.reference):'รอยืนยันราคา';
+    const display=valid(row.last)?'● '+price(row.last):valid(row.reference)?'○ '+price(row.reference):'รอยืนยันราคา';
     return '<div class="tfPair"><button type="button" class="tfSymbol" aria-label="เปิดรายละเอียดแผน '+esc(row.symbol)+' '+esc(row.account)+'">'+esc(row.symbol)+' ↗</button>'+
       '<span class="tfTag" data-level="'+esc(row.status)+'">'+esc(statuses[row.status]||row.status)+'</span></div>'+
       '<div class="tfDim">'+context+'</div><div class="tfQuote"><b style="color:'+(valid(row.last)?'#1666ce':'#536983')+'">'+display+'</b><span>'+distance+'</span></div>'+

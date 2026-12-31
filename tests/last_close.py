@@ -38,6 +38,15 @@ def check(pw,width):
             focus=p.locator('.tfPage').nth(1)
             assert label in focus.inner_text() and '$110.00' in focus.inner_text(),focus.inner_text()
             assert focus.locator('.tfNow').count()==int(not stale)
+            marker=focus.locator('.tfStale')
+            assert marker.count()==int(stale)
+            if stale:
+                assert focus.get_attribute('data-emphasis')=='quiet' and not focus.locator('.tfRail em').count()
+                assert marker.evaluate("""el=>{
+                  const css=getComputedStyle(el);
+                  return css.borderWidth==='2px' && css.backgroundColor==='rgb(255, 255, 255)' &&
+                    Math.abs(parseFloat(el.style.left)-73.5)<0.1
+                }""")
             assert no_overflow(p)
             js("()=>{switchTab('watch');wlSetView('wl');wl1TrkSet('ladder')}")
             p.wait_for_timeout(300)

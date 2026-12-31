@@ -1,0 +1,42 @@
+name: Daily price check
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/price-health.yml'
+      - 'scripts/price_health.py'
+  schedule:
+    # UTC. Independent of the full RS scan. Includes 05:43 Bangkok before Morning Sync.
+    - cron: '43 1,4,11,14,21,22,23 * * *'
+permissions:
+  contents: read
+concurrency:
+  group: daily-price-check
+  cancel-in-progress: false
+jobs:
+  check:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      sessions: ${{ steps.verify.outputs.sessions }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - run: python tests/price_health_test.py
+      - run: pip install --quiet yfinance firebase-admin
+      - id: verify
+        env:
+          FIREBASE_SA: ${{ secrets.FIREBASE_SA }}
+          FIREBASE_UID: ${{ secrets.FIREBASE_UID }}
+        run: python scripts/price_health.py
+  receipt:
+    needs: check
+    name: Verified ${{ needs.check.outputs.sessions }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - run: echo 'Daily closes verified in Firestore'
