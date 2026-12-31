@@ -39062,18 +39062,38 @@ function sx2Menu(id, from){
 }
 let SX2C = null;
 function sx2CancelAsk(id){
-  const it = bdById(id); if(!it || !it.sx1b) return; SX2C = {id, why:''}; const q = td6cQ(id), ar = sx2Dir(it) === 'Buy' ? '↑' : '↓';
-  ex2Sheet(ex2Head('Cancel plan') + `<p class="sx2-q" data-sx2-q>Cancel ${bdE(it.sym)} ${ar} plan?${focusLegacy() ? ' It will stop waiting for alerts.' : ''}</p>
+  const it = bdById(id); if(!it || !it.sx1b) return; SX2C = {id, why:'',owner:uid,acct:sx2Acct(it),revision:sx1OrderRevision(it)}; const q = td6cQ(id), ar = sx2Dir(it) === 'Buy' ? '↑' : '↓';
+  ex2Sheet(ex2Head('Cancel plan') + `<p class="sx2-q" data-sx2-q>Cancel ${bdE(it.sym)} ${ar} plan? · ${bdE(lr2AcctWord([sx2Acct(it)]))}${focusLegacy() ? ' It will stop waiting for alerts.' : ''}</p>
     <div class="sx2-why" role="group" aria-label="Reason (optional)">${SX2_WHY.map(r=>`<button type="button" class="ex2-o" aria-pressed="false" data-sx2-why="${r[0]}" onclick="sx2Why('${r[0]}')">${r[1]}</button>`).join('')}</div>
-    <div class="ex2-two"><button type="button" class="ex2-o" data-sx2-keep onclick="ex2Close()">Keep plan</button><button type="button" class="ex2-o sx2-ok" data-sx2-cancel-ok onclick="sx2CancelDo('${q}')">Cancel plan</button></div>`, 'sx2-cancel');
+    <div data-sx2-error role="alert"></div><div class="ex2-two"><button type="button" class="ex2-o" data-sx2-keep onclick="ex2Close()">Keep plan</button><button type="button" class="ex2-o sx2-ok" data-sx2-cancel-ok onclick="sx2CancelDo('${q}')">Cancel plan</button></div>`, 'sx2-cancel');
 }
 function sx2Why(k){ if(!SX2C) return; SX2C.why = SX2C.why === k ? '' : k; document.querySelectorAll('[data-sx2-why]').forEach(b=>b.setAttribute('aria-pressed', String(b.dataset.sx2Why === SX2C.why))); }
-function sx2CancelDo(id){
+async function sx2CancelDo(id){
   const it = bdById(id); if(!it || !it.sx1b){ ex2Close(); return; }
   const at = new Date().toISOString(), w = SX2_WHY.find(r=>r[0] === (SX2C && SX2C.id === id ? SX2C.why : '')), txt = w ? w[1] : '';
   const patch = {status:'cancelled', cancelled_at:at, cancel_reason:w ? w[0] : null, cancel_reason_text:txt || null, alertAt:null, alertLog:ex2Log(it).concat([{at, action:'skip', reason:txt || 'cancelled Stage 1 plan', src:'sx2'}]).slice(-50)};
-  SX2C = null; ex2Close();
-  bdWriteWithLog(it, patch, 'cancel', 'Stage 1 plan cancelled' + (txt ? ' · ' + txt : ''));
+  const request=SX2C, label='Stage 1 plan cancelled' + (txt ? ' · ' + txt : '');
+  if(levHtf(it)){
+    if(!request||request.id!==id||request.pending)return;
+    const fail=msg=>{const el=document.querySelector('[data-sx2-error]');if(el&&SX2C===request)el.textContent=msg};
+    if(request.owner!==uid||request.acct!==sx2Acct(it)||request.revision!==sx1OrderRevision(it)||
+       it.status!=='plan'||it.ref.ln4?.placedAt||mp3Placed(it))return fail('แผนเปลี่ยนแล้ว กรุณาเปิดใหม่');
+    if(!tdCanWrite())return fail('รอ Sync แล้วลองอีกครั้ง');
+    request.pending=true;
+    const controls=document.querySelectorAll('[data-ex2-sheet="sx2-cancel"] button');
+    for(const button of controls)button.disabled=true;
+    try{
+      if(!await sx1Write(it,patch,'cancel',label))return fail('ยังไม่ยืนยันการยกเลิก กรุณาตรวจ Sync');
+    }catch(e){return fail('บันทึกไม่ได้ กรุณาตรวจ Sync')}
+    finally{request.pending=false;for(const button of controls)button.disabled=false}
+    if(request.owner!==uid)return;
+    focusOrderClearDraft(id);
+    levLive.schedule();
+  }else bdWriteWithLog(it, patch, 'cancel', label);
+  if(SX2C===request){
+    SX2C=null;
+    if(document.querySelector('[data-ex2-sheet="sx2-cancel"]'))ex2Close();
+  }
   try{ const m = it.kind === 'core' ? (coreCardsRaw || []).find(x=>x.id === id) : sat7dIdea(id); if(m) Object.assign(m, patch); if(it.kind === 'core') coreApplyPx(); }catch(e){}
   try{ ln4Toast(it.sym + ': plan cancelled'); }catch(e){}
   try{ bdRender(); }catch(e){} try{ todayRefresh(true); }catch(e){}
@@ -39233,7 +39253,7 @@ function sx1TicketRender(){
   const price = (key, label, hint)=>`<label>${label}<input type="text" inputmode="decimal" autocomplete="off" enterkeyhint="${hint}" data-sx1-in="${key}" value="${e(s[key])}" placeholder="0.00"></label>`;
   box.innerHTML = `<header class="sx1-ticket-head"><div><b id="sx1TicketTitle" data-sx1-title>${e(it.sym)}</b> ${v491Side(dirs)}<small data-sx1-grey>${e(name)} · Execution TF · ${s.htf?'HTF Key Level '+e(levLevelText(i.setup)):z ? e(z) : 'Zone —'}</small></div><button type="button" class="sx1-ticket-close" data-ex2-close aria-label="Close" onclick="sx1Close()">✕</button></header>
     <div class="sx1-ticket-body">
-      ${s.htf&&it.sx1b?'<button type="button" data-lev-edit>แก้ Setup</button>':''}
+      ${s.htf&&it.status==='plan'&&!s.editing?`<div class="levPlanTools"><button type="button" data-lev-cancel>ยกเลิกแผน</button>${it.sx1b?'<button type="button" data-lev-edit>แก้ Setup</button>':''}</div>`:''}
       <div class="sx1-ticket-methods" role="group" aria-label="Order method">${Object.entries(SX1_METHODS).map(([m, order])=>`<button type="button" data-sx1-method="${m}" aria-pressed="${s.method === m}">${s.htf?order:m==='Market'?'Market':m+' · '+order}</button>`).join('')}</div>
       <div class="sx1-ticket-help">${s.htf?`วาง Order ใน <b>Broken Block Zone</b><br>${dirs} · วาง SL ${sell?'เหนือ':'ใต้'} Zone`:type==='Market'?'Entry for sizing only · Save copies SL':(s.method==='Signal'?'After a reversal alert':'Stop ahead of pivot')+' · Save copies Entry'}</div>
       <div class="sx1-ticket-grid">${price('entry', type==='Market'?'Entry estimate':'Entry · ' + (sell ? 'Sell ' : 'Buy ') + type, 'next')}${price('sl', 'Stop loss', 'done')}</div>
@@ -39272,6 +39292,18 @@ function sx1TicketRender(){
     s.d.reentry = ev.target.checked;
     sx1TicketChanged(s);
   });
+  const cancel=box.querySelector('[data-lev-cancel]');
+  if(cancel)cancel.onclick=()=>{
+    if(s.pending||SX1!==s)return;
+    const current=bdById(s.id);
+    if(!current||current.status!=='plan'||!levHtf(current)||current.ref.ln4?.placedAt||
+       sx1OrderRevision(current)!==s.revision||sx1DraftKey(s.id,pb2AcctOf(current.ref))!==s.key){
+      s.error='แผนเปลี่ยนแล้ว กรุณาปิดและเปิดใหม่';sx1TicketRefresh();return;
+    }
+    sx1Close();
+    if(current.sx1b)sx2CancelAsk(s.id);
+    else re4Open(s.id,'plan');
+  };
   const edit=box.querySelector('[data-lev-edit]');
   if(edit)edit.onclick=()=>{if(!s.pending){sx1Close();sx2Edit(s.id)}};
   box.classList.toggle('levTicket',s.htf);
@@ -39349,7 +39381,7 @@ function sx1TicketRefresh(){
   confirm.disabled = s.pending || !o.ok || !s.ck[0] || !s.ck[1] || (reentry && !s.d.reentry);
   const save = box.querySelector('[data-sx1-ready]');
   if(save) save.disabled = s.pending || !o.ok || (s.htf&&(!s.ck[0]||!s.ck[1]));
-  for(const x of box.querySelectorAll('input, [data-sx1-method], [data-ex2-close], [data-ex2-skip]')) x.disabled = !!s.pending;
+  for(const x of box.querySelectorAll('input, [data-sx1-method], [data-ex2-close], [data-ex2-skip], [data-lev-cancel], [data-lev-edit]')) x.disabled = !!s.pending;
   const picks = !s.stock && !s.editing ? efPickState(o.i) : null;
   const select = box.querySelector('[data-sx1-pick]');
   if(picks?.full && picks.cands.length){
@@ -50697,6 +50729,8 @@ html body #deDraft .levSide button{flex:1;min-height:44px;border:0;background:tr
 html body #deDraft .levSide [aria-pressed=true]{background:white;color:#097656;box-shadow:0 1px 4px #102c5028}
 html body #deDraft .levSide [data-side=Sell][aria-pressed=true]{color:#b33936}
 #sx1Ticket.levTicket .sx1-ticket-help{display:block;margin:10px 0;padding:10px 12px;background:#eff6ff;color:#095eab;border-radius:12px;line-height:1.5}
+#sx1Ticket.levTicket .levPlanTools{display:flex;align-items:center}
+#sx1Ticket.levTicket [data-lev-cancel]{color:#ac3434;min-height:44px}
 #sx1Ticket.levTicket [data-lev-edit]{display:block;margin-left:auto;color:#095eab;min-height:44px}
 html body #deDraft .primary{background:#076bd1;color:white;border:0;border-radius:14px;padding:13px;width:100%;font:600 14px/1.42 -apple-system,system-ui;margin-top:16px}
 html body #deDraft [role=alert]{font:500 13px/1.42 -apple-system,system-ui;color:#a33e43}
