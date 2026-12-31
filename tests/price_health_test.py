@@ -72,6 +72,31 @@ class Health(unittest.TestCase):
                 with patch.object(health,'chart',side_effect=[daily,tape]):
                     self.assertEqual((date.date(),105) in health.daily_chart('A',now),allowed)
 
+    def test_range_backfill_and_merge(self):
+        history = health.prices.PriceHistory(BARS, [
+            (NOW.replace(day=d).date(),99,109,c) for d,c in [(29,100),(30,105)]])
+        db = {'daily': BAR}
+        def save(symbol, bar):
+            db.update(health.price_patch(db, bar))
+        self.assertTrue(health.repair(['A'],NOW,lambda _:db['daily'],lambda _:history,
+                                      save, Mock(),needs_ranges=lambda *_: True))
+        self.assertEqual(db, {'daily':BAR, 'brokerBars':[{'date':BAR['date'],'low':99,'high':109}]})
+        merged = dict(BAR,brokerBars=db['brokerBars'])
+        self.assertEqual(health.price_patch({},merged),db)
+        self.assertFalse(health.price_patch({'daily':dict(BAR,date='2026-12-31')},merged))
+        self.assertFalse(health.price_patch({'daily':dict(BAR,close=106)},merged))
+        self.assertTrue(health.repair(['A'],NOW,lambda _:BAR,Mock(side_effect=TimeoutError()),
+                                      save,Mock(),needs_ranges=lambda *_: True))
+
+    def test_range_fallback(self):
+        from unittest.mock import patch
+        reply = {'timestamp':[NOW.replace(day=d,hour=15).timestamp() for d in (29,30)],
+                 'indicators':{'quote':[{'low':[95,97],'high':[102,111],'close':[100,105]}]}}
+        with patch.object(health, 'chart', return_value=reply):
+            history = health.daily_chart('A',NOW)
+            self.assertEqual(health.prices.broker_bars(history,'A',NOW),
+                             [{'date':BAR['date'],'low':97,'high':111}])
+
     def test_market_boundaries(self):
         # SET holiday Dec 31, US early close Nov 27 and weekend.
         for day,hour,expected in [(27,18,'2026-11-25'),(27,19,'2026-11-27'),(29,19,'2026-11-27')]:

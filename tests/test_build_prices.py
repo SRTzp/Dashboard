@@ -151,5 +151,27 @@ with patch.dict(SET._calendar), patch("urllib.request.urlopen",return_value=repl
         SET.refresh_calendar()
     check("Timeout retains latest accepted SET closures",not SET.is_session(tue.date()))
 
+def history(items):
+    return B.PriceHistory([(d, c) for d, _, _, c in items], items)
+
+regular = [(D(2026,10,d), 100, 110, 105) for d in (2, 5, 6, 7)]
+feed = history(regular)
+out = {}
+B.run(one, lambda _:feed, out.__setitem__,tue)
+check("High/low survives a recovery before the close, incomplete day excluded",
+      out["AAA"]["brokerBars"] == [{"date":"2026-10-"+d,"low":100,"high":110} for d in ("05","06")])
+check("US open and SET closed use different completed days",
+      B.broker_bars(feed, "AAA", U(2026,10,6,15))[-1]["date"] == "2026-10-05"
+      and B.broker_bars(feed, "AAA.BK", U(2026,10,6,15))[-1]["date"] == "2026-10-06")
+check("Range requires today's completed and previous session",
+      not B.broker_bars(history(regular[:2]),"AAA",tue)
+      and not B.broker_bars(history([regular[0], regular[2]]),"AAA",tue))
+check("Conflicting dates and invalid or suspect ranges rejected",
+      not B.broker_bars(history(regular+[regular[2]]),"AAA",tue)
+      and all(not B.broker_bars(history(regular[:2]+[(D(2026,10,6),lo,hi,c)]),"AAA",tue)
+              for lo,hi,c in [(0,106,105),(110,105,107),(100,104,105),(100,110,99),
+                             (100,math.nan,105),(100,math.inf,105),(100,200,105),(20,106,105)]))
+check("History capped at 10 completed sessions",
+      len(B.broker_bars(history([(d, 100, 110, 105) for d,c in SERIES["AAA"]]),"AAA",NOW)) == 10)
 n_ok = sum(res); print(f"\n==== SUMMARY (test_build_prices) ====\nPASS: {n_ok}  FAIL: {len(res) - n_ok}  TOTAL: {len(res)}")
 sys.exit(0 if n_ok == len(res) else 1)

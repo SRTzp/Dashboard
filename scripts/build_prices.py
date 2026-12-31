@@ -164,6 +164,43 @@ def portfolio_daily(rows, ysym, now):
     return {'date': day.isoformat(), 'close': round(close, 4), 'suspect': suspect}
 
 
+class PriceHistory(list):
+    """Keep the raw range alongside the existing close-only provider interface."""
+    def __init__(self, closes, ranges=()):
+        super().__init__(closes)
+        self.ranges = ranges
+
+
+def broker_bars(history, ysym, now):
+    """Consecutive completed sessions only. Never synthesize a range from a close."""
+    calendar = set_sessions if ysym.endswith('.BK') else us_sessions
+    day = calendar.last_completed_session(now)
+    values = {}
+    for date, low, high, close in getattr(history, 'ranges', ()):
+        if date <= day:
+            values[date] = None if date in values else (low, high, close)
+    result = []
+    for _ in range(10):
+        if not values.get(day) or (calendar is set_sessions and not calendar.covered(day.year)):
+            break
+        previous = day - dt.timedelta(days=1)
+        while not calendar.is_session(previous):
+            previous -= dt.timedelta(days=1)
+        if not values.get(previous) or not check(values[previous][2])[0]:
+            break
+        low, high, close = values[day]
+        if any(isinstance(v, bool) or check(v, values[previous][2]) != (True, False)
+               for v in (low, high, close)):
+            break
+        low, high, close = float(low), float(high), float(close)
+        if not low <= close <= high:
+            break
+        # Do not round levels for display here. Preserve precision for comparisons.
+        result.append({'date': day.isoformat(), 'low': low, 'high': high})
+        day = previous
+    return result[::-1]
+
+
 def run(cards, fetch, write, now):
     """fetch(ySym)->daily (list/Series) หรือ raise · write(docId, dict) · now = datetime UTC
     คืน exit code: 1 ถ้าล้มทุกตัว (มีอย่างน้อย 1 ตัวให้ดึง) ไม่งั้น 0"""
@@ -175,7 +212,8 @@ def run(cards, fetch, write, now):
             market = rs_market(y)
             calendar = set_sessions if market == 'th' else us_sessions
             target = expected[market]
-            rows = [(d, v) for d, v in _rows(fetch(y)) if calendar.is_session(d)]
+            history = fetch(y)
+            rows = [(d, v) for d, v in _rows(history) if calendar.is_session(d)]
             wk = weekly_closes(rows, now)
             daily = portfolio_daily(rows, y, now)
             # Firestore merges fields. Preserve each prior component independently
@@ -202,6 +240,10 @@ def run(cards, fetch, write, now):
                     issues.append('suspect weekly')
             if market == 'th' and not set_sessions.covered(now.year):
                 issues.append('SET calendar unavailable')
+            if 'daily' in data and not daily['suspect'] and not data.get('suspect'):
+                ranges = broker_bars(history, y, now)
+                if ranges:
+                    data['brokerBars'] = ranges
             if 'daily' in data or 'closeDate' in data:
                 write(y, data)
             if issues:
@@ -491,10 +533,16 @@ def _yf_fetch(ysym):
     df = yf.download(ysym, interval='1d', period='2y', auto_adjust=False, progress=False)
     if df is None or len(df) == 0:
         raise ValueError('no data')
-    s = df['Close']
-    if hasattr(s, 'columns'):           # yfinance รุ่นใหม่คืน DataFrame หลายระดับ
-        s = s.iloc[:, 0]
-    return s.dropna()
+    def column(field):
+        series = df[field]
+        return series.iloc[:, 0] if hasattr(series, 'columns') else series
+
+    close = column('Close')
+    ranges = []
+    if 'Low' in df and 'High' in df:
+        ranges = [(d.date(), low, high, c) for d, low, high, c in
+                  zip(df.index, column('Low'), column('High'), close, strict=True)]
+    return PriceHistory(close.dropna().items(), ranges)
 
 
 def _yf_fetch_many(syms, chunk=80):

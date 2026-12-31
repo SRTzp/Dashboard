@@ -20,7 +20,7 @@ const s=vm.createContext({
 });
 s.Date=class extends Date {static now(){return Date.parse(today+'T22:00:00Z')}};
 vm.runInContext(html.slice(html.indexOf('const UX3_CLOSE_MIN'),html.indexOf('function ux3DataAsOf(')),s);
-for(const name of `todayTask todayEntryLabel vs2Price mt1StaleDays focusLegacy focusTodayReady focusTodayStage1 ex2Cfg ex2Base ex2Day ex2Hm ex2Log ex2Biz ex2NextBiz tdDow ex2PlanDays ex2Timed ex2Due ex2Decision ex2Reached ex2Wrap ex2Skip ex2bFoot ex2Later ex2Drop sx1Bias mp3S1 ex2BcGet ex2BcRows ex2BcTodo ex2BrokerItem ex2BrokerRender ex2Head ex2Ticket ex2BcCurrent ex2BcWrite ex2MatchRest ex2Tick ex2OrderAction bdFill bdCancelLv td6bDoNow au2Outcome au2Exec au2WeekExec au2ChipHtml ex2NotPlacedOpen ex2MarkPlaced re1Pct mpWeekCap mpWeekText`.split(' ')){
+for(const name of `todayTask todayEntryLabel vs2Price mt1StaleDays focusLegacy focusTodayReady focusTodayStage1 ex2Cfg ex2Base ex2Day ex2Hm ex2Log ex2Biz ex2NextBiz tdDow ex2PlanDays ex2Timed ex2Due ex2Decision ex2Reached ex2Wrap ex2Skip ex2bFoot ex2Later ex2Drop sx1Bias mp3S1 ex2BcRange ex2BcEvidence ex2BcLatch ex2BcGet ex2BcRows ex2BcTodo ex2BrokerItem ex2BrokerRender ex2Head ex2Ticket ex2BcCurrent ex2BcWrite ex2MatchRest ex2Tick ex2OrderAction bdFill bdCancelLv td6bDoNow au2Outcome au2Exec au2WeekExec au2ChipHtml ex2NotPlacedOpen ex2MarkPlaced re1Pct mpWeekCap mpWeekText`.split(' ')){
   const start=html.indexOf('function '+name+'(');assert.ok(start>=0,name);
   let script='',ok=false;
   for(const line of html.slice(start,start+14000).split('\n')){
@@ -41,17 +41,20 @@ s.window.v491Parking.has=key=>key==='orders.legacy';
 
 s.ex2BrokerRender();eq(sheet.includes('#2 @ 21'),true);eq(s.ex2BcTodo().n,3);
 s.ex2Tick('M','o');eq(s.ex2BcTodo().n,2);s.ex2Tick('M','o');eq(s.ex2BcTodo().n,3);
-s.ex2MatchRest();eq(writes,3);eq(s.ex2BcTodo().n,0);eq(!!s.ex2BcTodo().at,true);eq(s.ex2BrokerItem(),null);
+s.ex2MatchRest();eq(writes,3);eq(s.ex2BcTodo().n,1);
+eq(cfg.brokerEvidence,undefined);
+s.ex2Tick('F','h');eq(s.ex2BcTodo().n,0);eq(!!s.ex2BcTodo().at,true);eq(s.ex2BrokerItem(),null);
 order.px=43;eq(s.ex2BcTodo().n,0);
-holding.pv.stop=17;eq(s.ex2BcTodo().n,2);s.ex2MatchRest();eq(writes,3);
-s.ex2MatchRest();eq(writes,4);eq(s.ex2BcTodo().n,0);
+holding.pv.stop=17;eq(s.ex2BcTodo().n,2);s.ex2MatchRest();eq(writes,4);
+s.ex2MatchRest();eq(writes,5);eq(s.ex2BcTodo().n,1);
+s.ex2Tick('F','h');eq(s.ex2BcTodo().n,0);
 s.ex2OrderAction('F','h#1',true);eq(action,['add','h',1]);
 s.ex2OrderAction('F','h#1',false);eq(action,['h','order',1]);
 s.ex2OrderAction('M','o',true);eq(action,['fill','o']);
 order.status='hold';order.placed.clear();eq(s.ex2BcTodo().n,1);
 s.ex2OrderAction('M','o',false);eq(action.includes('changed'),true);
-today='2026-12-16';s.ex2MatchRest();eq(writes,4);eq(s.ex2BcTodo().n,3);
-allow=false;s.ex2MatchRest();eq(writes,4);allow=true;
+today='2026-12-16';s.ex2MatchRest();eq(writes,6);eq(s.ex2BcTodo().n,3);
+allow=false;s.ex2MatchRest();eq(writes,6);allow=true;
 cfg.brokerCheck.M[today]={rowIds:['o']};eq(s.ex2BcTodo().n,3);
 order.status='ord';order.placed.add(1);s.bdFill('o',1);eq(action,['review','o']);
 today='2026-12-14';
@@ -81,6 +84,7 @@ s.ex2BrokerRender('F');
 eq(sheet.includes('XYZ'),false);
 eq(s.ex2BcTodo('F').t,1);
 s.ex2MatchRest();
+eq(s.ex2BcTodo("F").n,1);s.ex2Tick("F","h");
 eq(s.ex2BcTodo('F').n,0);
 eq(s.ex2BcTodo('M').n,1);
 eq(s.ex2BcTodo().n,1);
@@ -110,4 +114,30 @@ eq(task(move,{...quote,priceAt:'2026-10-01'}).verify,'Outdate · 2026-10-01');
 eq(s.todayEntryLabel('entry hit 59 d'),'Entry hit');
 eq(s.todayEntryLabel('Day 3'),'Day 3');
 eq(s.todayTask({it:{entry:120}},{k:'fill',detail:'waiting 84 d'}).event,'Awaiting fill');
+// Signatures survive midnight, but a daily check is always required.
+today='2026-12-18';s.ex2BrokerRender('F');
+eq(sheet.includes('ตรวจล่าสุด 2026-12-17'),true);
+eq(s.ex2BcTodo('F').n,1);
+s.ex2MatchRest();eq(s.ex2BcTodo('F').n,0);
+eq(cfg.brokerCheck.F['2026-12-17'].marks.length,1);
+holding.pv.heldQty=4;eq(s.ex2BcTodo('F').n,1);
+s.ex2BrokerRender('F');s.ex2BcWrite('F','h',{price:17,qty:3});
+eq(s.ex2BcTodo('F').n,1);eq(cfg.brokerEvidence.F.h.proof.qty,3);
+s.ex2MatchRest();eq(s.ex2BcTodo('F').n,1);
+s.ex2Tick('F','h');eq(s.ex2BcTodo('F').n,0);
+s.ex2Tick('F','h');s.ex2MatchRest();eq(s.ex2BcTodo('F').n,1);
+Object.assign(s,{pxYSym:c=>c.ticker,pxAuto:{},validSessionDate:d=>!!d,marketAge:()=>0,
+  setClosures:()=>new Set(),ux3IsSession:()=>true});
+for(const ticker of ['ABC.BK','XYZ']){
+  const d='2026-12-15',f=s.pxAuto[ticker]={daily:{date:d,close:20,suspect:false},
+    brokerBars:[{date:d,low:17,high:23}]};
+  const x={kind:'core',ref:{ticker}};
+  const touch=(short=false,since='2026-12-14',ack='')=>s.ex2BcRange(x,short?23:17,short,since,ack).hit;
+  eq(touch().date,d);eq(touch(true).date,d);
+  eq(touch(false,d).uncertain,true);eq(touch(false,'2026-12-16'),null);
+  eq(touch(false,d,d),null);
+  f.daily.suspect=true;eq(touch(),undefined);f.daily.suspect=false;
+  s.marketAge=()=>1;eq(touch(),undefined);s.marketAge=()=>0;
+  f.brokerBars[0].high=16;eq(touch(),undefined);
+}
 console.log('Execution:',count,'checks passed');

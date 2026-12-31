@@ -16577,6 +16577,69 @@ function ex2NotPlacedOpen(account){
   ex2Sheet(`${ex2Head(`Not placed · ${n} of ${rows.length}`)}<div class="ex2-m">${message}</div>${pending}${history ? `<details><summary>Placed or not taken (${rows.length-n})</summary>${history}</details>` : ''}`, 'notplaced');
 }
 /* 2 · Check broker */
+// Broker observations are manual evidence, never fills or risk-engine authorizations.
+function ex2BcRange(it,stop,short,since,ack){
+  const c=it.ref;
+  if(it.kind!=='core'||!c?.ticker||!(stop>0)||!since)return {note:'ตรวจช่วงราคาเอง'};
+  const key=pxYSym(c), market=key.endsWith('.BK')?'TH':'US';
+  const feed=pxAuto[key], d=feed?.daily, bars=feed?.brokerBars;
+  const missing={note:'ไม่มี High/Low ล่าสุด'};
+  if(!Array.isArray(bars)||!bars.length||d?.suspect!==false||!validSessionDate(d.date)||
+     marketAge(d.date,market)!==0||feed.suspect&&feed.closeDate===d.date)return missing;
+  let prev='',hit=null;
+  for(const b of bars){
+    if(!validSessionDate(b?.date)||b.date<=prev||!Number.isFinite(b.low)||!Number.isFinite(b.high)||
+       !(b.low>0&&b.high>=b.low)||!(market==='TH'?setClosures(b.date.slice(0,4))&&
+       !setClosures(b.date.slice(0,4)).has(b.date.slice(5))&&![0,6].includes(new Date(b.date).getUTCDay()):ux3IsSession(b.date)))return missing;
+    prev=b.date;
+    if(b.date<since||b.date<=ack)continue;
+    if(short?b.high>=stop:b.low<=stop)hit={date:b.date,stop,uncertain:b.date===since};
+  }
+  const last=bars[bars.length-1];
+  if(prev!==d.date||!(Number.isFinite(d.close)&&d.close>=last.low-0.000051&&d.close<=last.high+0.000051))return missing;
+  return {hit,note:''};
+}
+function ex2BcEvidence(it,pv,acct,sig,qty){
+  const ref=it.ref, stop=+(pv.stop||it.sl)||0;
+  const tradeId=it.kind==='sat'?ref.accts?.[acct]?.trade_id:ref.trade_id;
+  const trade=tradeId?getBookSafe(acct)?.trades?.find(t=>t.id===tradeId&&t.status==='open'):null;
+  const prior=ln4Cfg().brokerEvidence?.[acct]?.[it.id]||{};
+  const since=[trade?.date,ref.lots?.[0]?.date,...(Array.isArray(ref.stopHistory)?ref.stopHistory:[]).filter(x=>x&&x.layer!=='acc').map(x=>x.date)]
+    .filter(x=>typeof x==='string'&&/^\d{4}-\d{2}-\d{2}/.test(x)).map(x=>x.slice(0,10)).sort().pop();
+  const basis=JSON.stringify([sig,tradeId,since,ref.stopHistory?.length,trade?.sl,trade?.stopConfirmedAt,trade?.stopConfirmed,ref.stopAcc]);
+  const same=prior.basis===basis, proof=prior.proof;
+  const covered=same&&!!proof&&proof.price===stop&&proof.qty===qty&&qty>0&&stop>0;
+  const range=ex2BcRange(it,stop,pv.dir==='short',since,same?prior.ack||'':'');
+  const hit=range.hit||prior.hit||null;
+  const split=!!ref.acc_trade_id&&+ref.stopAcc>0&&+ref.stopAcc!==stop;
+  const valid=stop>0&&qty>0&&Number.isFinite(qty)&&Number.isFinite(stop)&&!split&&!(trade?.sl>0&&+trade.sl!==stop);
+  const note=hit?(hit.uncertain?'อาจแตะ SL ในวันเปิดหรือปรับ Stop':'แตะ SL')+' '+hit.stop+' · '+hit.date+' · ตรวจ Broker':range.note;
+  const label=proof?'Broker '+proof.price+' × '+proof.qty+' · '+new Date(Date.parse(proof.at)+7*3600000).toISOString().slice(0,10)+(covered?'':' · ตรวจใหม่'):
+    trade?.stopConfirmed&&+trade.sl===stop?'เคยยืนยัน Stop · ตรวจ Qty':'ยังไม่ยืนยัน Broker SL';
+  return {basis,stop,qty,covered,valid,hit,note,label,proof,changed:!!prior.basis&&!same,
+    pending:!!range.hit&&JSON.stringify(range.hit)!==JSON.stringify(prior.hit)};
+}
+// Persist a newly observed breach once, even if the next snapshot has no range.
+function ex2BcLatch(groups){
+  if(!groups.some(g=>g.rows.some(r=>r.ev?.pending))||typeof tdCanWrite!=='function'||!tdCanWrite()||EX2.latching)return;
+  EX2.latching=true;
+  const owner=uid;
+  queueMicrotask(()=>{
+    try{
+      if(owner!==uid||!tdCanWrite())return;
+      const fresh=ex2BcRows();
+      if(!fresh.some(g=>g.rows.some(r=>r.ev?.pending)))return;
+      ln4Write(o=>{
+        const all=o.brokerEvidence ||= {};
+        for(const g of fresh)for(const r of g.rows)if(r.ev?.pending){
+          const book=all[g.acct] ||= {};
+          (book[r.id] ||= {}).hit=r.ev.hit;
+        }
+      });
+    }finally{EX2.latching=false;}
+  });
+}
+
 function ex2BcGet(acct){ const b = (ln4Cfg().brokerCheck || {})[acct]; return (b && b[thaiToday()]) || null; }
 function ex2BcRows(scope = null){
   const by = new Map(), items = bdItems();
@@ -16591,12 +16654,15 @@ function ex2BcRows(scope = null){
     function add(lv){
       const ord = lv != null, level = ord && (it.levels || [])[lv], leg = ord && legs.find(l=>l.px === (level && level.px));
       const px = ord && level ? level.px : it.entry;
-      const qty = ord ? (level && level.qty || leg && leg.qty || (legs.length === 1 && legs[0].qty) || 0) : pv.heldQty;
+      const qty = ord ? (level && level.qty || leg && leg.qty || (legs.length === 1 && legs[0].qty) || 0) : Math.max(0,(+pv.heldQty||0)-(it.kind==='sat'?0:(pv.legs||[]).reduce((n,l)=>n+(l.out&&l.done?+l.qty||0:0),0)));
       const id = ord && (it.status === 'hold' || lv !== 0) ? it.id + '#' + lv : it.id;
       const stamp = ord ? ((meta.placedLv || {})[lv] || meta.placedAt) : ref.created_at;
-      const sig = JSON.stringify([it.id,it.sym,lv,pv.dir,px,qty,pv.stop,it.sl,it.tp,stamp,meta.placedAt,ref.bias]);
+      let sig = JSON.stringify([it.id,it.sym,lv,pv.dir,px,qty,pv.stop,it.sl,it.tp,stamp,meta.placedAt,ref.bias]);
       const ticket = ord ? td6bE((pv.dir === 'short' ? 'Short ' : 'Long ') + (qty ? '#' + pvQtyTxt(qty,pv) + ' ' : '') + '@ ' + td3Num(px) + (it.sl ? ' · SL ' + td3Num(it.sl) : '')) : ex2Ticket(it);
-      by.get(acct).push({id,source:it.id,sym:it.sym,lv,status:ord ? 'ord' : 'hold',sig,ticket});
+      const ev=ord?null:ex2BcEvidence(it,pv,acct,sig,qty);
+      if(ev)sig=ev.basis;
+      const detail=ev?td6bE('#'+qty+' · Plan SL '+(ev.stop||'—')):ticket;
+      by.get(acct).push({id,source:it.id,sym:it.sym,lv,status:ord ? 'ord' : 'hold',sig,ticket:detail,ev});
     }
     if(it.status === 'hold') add(null);
     for(const lv of it.placed || []) add(lv);
@@ -16605,14 +16671,26 @@ function ex2BcRows(scope = null){
   return [...by].sort(([a],[b])=>order.indexOf(a)-order.indexOf(b)).map(([acct,rows])=>{
     const ac = acctList.find(x=>x.id === acct), tag = ac && lrAcctTag(ac), c = ex2BcGet(acct);
     const marks = new Map((c && Array.isArray(c.marks) ? c.marks : []).map(m=>[m.id,m.sig]));
-    const ids = new Set(rows.filter(x=>marks.get(x.id) === x.sig).map(x=>x.id));
+    const history=ln4Cfg().brokerCheck?.[acct]||{};
+    const last=new Map();
+    for(const d of Object.keys(history).sort().reverse()){
+      if(d>=thaiToday())continue;
+      for(const m of history[d]?.marks||[])if(!last.has(m.id))last.set(m.id,{day:d,sig:m.sig});
+    }
+    for(const row of rows){
+      const prev=last.get(row.id);
+      if(prev&&!marks.has(row.id))row.ticket+=prev.sig===row.sig?' · ตรวจล่าสุด '+td6bE(prev.day):' · เปลี่ยนจากครั้งก่อน';
+    }
+    const ids = new Set(rows.filter(x=>marks.get(x.id) === x.sig && (!x.ev||x.ev.covered&&x.ev.valid&&!x.ev.hit)).map(x=>x.id));
     rows.sort((a,b)=>a.status.localeCompare(b.status) || String(a.sym).localeCompare(String(b.sym)));
     return {acct,tag,name:tag === 'M' ? 'MAIN' : tag === 'F' ? 'FAM' : String(ac && ac.name || acct).toUpperCase(),rows,ids,at:c && c.at || ''};
   });
 }
 function ex2BcTodo(scope = null){
   const q = {n:0,t:0,at:'',pending:[],orders:0,holdings:0};
-  for(const g of ex2BcRows(scope)){
+  const groups=ex2BcRows(scope); ex2BcLatch(groups);
+  q.touches=groups.reduce((n,g)=>n+g.rows.filter(r=>r.ev?.hit).length,0);
+  for(const g of groups){
     for(const row of g.rows) if(!g.ids.has(row.id)) q[row.status==='ord'?'orders':'holdings']++;
     if(g.rows.length > g.ids.size) q.pending.push({acct:g.acct,n:g.rows.length-g.ids.size});
     q.t += g.rows.length; q.n += g.rows.length - g.ids.size;
@@ -16630,27 +16708,54 @@ function ex2BcCurrent(){
   if(shown && shown.day === thaiToday() && groups.length === shown.groups.length && groups.every(g=>{
     const old = shown.groups.find(x=>x.acct === g.acct);
     return old && old.rows.length === g.rows.length && g.rows.every(row=>
-      old.rows.some(x=>x.id === row.id && x.sig === row.sig) && old.ids.has(row.id) === g.ids.has(row.id));
+      old.rows.some(x=>x.id === row.id && x.sig === row.sig && JSON.stringify([x.ev?.hit,x.ev?.proof])===JSON.stringify([row.ev?.hit,row.ev?.proof])) && old.ids.has(row.id) === g.ids.has(row.id));
   })) return groups;
   ex2BrokerRender(shown?.scope); ln4Toast('Broker list changed · review again');
   return null;
 }
-function ex2BcWrite(acct,id){
+function ex2BcWrite(acct,id,actual=null){
   const groups = ex2BcCurrent(); if(!groups) return;
   const day = thaiToday(), at = new Date().toISOString();
   const ok = ln4Write(o=>{
-    const b = o.brokerCheck = o.brokerCheck || {};
+    const b = o.brokerCheck ||= {};
     for(const g of groups){
       if(acct != null && g.acct !== acct) continue;
-      const rows = g.rows.filter(x=>acct == null || (g.ids.has(x.id) !== (x.id === id)));
-      const history = b[g.acct] = b[g.acct] || {};
-      // Keep legacy IDs for older clients. Only today's signatures are needed.
-      for(const d of Object.keys(history)) if(d < day && history[d]) delete history[d].marks;
-      history[day] = {at,rowIds:rows.map(x=>x.id),marks:rows.map(({id,sig})=>({id,sig}))};
+      const history = b[g.acct] ||= {};
+      const old = history[day]?.marks||[], marks=[];
+      for(const row of g.rows){
+        const ev=row.ev, on=g.ids.has(row.id), selected=acct!=null&&row.id===id;
+        if(selected&&on&&!actual){
+          if(ev&&o.brokerEvidence?.[g.acct])delete o.brokerEvidence[g.acct][id];
+          continue;
+        }
+        if(selected&&ev){
+          if(!ev.valid)continue;
+          const book=(o.brokerEvidence ||= {})[g.acct] ||= {};
+          const proof={price:actual?.price??ev.stop,qty:actual?.qty??ev.qty,at};
+          const match=proof.price===ev.stop&&proof.qty===ev.qty;
+          const previous=book[row.id];
+          book[row.id]={basis:ev.basis,proof,
+            ack:match&&ev.hit?ev.hit.date:previous?.basis===ev.basis?previous.ack||'':'',
+            hit:match?null:ev.hit};
+          if(!match)continue;
+        }else if(!on&&!selected&&(acct!=null||ev&&(!ev.covered||!ev.valid||ev.hit)))continue;
+        marks.push({id:row.id,sig:row.sig,at:on&&!selected?old.find(m=>m.id===row.id)?.at||at:at});
+      }
+      // Retain a rolling month of signatures. Daily checks still reset at midnight.
+      for(const d of Object.keys(history)) if(Date.parse(day)-Date.parse(d)>31*86400000)delete history[d];
+      history[day]={at,rowIds:marks.map(m=>m.id),marks};
     }
   });
   if(ok === false) ln4Toast('Check not saved · retry after sync');
   ex2BrokerRender(EX2.brokerSheet?.scope);
+}
+function ex2BcReport(btn,acct,id){
+  const [price,qty]=Array.from(btn.parentElement.querySelectorAll('input'),i=>{
+    const raw=i.value.trim();
+    return /^\d+(?:[.,]\d+)?$/.test(raw)?Number(raw.replace(',','.')):NaN;
+  });
+  if(![price,qty].every(n=>Number.isFinite(n)&&n>0))return ln4Toast('ตรวจราคา SL และ Qty');
+  ex2BcWrite(acct,id,{price,qty});
 }
 function ex2Tick(acct,id){ ex2BcWrite(acct,id); }
 function ex2MatchRest(){ ex2BcWrite(null,null); }
@@ -16663,17 +16768,23 @@ function ex2OrderAction(acct,id,fill){
   if(fill) bdFill(row.source,row.lv); else bdCancelLv(row.source,row.lv);
 }
 function ex2BrokerRender(scope = null){
-  const G = ex2BcRows(scope), e = td6bE; EX2.brokerSheet = {scope,day:thaiToday(),groups:G}; let rest = 0; G.forEach(g=>g.rows.forEach(it=>{ if(!g.ids.has(it.id)) rest++; }));
+  const G = ex2BcRows(scope), e = td6bE; ex2BcLatch(G); EX2.brokerSheet = {scope,day:thaiToday(),groups:G}; let rest = 0; G.forEach(g=>g.rows.forEach(it=>{ if(!g.ids.has(it.id)&&(!it.ev||it.ev.covered&&it.ev.valid&&!it.ev.hit)) rest++; }));
   const body = G.map(g=>{
     const done = g.rows.length > 0 && g.rows.every(it=>g.ids.has(it.id)), k = g.rows.filter(it=>g.ids.has(it.id)).length, ac = acctList.find(y=>y.id === g.acct);
     return `<div class="ex2-g" data-ex2-acct="${e(g.acct)}" data-ex2-done="${done ? 1 : 0}"><span class="lab ex2-gh" data-ex2-gh>${ac && acctList.length > 1 ? lrAcctPill(ac) + ' ' : ''}${e(g.name)} · ${done ? 'checked ' + e(ex2Hm(g.at)) : k + '/' + g.rows.length + ' checked'}</span>${g.rows.map(it=>{
-      const on = g.ids.has(it.id), q = td6cQ(it.id), ord = it.status === 'ord';
-      return `<div class="ex2-r${on ? ' on' : ''}" data-ex2-row="${e(it.id)}" data-ex2-on="${on ? 1 : 0}"><div class="t"><b>${e(it.sym)}</b> <span class="mut">${ord ? 'order' : 'holding'}</span><div class="l2">${it.ticket}</div></div>`
+      const on = g.ids.has(it.id), q = td6cQ(it.id), ord = it.status === 'ord', v=it.ev;
+      const info=!v?'':`<div class="l2">${e(v.label)}${v.changed?' · แผนเปลี่ยน':''}</div>
+        ${v.note?`<div class="l2" style="color:#965000">${e(v.note)}</div>`:''}
+        ${!v.valid?'ตรวจแผนและจำนวนแยกไม้':`<details><summary>Broker SL / Qty</summary>
+          <input aria-label="Broker SL" placeholder="SL" inputmode="decimal" style="width:95%">
+          <input aria-label="Broker Qty" placeholder="Qty" inputmode="decimal" style="width:95%">
+          <button type="button" class="ex2-lk" onclick="ex2BcReport(this,'${td6cQ(g.acct)}','${q}')">บันทึกที่ตรวจ</button></details>`}` ;
+      return `<div class="ex2-r${on ? ' on' : ''}" data-ex2-row="${e(it.id)}" data-ex2-on="${on ? 1 : 0}"><div class="t"><b>${e(it.sym)}</b> <span class="mut">${ord ? 'order' : 'holding'}</span><div class="l2">${it.ticket}</div>${info}</div>`
         + `<button type="button" class="ex2-lk" data-ex2-edit onclick="ex2Edit('${td6cQ(it.source)}')">Edit</button>${ord ? `<button type="button" class="ex2-lk a" data-ex2-filled onclick="ex2OrderAction('${td6cQ(g.acct)}','${q}',true)">Filled?</button><button type="button" class="ex2-lk" data-ex2-cancel onclick="ex2OrderAction('${td6cQ(g.acct)}','${q}',false)">Cancel</button>` : ''}`
-        + `<button type="button" class="ex2-ck${on ? ' on' : ''}" data-ex2-ck="${e(it.id)}" aria-pressed="${on}" aria-label="Matches the broker" onclick="ex2Tick('${td6cQ(g.acct)}','${q}')">✓</button></div>`;
+        + `<button type="button" class="ex2-ck${on ? ' on' : ''}" data-ex2-ck="${e(it.id)}" ${v&&!v.valid?'disabled':''} aria-pressed="${on}" aria-label="Matches the broker" onclick="ex2Tick('${td6cQ(g.acct)}','${q}')">✓</button></div>`;
     }).join('')}</div>`;
   }).join('') || '<div class="ex2-m">No orders or holdings to check.</div>';
-  ex2Sheet(`${ex2Head('Check broker')}<div class="ex2-m">Tap ✓ on each row that matches the broker, fix a row, or match the rest.</div>${body}<button type="button" class="btn pri ex2-b ex2-wide" data-ex2-rest ${rest ? '' : 'disabled'} onclick="ex2MatchRest()">${rest ? 'All match (' + rest + ') ✓' : 'Checked ✓'}</button>`, 'broker');
+  ex2Sheet(`${ex2Head('Check broker')}<div class="ex2-m">✓ ยืนยันว่า SL และ Qty ตรงกับ Broker · ถ้าต่างให้กรอก Broker SL / Qty · All match ข้าม Stop ที่ยังไม่ยืนยันหรือมีคำเตือน</div>${body}<button type="button" class="btn pri ex2-b ex2-wide" data-ex2-rest ${rest ? '' : 'disabled'} onclick="ex2MatchRest()">${rest ? 'All match (' + rest + ') ✓' : G.some(g=>g.ids.size<g.rows.length)?'ตรวจทีละรายการ':'Checked ✓'}</button>`, 'broker');
 }
 function ex2BrokerOpen(scope = null){ ex2BrokerRender(scope); }
 /* 3 · Decide */
@@ -18167,7 +18278,7 @@ function todayTask(x,a,single){
   const pv=x._vs2Pv || {}, p=vs2Price, it=x.it;
   if(x.broker){
     const q=x.broker;
-    return {event:q.n+' pending', detail:single ? q.orders+' order'+(q.orders===1?'':'s')+' · '+q.holdings+' held' : q.pending.map(g=>re1Name(g.acct)+' '+g.n).join(' · '), label:'Check ›'};
+    return {event:q.n+' pending'+(q.touches?' · ตรวจ SL '+q.touches:''), detail:single ? q.orders+' order'+(q.orders===1?'':'s')+' · '+q.holdings+' held' : q.pending.map(g=>re1Name(g.acct)+' '+g.n).join(' · '), label:'Check ›'};
   }
   if(a.k==='fill'){
     const lv=it.levels?.[it.firstPlaced];

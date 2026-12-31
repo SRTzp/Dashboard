@@ -34,9 +34,15 @@ def daily_chart(symbol, now):
     result = chart(symbol, '1d')
     th = symbol.endswith('.BK')
     zone = ZoneInfo('Asia/Bangkok' if th else 'America/New_York')
-    closes = result['indicators']['quote'][0]['close']
+    quote = result['indicators']['quote'][0]
+    closes = quote['close']
     days = [(dt.datetime.fromtimestamp(stamp, zone).date(), v)
             for stamp, v in zip(result['timestamp'], closes, strict=True) if v is not None]
+    if all(isinstance(quote.get(k), list) and len(quote[k]) == len(closes) for k in ('low', 'high')):
+        days = prices.PriceHistory(days, [
+            (dt.datetime.fromtimestamp(t, zone).date(), lo, hi, c)
+            for t, lo, hi, c in zip(result['timestamp'], quote['low'], quote['high'], closes, strict=True)
+        ])
     target = prices.us_sessions.last_completed_session(now)
     if th or any(d == target for d, _ in days) or not any(d < target for d, _ in days):
         return days
@@ -58,7 +64,7 @@ def daily_chart(symbol, now):
     return days
 
 
-def repair(symbols, now, read, fetch, save, sleep=time.sleep, fallback=None, issues=None):
+def repair(symbols, now, read, fetch, save, sleep=time.sleep, fallback=None, issues=None, needs_ranges=None):
     """Retry only unresolved symbols. A successful provider call is not proof of persistence."""
     targets = prices.expected_sessions(now)
     issues = {} if issues is None else issues
@@ -77,18 +83,26 @@ def repair(symbols, now, read, fetch, save, sleep=time.sleep, fallback=None, iss
                 issues[symbol] = 'calendar unavailable'
                 continue
             stage = 'read'
+            fresh = False
             try:
-                if not valid(read(symbol), date):
+                fresh = valid(read(symbol), date)
+                if not fresh or (needs_ranges and needs_ranges(symbol, date)):
                     stage = 'fetch'
                     source = fallback if delay and fallback else fetch
-                    bars = prices._rows(source(symbol))
+                    history = source(symbol)
+                    bars = prices._rows(history)
                     bar = prices.portfolio_daily(bars, symbol, now)
+                    if fresh and not valid(bar, date):
+                        pending.remove(symbol)
+                        issues.pop(symbol, None)
+                        continue
                     if not valid(bar, date):
                         issues[symbol] = ('no bar' if not bar else 'suspect' if bar['suspect']
                                           else 'last bar ' + bar['date'])
                         continue
                     stage = 'save'
-                    save(symbol, bar)
+                    ranges = prices.broker_bars(history, symbol, now)
+                    save(symbol, dict(bar, brokerBars=ranges) if ranges else bar)
                     stage = 'readback'
                     if not valid(read(symbol), date):
                         issues[symbol] = 'readback mismatch'
@@ -96,10 +110,28 @@ def repair(symbols, now, read, fetch, save, sleep=time.sleep, fallback=None, iss
                 pending.remove(symbol)
                 issues.pop(symbol, None)
             except Exception as exc:
+                if fresh and stage in ('fetch', 'save'):
+                    # A range backfill failure must not invalidate a verified close.
+                    pending.remove(symbol)
+                    issues.pop(symbol, None)
+                    continue
                 issues[symbol] = stage + ' ' + type(exc).__name__
                 # Public logs must not expose symbols or credentials.
                 continue
     return not pending
+
+
+def price_patch(data, bar):
+    # Never replace a newer daily bar, or change a valid close in a concurrent repair.
+    old = data.get('daily') or {}
+    if str(old.get('date', '')) > bar['date']:
+        return {}
+    daily = dict(bar)
+    ranges = daily.pop('brokerBars', None)
+    patch = {} if valid(old, bar['date']) else {'daily': daily}
+    if ranges and (patch or old['close'] == daily['close']):
+        patch['brokerBars'] = ranges
+    return patch
 
 
 def main():
@@ -113,33 +145,47 @@ def main():
     books = base.collection('prices')
     def records(name):
         return [doc.to_dict() or {} for doc in base.collection(name).stream()]
+    cards = records('coreCards')
+    portfolio = prices.pick_tickers(cards)
+    range_dates = {}
+
     def read(sym):
-        return (books.document(sym).get().to_dict() or {}).get('daily')
+        data = books.document(sym).get().to_dict() or {}
+        ranges = data.get('brokerBars') or []
+        range_dates[sym] = ranges[-1].get('date') if isinstance(ranges, list) and ranges and isinstance(ranges[-1], dict) else None
+        return data.get('daily')
+
+    def needs_ranges(sym, date):
+        return sym in portfolio and range_dates.get(sym) != date
 
     @firestore.transactional
     def merge(tx, sym, bar):
         ref = books.document(sym)
-        old = (ref.get(transaction=tx).to_dict() or {}).get('daily') or {}
-        if valid(old, bar['date']) or str(old.get('date', '')) > bar['date']:
-            return
-        tx.set(ref, {'daily': bar, 'ySym': sym, 'at': firestore.SERVER_TIMESTAMP}, merge=True)
+        data = ref.get(transaction=tx).to_dict() or {}
+        patch = price_patch(data, bar)
+        if patch:
+            tx.set(ref, dict(patch, ySym=sym, at=firestore.SERVER_TIMESTAMP), merge=True)
 
     def save(sym, bar):
         merge(db.transaction(), sym, bar)
 
-    symbols = prices.pick_rs_tickers(records('coreCards'), records('watchlist'))
+    symbols = prices.pick_rs_tickers(cards, records('watchlist'))
     now = dt.datetime.now(dt.timezone.utc)
     # yfinance writes the requested ticker to stderr on some provider errors.
     import contextlib
     issues = {}
     with open(os.devnull, 'w') as sink, contextlib.redirect_stderr(sink), contextlib.redirect_stdout(sink):
-        ok = repair(symbols, now, read, prices._yf_fetch, save, fallback=lambda s: daily_chart(s, now), issues=issues)
+        ok = repair(symbols, now, read, prices._yf_fetch, save, fallback=lambda s: daily_chart(s, now),
+                    issues=issues, needs_ranges=needs_ranges)
     for issue in sorted({prices.rs_market(y) + ' ' + reason for y, reason in issues.items()}):
         print('Unresolved market:', issue)
     dates = prices.expected_sessions(now)
     if not ok or prices.expected_sessions(dt.datetime.now(dt.timezone.utc)) != dates:
         print('Incomplete daily prices. Retaining previous bars for unresolved quotes.')
         return 1
+    missing = sum(needs_ranges(sym, dates[prices.rs_market(sym)]['daily']) for sym in portfolio)
+    if missing:
+        print('Portfolio instruments awaiting complete session ranges:', missing)
     label = 'SET ' + dates['th']['daily'] + ' US ' + dates['us']['daily']
     print('Verified ' + label)
     if os.getenv('GITHUB_OUTPUT'):
