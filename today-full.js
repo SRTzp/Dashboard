@@ -94,6 +94,58 @@ function button(title,fn,cls=''){
   el.addEventListener('click',e=>{e.stopPropagation();fn()});
   return el;
 }
+// Allocate whole ticker lanes using the unfiltered plan counts. Filters, quotes
+// and selection do not participate in sizing. Each portfolio shares one row.
+function sizeMatrix(matrix,perCell){
+  const counts=[...matrix.querySelectorAll('.portblock')].map(block=>{
+    const row=perCell.filter(c=>block.contains(c.slot)).map(c=>c.items.length);
+    block.classList.toggle('ftVacant',!row.some(Boolean));
+    return row;
+  });
+  if(!counts.length||counts.some(row=>row.length!==3))return;
+  const peak=[0,1,2].map(i=>Math.max(...counts.map(row=>row[i])));
+  let previous;
+  function fit(){
+    const width=matrix.clientWidth,phone=mobile.matches;
+    const label=phone?Math.max(72,Math.min(82,Math.floor(width*.21))):innerWidth<=1050?85:105;
+    const key=[width,label,phone].join('/');
+    if(!width||previous===key)return;
+    previous=key;
+    const room=width-label,step=phone?69:103;
+    const minimum=peak.map((n,i)=>n?(phone?68:106):(phone?[43,55,49]:[72,88,82])[i]);
+    const spare=room-minimum.reduce((a,b)=>a+b,0);
+    if(spare<0||!peak.some(Boolean)){
+      matrix.style.removeProperty('--ft-columns');
+      return;
+    }
+    const budget=Math.floor(spare/step);
+    const cap=peak.map(n=>Math.max(0,Math.min(n-1,phone?1:budget)));
+    let best=Infinity,lanes;
+    for(let a=0;a<=cap[0];a++)for(let b=0;b<=Math.min(cap[1],budget-a);b++)
+      for(let c=0;c<=Math.min(cap[2],budget-a-b);c++){
+        const trial=[a+1,b+1,c+1];
+        const lines=counts.reduce((sum,row)=>sum+Math.max(...row.map((n,i)=>Math.ceil(n/trial[i]))),0);
+        // Prefer fewer extra lanes when another column cannot shorten the table.
+        const score=lines*(budget+1)+a+b+c;
+        if(score<best){best=score;lanes=trial}
+      }
+    // Fractional tracks can shrink immediately while the next layout is pending.
+    const remaining=spare-(lanes[0]+lanes[1]+lanes[2]-3)*step;
+    const units=lanes.reduce((sum,n,i)=>sum+(peak[i]?n:0),0);
+    const tracks=minimum.map((px,i)=>{
+      const weight=px+(lanes[i]-1)*step+remaining*lanes[i]/units;
+      return peak[i]?'minmax(0,'+weight+'fr)':px+'px';
+    });
+    matrix.style.setProperty('--ft-columns',label+'px '+tracks.join(' '));
+  }
+  fit();
+  // A width change can change grid height. Write outside observer delivery.
+  matrix._fitColumns=fit;
+  const observer=new ResizeObserver(()=>{
+    if(matrix.isConnected)setTimeout(fit,0);
+  });
+  observer.observe(matrix);
+}
 function render(daily){
   const board=daily.querySelector('.portview'),matrix=board?.querySelector('.matrix');
   if(!matrix||!model||!window.renderTodayFocus)return;
@@ -132,6 +184,7 @@ function render(daily){
   }
   for(const c of perCell){c.more.className='ftMore';c.slot.append(c.more)}
   update(local);
+  sizeMatrix(matrix,perCell);
 }
 function select(local,row){
   current=row.id;rememberFocus(row);
@@ -291,6 +344,7 @@ function refresh(host){
   const daily=host.querySelector('.dailyDE');
   if(daily)try{market(daily)}catch(err){console.warn('Today market',err)}
 }
+window.addEventListener('resize',()=>document.querySelector('#tabToday .ftActive .matrix')?._fitColumns?.());
 mobile.addEventListener('change',()=>{const l=document.querySelector('#tabToday .dailyDE')?._full;if(l)update(l)});
 window.fullToday={get revision(){return revision},prepare,mount,refresh,clear};
 })();

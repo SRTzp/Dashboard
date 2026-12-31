@@ -15,7 +15,7 @@
 #tabToday .ftBar [data-level=fill],#tabToday .ftBar [data-level=review]{background:#fff3dc;color:#885008}
 html body #mainWrap #tabToday .dailyDE .ftZone.ftActive {
  & .portview{min-width:0;overflow:visible!important;top:0!important}
- & .matrix[data-td6b-cards]{display:grid!important;grid-template-columns:105px 2fr 2fr 3fr!important;gap:0!important;align-items:stretch!important;border-radius:14px;background:#fff;min-width:0;overflow:hidden}
+ & .matrix[data-td6b-cards]{display:grid!important;grid-template-columns:var(--ft-columns,105px 2fr 2fr 3fr)!important;gap:0!important;align-items:stretch!important;border-radius:14px;background:#fff;min-width:0;overflow:hidden}
  & .matrix .phasehead{display:block!important;background:#f1f6fc;padding:10px 6px!important;font-size:13px!important;color:#34506b}
  & .matrix .portblock,& .matrix .portblock>.parts,& .matrix .td6b-sec{display:contents!important}
  & .matrix .portblock .fold,& .matrix .subhead,& .matrix .labelcell>small{display:none!important}
@@ -34,17 +34,17 @@ html body #mainWrap #tabToday .dailyDE .ftZone.ftActive {
  & .matrix .tradeRow.td6b-it button.ftPick[aria-pressed=true]{box-shadow:inset 0 0 0 2px #116ac3!important}
 }
 @media(max-width:1050px){
- html body #mainWrap #tabToday .dailyDE .ftZone.ftActive .matrix[data-td6b-cards]{grid-template-columns:85px repeat(3,minmax(0,1fr))!important}
+ html body #mainWrap #tabToday .dailyDE .ftZone.ftActive .matrix[data-td6b-cards]{grid-template-columns:var(--ft-columns,85px repeat(3,minmax(0,1fr)))!important}
 }
 @media(max-width:759px){
  #tabToday .ftZone.ftActive{display:block;isolation:isolate}
  #tabToday .ftZone [data-full-focus]{top:auto;bottom:calc(66px + env(safe-area-inset-bottom));margin-top:6px}
  #tabToday .ftBar button,#tabToday .ftZone .ftMore button{font-size:12px;padding:6px;min-height:44px}
  html body #mainWrap #tabToday .dailyDE .ftZone.ftActive{
-  & .matrix[data-td6b-cards]{grid-template-columns:.95fr repeat(3,minmax(0,1fr))!important;padding:0!important}
+  & .matrix[data-td6b-cards]{grid-template-columns:var(--ft-columns,.95fr repeat(3,minmax(0,1fr)))!important;padding:0!important}
   & .matrix .phasehead{font-size:11px!important;padding:8px 2px!important;white-space:normal!important}
   & .matrix .portname{font-size:11px!important;overflow-wrap:anywhere}
-  & .matrix .day-stage .slot{grid-template-columns:minmax(0,1fr)!important}
+  & .matrix .day-stage .slot{grid-template-columns:repeat(auto-fit,minmax(min(100%,max(64px,calc(50% - 2.5px))),1fr))!important}
   & .matrix .tradeRow.td6b-it button.ftPick{flex-direction:column;justify-content:center;padding:5px 1px!important;font-size:12px!important}
   & .matrix .portblock .labelcell,& .matrix .parts .day-stage{padding:5px 2px!important}
  }
@@ -57,4 +57,9 @@ html body:has(#tabsMain #tabBtnToday.on) #mainWrap #tabToday .dailyDE {
 @media(max-width:759px){
  html body:has(#tabBtnToday.on) #mainWrap #tabToday .dailyDE .ftBar button{min-height:44px!important;font-size:12px!important}
  html body:has(#tabBtnToday.on):has(.ftZone.ftActive .tfPhone) #scrollTopBtn.show{bottom:calc(258px + env(safe-area-inset-bottom,0px))}
+}
+
+html body #mainWrap #tabToday .dailyDE .ftZone.ftActive .matrix .portblock.ftVacant {
+ & .labelcell,& .parts .day-stage{padding-block:3px!important;min-height:0!important}
+ & .day-empty{padding-block:0!important}
 }

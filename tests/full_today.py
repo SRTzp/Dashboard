@@ -21,6 +21,15 @@ def check(pw, width):
         assert no_overflow(page)
         assert find('.tfCard').count()==1
         assert find('.tfSelect').count()==0
+        matrix=find('.ftActive .matrix')
+        def widths():
+            return matrix.evaluate("""m=>Array.from(m.querySelectorAll('.phasehead'),h=>h.getBoundingClientRect().width)""")
+        initial=widths()
+        print('Matrix widths',initial,flush=True)
+        assert len(initial)==4 and initial[1]>initial[3],initial
+        assert matrix.locator('.ftVacant').count()>=1
+        assert matrix.evaluate("""m=>m.scrollWidth<=m.clientWidth+1&&
+            [...m.querySelectorAll('.ftVacant .labelcell')].every(c=>c.offsetHeight<55)""")
         picks=find('.ftPick:visible')
         picks.last.click()
         selected=find('.ftPick[aria-pressed=true]')
@@ -29,7 +38,12 @@ def check(pw, width):
         if width<760:
             assert 6<=picks.count()<30
             find('.ftBar').get_by_text('Expand All').click()
-            assert picks.count()==30
+            assert picks.count()==30 and widths()==initial
+            if width>=375:
+                assert matrix.evaluate("""m=>[...m.querySelectorAll('.slot')].some(s=>{
+                  const chips=[...s.querySelectorAll('.ftPick')].filter(b=>b.offsetWidth);
+                  return chips.length>=4 && chips[0].getBoundingClientRect().top===chips[1].getBoundingClientRect().top
+                })""")
             find('.ftBar').get_by_text('Collapse All').click()
         else:
             assert picks.count()==30
@@ -44,6 +58,7 @@ def check(pw, width):
         assert picks.count()==0
         find('.ftManage').click()
         find('.ftFilter[data-level=urgent]').click()
+        assert widths()==initial
         print('action count',picks.count(),flush=True)
         assert picks.count()>=6
         picks.first.click()
@@ -64,6 +79,7 @@ def check(pw, width):
             }''')
             page.wait_for_timeout(320)
             assert symbol.inner_text()!=first
+        assert widths()==initial
         find('[data-tm-id=rrg] summary').click()
         find('[data-tm-period=W]').click()
         assert find('[data-tm-period=W]').get_attribute('aria-pressed')=='true'
