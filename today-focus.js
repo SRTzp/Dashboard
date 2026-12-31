@@ -151,6 +151,7 @@
     } else if (valid(row.last)&&valid(row.entry)) {
       distance=(row.last>row.entry?'เหนือ Entry ':'ห่าง Entry ')+(Math.abs(row.last-row.entry)/row.last*100).toFixed(2)+'%';
     }
+    const ready=row.readyOrder&&valid(row.qty)&&valid(row.entry)&&valid(row.sl)&&row.entry!==row.sl;
     const context = [row.account,row.strategy,stages[row.stage],row.short?'Short':''].filter(Boolean).map(esc).join(' · ');
     const stat = (name,value)=>'<div><span class="tfDim">'+name+'</span><b>'+value+'</b></div>';
     const display=valid(row.last)?'● '+price(row.last):valid(row.reference)?'○ '+price(row.reference):'รอยืนยันราคา';
@@ -159,7 +160,7 @@
       '<div class="tfDim">'+context+'</div><div class="tfQuote"><b style="color:'+(valid(row.last)?'#1666ce':'#536983')+'">'+display+'</b><span>'+distance+'</span></div>'+
       (row.asOf?'<div class="tfDim">'+esc(row.asOf)+'</div>':'')+
       visual(row)+'<div class="tfStats">'+stat('Qty',qty)+stat('Size',amount)+
-      stat(holding?'เวลาเข้า':row.status==='fill'?'เวลาส่งคำสั่ง':'เวลา',esc(row.time||'—'))+'</div>'+
+      (ready?stat('Risk',price(Math.abs(row.entry-row.sl)*row.qty)):stat(holding?'เวลาเข้า':row.status==='fill'?'เวลาส่งคำสั่ง':'เวลา',esc(row.time||'—')))+'</div>'+
       (row.action?'<button class="tfAction" type="button">'+esc(row.action.label)+' ›</button>':'');
   }
 

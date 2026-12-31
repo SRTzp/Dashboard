@@ -7013,7 +7013,15 @@ html body #mainWrap #tabWatch .aiChips .seg button[data-key]{font-size:12px!impo
  html body #mainWrap #tabWatch .aiEvidenceHead :is(.sh-m,.sh-a){display:flex;flex:0 0 auto;width:100%;flex-wrap:wrap;justify-content:flex-start;gap:6px;margin:0}
  html body #mainWrap #tabWatch .aiEvidenceHead .sh-a button{padding-inline:9px}
 }
-</style></head>
+</style><style>
+.core-sheet .ccSh .fillFields{display:grid;grid-template-columns:repeat(var(--cols,3),minmax(0,1fr)) 44px;gap:8px;align-items:end;margin:10px 0}
+.core-sheet .ccSh .fillFields .ccF{min-width:0;margin:0}
+.core-sheet .ccSh .fillFields input{min-width:0;width:100%;font-size:16px;padding:8px 5px;min-height:44px}
+.fillDateBtn{border:1px solid currentColor;border-radius:10px;background:transparent;color:inherit;width:44px;height:44px;display:grid;place-items:center}
+.core-sheet .ccSh .fillFields .fillDay{grid-column:1/-1}
+.core-sheet .ccSh .fillDay[hidden]{display:none!important}
+</style>
+</head>
 <body>
 <div id="planPullHint" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 14V2M3 7l5-5 5 5"/></svg>New Plan</div>
 
@@ -10630,7 +10638,7 @@ function actionCore(c){
   const rows=getBook(c.acct).trades;
   const leg=id=>id && actionTrade(rows.find(t=>t.id===id));
   return JSON.stringify([c.id,c.acct,c.ticker,c.market,c.status,c.archived,c.trade_id,leg(c.trade_id),
-    c.acc_trade_id,leg(c.acc_trade_id),c.stop,c.plan,c.ln4?.placedLv,c.ln4?.stockPartial,c.entrySplit,c.mt1?.qty0,c.mt1?.sales]);
+    c.acc_trade_id,leg(c.acc_trade_id),c.stop,c.plan,c.ln4?.placedAt,c.ln4?.placedLv,c.ln4?.stockOrders,c.ln4?.stockPartial,c.entrySplit,c.mt1?.qty0,c.mt1?.sales]);
 }
 function actionSat(i,acct){
   if(!i)return null;
@@ -21817,12 +21825,12 @@ function cl2FillOpen(id, accId, t){
   setTimeout(()=>{ const el = document.getElementById('cl2FillPx'); if(el){ try{ el.focus(); el.select(); }catch(x){} } }, 60);
 }
 function cl2FillIn(){
-  const el = coreEl('cl2FillPx'), er = coreEl('csErr'), v = coreNum(el.value), msg = v > 0 ? '' : '⚠ Type the price you got, a number above 0';
+  const el = coreEl('cl2FillPx'), er = coreEl('csErr'), v = fillNumber(el.value), msg = v > 0 ? '' : '⚠ Type the price you got, a number above 0';
   er.style.display = msg ? '' : 'none'; er.textContent = msg; coreEl('csSave').disabled = !!msg; return !msg;
 }
 function cl2FillSave(){
   if(!cl2Fill || !cl2FillIn()) return;
-  const F = cl2Fill, price = coreNum(coreEl('cl2FillPx').value), B = getBook(F.accId), t = B.trades.find(x=>x.id === F.tid);
+  const F = cl2Fill, price = fillNumber(coreEl('cl2FillPx').value), B = getBook(F.accId), t = B.trades.find(x=>x.id === F.tid);
   if(!t){ coreSheetClose(); ln4Toast('Cannot mark filled — the order record is missing'); return; }
   if(t.status!=='plan' || sat7dIdea(F.id)?.accts?.[F.accId]?.trade_id!==F.tid ||
       F.revision!==JSON.stringify(actionTrade(t)))return actionChanged();
@@ -22507,24 +22515,47 @@ function coreNewSave(){
 }
 
 /* Record buy #1 */
+function fillNumber(value){
+  const text=String(value).trim();
+  // Reject ambiguous single commas rather than guessing the scale.
+  if(/^\d{1,3},\d{3}$/.test(text))return NaN;
+  if(/^\d{1,3}(,\d{3})+(\.\d+)?$/.test(text))return Number(text.replaceAll(',',''));
+  return /^(?:\d+(?:[.,]\d*)?|[.,]\d+)$/.test(text)?Number(text.replace(',','.')):NaN;
+}
+function fillCalendar(id,validate){
+  return `<button type="button" class="fillDateBtn" aria-controls="${id}" aria-expanded="false" aria-label="แก้วันที่ Fill" onclick="toggleFillDay(this)">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 2v6M17 2v6M3 11h18"/></svg></button>
+    <div class="ccF fillDay" hidden><label for="${id}">วันที่ Fill</label><input type="date" id="${id}" name="${id}" value="${posThaiToday()}" oninput="${validate}()" onchange="syncFillDay(this)"></div>`;
+}
+function syncFillDay(input){
+  const field=input.closest('.fillDay');
+  field.hidden=input.value===posThaiToday();
+  field.previousElementSibling.setAttribute('aria-expanded',String(!field.hidden));
+}
+function toggleFillDay(btn){
+  const input=btn.nextElementSibling.querySelector('input');
+  if(btn.nextElementSibling.hidden){btn.nextElementSibling.hidden=false;btn.setAttribute('aria-expanded','true');input.focus()}
+  else syncFillDay(input);
+}
 function coreBuy1Open(id){
   const c = coreCardsList.find(x=>x.id===id); if(!c || c.status!=='plan' || c.trade_id) return;
-  const r = (c.plan && c.plan.ps1) ? {ok:true, qty:c.plan.ps1.rows[0].qty, zeroLot:!(c.plan.ps1.rows[0].qty>0)} : (()=>{ const rm = re1CardModel(c, null, +c.plan.entry, +c.plan.stop), q = rm ? (rm.m.blocked ? rm.m.allowedQty : rm.m.qty) : 0; return {ok:!!rm, qty:q, zeroLot:!(q>0)}; })();   /* AU1 — the engine (RE1) is the only sizing; no snapshot = no suggestion */
+  const working=mpStockWorking(c,0);
+  const r = working?.qty>0 ? {ok:true,qty:+working.qty} : (c.plan && c.plan.ps1) ? {ok:true, qty:c.plan.ps1.rows[0].qty, zeroLot:!(c.plan.ps1.rows[0].qty>0)} : (()=>{ const rm = re1CardModel(c, null, +c.plan.entry, +c.plan.stop), q = rm ? (rm.m.blocked ? rm.m.allowedQty : rm.m.qty) : 0; return {ok:!!rm, qty:q, zeroLot:!(q>0)}; })();   /* AU1 — the engine (RE1) is the only sizing; no snapshot = no suggestion */
   if(!r || !r.ok || r.zeroLot) return;
-  coreDlg = {kind:'buy1', id, revision:actionCore(c), rec:r.qty};
+  coreDlg = {kind:'buy1', id, revision:actionCore(c), rec:r.qty, workingQty:working?.qty>0 && c.ln4?.stockOrders?.[0]?.qty>0};
   coreSheet('buy1', `<h3>Record buy #1 · ${escHtml(c.ticker)}</h3>
-    <div class="ccF"><label for="cbPx">Actual buy price</label><input type="text" inputmode="decimal" id="cbPx" name="cbPx" aria-describedby="cbErr" autocomplete="off" value="${escHtml(String(c.plan.entry))}" oninput="coreBuy1In()"></div>
-    <div class="ccF"><label for="cbQty">Quantity (suggested ${fmt0(r.qty)} · rounded down to the market lot)</label><input type="text" inputmode="decimal" id="cbQty" name="cbQty" aria-describedby="cbErr" autocomplete="off" value="${r.qty}" oninput="coreBuy1In()"></div>
-    <div class="ccF"><label for="cbDate">Date</label><input type="date" id="cbDate" name="cbDate" aria-describedby="cbErr" autocomplete="off" value="${posThaiToday()}" oninput="coreBuy1In()"></div>
-    <div class="ccF"><label for="cbStop">Stop</label><input type="text" inputmode="decimal" id="cbStop" name="cbStop" aria-describedby="cbErr" autocomplete="off" value="${escHtml(String(c.plan.stop))}" oninput="coreBuy1In()"></div>
+    <div class="fillFields"><div class="ccF"><label for="cbPx">Fill</label><input type="text" inputmode="decimal" id="cbPx" name="cbPx" aria-describedby="cbErr" autocomplete="off" value="${escHtml(String(working?.entry>0?working.entry:c.plan.entry))}" oninput="coreBuy1In()"></div>
+    <div class="ccF"><label for="cbQty">Qty</label><input type="text" inputmode="decimal" id="cbQty" name="cbQty" aria-describedby="cbErr" autocomplete="off" value="${r.qty}" oninput="coreBuy1In()"></div>
+    <div class="ccF"><label for="cbStop">SL</label><input type="text" inputmode="decimal" id="cbStop" name="cbStop" aria-describedby="cbErr" autocomplete="off" value="${escHtml(String(working?.stop>0?working.stop:c.plan.stop))}" oninput="coreBuy1In()"></div>
+    ${fillCalendar('cbDate','coreBuy1In')}</div>
     <div class="ccErr" id="cbErr" aria-live="polite" aria-atomic="true" style="display:none"></div>
-    <div class="ccFoot"><button type="button" class="ccBtn" onclick="coreDismissSheet()">Cancel</button><button data-enter-primary type="button" class="ccBtn pri" id="cbSave" data-cb-save onclick="coreBuy1Save()">Save</button></div>`);
+    <div class="ccFoot"><button type="button" class="ccBtn" onclick="coreDismissSheet()">Cancel</button><button data-enter-primary type="button" class="ccBtn pri" id="cbSave" data-cb-save onclick="coreBuy1Save()">Confirm Fill</button></div>`);
   coreBuy1In();
 }
 function coreBuy1Read(){
   const c = coreDlg && coreCardsList.find(x=>x.id===coreDlg.id); if(!c) return null;
   const mk = c.market || coreMarketOf(c.ticker);
-  return {c, mk, px:coreNum(coreEl('cbPx').value), qty:coreFloorLot(coreNum(coreEl('cbQty').value)||0, mk), rawQty:coreNum(coreEl('cbQty').value), date:coreEl('cbDate').value, stop:coreNum(coreEl('cbStop').value)};
+  return {c, mk, px:fillNumber(coreEl('cbPx').value), qty:coreFloorLot(coreNum(coreEl('cbQty').value)||0, mk), rawQty:coreNum(coreEl('cbQty').value), date:coreEl('cbDate').value, stop:fillNumber(coreEl('cbStop').value)};
 }
 function coreBuy1In(){
   const d = coreBuy1Read(); if(!d) return [];
@@ -22594,11 +22625,11 @@ function coreBuyAddOpen(id, level){
   if(c.entrySplit && !order){ln4Toast('ตรวจไม้ที่เหลือจาก Today');return;}
   const s = order ? {ok:true, blocked:[], r:{qty:order.qty || ''}, px:order.entry, stop:order.stop} : coreAddRe1(c, v, cx);   /* AU1 — the add-on is sized by the engine (RE1), not the old addLot calculator */
   if(!s.ok || s.blocked.length){ try{ if(s.blocked.length) showGuideToast([s.blocked[0]]); }catch(e){} return; }
-  coreDlg = {kind:'buyadd', id, revision:actionCore(c), stop:s.stop, rec:s.r.qty, fillLevel:order ? level : null};
+  coreDlg = {kind:'buyadd', id, revision:actionCore(c), stop:s.stop, rec:s.r.qty, workingQty:order?.qty>0 && c.ln4?.stockOrders?.[level]?.qty>0, fillLevel:order ? level : null};
   coreSheet('buyadd', `<h3>Record add-on buy · ${escHtml(c.ticker)}</h3>
-    <div class="ccF"><label>Actual buy price</label><input type="text" inputmode="decimal" id="caPx" value="${s.px}" oninput="coreBuyAddIn()"></div>
-    <div class="ccF"><label>Quantity (suggested ${fmt0(s.r.qty)} · rounded down to the market lot)</label><input type="text" inputmode="decimal" id="caQty" value="${s.r.qty}" oninput="coreBuyAddIn()"></div>
-    <div class="ccF"><label>Date</label><input type="date" id="caDate" value="${posThaiToday()}" oninput="coreBuyAddIn()"></div>
+    <div class="fillFields" style="--cols:2"><div class="ccF"><label for="caPx">Fill</label><input type="text" inputmode="decimal" id="caPx" value="${escHtml(String(s.px))}" oninput="coreBuyAddIn()"></div>
+    <div class="ccF"><label for="caQty">Qty</label><input type="text" inputmode="decimal" id="caQty" value="${escHtml(String(s.r.qty))}" oninput="coreBuyAddIn()"></div>
+    ${fillCalendar('caDate','coreBuyAddIn')}</div>
     <div class="ccSub">New stop = <b>${fmt2(s.stop)}</b> (was ${fmt2(v.stop)})</div>
     ${(s.warns || []).map(w=>`<div class="ccSub" data-ca-warn style="color:var(--amber)">⚠ ${escHtml(w)}</div>`).join('')}
     <div class="ccErr" id="caErr" style="display:none"></div>
@@ -22608,7 +22639,7 @@ function coreBuyAddOpen(id, level){
 function coreBuyAddRead(){
   const c = coreDlg && coreCardsList.find(x=>x.id===coreDlg.id); if(!c) return null;
   const mk = c.market || coreMarketOf(c.ticker);
-  return {c, mk, px:coreNum(coreEl('caPx').value), rawQty:coreNum(coreEl('caQty').value), qty:coreFloorLot(coreNum(coreEl('caQty').value)||0, mk), date:coreEl('caDate').value, stop:coreDlg.stop};
+  return {c, mk, px:fillNumber(coreEl('caPx').value), rawQty:coreNum(coreEl('caQty').value), qty:coreFloorLot(coreNum(coreEl('caQty').value)||0, mk), date:coreEl('caDate').value, stop:coreDlg.stop};
 }
 function coreBuyAddIn(){
   const d = coreBuyAddRead(); if(!d) return [];
@@ -46174,7 +46205,7 @@ function wl1ImpApply(){
 /* WL1 — the suggested fill quantity never exceeds what the homework cap allows (Starter ¼ add-on stops at the cap in force) */
 function wl1ClampQty(inId, inFn){
   try{
-    const el = document.getElementById(inId), c = coreDlg && coreCardsList.find(x=>x.id === coreDlg.id); if(!el || !c) return;
+    const el = document.getElementById(inId), c = coreDlg && coreCardsList.find(x=>x.id === coreDlg.id); if(!el || !c || coreDlg.workingQty) return;
     const r = wl1Check(c.ticker, coreTrackOfCard(c), 0, {fillId:c.id, extraFull:wl1FullQty(c),account:c.entrySplit?.account});
     if(r.allowed != null && +el.value > r.allowed){ el.value = String(r.allowed); inFn(); }
   }catch(e){ console.warn('wl1 clamp:', e); }
@@ -52111,8 +52142,8 @@ function mobilePopupTouch(){return matchMedia('(max-width: 950px) and (pointer: 
 <link rel="stylesheet" href="today-full.css">
 <link rel="stylesheet" href="today-research.css?v=1">
 <script src="today-research.js?v=2"></script>
-<script src="today-focus.js?v=7"></script>
+<script src="today-focus.js?v=8"></script>
 <script src="today-market.js?v=4"></script>
-<script src="today-full.js?v=9"></script>
+<script src="today-full.js?v=10"></script>
 </body>
 </html>

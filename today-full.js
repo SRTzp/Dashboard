@@ -7,7 +7,23 @@ const order=Object.keys(labels);
 const mobile=matchMedia('(max-width:759px)');
 let model,current,owner,filter='',expanded=false,extra=new Set(),manage=false;
 let signature='',revision=0;
+// Only remember explicit selections in this tab. Never retain order terms.
+const focusKey='dash.today.focus.v1';
+function rememberFocus(row){
+  try{
+    if(!row){sessionStorage.removeItem(focusKey);return}
+    sessionStorage.setItem(focusKey,JSON.stringify({owner,day:thaiToday(),book:row.book,kind:row.kind,plan:row.planId,symbol:row.symbol}));
+  }catch{}
+}
+function recalledFocus(rows){
+  try{
+    const saved=JSON.parse(sessionStorage.getItem(focusKey));
+    if(!saved||!owner||saved.owner!==owner||saved.day!==thaiToday())return;
+    return rows.find(r=>r.book===saved.book&&r.kind===saved.kind&&r.planId===saved.plan&&r.symbol===saved.symbol);
+  }catch{}
+}
 function clear(){
+  if(owner)rememberFocus(null);
   signature='';
   model=current=owner=null;filter='';manage=false;extra.clear();expanded=false;
 }
@@ -34,7 +50,8 @@ function describe(x,urgent){
   const entry=positive(hold?pv.avgEntry||trade?.entry:leg?.px||it.entry||ref.plan?.entry);
   const sl=positive(pv.stop||it.sl||(hold?trade?.sl:ref.ladder?.sl||ref.plan?.stop));
   const sold=sat?0:legs.reduce((s,l)=>s+(l.out&&l.done?+l.qty||0:0),0);
-  const qty=positive(hold?(pv.heldQty!=null?pv.heldQty-sold:trade?.qty):leg?.qty||it.qty);
+  const readyOrder=!sat&&stage==='ready'&&it.status==='plan'&&!a.blocked&&!it.blocked&&!x.coverage;
+  const qty=positive(hold?(pv.heldQty!=null?pv.heldQty-sold:trade?.qty):leg?.qty||it.qty||(readyOrder?wl1LevelQty(ref,0):null));
   const quote=sat?null:it.displayQuote===undefined?dashboardQuote(ref):it.displayQuote;
   const stamp=sat?pv.priceAt:quote?.date;
   const last=sat?(stamp&&Date.parse(stamp)<=Date.now()?positive(pv.price):null):quote?.value;
@@ -57,7 +74,7 @@ function describe(x,urgent){
   const closeToEntry=!!(recent&&stage==='ready'&&it.status==='plan'&&entry&&!a.blocked&&!it.blocked&&
     !x.coverage&&a.k==='place'&&nearEntry((entry-last)/last*100));
   const researchKey=sat?'':(market==='TH'||/\.BK$/i.test(x.sym)?'TH:':'US:')+String(x.sym).toUpperCase().replace(/\.BK$/,'');
-  return {researchKey,closeToEntry,planId:it.id,book:account,kind:it.kind,planStatus:it.status,blocked:!!a.blocked,coverage:x.coverage,
+  return {researchKey,readyOrder,closeToEntry,planId:it.id,book:account,kind:it.kind,planStatus:it.status,blocked:!!a.blocked,coverage:x.coverage,
     id:JSON.stringify([account,it.kind,it.id,x.key]),symbol:x.sym,account:lr2AcctWord([account]),strategy:ports[x.port],
     stage,status,entry,sl,qty,target,time,short,currency:sat||market==='US'?'$':'฿',last:recent?last:null,reference:!recent&&last?last:null,
     size:!sat&&entry&&qty?entry*qty:null,asOf:x.coverage==='ตรวจสอบ Sync'?[x.detail,asOf].filter(Boolean).join(' · '):asOf,
@@ -108,13 +125,13 @@ function render(daily){
   update(local);
 }
 function select(local,row){
-  current=row.id;
+  current=row.id;rememberFocus(row);
   drawFocus(local);
   if(!mobile.matches)local.focus.querySelector('.tfCard')?.focus({preventScroll:true});
 }
 function drawFocus(local){
   const {rows,focus,shown,queue}=local;
-  const selected=shown.find(r=>r.id===current)||queue[0]||(!mobile.matches&&shown[0]);
+  const selected=shown.find(r=>r.id===current)||recalledFocus(shown)||queue[0]||(!mobile.matches&&shown[0]);
   for(const r of rows)r.chip.setAttribute('aria-pressed',String(r===selected));
   if(!selected||manage){focus.replaceChildren();local.zone.classList.add('ftNoFocus');return}
   local.zone.classList.remove('ftNoFocus');
@@ -198,7 +215,7 @@ function update(local){
   local.shown=rows.filter(accepts);local.queue=all.filter(accepts);
   bar.replaceChildren();
   const add=(key,title,n)=>{
-    const b=button(title+' '+n,()=>{filter=filter===key?'':key;current=null;manage=false;update(local)},'ftFilter');
+    const b=button(title+' '+n,()=>{filter=filter===key?'':key;current=null;rememberFocus(null);manage=false;update(local)},'ftFilter');
     b.dataset.level=key;b.setAttribute('aria-pressed',String(filter===key));bar.append(b);
   };
   if(rows.length){
