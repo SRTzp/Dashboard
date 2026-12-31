@@ -181,7 +181,14 @@ const style=`
 .today-market .tm-event:after{content:"›";margin-left:auto}
 .today-market .tm-event.seen{color:#52687a;font-weight:400}
 .today-market .tm-event.seen:before{background:transparent}
-.today-market .tm-event+h3{margin-top:10px}
+.today-market .tm-event>span{flex:1;min-width:0}
+.today-market .tm-event .tm-level{display:block;position:relative;height:3px;margin:8px 4px 4px;background:#dde6ed;border-radius:4px}
+.tm-level i,.tm-level b{position:absolute;top:50%;transform:translateY(-50%);border-radius:4px;background:#99abbe;height:7px;min-width:2px}
+.tm-level b{width:8px;height:8px;margin-left:-4px;background:#597287}
+.tm-level.hit i{background:#edcb8b}.tm-level.hit b{background:#9a5600}
+.today-market .tm-more{width:100%;min-height:44px;border:0;border-radius:9px;color:#105ea2;background:#edf5fd;font:600 13px system-ui;white-space:normal;cursor:pointer}
+.today-market .tm-count{float:right;color:#536c82;font-size:12px;font-weight:400}
+
 @media(max-width:560px){.today-market{display:block}.today-market>section{margin:10px 0;padding:11px}}
 `;
 const labels={lead:'Leading',imp:'Improving',lag:'Lagging',weak:'Weakening',flat:'Neutral'};
@@ -225,15 +232,27 @@ function rotation(){
 function highlights(items,read,select){
   const host=document.querySelector('#tabToday [data-tm-highlights]');
   if(!host)return;
-  const groups=[['Watch Highlights',items.filter(x=>x.kind!=='flow')],['Sector Rotation',items.filter(x=>x.kind==='flow')]];
-  const html=groups.filter(([,rows])=>rows.length).map(([title,rows])=>
-    '<h3>'+title+'</h3>'+rows.map(x=>'<button type="button" class="tm-event'+(read.has(x.id)?' seen':'')+'" data-event="'+esc(x.id)+'" aria-haspopup="dialog"><span>'+esc(x.sym)+' · '+esc(x.title)+
-    '<small>'+esc(x.day)+(read.has(x.id)?' · Read':' · New')+'</small></span></button>').join('')).join('');
+  const top=items.slice(0,3),rest=items.slice(3);
+  const hidden=rest.filter(x=>x.priority<=1);
+  function level(x){
+    if(!x.level)return '';
+    const [lo,hi,px]=x.level,span=Math.max(hi-lo,Math.abs(px-hi),Math.abs(px-lo),px*.01);
+    const start=Math.min(lo,px)-span*.15,end=Math.max(hi,px)+span*.15;
+    const pct=v=>100*(v-start)/(end-start);
+    return '<span class="tm-level'+(x.state==='hit'?' hit':'')+'" aria-hidden="true"><i style="left:'+pct(lo)+'%;width:'+(pct(hi)-pct(lo))+'%"></i><b style="left:'+pct(px)+'%"></b></span>';
+  }
+  const html=items.length?'<h3><span class="tm-count">'+items.filter(x=>!read.has(x.id)).length+' ใหม่</span>Watch Highlights</h3>'+
+    top.map(x=>'<button type="button" class="tm-event'+(read.has(x.id)?' seen':'')+'" data-event="'+esc(x.id)+'" aria-haspopup="dialog"><span>'+
+      esc(x.sym)+' · '+esc(x.title)+'<small>'+esc(x.day)+(read.has(x.id)?' · อ่านแล้ว':' · ใหม่')+
+      (x.rs!=null&&!x.title.includes('RS ')?' · RS '+esc(x.rs):'')+'</small>'+level(x)+'</span></button>').join('')+
+    (rest.length?'<button type="button" class="tm-more" aria-haspopup="dialog">'+
+      (hidden.length?'สำคัญอีก '+hidden.length+' · ':'')+'ดูทั้งหมด '+items.length+' ›</button>':''):'';
   host.hidden=!html;
   if(host._events!==html){host.innerHTML=html;host._events=html}
   host.onclick=e=>{
     const button=e.target.closest('[data-event]');
     if(button)select(button.dataset.event);
+    else if(e.target.closest('.tm-more'))select(null);
   };
 }
 

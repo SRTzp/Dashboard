@@ -42194,7 +42194,7 @@ function screenMarket(r,load){
       if(timer)clearTimeout(timer);
       if(screenPacks.get(key)!==null||key!==screenPackKey(r))return;
       screenPacks.set(key,pack||{});
-      try{screenRefreshPart(r.chartPart)}
+      try{screenRefreshPart(r.chartPart);if(activeTab==="today")window.todayChanges?.priceChart(false)}
       finally{if(!pack)screenPacks.delete(key)}
     };
     const request=db.collection('users').doc(owner).collection('rs2').doc('charts_'+r.chartPart).get();
@@ -44479,7 +44479,7 @@ function rs2Load(force){
     }
     rs2.rows = Array.isArray(lat.rows) ? lat.rows : []; rs2.asOf = lat.asOf; rs2.state = rs2.rows.length ? 'ok' : 'empty'; rs2.at = Date.now();
   }).catch(e=>{ console.warn('rs2 load:', e); rs2.state = 'error'; rs2.err = String((e && (e.code || e.message)) || e); rs2.at = Date.now(); })
-    .then(()=>{ try{ if(activeTab === 'watch' && (wlView === 'screen' || (wlView === 'wl' && !hw1On()))) renderWatchlist(); else if(activeTab === 'today' && rs2AnyCustom()) todayRefresh(true); }catch(e){} });
+    .then(()=>{ try{ if(activeTab === 'watch' && (wlView === 'screen' || (wlView === 'wl' && !hw1On()))) renderWatchlist(); else if(activeTab === 'today' && rs2AnyCustom()) todayRefresh(true);if(activeTab==="today")window.todayChanges?.priceChart(true); }catch(e){} });
 }
 function rs2Item(sym){ try{ return wlItemOf(sym) || null; }catch(e){ return null; } }
 function rs2Has(sym){ const it = rs2Item(sym); return it ? it.archived !== true : !!rs2.added[sym]; }
@@ -51640,6 +51640,12 @@ html body dialog button.wcReturn{width:calc(100% - 45px)}html body dialog button
 }
 #todayChangesDialog{padding-bottom:env(safe-area-inset-bottom,0px)}
 body:has(#todayChangesDialog[open]){overflow:hidden}
+#todayChangesDialog header{position:sticky;top:0;background:white;z-index:1}
+#todayChangesDialog .wcMore{margin-left:0}
+#todayChangesDialog :is(.wcRowBtn,.wcMore){overflow-wrap:anywhere}
+#todayChangesDialog .wcArrow{white-space:nowrap;font-size:14px}
+#todayChangesDialog :is(footer,.wcLinks) button,#todayChangesDialog button.x{min-height:44px;min-width:44px}
+@media(min-width:760px){#todayChangesDialog{inset:0 0 0 auto;max-height:100dvh;height:100dvh;border-radius:18px 0 0 18px}}
 </style>
 <dialog id="todayChangesDialog" aria-label="What changed"></dialog>
 <script>
@@ -51687,7 +51693,7 @@ function wcHighlights(doc,changes,watch,busy,flow,allowed,leaderRules,rows,limit
     const rs=pair?' · RS '+from+' → '+to:Number.isFinite(to)?' · RS '+to:'';
     const trail=r.trail;
     const values=pair&&Array.isArray(trail)&&trail.at(-2)===from&&trail.at(-1)===to?trail.slice(-10):pair?[from,to]:[];
-    const item={day:doc.asOf,sym,name:sym,kind:x.k,values,down:x.k==='b'||x.k==='c'};
+    const item={day:doc.asOf,sym,name:sym,rs:to,kind:x.k,values,down:x.k==='b'||x.k==='c'};
     if(x.k==='price'){
       if(!(r.high>0&&r.c>r.high&&Number.isFinite(r.c)))return;
       add({...item,title:'New 52-week high · $'+r.c.toFixed(2),values:r.cl20||[],high:r.high,
@@ -51759,13 +51765,63 @@ function wcChart(item){
   const low=Math.min(...data,item.high??Infinity),high=Math.max(...data,item.high??-Infinity);
   const y=v=>high===low?49:Math.round(79-61*(v-low)/(high-low));
   const pts=data.map((v,i)=>[6+251*i/(data.length-1),y(v)]).join(' ');
-  const first=data.at(-2),last=data.at(-1),base=price?item.high:first;
+  const first=data.at(-2),last=data.at(-1),base=price?(item.high??first):first;
   const label=price?last.toFixed(2):String(last);
   return frame(price?'Closing price · USD':'RS rating · 12M',price?data.length+' sessions':data.length>2?data.length+' scans':item.kind==='c'?'4 weeks':'Previous → latest scan',
     '<path d="M6 '+y(base)+'H258" stroke="#8c9cae" stroke-dasharray="4 3"/><polygon points="6,89 '+pts+' 257,89" fill="'+color+'" opacity=".07"/><polyline points="'+pts+'" stroke="'+color+'" fill="none" stroke-width="2.5"/><circle cx="257" cy="'+y(last)+'" r="4" fill="'+color+'"/><text x="333" y="'+(y(last)+4)+'" text-anchor="end" font-size="13" fill="'+color+'">'+label+'</text>',
-    price?'Prior high · $'+base.toFixed(2):'Previous · '+first,price?'+'+((last/base-1)*100).toFixed(2)+'%':(last>first?'+':'')+(last-first)+' RS points');
+    price?(item.high?'Prior high':'Previous')+' · $'+base.toFixed(2):'Previous · '+first,price?(last>base?'+':'')+((last/base-1)*100).toFixed(2)+'%':(last>first?'+':'')+(last-first)+' RS points');
+}
+// Keep the complete feed. Only the preview has a three-row budget.
+function wcLiteFeed(market,busy){
+  const symbol=s=>wcSymbol(s).replace(/^(XAU|BTC)-?USD$/,'$1');
+  const blocked=new Set(busy.map(symbol));
+  const addPlan=(sym,asset)=>{blocked.add(symbol(sym));if(asset)blocked.add(symbol(asset))};
+  const plans=bdItems();
+  for(const {it} of todayPortfolioRows(plans.map(it=>({it})),lr2ActAccts(plans)))addPlan(it.sym,it.ref?.asset);
+  const rows=[],today=thaiToday();
+  if(myLoaded&&!myErr&&myUnsubUid===uid)for(const m of myList){
+    if(!['stock','sat'].includes(m.subject?.type))continue;
+    const sym=nt1bTag(m.subject);
+    if(!sym||blocked.has(symbol(sym)))continue;
+    const due=nt1bDueMy(m,today);
+    if(!due||!(due.wrong||due.near||due.hit))continue;
+    const {px,old,at,sc,invCond,src}=due.ls;
+    if(old||!Number.isFinite(px)||px<=0||!at||!Number.isFinite(Date.parse(at)))continue;
+    // Saved hits remain in My Ideas. A current highlight requires a current condition.
+    if(due.wrong?!invCond:due.hit&&!sc?.cond)continue;
+    const s=due.sc,zone=s?.kind==='pullback',lo=due.wrong?m.invLevel:zone?s.lo:s.level,hi=zone?s.hi:lo;
+    if(!(lo>0&&hi>=lo&&Number.isFinite(hi)))continue;
+    const state=due.wrong?'wrong':due.hit?'hit':'near';
+    const label=due.wrong?'ผิดเงื่อนไข':due.near?'ห่าง '+due.dist.toFixed(2)+'%':zone?(px>=lo&&px<=hi?'ถึง Zone':'ผ่าน Zone'):'ถึงระดับ';
+    const day=nt1Day(at),range=due.wrong?nt1Num(lo):nt1ScTx(s);
+    const id=['idea',m.id,nt1Side(m),state,s?.id,s?.kind,lo,hi,due.wrong?m.invHitAt:s?.hitAt].join('|');
+    rows.push({id,day,sym,name:sym,kind:'idea',idea:m.id,stock:m.subject.type==='stock'&&src==='close',state,priority:due.rank,dist:due.dist||0,
+      title:label+' · '+nt1Num(px)+' / '+range,why:m.title+' · '+(due.wrong?nt1WrongTx(m):nt1ScLine(s))+' · '+src+' '+nt1Num(px),
+      level:due.wrong?null:[lo,hi,px],down:due.wrong,group:'My Ideas'});
+  }
+  for(const x of market){
+    if(blocked.has(symbol(x.sym)))continue;
+    const discovery=x.kind==='d'||x.kind==='e';
+    rows.push({...x,priority:x.kind==='b'||x.kind==='c'?1.5:discovery?4:3,
+      group:x.kind==='flow'?'Sector Rotation':discovery?'Discovery':'Watchlist'});
+  }
+  rows.sort((a,b)=>a.priority-b.priority||(a.dist||0)-(b.dist||0));
+  const unique=new Map();
+  for(const row of rows){
+    const key=symbol(row.sym),prior=unique.get(key);
+    if(!prior){unique.set(key,row);continue}
+    prior.why+=' · '+row.day+' · '+row.title;
+    prior.id+='|'+row.id;
+  }
+  const list=[...unique.values()];
+  if(list.length>3&&list[2].priority>1&&list.slice(0,3).every(x=>x.group===list[0].group)){
+    const other=list.findIndex(x=>x.group!==list[0].group);
+    if(other>2)list.splice(2,0,...list.splice(other,1));
+  }
+  return list;
 }
 window.todayChanges=(()=>{
+  let view='inbox';
   const box=document.getElementById('todayChangesDialog');
   let items=[],owner='',read=new Set(),expanded=null,away=null;
   const unread=()=>items.filter(x=>!read.has(x.id));
@@ -51795,7 +51851,7 @@ window.todayChanges=(()=>{
   }
   function paintHighlights(){
     window.renderTodayHighlights?.(owner&&owner===uid?items:[],read,id=>{
-      if(uid&&owner===uid&&items.some(x=>x.id===id))show(id);
+      if(uid&&owner===uid&&(id===null||items.some(x=>x.id===id)))show(id,'all');
     });
   }
   function paint(){
@@ -51806,7 +51862,7 @@ window.todayChanges=(()=>{
     let b=head.querySelector('.wcTrigger');
     if(!count){b?.remove();return}
     if(!b){
-      b=document.createElement('button');b.className='wcTrigger';b.type='button';b.onclick=()=>show(null);
+      b=document.createElement('button');b.className='wcTrigger';b.type='button';b.onclick=()=>show(null,'inbox');
       b.innerHTML='<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M1 11h4l3-8 4 14 3-8h4"/></svg><span class="wcText">What changed ·</span><b></b>';
       head.querySelector('details').after(b);
     }
@@ -51819,37 +51875,58 @@ window.todayChanges=(()=>{
     if(!list||activeTab!=='today')return;
     rs2ChgLoad();
     if(rs2AnyCustom())rs2Load();
-    // Bound each group independently so a rotation cannot crowd out a Watch alert.
-    let sectors=0,stocks=0;
-    const next=wcMarketData(JSON.parse(list.dataset.wcBusy),Infinity)
-      .filter(x=>x.kind==='flow'?++sectors<=3:++stocks<=3);
+    const busy=JSON.parse(list.dataset.wcBusy);
+    const next=wcLiteFeed(wcMarketData(busy,Infinity),busy);
     const changed=JSON.stringify(next)!==JSON.stringify(items);
     items=next;paint();
-    if(changed&&box.open){if(unread().length||items.some(x=>x.id===expanded))show(expanded);else box.close()}
+    if(changed&&box.open){if(items.length)show(expanded);else box.close()}
   }
-  function position(){
-    if(innerWidth<760){box.style.cssText='';return}
-    const r=document.querySelector('.wcTrigger')?.getBoundingClientRect();
-    const top=Math.min(innerHeight*.25,(r?.bottom||90)+8);
-    box.style.top=top+'px';box.style.left=Math.min(innerWidth-436,r?.left||120)+'px';box.style.maxHeight=(innerHeight-top-14)+'px';
+  // Use the existing Screen cache only when opening details without a chart.
+  function priceChart(load){
+    if(!box.open||!uid||owner!==uid||!expanded||box.querySelector('.wcChart'))return;
+    const item=items.find(x=>x.id===expanded);
+    if(!item||item.kind==='flow'||(item.idea&&!item.stock))return;
+    const r=rs2.asOf===item.day&&rs2.rows?.find(x=>x.t===item.sym);
+    if(!r||item.idea&&item.level&&Math.abs(r.c-item.level[2])>.005)return;
+    const prices=screenMarket(r,load)||screenShort(r);
+    if(prices)box.querySelector('.wcMore')?.insertAdjacentHTML('afterbegin',wcChart({...item,kind:'price',values:prices.closes.slice(-10)}));
   }
-  function show(id){
+  function show(id,mode=view){
+    view=mode;
     const selected=items.find(x=>x.id===id);
     expanded=selected?.id||null;
     if(selected&&!read.has(id))mark([selected]);
-    const rows=selected?[selected]:unread();
-    const dates=[...new Set(rows.map(x=>x.day))];
-    const title=dates.length===1?lr5Day(dates[0])+' close':'Recent market closes';
-    const body=rows.map(x=>{
-      const open=id===x.id;
-      return '<div class="wcItem"><button class="wcRowBtn" data-id="'+escHtml(x.id)+'" aria-expanded="'+open+'"><span class="wcGlyph '+(x.down?'down':'')+'">'+(x.flatRS?'→':x.down?'↘':'↗')+'</span><span><b>'+escHtml(x.name)+'</b><small>'+escHtml(x.title)+'</small></span><span class="wcArrow">›</span></button>'+
-        (open?'<div class="wcMore">'+wcChart(x)+'<p>'+escHtml((dates.length>1?lr5Day(x.day)+' · ':'')+x.why)+'</p><div class="wcLinks"><button data-read>‹ '+(unread().length?'Back to unread':'Done')+'</button><button data-go>Open '+(x.kind==='flow'?'Flow':'Watch')+' ›</button></div></div>':'')+'</div>';
-    }).join('');
-    box.innerHTML='<header><div><strong>What changed</strong><small>'+escHtml(title)+'</small></div><button class="x" aria-label="Close">×</button></header>'+
-      (body?body+(selected?'':'<footer><small>'+rows.length+' unread</small><button data-clear>Mark all as read</button></footer>'):'<div class="wcEmpty"><b>✓ All caught up</b>No changes to your Do now list.<br><button data-done>Back to Today</button></div>');
-    position();
+    const pending=unread(),all=view==='all',inbox=view==='inbox';
+    const rows=selected?[selected]:all?items:pending.filter(x=>inbox||x.group===view);
+    const title=selected?selected.group:all?'Watch Highlights':inbox?'What changed':view;
+    const subtitle=selected?selected.day+' · อ่านแล้ว':all?items.length+' รายการ':rows.length+' ใหม่';
+    const go=(attr,label)=>'<button type="button" '+attr+'>'+label+'</button>';
+    let body='';
+    if(!selected&&inbox){
+      for(const group of new Set(rows.map(x=>x.group))){
+        const count=rows.filter(x=>x.group===group).length;
+        body+='<div class="wcItem">'+go('class="wcRowBtn" data-group="'+escHtml(group)+'"','<b>'+escHtml(group)+'</b><span class="wcArrow">'+count+' ›</span>')+'</div>';
+      }
+    }else for(const x of rows){
+      const label=x.kind==='idea'?'My Ideas':x.kind==='flow'?'Flow':'Watch';
+      const info='<span><b>'+escHtml(x.name)+'</b><small>'+escHtml(x.title)+'</small></span>';
+      body+='<div class="wcItem'+(read.has(x.id)?' seen':'')+'">'+
+        (selected?'<div class="wcRowBtn">'+info+'</div><div class="wcMore">'+wcChart(x)+'<p>'+escHtml(x.why)+'</p><div class="wcLinks">'+
+          go('data-read',all?'‹ ดูทั้งหมด':inbox?'‹ What changed':'‹ '+escHtml(view))+go('data-go','Open '+label+' ›')+'</div></div>':
+          go('class="wcRowBtn" data-id="'+escHtml(x.id)+'"',info+'<span class="wcArrow">'+(read.has(x.id)?'✓':'●')+' ›</span>'))+'</div>';
+    }
+    if(!body)body='<div class="wcEmpty"><b>✓ อ่านครบแล้ว</b>'+go('data-done','Back to Today')+'</div>';
+    box.setAttribute('aria-label',title);
+    box.innerHTML='<header><div><strong>'+escHtml(title)+'</strong><small>'+escHtml(subtitle)+'</small></div><button class="x" aria-label="Close">×</button></header>'+body+
+      (selected?'':'<footer>'+go(all||!inbox?'data-inbox':'data-all',all||!inbox?'What changed · '+pending.length:'ดูทั้งหมด '+items.length)+
+      (inbox&&pending.length?go('data-clear','Mark all as read'):!all&&!inbox?go('data-all','ดูทั้งหมด '+items.length):'')+'</footer>');
     if(!box.open)box.showModal();
+    if(selected&&!box.querySelector('.wcChart')&&(!selected.idea||selected.stock)&&selected.kind!=='flow'){
+      if(rs2.asOf!==selected.day)rs2Load();
+      priceChart(true);
+    }
     box.scrollTop=0;
+    box.querySelector('.x').focus({preventScroll:true});
   }
   function back(){
     const id=away?.id;
@@ -51872,14 +51949,18 @@ window.todayChanges=(()=>{
     if(!b){if(e.target===box)box.close();return}
     if(b.matches('.x,[data-done]')){box.close();return}
     if(!uid||owner!==uid){reset();return}
+    if(b.hasAttribute('data-all')){show(null,'all');return}
+    if(b.hasAttribute('data-inbox')){show(null,'inbox');return}
+    if(b.dataset.group){show(null,b.dataset.group);return}
     if(b.dataset.id){show(expanded===b.dataset.id?null:b.dataset.id);return}
     if(b.hasAttribute('data-clear')){mark(unread());show(null);return}
     const item=items.find(x=>x.id===expanded);
     if(!item)return;
-    if(b.hasAttribute('data-read')){if(unread().length)show(null);else box.close();return}
+    if(b.hasAttribute('data-read')){show(null);return}
     if(b.hasAttribute('data-go')){
       box.close();
       const flow=item.kind==='flow';
+      if(item.kind==='idea'){nt1OpenMy(item.idea);return}
       if(flow){switchTab('flow');bdFlowTopRender()}
       else{rs2OpenFrom(item.sym,item.kind);rs2Pick(item.sym)}
       away=item;
@@ -51887,10 +51968,10 @@ window.todayChanges=(()=>{
       place();
     }
   };
-  window.addEventListener('resize',()=>{if(box.open)position()});
+
   window.addEventListener('storage',e=>{if(owner&&e.key===key()){load();paint();if(box.open)show(expanded)}});
   // An incomplete market feed must never break Today or leave a stale badge.
-  return {reset,leave,paintHighlights,sync(){
+  return {reset,leave,paintHighlights,priceChart,sync(){
     try{sync()}catch(e){reset();console.warn('What changed:',e)}
   }};
 })();
@@ -52174,7 +52255,7 @@ function mobilePopupTouch(){return matchMedia('(max-width: 950px) and (pointer: 
 <link rel="stylesheet" href="today-research.css?v=1">
 <script src="today-research.js?v=2"></script>
 <script src="today-focus.js?v=9"></script>
-<script src="today-market.js?v=4"></script>
+<script src="today-market.js?v=5"></script>
 <script src="today-full.js?v=12"></script>
 </body>
 </html>
