@@ -39,24 +39,47 @@ function refresh(){
     finally{clearTimeout(timer);if(seq===version)pending=false}
   })();
 }
+function evening(d){
+  const e=d?.evening;
+  return e?.date===thaiToday()&&e.baseline===d.saved&&Array.isArray(e.events)&&e.events.length&&valid(e.date)&&Number.isFinite(Date.parse(e.checked))?e:null;
+}
+function sourceLinks(box,links){
+  for(const link of links||[]){
+    try{
+      const u=new URL(link);if(u.protocol!=='https:'||u.username||u.password)continue;
+      const a=make('a',u.hostname);a.href=u.href;a.target='_blank';a.rel='noopener noreferrer';box.append(a);
+    }catch{}
+  }
+}
 function preview(symbol,item){
   const d=current();if(!d)return;
   dialog?.remove();
   const box=dialog=make('dialog');box.id='rbTodayPreview';
   box.setAttribute('aria-label',symbol+' Research');
   const close=make('button','ปิด');close.type='button';close.onclick=()=>box.close();box.append(close);
-  box.append(make('strong',symbol+' · Research'),make('small','Research Base · '+d.date+(d.date===thaiToday()?'':' · ฉบับก่อนหน้า')));
-  const parts=item?[['My Feed',item.body]]:[['Morning Brief',d.morning],['What Changed',d.change],['Watch Next',d.watch]];
-  const used=new Set();
-  for(const [title,body] of parts){
-    if(typeof body!=='string'||!body||used.has(body))continue;
-    used.add(body);box.append(make('b',title),make('p',body));
+  const extra=!item&&evening(d);
+  if(extra){
+    const at=new Date(extra.checked).toLocaleTimeString('en-GB',{timeZone:'Asia/Bangkok',hour:'2-digit',minute:'2-digit'});
+    box.append(make('strong','Pre-Market Update'),make('small',extra.date+' · '+at+' น. ไทย'+(extra.coverage==='partial'?' · ตรวจได้บางส่วน':'')));
+    for(const event of extra.events){
+      box.append(make('b',event.title),make('p',event.impact),make('p','ติดตาม · '+event.watch));
+      sourceLinks(box,[event.url]);
+    }
+    box.append(make('hr'));
   }
-  for(const link of (item||d).links||[]){
-    try{
-      const u=new URL(link);if(u.protocol!=='https:'||u.username||u.password)continue;
-      const a=make('a',u.hostname);a.href=u.href;a.target='_blank';a.rel='noopener noreferrer';box.append(a);
-    }catch{}
+  box.append(make('strong',item?symbol+' · Research':'Morning Brief'),make('small','Research Base · '+d.date+(d.date===thaiToday()?'':' · ฉบับก่อนหน้า')));
+  if(item){
+    box.append(make('b','My Feed'),make('p',item.body));sourceLinks(box,item.links);
+  }else{
+    box.append(make('b',/SET|หุ้นไทย|ตลาดไทย/i.test(d.morning)?'SET · ไทย':'ภาพรวมตลาด'),make('p',d.morning||'ยังไม่มีข้อมูล SET ที่ยืนยันได้'));
+    box.append(make('b','US Overnight'),make('p',d.overnight||'ยังไม่มีรายงานตลาดสหรัฐฯ ที่ยืนยันได้'));
+    sourceLinks(box,d.overnightLinks);
+    const used=new Set([d.morning,d.overnight]);
+    for(const [title,body] of [['What Changed',d.change],['Watch Next',d.watch]]){
+      if(typeof body!=='string'||!body||used.has(body))continue;
+      used.add(body);box.append(make('b',title),make('p',body));
+    }
+    sourceLinks(box,d.links);
   }
   box.onclick=e=>{if(e.target===box&&e.clientX<box.getBoundingClientRect().left)box.close()};
   box.onclose=()=>box.remove();
@@ -69,10 +92,11 @@ function morning(daily){
     b=make('button');b.type='button';b.dataset.rbToday='';b.className='rbMorning';
     b.setAttribute('aria-haspopup','dialog');b.onclick=()=>preview('Today');daily.prepend(b);
   }
-  const old=d.date!==thaiToday(),label=old?'ฉบับก่อนหน้า · '+d.date:d.significant?d.headline:d.date;
-  if(b.dataset.label===label)return;
+  const extra=evening(d),old=d.date!==thaiToday(),label=extra?extra.events[0].title:old?'ฉบับก่อนหน้า · '+d.date:d.significant?d.headline:d.date;
+  const title=extra?'Pre-Market Update':'Morning Brief';
+  if(b.dataset.label===label&&b.firstElementChild?.textContent===title)return;
   b.dataset.label=label;
-  b.replaceChildren(make('b','Morning Brief'),make('span',label),make('b','›'));
+  b.replaceChildren(make('b',title),make('span',label),make('b','›'));
 }
 function focus(host,row){
   const head=host.querySelector('.tfHead');if(!head)return;
