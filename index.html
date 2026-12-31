@@ -11190,26 +11190,50 @@ const levLive = (()=>{
   const quotes=new Map(), requests=new Map(), states=new Map(), pending=new Map();
   let owner=null, timer, wake, generation=0, noticeText='';
   const fmt=n=>n.toLocaleString('en-US',{maximumFractionDigits:2});
-  function quote(asset,json,now){
+  function quote(asset,json,now,displayOnly=false){
     if(!json||!Object.hasOwn(feeds,asset))return null;
     const gold=asset==='XAUUSD';
     if(gold && (json.symbol!=='XAU'||json.currency!=='USD')) return null;
     const at=Date.parse(gold?json.updatedAt:json.time), price=Number(json.price);
     if(!['number','string'].includes(typeof json.price)||!Number.isFinite(price)||price<=0||
-       !Number.isFinite(at)||at>now+10000||now-at>maxAge) return null;
+       !Number.isFinite(at)||at<=0||at>now+10000||(!displayOnly&&now-at>maxAge)) return null;
     return {at,price};
   }
+  // Only validated live responses enter the alert engine. Stored quotes are references.
+  function assetKey(asset){
+    return ({XAU:'XAUUSD',XAUUSD:'XAUUSD',BTC:'BTCUSD',BTCUSD:'BTCUSD'})[asset];
+  }
+  const cacheKey=asset=>'lev.display.v1:'+uid+':'+asset;
+  function cached(asset){
+    try{
+      const q=JSON.parse(localStorage.getItem(cacheKey(asset)));
+      if(Number.isFinite(q?.price)&&q.price>0&&Number.isFinite(q.at)&&q.at>0&&q.at<=Date.now())return q;
+    }catch{}
+    return null;
+  }
+  function display(asset){
+    if(!uid||!Object.hasOwn(feeds,asset))return null;
+    const slot=owner===uid?quotes.get(asset):null;
+    const q=slot?.display||cached(asset);
+    if(!q)return null;
+    const fresh=!!slot&&slot.at===q.at&&slot.price===q.price&&quoteFresh(asset);
+    return {price:q.price,at:q.at,source:feeds[asset][0],fresh};
+  }
+  function zoneBounds(i){
+    const raw=String(i.sx1_zone||'').trim();
+    // Free-form notes with extra numbers must not become a price range.
+    if(!/^\$?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?(?:\s*(?:[-–—~]|ถึง)\s*\$?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?)?$/.test(raw))return;
+    if(raw.match(/[\d.,]+/g)?.some(v=>!(Number(v.replaceAll(',',''))>0)))return;
+    const z=sx1ZoneParse(raw); if(!z||!Number.isFinite(z.hi))return;
+    return z;
+  }
   function target(i,acct){
-    const asset=({XAU:'XAUUSD',XAUUSD:'XAUUSD',BTC:'BTCUSD',BTCUSD:'BTCUSD'})[i.asset];
+    const asset=assetKey(i.asset);
     if(!Object.hasOwn(feeds,asset)||!acct||!i.id||!['Long','Short'].includes(i.bias))return;
     let kind,lo,hi,up;
     if(sx1Bias(i)){
       if(i.sx1_in_zone||i.ln4?.placedAt)return;
-      const raw=String(i.sx1_zone||'').trim();
-      // Free-form notes with extra numbers must not become a price range.
-      if(!/^\$?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?(?:\s*(?:[-–—~]|ถึง)\s*\$?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?)?$/.test(raw))return;
-      if(raw.match(/[\d.,]+/g)?.some(v=>!(Number(v.replaceAll(',',''))>0)))return;
-      const z=sx1ZoneParse(raw); if(!z||!Number.isFinite(z.hi))return;
+      const z=zoneBounds(i);if(!z)return;
       kind='Zone';lo=z.lo;hi=z.hi;
     }else{
       if(!(Number.isFinite(+i.entry)&&+i.entry>0))return;
@@ -11440,6 +11464,7 @@ const levLive = (()=>{
     return JSON.stringify(hits.map(({p,event,status})=>[p.key,event.at,status]));
   }
   function paint(){
+    for(const el of document.querySelectorAll('[data-lev-focus]'))el.refreshLev?.();
     for(const el of document.querySelectorAll('[data-lev-live]')){
       const account=el.dataset.levLive, value=html(account);
       if(el.innerHTML!==value)el.innerHTML=value;
@@ -11480,14 +11505,19 @@ const levLive = (()=>{
     let q=null;
     try{
       const res=await fetch(feeds[asset][1],{cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',signal:control.signal});
-      if(res.ok)q=quote(asset,await res.json(),Date.now());
+      if(res.ok)q=quote(asset,await res.json(),Date.now(),true);
     }catch{}finally{clearTimeout(timeout)}
     if(token!==generation||requests.get(asset)!==control)return;
     requests.delete(asset);
     if(document.hidden||owner!==uid||navigator.onLine===false)return;
     const slot=quotes.get(asset);if(!slot)return;
     slot.loading=false;
-    if(q&&(!slot.at||q.at>=slot.at)){
+    const prev=slot.display||cached(asset);
+    if(q&&(!prev||q.at>=prev.at)){
+      slot.display=q;
+      try{localStorage.setItem(cacheKey(asset),JSON.stringify(q))}catch{}
+    }else q=null;
+    if(q&&Date.now()-q.at<=maxAge&&(!slot.at||q.at>=slot.at)){
       Object.assign(slot,q);
       // A plan may have changed while the request was in flight.
       const list=plans();
@@ -11507,9 +11537,10 @@ const levLive = (()=>{
     syncMonitor();
     const list=plans(),keys=new Set(list.map(p=>p.key));
     for(const key of states.keys())if(!keys.has(key)){states.delete(key);pending.delete(key)}
+    const visible=new Set(Array.from(document.querySelectorAll('[data-lev-focus]'),el=>el.dataset.levFocus));
     for(const asset of Object.keys(feeds)){
       const targets=list.filter(p=>p.asset===asset);
-      if(!targets.length){quotes.delete(asset);requests.get(asset)?.abort();requests.delete(asset);continue}
+      if(!targets.length&&!visible.has(asset)){quotes.delete(asset);requests.get(asset)?.abort();requests.delete(asset);continue}
       const slot=quotes.get(asset)||{next:0};
       const added=targets.some(p=>!slot.targets?.some(old=>old.key===p.key));
       if(added)slot.next=0;
@@ -11533,9 +11564,9 @@ const levLive = (()=>{
   schedule();
   function quoteFresh(asset){
     const q=quotes.get(({BTC:'BTCUSD',XAU:'XAUUSD'})[asset]||asset);
-    return owner===uid&&q?.price>0&&Date.now()-q.at<=maxAge;
+    return navigator.onLine!==false&&owner===uid&&q?.price>0&&Date.now()-q.at<=maxAge;
   }
-  return {html,schedule,reset,act,paint,priority,signature,renderEvent,connect,satReady,disconnect,quoteFresh};
+  return {html,schedule,reset,act,paint,priority,signature,renderEvent,connect,satReady,disconnect,quoteFresh,display,assetKey,zoneBounds};
 })();
 
 let unsubDoc = null;
@@ -52142,8 +52173,8 @@ function mobilePopupTouch(){return matchMedia('(max-width: 950px) and (pointer: 
 <link rel="stylesheet" href="today-full.css">
 <link rel="stylesheet" href="today-research.css?v=1">
 <script src="today-research.js?v=2"></script>
-<script src="today-focus.js?v=8"></script>
+<script src="today-focus.js?v=9"></script>
 <script src="today-market.js?v=4"></script>
-<script src="today-full.js?v=10"></script>
+<script src="today-full.js?v=11"></script>
 </body>
 </html>

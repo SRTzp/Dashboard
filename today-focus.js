@@ -98,7 +98,11 @@
     const tone=emphasis(row);
     const levels = [['SL', sl, tone==='stop'?'var(--level)':'#536983'],
       [stage==='holding'?'Fill':'Entry', entry, tone==='entry'?'var(--level)':'#435a77']];
-    if (valid(target)) levels.push(['Target',target,'#00755f']);
+    if(row.zone&&valid(row.zone.lo)&&valid(row.zone.hi)){
+      levels.length=0;
+      levels.push(['Zone',row.zone.lo,'#1666ce']);
+      if(row.zone.hi!==row.zone.lo)levels.push(['Zone',row.zone.hi,'#1666ce']);
+    }else if (valid(target)) levels.push(['Target',target,'#00755f']);
     // Prices increase left to right, even if the stop has moved above cost.
     levels.sort((a,b)=>(valid(a[1])?a[1]:Infinity)-(valid(b[1])?b[1]:Infinity));
     // A reference affects only the scale and hollow marker, never the signal.
@@ -228,7 +232,26 @@
       page.className='tfPage';
       page.dataset.emphasis=emphasis(row||current);
       if(track.childElementCount!==1)page.inert=true;
-      page.innerHTML=detail(row||current);
+      const item=row||current;
+      page.innerHTML=detail(item);
+      if(item.focusPrice){
+        page.dataset.levFocus=item.asset;
+        let previous;
+        page.refreshLev=()=>{
+          const price=item.focusPrice();
+          const key=JSON.stringify(price);
+          if(key===previous)return;
+          previous=key;
+          const view={...item,...price},tmp=document.createElement('div');
+          tmp.innerHTML=detail(view);
+          page.dataset.emphasis=emphasis(view);
+          for(const selector of ['.tfQuote','.tfQuote + .tfDim','.tfRail','.tfLevels']){
+            page.querySelector(selector).replaceWith(tmp.querySelector(selector).cloneNode(true));
+          }
+          if(page.isConnected)alignLevels(card);
+        };
+        page.refreshLev();
+      }
       page.querySelector('.tfSymbol').onclick=()=>onOpen(row||current);
       const action=page.querySelector('.tfAction');
       if(action)action.onclick=()=>onAction(row||current);
@@ -236,6 +259,7 @@
     }
     card.append(track);
     host.replaceChildren(card);
+    if(track.querySelector('[data-lev-focus]'))levLive.schedule();
     // Measure longer labels once per queue and width so a later slide cannot move the card.
     const candidates=rows;
     if(candidates.length>3||candidates.length!==nav.list.length){

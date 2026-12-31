@@ -74,7 +74,16 @@ function describe(x,urgent){
   const closeToEntry=!!(recent&&stage==='ready'&&it.status==='plan'&&entry&&!a.blocked&&!it.blocked&&
     !x.coverage&&a.k==='place'&&nearEntry((entry-last)/last*100));
   const researchKey=sat?'':(market==='TH'||/\.BK$/i.test(x.sym)?'TH:':'US:')+String(x.sym).toUpperCase().replace(/\.BK$/,'');
-  return {researchKey,readyOrder,closeToEntry,planId:it.id,book:account,kind:it.kind,planStatus:it.status,blocked:!!a.blocked,coverage:x.coverage,
+  const asset=sat?levLive.assetKey(ref.asset):null;
+  const zone=asset&&stage==='setup'&&ref.sx1_zone?levLive.zoneBounds(ref):null;
+  const focusPrice=asset?()=>{
+    const q=levLive.display(asset);
+    if(!q||(!q.fresh&&last&&Date.parse(stamp)>q.at))return {last:recent?last:null,reference:!recent&&last?last:null,asOf};
+    const when=new Date(q.at).toLocaleString('en-GB',{timeZone:'Asia/Bangkok',day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'});
+    return {last:q.fresh?q.price:null,reference:q.fresh?null:q.price,
+      asOf:q.source+' · '+when+' ICT'+(q.fresh?'':' · Stale')};
+  }:null;
+  return {asset,zone,focusPrice,researchKey,readyOrder,closeToEntry,planId:it.id,book:account,kind:it.kind,planStatus:it.status,blocked:!!a.blocked,coverage:x.coverage,
     id:JSON.stringify([account,it.kind,it.id,x.key]),symbol:x.sym,account:lr2AcctWord([account]),strategy:ports[x.port],
     stage,status,entry,sl,qty,target,time,short,currency:sat||market==='US'?'$':'฿',last:recent?last:null,reference:!recent&&last?last:null,
     size:!sat&&entry&&qty?entry*qty:null,asOf:x.coverage==='ตรวจสอบ Sync'?[x.detail,asOf].filter(Boolean).join(' · '):asOf,
