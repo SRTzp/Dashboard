@@ -96,8 +96,10 @@ def check(pw, width):
         p.wait_for_function("lr5NotTaken().some(r=>r.sym==='XYZ'&&r.reason==='missed'&&r.acct==='main')")
         assert js("!lr5Collect().some(x=>x.sym==='XYZ')&&!bdItems().some(x=>x.sym==='XYZ')")
         # Cancelling the idea editor must not leak the idea into the next plan.
+        # Persist the fixture so a listener refresh cannot erase a local-only idea.
+        js("""()=>myCol().doc('local-idea').set({subject:{type:'stock',key:'ABC'},level:71,invLevel:66})""")
+        p.wait_for_function("myList.some(m=>m.id==='local-idea')")
         assert js("""()=>{
-          myList.push({id:'local-idea',subject:{type:'stock',key:'ABC'},level:71,invLevel:66});
           nt1bMakePlan('local-idea');
           const id=coreNew.sourceIdea?.id;
           coreSheetClose();

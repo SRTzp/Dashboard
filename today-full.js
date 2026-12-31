@@ -138,12 +138,35 @@ function actionFor(r){
   if(r.stage==='setup'||native==='edit'||native==='complete')return {label:'Edit Plan',mode:'edit'};
   return review;
 }
+// Reconciliation rows have no Plan Board item. Read the original card in
+// its own account, without switching books or offering a second fill.
+function reviewUnlinked(row){
+  const card=coreCardsList.find(c=>c.id===row.planId&&c.acct===row.book&&c.ticker===row.symbol);
+  if(!card||card.archived||bdMissed(card.id)||!['open','plan'].includes(card.status)||
+     (card.status==='open')!==(row.stage==='holding')||!getBookSafe(row.book))return false;
+  const currency=card.market==='TH'||/\.BK$/i.test(card.ticker)?'฿':'$';
+  const num=n=>positive(n)?Number(n).toLocaleString('en-US',{maximumFractionDigits:4}):'—';
+  const cash=n=>positive(n)?currency+num(n):'—';
+  const lots=Array.isArray(card.lots)?card.lots.filter(Boolean):[];
+  const lines=lots.map(l=>'<p>'+escHtml(String(l.date||'—'))+' · Fill '+cash(l.px)+' · Qty '+num(l.qty)+
+    ' · Size '+cash(positive(l.px)*positive(l.qty))+'</p>').join('');
+  const status=card.status==='open'?'ยังยืนยันสถานะกับ Portfolio ไม่ได้ กรุณาเทียบกับ Broker ก่อนทำรายการ':'ยังยืนยันแผนกับ Portfolio ไม่ได้';
+  coreSheet('link-review','<h3>Review Plan · '+escHtml(card.ticker)+'</h3><div class="ccSub">'+
+    escHtml(row.account)+' · ข้อมูลจากแผนเดิม</div><p>'+status+'</p>'+
+    (lines||'<p>ไม่พบประวัติ Fill ในแผน</p>')+
+    '<p>Entry '+cash(card.plan?.entry)+' · SL '+cash(card.stop||card.ladder?.sl||card.plan?.stop)+'</p>'+
+    '<div class="ccFoot"><button type="button" class="ccBtn" onclick="coreSheetClose()">ปิด</button></div>');
+  return true;
+}
 function route(row,action){
   const stale=()=>re1Toast('รายการเปลี่ยนแล้ว กรุณาตรวจอีกครั้ง');
   const valid=()=>{
     const it=bdById(row.planId);
     return it&&it.kind===row.kind&&lr2AcctOf(it)===row.book&&it.status===row.planStatus&&it.sym===row.symbol;
   };
+  if(owner===uid&&row.el.isConnected&&row.kind==='core'&&row.coverage&&!bdById(row.planId)){
+    if(reviewUnlinked(row))return;
+  }
   if(owner!==uid||!row.el.isConnected||!valid()){todayRefresh(true);return stale()}
   const original=primary(row);
   if(acctActive!==row.book)acctSwitch(row.book);

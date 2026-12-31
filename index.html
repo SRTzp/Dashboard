@@ -12843,6 +12843,12 @@ function copyBookWrite(v){
     return Object.fromEntries(Object.entries(v).map(([k,x])=>[k,copyBookWrite(x)]));
   return v;
 }
+// The first stock fill creates a book trade and a separate card link. Commit both
+// in the same guarded transaction, including retries after lost acknowledgements.
+function firstFillKey(c){
+  return bookTradeKey({trades:[c.acct,c.ticker,c.market,c.strategy,c.track,c.status,c.archived,
+    c.trade_id,c.lots,c.stop,c.plan,c.ln4,c.entrySplit,c.updated_at]});
+}
 async function writeCheckedBooks(session,payload,mergeFields,delIds){
   const original=payload;
   payload=copyBookWrite(original);
@@ -12850,6 +12856,7 @@ async function writeCheckedBooks(session,payload,mergeFields,delIds){
   const ref=db.collection('users').doc(session.owner);
   const expected=new Map(session.base);
   const local=bookTradeBase(payload);
+  const fills=Array.from(session.firstFills?.values()||[]);
   const conflict=()=>{throw Object.assign(Error('Trades changed on another device'),{bookConflict:true})};
   await db.runTransaction(async tx=>{
     const snap=await tx.get(ref);
@@ -12870,8 +12877,22 @@ async function writeCheckedBooks(session,payload,mergeFields,delIds){
       if(remote.deletedTrades)books[id].deletedTrades=remote.deletedTrades;
       else delete books[id].deletedTrades;
     }
+    const links=[];
+    for(const fill of fills){
+      const {acct,id,patch}=fill;
+      const cardRef=ref.collection('coreCards').doc(id);
+      const card=(await tx.get(cardRef)).data();
+      const trade=books[acct]?.trades?.find(t=>t.id===patch.trade_id);
+      if(!trade||trade.status!=='open'||!card||card.acct!==acct||card.ticker!==trade.sym)conflict();
+      if(card.status==='open'&&card.trade_id===trade.id&&raw.books?.[acct]?.trades?.some(t=>t.id===trade.id))continue;
+      if(firstFillKey(card)!==fill.before)conflict();
+      links.push([cardRef,patch]);
+    }
+    if(session!==bookSession||uid!==session.owner)throw Error('Account changed');
     tx.set(ref,{...payload,books},{mergeFields});
+    for(const [cardRef,patch] of links)tx.set(cardRef,patch,{merge:true});
   });
+  for(const fill of fills)session.firstFills.delete(fill.id);
   // Keep the local comparison point until a fresh snapshot is actually adopted.
   // A queued edit may still have been made against the old quantity.
   for(const [id,key] of local){
@@ -22532,6 +22553,8 @@ function coreBuy1Save(){
   if(coreBuy1In().length) return;
   const d = coreBuy1Read(); if(!d) return;
   const c = d.c; if(c.status!=='plan' || c.trade_id){ coreSheetClose(); return; }
+  if(!bookSession||bookSession.owner!==uid||bookSession.conflict||!serverConfirmed||!stateFromServer||
+     cl2aGateOn||bookSession.firstFills?.has(c.id))return actionChanged('cbErr','cbSave');
   const A = c.acct, B = getBook(A), cx = coreCtxC(c);
   const tid = 't' + Date.now() + Math.floor(Math.random()*1000);
   const t = makeTradeObject({id:tid, date:d.date, sym:c.ticker, port:'core', bias:'Long', entry:d.px, sl:d.stop, qty:d.qty, mult:1,
@@ -22542,13 +22565,17 @@ function coreBuy1Save(){
   const working = mpStockWorking(c, 0);
   stockFillOrigin(t,c,working);
   if(working) t.placedAt = working.at;
-  B.trades.push(t);
-  saveBook(A);
   const plan = c.plan || {};
   const hist = (+plan.stop !== d.stop) ? [{date:d.date, from:+plan.stop, to:d.stop}] : [];
   const fill = mpStockFill(c, 0, Object.assign({n:1, date:d.date, px:d.px, qty:d.qty, f:cx.F.f, stop:d.stop}, plan.risk>0 ? {layer:'base', risk:+plan.risk} : {}));
+  const patch=fsSafe({status:'open', trade_id:tid, stop:d.stop, stopHistory:hist, ...fill,
+    updated_at:new Date().toISOString()},'core.'+c.id);
+  if(!bookSession.firstFills)bookSession.firstFills=new Map();
+  bookSession.firstFills.set(c.id,{acct:A,id:c.id,before:firstFillKey(c),patch});
+  B.trades.push(t);
+  saveBook(A);
   coreSheetClose();
-  coreWrite(c.id, {status:'open', trade_id:tid, stop:d.stop, stopHistory:hist, ...fill});
+  flushPendingPersist();
   render();
 }
 
@@ -52073,6 +52100,6 @@ function mobilePopupTouch(){return matchMedia('(max-width: 950px) and (pointer: 
 <link rel="stylesheet" href="today-full.css">
 <script src="today-focus.js?v=7"></script>
 <script src="today-market.js?v=2"></script>
-<script src="today-full.js?v=6"></script>
+<script src="today-full.js?v=7"></script>
 </body>
 </html>

@@ -227,17 +227,19 @@
   }
 
   const db = {
-    // Single-document transactions for backup restore and account saves.
+    // Validate every destination before applying a multi-document fill.
     async runTransaction(fn){
-      let write;
+      const writes=[];
       const result=await fn({
         get: ref=>ref.get(),
         set(ref,value,options){
-          if(write) throw Error('Mock supports one transaction write');
-          write=()=>ref.set(value,options);
+          const path=ref.path.split('/');
+          if(isDenied(path))throw denyErr();
+          checkUndef('set',path,value);checkNested('set',path,value);
+          writes.push(()=>ref.set(value,options));
         }
       });
-      if(write) await write();
+      await Promise.all(writes.map(write=>write()));
       return result;
     },
     collection(name){ return makeColRef([name]); },
