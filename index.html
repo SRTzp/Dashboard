@@ -51716,7 +51716,7 @@ window.todayChanges=(()=>{
   function reset(){
     leave();
     if(box.open)box.close();
-    items=[];owner='';read.clear();expanded=null;
+    items=[];owner='';read.clear();expanded=null;paintHighlights();
     document.querySelector('.wcTrigger')?.remove();
   }
   function load(){
@@ -51729,9 +51729,14 @@ window.todayChanges=(()=>{
     rows.forEach(x=>read.add(x.id));
     try{localStorage.setItem(key(),JSON.stringify([...read].slice(-100)))}catch(e){}
     paint();
-    show(unread()[0]?.id);
+  }
+  function paintHighlights(){
+    window.renderTodayHighlights?.(owner&&owner===uid?items:[],read,id=>{
+      if(uid&&owner===uid&&items.some(x=>x.id===id))show(id);
+    });
   }
   function paint(){
+    paintHighlights();
     const head=document.querySelector('#tabToday .dailyTools');
     if(!head)return;
     const count=unread().length;
@@ -51751,10 +51756,13 @@ window.todayChanges=(()=>{
     if(!list||activeTab!=='today')return;
     rs2ChgLoad();
     if(rs2AnyCustom())rs2Load();
-    const next=wcMarketData(JSON.parse(list.dataset.wcBusy));
+    // Bound each group independently so a rotation cannot crowd out a Watch alert.
+    let sectors=0,stocks=0;
+    const next=wcMarketData(JSON.parse(list.dataset.wcBusy),Infinity)
+      .filter(x=>x.kind==='flow'?++sectors<=3:++stocks<=3);
     const changed=JSON.stringify(next)!==JSON.stringify(items);
     items=next;paint();
-    if(changed&&box.open){if(unread().length)show(expanded);else box.close()}
+    if(changed&&box.open){if(unread().length||items.some(x=>x.id===expanded))show(expanded);else box.close()}
   }
   function position(){
     if(innerWidth<760){box.style.cssText='';return}
@@ -51763,17 +51771,19 @@ window.todayChanges=(()=>{
     box.style.top=top+'px';box.style.left=Math.min(innerWidth-436,r?.left||120)+'px';box.style.maxHeight=(innerHeight-top-14)+'px';
   }
   function show(id){
-    const rows=unread();
-    expanded=id;
+    const selected=items.find(x=>x.id===id);
+    expanded=selected?.id||null;
+    if(selected&&!read.has(id))mark([selected]);
+    const rows=selected?[selected]:unread();
     const dates=[...new Set(rows.map(x=>x.day))];
     const title=dates.length===1?lr5Day(dates[0])+' close':'Recent market closes';
     const body=rows.map(x=>{
       const open=id===x.id;
       return '<div class="wcItem"><button class="wcRowBtn" data-id="'+escHtml(x.id)+'" aria-expanded="'+open+'"><span class="wcGlyph '+(x.down?'down':'')+'">'+(x.flatRS?'→':x.down?'↘':'↗')+'</span><span><b>'+escHtml(x.name)+'</b><small>'+escHtml(x.title)+'</small></span><span class="wcArrow">›</span></button>'+
-        (open?'<div class="wcMore">'+wcChart(x)+'<p>'+escHtml((dates.length>1?lr5Day(x.day)+' · ':'')+x.why)+'</p><div class="wcLinks"><button data-read>✓ Mark read</button><button data-go>Open '+(x.kind==='flow'?'Flow':'Watch')+' ›</button></div></div>':'')+'</div>';
+        (open?'<div class="wcMore">'+wcChart(x)+'<p>'+escHtml((dates.length>1?lr5Day(x.day)+' · ':'')+x.why)+'</p><div class="wcLinks"><button data-read>‹ '+(unread().length?'Back to unread':'Done')+'</button><button data-go>Open '+(x.kind==='flow'?'Flow':'Watch')+' ›</button></div></div>':'')+'</div>';
     }).join('');
     box.innerHTML='<header><div><strong>What changed</strong><small>'+escHtml(title)+'</small></div><button class="x" aria-label="Close">×</button></header>'+
-      (body?body+'<footer><small>'+rows.length+' unread</small><button data-clear>Mark all as read</button></footer>':'<div class="wcEmpty"><b>✓ All caught up</b>No changes to your Do now list.<br><button data-done>Back to Today</button></div>');
+      (body?body+(selected?'':'<footer><small>'+rows.length+' unread</small><button data-clear>Mark all as read</button></footer>'):'<div class="wcEmpty"><b>✓ All caught up</b>No changes to your Do now list.<br><button data-done>Back to Today</button></div>');
     position();
     if(!box.open)box.showModal();
     box.scrollTop=0;
@@ -51781,7 +51791,7 @@ window.todayChanges=(()=>{
   function back(){
     const id=away?.id;
     leave();switchTab('today');
-    requestAnimationFrame(()=>{sync();if(unread().length)show(id)});
+    requestAnimationFrame(()=>{sync();if(unread().length||items.some(x=>x.id===id))show(id)});
   }
   function place(){
     if(!away)return;
@@ -51800,10 +51810,10 @@ window.todayChanges=(()=>{
     if(b.matches('.x,[data-done]')){box.close();return}
     if(!uid||owner!==uid){reset();return}
     if(b.dataset.id){show(expanded===b.dataset.id?null:b.dataset.id);return}
-    if(b.hasAttribute('data-clear')){mark(unread());return}
-    const item=unread().find(x=>x.id===expanded);
+    if(b.hasAttribute('data-clear')){mark(unread());show(null);return}
+    const item=items.find(x=>x.id===expanded);
     if(!item)return;
-    if(b.hasAttribute('data-read'))mark([item]);
+    if(b.hasAttribute('data-read')){if(unread().length)show(null);else box.close();return}
     if(b.hasAttribute('data-go')){
       box.close();
       const flow=item.kind==='flow';
@@ -51817,7 +51827,7 @@ window.todayChanges=(()=>{
   window.addEventListener('resize',()=>{if(box.open)position()});
   window.addEventListener('storage',e=>{if(owner&&e.key===key()){load();paint();if(box.open)show(expanded)}});
   // An incomplete market feed must never break Today or leave a stale badge.
-  return {reset,leave,sync(){
+  return {reset,leave,paintHighlights,sync(){
     try{sync()}catch(e){reset();console.warn('What changed:',e)}
   }};
 })();
@@ -52099,7 +52109,7 @@ function mobilePopupTouch(){return matchMedia('(max-width: 950px) and (pointer: 
 </script>
 <link rel="stylesheet" href="today-full.css">
 <script src="today-focus.js?v=7"></script>
-<script src="today-market.js?v=2"></script>
-<script src="today-full.js?v=7"></script>
+<script src="today-market.js?v=3"></script>
+<script src="today-full.js?v=8"></script>
 </body>
 </html>

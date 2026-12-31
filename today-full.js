@@ -244,7 +244,8 @@ function market(daily){
   if(!window.renderTodayMarket)return;
   let el=daily.querySelector('[data-full-market]');
   if(!el){el=document.createElement('div');el.dataset.fullMarket='';daily.append(el)}
-  renderTodayMarket(el,(model?.portfolio||[]).filter(x=>x.it&&x.sec!=='ideas').map(x=>x.sym));
+  renderTodayMarket(el);
+  window.todayChanges?.paintHighlights?.();
 }
 function mount(host){
   const daily=host.querySelector('.dailyDE');if(!daily)return;

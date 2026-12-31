@@ -160,7 +160,12 @@ const style=`
 .today-market .tm-tabs button{padding:7px 16px;min-height:44px;border:none;border-radius:9px;background:#edf3f8;color:#153354;font:600 13px var(--sans,system-ui)}
 .today-market .tm-tabs button[aria-pressed=true]{background:#1767ad;color:white}
 .today-market .lr4-fig .box{width:100%;padding:0}
-.today-market .tm-event{overflow-wrap:anywhere}.today-market .tm-event summary{font-size:13px}
+.today-market .tm-event{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;text-align:left;white-space:normal;overflow-wrap:anywhere;color:#125da6;background:none;border:0;border-top:1px solid #e1eaf1;padding:8px 0;font:600 13px/1.45 system-ui;cursor:pointer}
+.today-market .tm-event:before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor;flex:none}
+.today-market .tm-event:after{content:"›";margin-left:auto}
+.today-market .tm-event.seen{color:#52687a;font-weight:400}
+.today-market .tm-event.seen:before{background:transparent}
+.today-market .tm-event+h3{margin-top:10px}
 @media(max-width:560px){.today-market{display:block}.today-market>section{margin:10px 0;padding:11px}}
 `;
 const labels={lead:'Leading',imp:'Improving',lag:'Lagging',weak:'Weakening',flat:'Neutral'};
@@ -201,16 +206,22 @@ function rotation(){
       '<button type="button" data-tm-period="'+k+'" aria-pressed="'+(period===k)+'">'+(k==='D'?'Day':'Week')+'</button>').join('')+'</div>'+
     (graph.length?lr4ChartHtml(graph,true,{w:335,h:240},false,period):'<small>ยังไม่มีข้อมูลช่วงนี้</small>')+'</details>';
 }
-function highlights(busy){
-  const items=wcMarketData(busy,Infinity);
-  const groups=[['Watch Highlights',items.filter(x=>x.kind!=='flow')],['What Changed',items.filter(x=>x.kind==='flow')]];
-  const sections=groups.filter(([,rows])=>rows.length).map(([title,rows])=>
-    '<h3>'+title+'</h3>'+rows.slice(0,3).map(x=>'<details class="tm-event" data-tm-id="'+esc(x.id)+'"><summary><span>'+esc(x.sym)+' · '+esc(x.title)+
-    '<small>'+esc(x.day)+'</small></span></summary>'+esc(x.why)+'</details>').join('')).join('');
-  return sections?'<section>'+sections+'</section>':'';
+function highlights(items,read,select){
+  const host=document.querySelector('#tabToday [data-tm-highlights]');
+  if(!host)return;
+  const groups=[['Watch Highlights',items.filter(x=>x.kind!=='flow')],['Sector Rotation',items.filter(x=>x.kind==='flow')]];
+  const html=groups.filter(([,rows])=>rows.length).map(([title,rows])=>
+    '<h3>'+title+'</h3>'+rows.map(x=>'<button type="button" class="tm-event'+(read.has(x.id)?' seen':'')+'" data-event="'+esc(x.id)+'" aria-haspopup="dialog"><span>'+esc(x.sym)+' · '+esc(x.title)+
+    '<small>'+esc(x.day)+(read.has(x.id)?' · Read':' · New')+'</small></span></button>').join('')).join('');
+  host.hidden=!html;
+  if(host._events!==html){host.innerHTML=html;host._events=html}
+  host.onclick=e=>{
+    const button=e.target.closest('[data-event]');
+    if(button)select(button.dataset.event);
+  };
 }
 
-function renderTodayMarket(host,busy){
+function renderTodayMarket(host){
   if(!host)return;
   const user=typeof uid==='string'?uid:'';
   if(owner!==user){open.clear();period=sortBy='D';descending=true;expanded=false;owner=user}
@@ -219,13 +230,12 @@ function renderTodayMarket(host,busy){
   }
   const snapshot=paired();
   const flows=markets.map((name,i)=>flowCard(name,i,snapshot[name])).join('');
-  let rrg='',events='';
+  let rrg='';
   try{rrg=rotation()}catch{rrg='<h3>RRG</h3><small>รอข้อมูลจาก Flow</small>'}
-  try{events=highlights(Array.isArray(busy)?busy:bdItems().map(x=>x.sym))}catch{}
   host.classList.add('today-market');
   const markup='<section data-today-rrg>'+rrg+'</section><section class="tm-flow"><h3>Fund Flow · 5 งวด</h3>'+
     '<small>เก่า → ใหม่ · สเกลแยกตลาด · × ข้อมูลขาด</small>'+flows+
-    (flows.includes('สำรอง')?'<small>สำรองจาก Research Base · 29 ธ.ค. 2026</small>':'')+'</section>'+events;
+    (flows.includes('สำรอง')?'<small>สำรองจาก Research Base · 29 ธ.ค. 2026</small>':'')+'</section><section data-tm-highlights hidden></section>';
   if(host._markup===markup)return;
   host._markup=markup;host.innerHTML=markup;
   for(const el of host.querySelectorAll('[data-tm-id]')){
@@ -271,5 +281,5 @@ function renderTodayMarket(host,busy){
   };
 }
 if(typeof module!=='undefined'&&module.exports)module.exports={periods,rolling,publicRows,flowCard,rotation};
-else window.renderTodayMarket=renderTodayMarket;
+else {window.renderTodayMarket=renderTodayMarket;window.renderTodayHighlights=highlights}
 })();
