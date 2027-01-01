@@ -16,7 +16,8 @@ def check(pw,width):
         assert '#6 ' in row.inner_text()
         row.locator('summary').click()
         row.locator('input').first.fill('194.5')
-        row.locator('input').last.fill('5')
+        row.get_by_label('Broker Qty').fill('5')
+        assert row.get_by_label('Stop duration').input_value()=='Unknown'
         row.locator('details button').click()
         assert '194.5 × 5' in row.inner_text()
         p.locator('[data-ex2-rest]').click()
@@ -32,7 +33,27 @@ def check(pw,width):
         assert no_overflow(p) and js("Array.from(document.querySelectorAll('.ex2-r')).every(r=>r.scrollWidth<=r.clientWidth+1)")
         row.locator('[data-ex2-ck]').click()
         assert 'แตะ SL' not in row.inner_text() and row.get_attribute('data-ex2-on')=='1'
+        row.locator('summary').click()
+        row.get_by_label('Stop duration').select_option('GTD')
+        expiry=row.get_by_label('GTD expiry')
+        assert expiry.is_visible()
+        expiry.fill('2030-01-01')
+        row.get_by_label('Broker SL').fill('195')
+        row.get_by_label('Broker Qty').fill('6')
+        assert no_overflow(p) and row.evaluate('r=>r.scrollWidth<=r.clientWidth+1')
+        row.locator('details button').click()
+        assert 'GTD 2030-01-01' in row.inner_text() and 'Daily' in row.inner_text()
+        js("""()=>{let date=ux3LastDone(Date.now()),brokerBars=[];
+            for(let d=date;brokerBars.length<10;d=posAddDaysISO(d,-1)){
+                if(ux3IsSession(d))brokerBars.unshift({date:d,low:198,high:205});
+            }
+            pxAuto.AAPL={daily:{date,close:202,suspect:false},brokerBars};
+            ex2BrokerOpen('main')}""")
+        assert 'Weekend Review' in row.inner_text(), row.inner_text()
         assert js("getBook('main').trades.find(t=>t.id==='m1').status")== 'open'
+        js("()=>{ex2Close();td3SetMode('w')}")
+        p.locator('[data-week-broker] button').click()
+        assert 'Weekend Review' in row.inner_text() and no_overflow(p)
         assert not errors, errors
         print(width, 'PASS')
     finally:

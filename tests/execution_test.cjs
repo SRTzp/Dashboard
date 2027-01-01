@@ -20,7 +20,7 @@ const s=vm.createContext({
 });
 s.Date=class extends Date {static now(){return Date.parse(today+'T22:00:00Z')}};
 vm.runInContext(html.slice(html.indexOf('const UX3_CLOSE_MIN'),html.indexOf('function ux3DataAsOf(')),s);
-for(const name of `todayTask todayEntryLabel vs2Price mt1StaleDays focusLegacy focusTodayReady focusTodayStage1 ex2Cfg ex2Base ex2Day ex2Hm ex2Log ex2Biz ex2NextBiz tdDow ex2PlanDays ex2Timed ex2Due ex2Decision ex2Reached ex2Wrap ex2Skip ex2bFoot ex2Later ex2Drop sx1Bias mp3S1 ex2BcRange ex2BcEvidence ex2BcLatch ex2BcGet ex2BcRows ex2BcTodo ex2BrokerItem ex2BrokerRender ex2Head ex2Ticket ex2BcCurrent ex2BcWrite ex2MatchRest ex2Tick ex2OrderAction bdFill bdCancelLv td6bDoNow au2Outcome au2Exec au2WeekExec au2ChipHtml ex2NotPlacedOpen ex2MarkPlaced re1Pct mpWeekCap mpWeekText`.split(' ')){
+for(const name of `todayTask todayEntryLabel vs2Price mt1StaleDays focusLegacy focusTodayReady focusTodayStage1 ex2Cfg ex2Base ex2Day ex2Hm ex2Log ex2Biz ex2NextBiz tdDow ex2PlanDays ex2Timed ex2Due ex2Decision ex2Reached ex2Wrap ex2Skip ex2bFoot ex2Later ex2Drop sx1Bias mp3S1 ex2BcConflict ex2BcReview ex2BcBulk ex2BcRange ex2BcEvidence ex2BcLatch ex2BcGet ex2BcRows ex2BcTodo ex2BrokerItem ex2BrokerRender ex2Head ex2Ticket ex2BcCurrent ex2BcWrite ex2MatchRest ex2Tick ex2OrderAction bdFill bdCancelLv td6bDoNow au2Outcome au2Exec au2WeekExec au2ChipHtml ex2NotPlacedOpen ex2MarkPlaced re1Pct mpWeekCap mpWeekText`.split(' ')){
   const start=html.indexOf('function '+name+'(');assert.ok(start>=0,name);
   let script='',ok=false;
   for(const line of html.slice(start,start+14000).split('\n')){
@@ -140,4 +140,39 @@ for(const ticker of ['ABC.BK','XYZ']){
   s.marketAge=()=>1;eq(touch(),undefined);s.marketAge=()=>0;
   f.brokerBars[0].high=16;eq(touch(),undefined);
 }
+// Smart Weekly uses manual proof, never bulk checks, as the review clock.
+cfg={}; today='2026-12-15';
+s.Date=class extends Date {constructor(...args){super(...(args.length?args:[today+'T05:00Z']))}};
+const dates=[2,3,4,7,8,9,10,11,14,15].map(n=>'2026-12-'+String(n).padStart(2,'0'));
+s.marketAge=d=>dates.length-1-dates.indexOf(d);
+items=['ABC.BK','XYZ'].map((ticker,i)=>{
+  s.pxAuto[ticker]={daily:{date:dates.at(-1),close:20,suspect:false},
+    brokerBars:dates.map(date=>({date,low:18,high:22}))};
+  return {...holding,acct:i?'F':'M',placed:new Set(),ref:{ticker,lots:[{date:dates[0]}]},pv:{heldQty:4,stop:17}};
+});
+const review=(acct='M')=>s.ex2BcRows(acct)[0].rows[0].review;
+const report=(duration,expiry='',acct='M')=>{
+  s.ex2BrokerRender(acct);s.ex2BcWrite(acct,'h',{price:17,qty:4,duration,expiry});
+};
+report('Unknown');eq(review().tier,'Daily');
+report('Day');eq(review().tier,'Daily');
+report('GTD','2026-12-20');eq(review().tier,'Daily');
+report('GTD','2026-12-21');eq(review().reason,'2026-12-19');
+eq(review('F').tier,'Daily');report('GTC','','F');
+today='2026-12-16';eq(s.ex2BcTodo().weekly,2);eq(s.ex2BcTodo().n,0);
+items[0].ref.strategy='F';eq(review().tier,'Daily');delete items[0].ref.strategy;
+items[0].placed.add(1);eq(review().tier,'Daily');items[0].placed.clear();
+const bars=s.pxAuto['ABC.BK'].brokerBars, first=bars.shift();
+eq(review().tier,'Daily');bars.unshift(first);
+bars[2].low=17;eq(review().tier,'Do Now');bars[2].low=18;
+items[0].pv.heldQty=5;eq(review().tier,'Do Now');items[0].pv.heldQty=4;
+s.bookSession={conflict:true};eq(s.ex2BcTodo().urgent,2);s.bookSession.conflict=false;
+today='2026-12-19';eq(s.ex2BcTodo().due,1);eq(review().tier,'Daily');
+s.ex2BrokerRender('F');s.ex2MatchRest();eq(s.ex2BcTodo('F').n,1);
+const usBars=s.pxAuto.XYZ.brokerBars, usFirst=usBars.shift();
+s.ex2BrokerRender('F');s.ex2MatchRest();eq(s.ex2BcTodo('F').n,0);
+usBars.unshift(usFirst);eq(s.ex2BcTodo('F').due,1);
+today='2026-12-21';eq(s.ex2BcTodo('F').due,1);
+s.ex2BrokerRender('F');s.ex2Tick('F','h');eq(review('F').reason,'2026-12-26');
+eq(s.ex2BcTodo('F').n,0);
 console.log('Execution:',count,'checks passed');
