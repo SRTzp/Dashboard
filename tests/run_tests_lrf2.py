@@ -163,7 +163,7 @@ def record_buy(pw, w, h):
         js(page, "()=>{ document.getElementById('cbPx').value = '158'; document.getElementById('cbQty').value = '40'; coreBuy1In(); }")
         sh = js(page, "()=>document.querySelector('.core-sheet').innerText")
         th = re.findall(r"[\u0E00-\u0E7F]", sh)
-        check(f"{tag} 10 no Thai characters anywhere in the sheet; English title / labels / buttons", not th and "Record buy #1" in sh and "Actual buy price" in sh and "Quantity" in sh and "Cancel" in sh and "Save" in sh, [sh[:160], th[:3]])
+        check(f"{tag} 10 no Thai characters anywhere in the sheet; English title / labels / buttons", not th and "Record buy #1" in sh and all(label in sh.splitlines() for label in ("Fill", "Qty", "SL", "Cancel", "Confirm Fill")), [sh[:160], th[:3]])
         check(f"{tag} 10 no page errors", not pe, pe)
     finally:
         b.close()

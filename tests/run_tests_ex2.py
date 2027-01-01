@@ -123,7 +123,7 @@ def run(pw, w):
         # ---------- Check broker
         js(page, "()=>{ ln4Write(o=>{ o.brokerCheck = {}; }); todayRefresh(true); }"); page.wait_for_timeout(300)
         # make some Ordered / Holding rows exist
-        js(page, """()=>{ window.__bd0 = bdItems; const mk = (id, sym, st, acct)=>({id, kind:'core', sym, acct, status:st, ref:{}, entry:100, sl:90, levels:[{px:100, qty:10}], k:0, nl:1, placed:new Set(st === 'ord' ? [0] : []), firstPlaced:st === 'ord' ? 0 : null, flags:{}, log:[]});
+        js(page, """()=>{ window.__bd0 = bdItems; const mk = (id, sym, st, acct)=>({id, kind:'core', sym, acct, status:st, ref:{id,ticker:sym,market:'US',lots:st==='hold'?[{n:1,px:100,qty:10}]:[]}, entry:100, sl:90, levels:[{px:100, qty:10}], k:0, nl:1, placed:new Set(st === 'ord' ? [0] : []), firstPlaced:st === 'ord' ? 0 : null, flags:{}, log:[]});
           bdItems = ()=>window.__bd0().concat([mk('fh1', 'GOOG', 'hold', 'main'), mk('fo1', 'TSLA', 'ord', 'main'), mk('fh2', 'IBM', 'hold', (acctList.find(a=>a.id !== 'main') || {id:'main'}).id)]); todayRefresh(true); }"""); page.wait_for_timeout(500)
         tot = js(page, "()=>ex2BcTodo()")
         check(f"{t} Do now already has 3 other items", js(page, "()=>td6bDoNow(td6bItems().filter(x=>!x.key.startsWith('ex2:'))).length") == 3)
@@ -131,19 +131,28 @@ def run(pw, w):
         check(f"{t} Check broker has a guaranteed Do now slot ('n of m to check') even with 3 more urgent items", tot["t"] >= 2 and len(di) == 3 and any("Check broker" in x for x in di) and any(("%d of %d to check" % (tot["n"], tot["t"])) in x for x in di), [tot, di])
         js(page, "()=>ex2BrokerOpen()"); page.wait_for_timeout(250)
         g = js(page, "()=>[...document.querySelectorAll('[data-ex2-acct]')].map(a=>({acct:a.dataset.ex2Acct, gh:a.querySelector('[data-ex2-gh]').innerText.replace(/\\s+/g, ' '), rows:a.querySelectorAll('[data-ex2-row]').length}))")
-        check(f"{t} Check broker: grouped by account · header 'MAIN · 0/n checked'", g and all("checked" in x["gh"] and x["rows"] >= 1 for x in g) and "MAIN" in g[0]["gh"], g)
+        check(f"{t} Check broker: grouped by account · header shows pending count", {x["acct"] for x in g} == {"main","fam"} and all(str(x["rows"])+" pending" in x["gh"] and x["rows"] >= 1 for x in g) and "MAIN" in g[0]["gh"], g)
         ck = js(page, "()=>[...document.querySelectorAll('[data-ex2-ck]')].map(b=>[Math.round(b.getBoundingClientRect().width), Math.round(b.getBoundingClientRect().height)])")
         check(f"{t} ✓ per row is ≥ 44px", ck and all(a >= 44 and h >= 44 for a, h in ck), ck)
         kinds = js(page, "()=>[...document.querySelectorAll('[data-ex2-row]')].map(r=>[!!r.querySelector('[data-ex2-edit]'), !!r.querySelector('[data-ex2-filled]'), !!r.querySelector('[data-ex2-cancel]'), /order/.test(r.querySelector('.t .mut').innerText)])")
         check(f"{t} every row has Edit · Ordered rows also Filled? / Cancel", all(k[0] and (k[1] == k[3]) and (k[2] == k[3]) for k in kinds), kinds)
         shot(page, f"ex2-broker-{w}")
-        js(page, "()=>document.querySelector('[data-ex2-ck]').click()"); page.wait_for_timeout(250)
+        page.locator('[data-ex2-ck="fh1"]').click(); page.wait_for_timeout(250)
         one = js(page, "()=>({on:document.querySelectorAll('[data-ex2-row][data-ex2-on=\"1\"]').length, bg:getComputedStyle(document.querySelector('[data-ex2-row][data-ex2-on=\"1\"]')).backgroundColor, gh:document.querySelector('[data-ex2-gh]').innerText.replace(/\\s+/g, ' '), rest:document.querySelector('[data-ex2-rest]').innerText})")
-        check(f"{t} ✓ turns the row green and updates 'n/m checked' + 'Match the rest (n)'", one["on"] == 1 and one["bg"] not in ("rgba(0, 0, 0, 0)", "transparent") and ("%d)" % (tot["t"] - 1)) in one["rest"] and "1/" in one["gh"], one)
-        js(page, "()=>document.querySelector('[data-ex2-rest]').click()"); page.wait_for_timeout(300)
+        check(f"{t} ✓ turns the holding green and updates pending and All match counts",
+              one["on"] == 1 and one["bg"] not in ("rgba(0, 0, 0, 0)", "transparent")
+              and f"All match ({tot['orders']})" in one["rest"]
+              and f"{g[0]['rows']-1} pending" in one["gh"], one)
+        page.locator('[data-ex2-rest]').click()
+        check(f"{t} All match clears orders but skips unconfirmed stops in both accounts",
+              js(page,"()=>ex2BcTodo().orders") == 0 and js(page,"()=>ex2BcTodo().n")==tot["holdings"]-1
+              and not js(page,"()=>!!ln4Cfg().brokerEvidence.fam?.fh2"))
+        for key in page.locator('[data-ex2-on="0"] [data-ex2-ck]').evaluate_all("buttons=>buttons.map(b=>b.dataset.ex2Ck)"):
+            page.locator(f'[data-ex2-ck="{key}"]').click()
         allok = js(page, "()=>({on:document.querySelectorAll('[data-ex2-row][data-ex2-on=\"1\"]').length, n:document.querySelectorAll('[data-ex2-row]').length, gh:[...document.querySelectorAll('[data-ex2-gh]')].map(x=>x.innerText.replace(/\\s+/g, ' ')), store:ln4Cfg().brokerCheck, today:thaiToday(), dis:document.querySelector('[data-ex2-rest]').disabled})")
         s0 = allok["store"]; a0 = list(s0.keys())[0]
-        check(f"{t} Match the rest ticks only the unticked → every account 'checked HH:MM'", allok["on"] == allok["n"] and all("checked " in x and ":" in x and "/" not in x for x in allok["gh"]) and allok["dis"], allok)
+        check(f"{t} Individual checks clear remaining holdings in each account",
+              allok["on"] == allok["n"] and all("0 pending" in x for x in allok["gh"]) and allok["dis"], allok)
         check(f"{t} stored as brokerCheck.{{acct}}.{{date}} = {{rowIds, at}}", all(allok["today"] in v and v[allok["today"]]["rowIds"] and v[allok["today"]]["at"] for v in s0.values()), s0)
         close(page); page.wait_for_timeout(200)
         di = js(page, "()=>[...document.querySelectorAll('[data-td6b-di]')].map(e=>e.innerText.replace(/\\s+/g, ' '))")

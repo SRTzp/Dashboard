@@ -123,10 +123,15 @@ def check_new_plan(page, phone, name):
         }""")
     account = page.locator('#acSw [data-acsw][aria-pressed=true]').get_attribute('data-acsw')
     assert account == initial
-    assert picker.locator('[data-lr-nacct][aria-pressed=true]').get_attribute('data-lr-nacct') == 'main'
+    # An explicit Plan account is preserved. Verify both picker directions
+    # without switching the underlying book.
+    selected = picker.locator('[data-lr-nacct][aria-pressed=true]')
+    assert selected.get_attribute('data-lr-nacct') == initial
     if initial != 'main':
-        picker.locator(f'[data-lr-nacct="{initial}"]').click()
-        assert picker.locator('[data-lr-nacct][aria-pressed=true]').get_attribute('data-lr-nacct') == initial
+        for target in ('main', initial):
+            picker.locator(f'[data-lr-nacct="{target}"]').click()
+            assert selected.get_attribute('data-lr-nacct') == target
+            assert page.locator('#acSw [data-acsw][aria-pressed=true]').get_attribute('data-acsw') == initial
     assert page.locator('#tab'+name).is_visible()
     if name == 'Watch':
         picker.locator('[data-bd-opt="F"]').click()

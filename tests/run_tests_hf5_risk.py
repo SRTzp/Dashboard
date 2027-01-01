@@ -95,8 +95,10 @@ def legacy_fill(pw):
         LF.today(page)
         card_q = js(page, "()=>{ const e=document.querySelector('[data-bd-card=mL] [data-pv-qty]'); return e && e.innerText; }")
         js(page, "()=>coreBuy1Open('mL')"); page.wait_for_timeout(300)
-        r = js(page, "()=>{ const e=document.getElementById('cbQty'); return [e.value, /suggested (\\d+)/.exec(e.parentElement.innerText)[1]]; }")
-        check("[legacy] plan without re1/qtyFull: card %s = Filled default %s = label %s (no second 70%%)" % (card_q, r[0], r[1]), card_q == "#36" and r[0] == "36" and r[1] == "36", [card_q, r])
+        # Compact Fill keeps the recommendation in the dialog, with a short Qty label.
+        r = js(page, "()=>{ const e=document.getElementById('cbQty'); return [e.value, String(coreDlg.rec), e.labels[0].innerText]; }")
+        check("[legacy] plan without re1/qtyFull: card, recommendation and Fill agree (no second 70%)",
+              card_q == "#36" and r == ["36", "36", "Qty"], [card_q, r])
         err = js(page, "()=>{ const e=document.getElementById('cbErr'); return e && e.style.display !== 'none' ? e.innerText : '' }"); dis = js(page, "()=>document.getElementById('cbSave').disabled")
         check("[legacy] Save is not blocked at the default qty", not dis and "homework" not in err, [err, dis])
         check("[legacy] no console errors", not ce and not pe, (ce + pe)[:2])

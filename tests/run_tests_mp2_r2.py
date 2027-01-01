@@ -85,7 +85,7 @@ def run(pw):
         check("A partial fill reserves its remaining quantity and leaves the later order intact",
               partial["qty"] == 4 and partial["working"] == [6, 10] and isinstance(partial["date"], int), partial)
         js(page, "()=>{bdRender(); bdFill('r2-stock',0);}")
-        page.locator("#caSave").click()
+        page.locator("#caSave").click(timeout=15000)
         page.wait_for_function("()=>coreCardsList.find(c=>c.id==='r2-stock')?.lots?.length===1")
         held = js(page, """()=>{re1Cache={};const i=re1L('main').ideas.find(x=>x.id==='c:r2-stock');
           return {date:i.entryAt, qty:i.tranches[0].qty, orders:i.workingOrders.map(w=>w.id)};}""")

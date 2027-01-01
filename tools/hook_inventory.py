@@ -21,6 +21,10 @@ def is_static(v):
 def inventory(text):
     ids, names, handlers = set(), set(), {}
     data = {}
+    # fillCalendar renders its literal first argument as the date input's id.
+    calendar = re.search(r'function fillCalendar\(id,validate\)\{(.*?)\n\}', text, re.S)
+    if calendar and re.search(r'<input\b[^>]*\sid="\$\{id\}"', calendar[1]):
+        ids.update(re.findall(r"""\$\{fillCalendar\(['"]([\w-]+)['"]\s*,""", text))
     for rx in (ATTR, ATTR_ESC):
         for m in rx.finditer(text):
             k = m.group(1)

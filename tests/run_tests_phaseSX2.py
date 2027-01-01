@@ -109,7 +109,7 @@ def run(pw, w):
         check(f"{t} Today ⋯ menu = Edit · Cancel plan…", mn and mn[0] == "Edit" and mn[1].startswith("Cancel"), mn)
         js(page, "()=>document.querySelector('[data-sx2-m-cancel]').click()"); page.wait_for_timeout(250)
         q = js(page, "()=>(document.querySelector('[data-sx2-q]') || {}).innerText")
-        check(f"{t} Confirm text: 'Cancel XAU ↑ plan? It will stop waiting for alerts.'", q == "Cancel XAU ↑ plan? It will stop waiting for alerts.", q)
+        check(f"{t} Confirm text: 'Cancel XAU ↑ plan? · Main It will stop waiting for alerts.'", q == "Cancel XAU ↑ plan? · Main It will stop waiting for alerts.", q)
         js(page, "()=>{ document.querySelector('[data-sx2-why=\"invalid\"]').click(); document.querySelector('[data-sx2-cancel-ok]').click(); }"); page.wait_for_timeout(600)
         a = idea(page, lid)
         check(f"{t} Record kept: status 'cancelled' + cancelled_at + reason", a and a["status"] == "cancelled" and a.get("cancelled_at") and a.get("cancel_reason") == "invalid" and a["asset"] == "XAUUSD", a and [a.get("status"), a.get("cancelled_at"), a.get("cancel_reason")])

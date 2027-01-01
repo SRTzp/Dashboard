@@ -170,7 +170,11 @@ def cd_case(pw, w, h):
         js(page, "(id)=>{ (%s)(id).querySelector('[data-re2-btn=placed]').click(); }" % row, K); page.wait_for_timeout(600)
         sh = js(page, "()=>({k: coreDlg && coreDlg.kind, has: !!document.getElementById('cbSave')})")
         check(f"{tag} Placed opens the record-fill sheet", sh["k"] == "buy1" and sh["has"], sh)
-        c1 = js(page, "()=>{ document.getElementById('cbQty').value = '100'; coreBuy1In(); coreBuy1Save(); todayRefresh(true); return " + CH + "; }")
+        page.locator("#cbQty").fill("100")
+        page.locator("#cbSave").click()
+        # First fills now commit the card and book together asynchronously.
+        page.wait_for_function("id=>coreCardsList.some(c=>c.id===id && c.status==='open')", arg=K, timeout=6000)
+        c1 = js(page, "()=>" + CH)
         check(f"{tag} after the fill the chip counts it as placed (x +1)", c1["x"] == c0["x"] + 1 and c1["y"] == c0["y"], [c0, c1])
         js(page, "()=>{ document.getElementById('cbSave') && coreSheetClose(); }")
         # Not taken → reason, row disappears, chip updates

@@ -33,7 +33,9 @@ function device(s,acct='main'){
   const raw=copy(s.doc),events={};
   const e={uid:'test',initial:raw,acctList:raw.accounts,acctBooks:raw.books,acctActive:acct,state:raw.books[acct],acctExtra:{},acctCtx:null,
     serverConfirmed:true,stateFromServer:true,pendingLocalWrite:false,pendingDeletedBookIds:[],persistTimer:null,cl2aBusy:false,cl2aGateOn:false,
-    db:s.db,dirtyBooks:new Map(),window:{addEventListener:(k,f)=>events[k]=f},console:{error(){}},clearTimeout(){},setTimeout:()=>1,
+    db:s.db,dirtyBooks:new Map(),window:{addEventListener:(k,f)=>events[k]=f},console:{error(){},warn:console.warn},
+    // Headless clients have no mounted Today panel or broker sheet.
+    document:{querySelector:()=>null},clearTimeout(){},setTimeout:()=>1,
     wlBookForWrite:x=>x,fsSafe:x=>x,hf6Ok:()=>e.error=null,hf6Fail:(k,err)=>e.error=err,setSyncBadge:b=>e.badge=b,
     accept(snap){const raw=snap.data();e.session.base=e.bookTradeBase(raw);e.acctBooks=raw.books;e.state=raw.books[acct];e.badge='saved'},
     events};

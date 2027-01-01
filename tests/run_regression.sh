@@ -46,6 +46,7 @@ FAST=(
   "node re1_adapter|node tests/re1_adapter_test.js"
   "node re1c_live|node tests/re1c_live_test.js"
   "node mp2|node tests/mp2_test.cjs"
+  "node book_sync|node tests/book_sync.js"
   "node execution|node tests/execution_test.cjs"
   "node mp2_qa3|node --test tests/mp2-qa3-regression.cjs"
   "node cp1_engine (market state + Compounder size rule)|node tests/cp1_engine_test.js"

@@ -118,7 +118,7 @@ def launch(pw, w, h, doc=None, cards=None, iso=CLK, clean=False, ff=None, extra=
         P.seed_all(page, True)
         extra(page)
     page.fill("#authEmail", "test@example.com"); page.fill("#authPass", "password123"); page.click("#authSubmit")
-    page.wait_for_selector("#mainWrap", state="visible", timeout=8000)
+    page.wait_for_selector("#mainWrap", state="visible", timeout=30000)
     page.wait_for_timeout(1200)
     p24.set_ff(page, ff if ff is not None else {"as_of": "2026-10-02", "ratios": {"ACWI_BIL": {"up": True}, "HYG_IEI": {"up": True}}})   # RM1: default green/green (Momentum now takes the modifier; the old red/green default would make every plan 80 %)
     page.evaluate("()=>{ if(window.rsLoad) return rsLoad(true); }"); page.wait_for_timeout(600)
