@@ -35,6 +35,7 @@ def run(pw):
                 const focus=rect(document.querySelector('.tfCard'));
                 return {labels:[...m.querySelectorAll('.phasehead small')].map(s=>+s.textContent),
                     widths:heads.map(h=>h.width),height:m.offsetHeight,
+                    focusHeight:focus.height, fitsHeight:m.scrollHeight<=m.clientHeight+1,
                     right:focus.left>=rect(m).right-1,
                     aligned:cells.every((c,i)=>Math.abs(rect(c).left-heads[1+i%3].left)<1),
                     fits:[m,...cells,...m.querySelectorAll('.ftPick')].every(c=>c.scrollWidth<=c.clientWidth+1)}
@@ -45,6 +46,34 @@ def run(pw):
                 assert data['widths'][3]>=137
             assert data['right']==(width>=760)
             assert p.locator('.ftPick:visible').count()==30
+            assert data['fitsHeight']
+            if width>=760:
+                assert data['height']>=data['focusHeight']-1
+            if width==760:
+                assert data['height']>data['focusHeight']
+        assert not errors,errors
+    finally:
+        browser.close()
+
+
+def sparse(pw):
+    cards={'one':plan_card('ABC',70,64,px=70,ready=True,acct='main',track='ladder')}
+    browser,_,p,_,errors,_=fixture.launch(webkit_fixture(pw,False),1440,960,doc=doc_c(),cards=cards,clean=True)
+    try:
+        p.evaluate("()=>{switchTab('today');td3SetMode('d')}")
+        for width in [1440,760,390,1440]:
+            p.set_viewport_size(dict(width=width,height=900))
+            p.wait_for_timeout(750)
+            m=p.locator('.ftActive .matrix')
+            dims=m.evaluate('''m=>{
+                const f=document.querySelector('.tfCard');
+                if(!f)return [m.offsetHeight,0];
+                return [m.offsetHeight,f.offsetHeight];
+            }''')
+            print('Sparse',width,dims,flush=True)
+            if width>=760:
+                assert dims[1]>0 and abs(dims[0]-dims[1])<=1
+            assert no_overflow(p)
         assert not errors,errors
     finally:
         browser.close()
@@ -52,4 +81,5 @@ def run(pw):
 
 if __name__=='__main__':
     with sync_playwright() as pw:
+        sparse(pw)
         run(pw)
