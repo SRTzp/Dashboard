@@ -4487,6 +4487,10 @@ a.rh-tk{color:inherit;text-decoration:none}a.rh-tk:hover{text-decoration:underli
 .ex2-m{font-size:13px;color:var(--mut,#8a8f98)}.ex2-m b.a,.ex2-in b.a{color:var(--amb,#9a5b00)}.ex2-tk{font-size:12.5px}
 .ex2-g{display:flex;flex-direction:column}.ex2-gh{margin-top:10px;display:block}
 .ex2-r{display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--line,#eceef2);font-size:14px}.ex2-r .t{flex:1;min-width:0}.ex2-r .l2{font-size:12.5px;color:var(--sub,#4b5060);margin-top:2px}
+.ex2-duration{margin-top:6px;max-width:240px}
+.ex2-duration :is(select,input){box-sizing:border-box;width:100%;min-width:0;min-height:44px;font-size:16px}
+.ex2-duration input[hidden]{display:none}
+.ex2-duration summary{cursor:pointer;padding:10px 0;font-size:13px}
 .ex2-r.on{background:var(--grnBg,#e5f3ec)}
 .ex2-lk{min-height:44px;min-width:44px;padding:0 6px;border:0;background:none;font:600 13.5px inherit;color:var(--sub,#4b5060);cursor:pointer}.ex2-lk.a{color:var(--amb,#9a5b00)}
 .ex2-ck{min-width:44px;min-height:44px;border:0;border-radius:999px;background:var(--gry,#eff0f3);color:var(--sub,#4b5060);font-weight:700;font-size:15px;cursor:pointer}.ex2-ck.on{background:var(--grnBg,#e5f3ec);color:var(--grn,#11784e)}
@@ -16812,18 +16816,44 @@ function ex2BcWrite(acct,id,actual=null){
   if(ok === false) ln4Toast('Check not saved · retry after sync');
   ex2BrokerRender(EX2.brokerSheet?.scope);
 }
-function ex2BcReport(btn,acct,id){
-  const [price,qty]=Array.from(btn.parentElement.querySelectorAll('[inputmode=decimal]'),i=>{
-    const raw=i.value.trim();
-    return /^\d+(?:[.,]\d+)?$/.test(raw)?Number(raw.replace(',','.')):NaN;
-  });
-  if(![price,qty].every(n=>Number.isFinite(n)&&n>0))return ln4Toast('ตรวจราคา SL และ Qty');
-  const duration=btn.parentElement.querySelector('select').value;
-  const expiry=btn.parentElement.querySelector('[type=date]').value;
-  if(duration==='GTD'&&!validSessionDate(expiry))return ln4Toast('Enter GTD expiry');
-  ex2BcWrite(acct,id,{price,qty,duration,expiry});
+function ex2BcDraft(control){
+  const row=control.closest('[data-ex2-row]');
+  row.querySelector('[type=date]').hidden=row.querySelector('select').value!=='GTD';
+  const tick=row.querySelector('[data-ex2-ck]');
+  row.dataset.ex2Draft='1';
+  tick.textContent='Confirm';
+  tick.setAttribute('aria-label','Confirm broker SL, Qty and duration');
+  tick.setAttribute('aria-pressed','false');
+  tick.classList.remove('on');
+  row.classList.remove('on');
 }
-function ex2Tick(acct,id){ ex2BcWrite(acct,id); }
+function ex2BcReport(btn,acct,id){
+  const row=btn.closest('[data-ex2-row]');
+  const duration=row.querySelector('select').value;
+  const expiry=row.querySelector('[type=date]').value;
+  if(duration==='GTD'&&!validSessionDate(expiry))return ln4Toast('Enter GTD expiry');
+  const actual={duration,expiry};
+  // Only an explicit match may reuse the current plan. Manual entry requires both values.
+  const manual=row.querySelector('details');
+  if(btn.closest('details')){
+    const [price,qty]=Array.from(manual.querySelectorAll('input'),i=>{
+      const raw=i.value.trim();
+      return /^\d+(?:[.,]\d+)?$/.test(raw)?Number(raw.replace(',','.')):NaN;
+    });
+    if(![price,qty].every(n=>Number.isFinite(n)&&n>0))return ln4Toast('ตรวจราคา SL และ Qty');
+    Object.assign(actual,{price,qty});
+  }else if(Array.from(manual.querySelectorAll('input')).some(i=>i.value.trim())){
+    manual.open=true;
+    return ln4Toast('Save broker values or clear both fields to confirm the plan');
+  }
+  ex2BcWrite(acct,id,actual);
+}
+function ex2Tick(acct,id,btn){
+  const row=btn?.closest('[data-ex2-row]');
+  if(row?.querySelector('select')&&(row.dataset.ex2Draft||row.dataset.ex2On==='0'))
+    return ex2BcReport(btn,acct,id);
+  ex2BcWrite(acct,id);
+}
 function ex2MatchRest(){ ex2BcWrite(null,null); }
 function ex2Edit(id){ ex2Close(); bdOpen(id); }
 function ex2OrderAction(acct,id,fill){
@@ -16841,18 +16871,19 @@ function ex2BrokerRender(scope = null){
       const on = g.ids.has(it.id), q = td6cQ(it.id), ord = it.status === 'ord', v=it.ev;
       const info=!v?'':`<div class="l2">${e(v.label)} · ${e(v.duration)} ${e(v.expiry)}${v.changed?' · แผนเปลี่ยน':''}</div>
         ${v.note?`<div class="l2" style="color:#965000">${e(v.note)}</div>`:''}
-        ${!v.valid?'ตรวจแผนและจำนวนแยกไม้':`<details><summary>Broker SL / Qty / Duration</summary>
-          <input aria-label="Broker SL" placeholder="SL" inputmode="decimal" style="width:95%">
-          <input aria-label="Broker Qty" placeholder="Qty" inputmode="decimal" style="width:95%">
-          <select aria-label="Stop duration" style="width:95%" onchange="this.nextElementSibling.hidden=this.value!=='GTD'">${['Unknown','GTC','GTD','Day'].map(d=>`<option ${d===v.duration?'selected':''}>${d}</option>`).join('')}</select>
-          <input type="date" aria-label="GTD expiry" value="${e(v.expiry)}" style="width:95%;min-width:0" ${v.duration==='GTD'?'':'hidden'}>
-          <button type="button" class="ex2-lk" onclick="ex2BcReport(this,'${td6cQ(g.acct)}','${q}')">บันทึกที่ตรวจ</button></details>`}` ;
+        ${!v.valid?'ตรวจแผนและจำนวนแยกไม้':`<div class="ex2-duration" oninput="ex2BcDraft(this)" onchange="ex2BcDraft(this)">
+          <select aria-label="Stop duration">${['Unknown','GTC','GTD','Day'].map(d=>`<option ${d===v.duration?'selected':''}>${d}</option>`).join('')}</select>
+          <input type="date" aria-label="GTD expiry" value="${e(v.expiry)}" ${v.duration==='GTD'?'':'hidden'}>
+          <details><summary>Different SL / Qty?</summary>
+          <input aria-label="Broker SL" placeholder="Broker SL" inputmode="decimal">
+          <input aria-label="Broker Qty" placeholder="Broker Qty" inputmode="decimal">
+          <button type="button" class="ex2-lk" onclick="ex2BcReport(this,'${td6cQ(g.acct)}','${q}')">บันทึกที่ตรวจ</button></details></div>`}` ;
       return `<div class="ex2-r${on ? ' on' : ''}" data-ex2-row="${e(it.id)}" data-ex2-on="${on ? 1 : 0}"><div class="t"><b>${e(it.sym)}</b> <span class="mut">${ord ? 'order' : 'holding'}</span><div class="l2"><strong>${it.review.tier}</strong> · ${e(it.review.reason)}</div><div class="l2">${it.ticket}</div>${info}</div>`
         + `<button type="button" class="ex2-lk" data-ex2-edit onclick="ex2Edit('${td6cQ(it.source)}')">Edit</button>${ord ? `<button type="button" class="ex2-lk a" data-ex2-filled onclick="ex2OrderAction('${td6cQ(g.acct)}','${q}',true)">Filled?</button><button type="button" class="ex2-lk" data-ex2-cancel onclick="ex2OrderAction('${td6cQ(g.acct)}','${q}',false)">Cancel</button>` : ''}`
-        + `<button type="button" class="ex2-ck${on ? ' on' : ''}" data-ex2-ck="${e(it.id)}" ${v&&!v.valid?'disabled':''} aria-pressed="${on}" aria-label="Matches the broker" onclick="ex2Tick('${td6cQ(g.acct)}','${q}')">✓</button></div>`;
+        + `<button type="button" class="ex2-ck${on ? ' on' : ''}" data-ex2-ck="${e(it.id)}" ${v&&!v.valid?'disabled':''} aria-pressed="${on}" aria-label="Matches the broker" onclick="ex2Tick('${td6cQ(g.acct)}','${q}',this)">✓</button></div>`;
     }).join('')}</div>`;
   }).join('') || '<div class="ex2-m">No orders or holdings to check.</div>';
-  ex2Sheet(`${ex2Head('Check broker')}<div class="ex2-m">✓ ยืนยัน SL / Qty และอายุคำสั่งที่แสดง · กรอกทั้งสามช่องเพื่อเปลี่ยน Duration · All match เฉพาะ Daily ที่ตรวจได้ · ใช้ราคาสิ้นวัน แตะ SL ไม่ได้แปลว่า Fill</div>${body}<button type="button" class="btn pri ex2-b ex2-wide" data-ex2-rest ${rest ? '' : 'disabled'} onclick="ex2MatchRest()">${rest ? 'All match (' + rest + ') ✓' : G.some(g=>g.rows.some(r=>!g.ids.has(r.id)&&!r.review.defer))?'ตรวจทีละรายการ':'No checks due'}</button>`, 'broker');
+  ex2Sheet(`${ex2Head('Check broker')}<div class="ex2-m">เลือก Duration แล้วกด Confirm เมื่อ Plan SL และ Qty ตรงกับ Broker · ถ้าต่างให้กด Different SL / Qty? · All match เฉพาะ Daily ที่ตรวจได้ · ใช้ราคาสิ้นวัน แตะ SL ไม่ได้แปลว่า Fill</div>${body}<button type="button" class="btn pri ex2-b ex2-wide" data-ex2-rest ${rest ? '' : 'disabled'} onclick="ex2MatchRest()">${rest ? 'All match (' + rest + ') ✓' : G.some(g=>g.rows.some(r=>!g.ids.has(r.id)&&!r.review.defer))?'ตรวจทีละรายการ':'No checks due'}</button>`, 'broker');
 }
 function ex2BrokerOpen(scope = null){ ex2BrokerRender(scope); }
 /* 3 · Decide */

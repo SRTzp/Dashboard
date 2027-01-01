@@ -15,7 +15,11 @@ def check(pw,width):
         print(width,row.inner_text())
         assert '#6 ' in row.inner_text()
         row.locator('summary').click()
-        row.locator('input').first.fill('194.5')
+        row.get_by_label('Broker SL').fill('194.5')
+        row.locator('summary').click()
+        row.locator('[data-ex2-ck]').click()
+        assert row.get_by_label('Broker Qty').is_visible()
+        assert row.get_attribute('data-ex2-on')=='0'
         row.get_by_label('Broker Qty').fill('5')
         assert row.get_by_label('Stop duration').input_value()=='Unknown'
         row.locator('details button').click()
@@ -33,15 +37,21 @@ def check(pw,width):
         assert no_overflow(p) and js("Array.from(document.querySelectorAll('.ex2-r')).every(r=>r.scrollWidth<=r.clientWidth+1)")
         row.locator('[data-ex2-ck]').click()
         assert 'แตะ SL' not in row.inner_text() and row.get_attribute('data-ex2-on')=='1'
-        row.locator('summary').click()
-        row.get_by_label('Stop duration').select_option('GTD')
+        duration=row.get_by_label('Stop duration')
+        tick=row.locator('[data-ex2-ck]')
+        duration.select_option('GTC')
+        assert tick.inner_text()=='Confirm'
+        assert js("ln4Cfg().brokerEvidence.main.cA.proof.duration")=='Unknown'
+        tick.click()
+        assert js("(()=>{const p=ln4Cfg().brokerEvidence.main.cA.proof;return [p.price,p.qty,p.duration]})()")==[195,6,'GTC']
+        duration.select_option('GTD')
         expiry=row.get_by_label('GTD expiry')
         assert expiry.is_visible()
+        tick.click()
+        assert js("ln4Cfg().brokerEvidence.main.cA.proof.duration")=='GTC'
         expiry.fill('2030-01-01')
-        row.get_by_label('Broker SL').fill('195')
-        row.get_by_label('Broker Qty').fill('6')
         assert no_overflow(p) and row.evaluate('r=>r.scrollWidth<=r.clientWidth+1')
-        row.locator('details button').click()
+        tick.click()
         assert 'GTD 2030-01-01' in row.inner_text() and 'Daily' in row.inner_text()
         js("""()=>{let date=ux3LastDone(Date.now()),brokerBars=[];
             for(let d=date;brokerBars.length<10;d=posAddDaysISO(d,-1)){
