@@ -20,7 +20,7 @@ const s=vm.createContext({
 });
 s.Date=class extends Date {static now(){return Date.parse(today+'T22:00:00Z')}};
 vm.runInContext(html.slice(html.indexOf('const UX3_CLOSE_MIN'),html.indexOf('function ux3DataAsOf(')),s);
-for(const name of `todayTask todayEntryLabel vs2Price mt1StaleDays focusLegacy focusTodayReady focusTodayStage1 ex2Cfg ex2Base ex2Day ex2Hm ex2Log ex2Biz ex2NextBiz tdDow ex2PlanDays ex2Timed ex2Due ex2Decision ex2Reached ex2Wrap ex2Skip ex2bFoot ex2Later ex2Drop sx1Bias mp3S1 ex2BcConflict ex2BcReview ex2BcBulk ex2BcRange ex2BcEvidence ex2BcLatch ex2BcGet ex2BcRows ex2BcTodo ex2BrokerItem ex2BrokerRender ex2Head ex2Ticket ex2BcCurrent ex2BcWrite ex2MatchRest ex2Tick ex2OrderAction bdFill bdCancelLv td6bDoNow au2Outcome au2Exec au2WeekExec au2ChipHtml ex2NotPlacedOpen ex2MarkPlaced re1Pct mpWeekCap mpWeekText`.split(' ')){
+for(const name of `todayTask todayEntryLabel vs2Price mt1StaleDays focusLegacy focusTodayReady focusTodayStage1 ex2Cfg ex2Base ex2Day ex2Hm ex2Log ex2Biz ex2NextBiz tdDow ex2PlanDays ex2Timed ex2Due ex2Decision ex2Reached ex2Wrap ex2Skip ex2bFoot ex2Later ex2Drop sx1Bias mp3S1 ex2BcConflict ex2BcReview ex2BcBulk ex2BcSelectable ex2BcRange ex2BcEvidence ex2BcLatch ex2BcGet ex2BcRows ex2BcTodo ex2BrokerItem ex2BrokerRender ex2Head ex2Ticket ex2BcCurrent ex2BcWrite ex2MatchRest ex2Tick ex2OrderAction bdFill bdCancelLv td6bDoNow au2Outcome au2Exec au2WeekExec au2ChipHtml ex2NotPlacedOpen ex2MarkPlaced re1Pct mpWeekCap mpWeekText`.split(' ')){
   const start=html.indexOf('function '+name+'(');assert.ok(start>=0,name);
   let script='',ok=false;
   for(const line of html.slice(start,start+14000).split('\n')){
@@ -175,4 +175,19 @@ usBars.unshift(usFirst);eq(s.ex2BcTodo('F').due,1);
 today='2026-12-21';eq(s.ex2BcTodo('F').due,1);
 s.ex2BrokerRender('F');s.ex2Tick('F','h');eq(review('F').reason,'2026-12-26');
 eq(s.ex2BcTodo('F').n,0);
+// An explicit selection uses each plan, even when another account shares an ID.
+cfg={};items.push({...items[0],id:'second',pv:{stop:16,heldQty:7}},order);
+s.ex2BrokerRender();
+const confirmBatch=(ids,duration='GTC',expiry='')=>s.ex2BcWrite('M',null,{duration,expiry},new Set(ids));
+const beforeBatch=writes;
+confirmBatch(['h','o']);confirmBatch(['h','missing']);confirmBatch(['h','second'],'GTD');
+confirmBatch([]);confirmBatch(['h','second'],'');
+eq(writes,beforeBatch);
+items[2].pv.heldQty=8;confirmBatch(['h','second']);eq(writes,beforeBatch);
+confirmBatch(['h','second']);eq(writes,beforeBatch+1);
+eq(cfg.brokerEvidence.M.h.proof.price,17);eq(cfg.brokerEvidence.M.second.proof.qty,8);
+eq(cfg.brokerEvidence.M.second.proof.price,16);eq(cfg.brokerEvidence.F,undefined);
+eq(s.ex2BcTodo('M').n,1);eq(s.ex2BcTodo('F').n,1);
+bars[2].low=17;s.ex2BrokerRender();confirmBatch(['h','second'],'Day');
+eq(writes,beforeBatch+1);eq(cfg.brokerEvidence.M.second.proof.duration,'GTC');
 console.log('Execution:',count,'checks passed');

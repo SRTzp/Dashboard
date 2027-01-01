@@ -4487,6 +4487,10 @@ a.rh-tk{color:inherit;text-decoration:none}a.rh-tk:hover{text-decoration:underli
 .ex2-m{font-size:13px;color:var(--mut,#8a8f98)}.ex2-m b.a,.ex2-in b.a{color:var(--amb,#9a5b00)}.ex2-tk{font-size:12.5px}
 .ex2-g{display:flex;flex-direction:column}.ex2-gh{margin-top:10px;display:block}
 .ex2-r{display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--line,#eceef2);font-size:14px}.ex2-r .t{flex:1;min-width:0}.ex2-r .l2{font-size:12.5px;color:var(--sub,#4b5060);margin-top:2px}
+.ex2-batch-row{display:flex;align-items:center;gap:12px;min-height:56px;border-top:1px solid var(--line,#eceef2);cursor:pointer;overflow-wrap:anywhere}
+.ex2-batch-row input[type=checkbox]{flex:none;width:22px;height:22px;margin:0 4px}
+.ex2-batch-row small{display:block;font-size:13px}
+.ex2-batch-row:has(:checked){background:var(--grnBg,#e5f3ec)}
 .ex2-duration{margin-top:6px;max-width:240px}
 .ex2-duration :is(select,input){box-sizing:border-box;width:100%;min-width:0;min-height:44px;font-size:16px}
 .ex2-duration input[hidden]{display:none}
@@ -16777,9 +16781,62 @@ function ex2BcCurrent(){
 function ex2BcBulk(row){
   return row.review.tier==='Daily'&&(!row.ev||row.ev.covered&&row.ev.valid&&!row.ev.hit);
 }
-function ex2BcWrite(acct,id,actual=null){
+function ex2BcSelectable(row){
+  return row.status==='hold'&&row.ev?.valid&&row.review.tier!=='Do Now';
+}
+function ex2BcBatchOpen(acct){
+  if(document.querySelector('[data-ex2-draft]'))return ln4Toast('Finish the edited holding first');
+  // Start a fresh account-only snapshot before the user checks any values.
+  const groups=ex2BcRows(acct), g=groups[0];
+  if(!g)return ex2BrokerRender(EX2.brokerSheet.scope);
+  const rows=g.rows.filter(ex2BcSelectable), e=td6bE;
+  if(!rows.length)return ex2BrokerRender(EX2.brokerSheet.scope);
+  ex2BcLatch(groups);
+  EX2.brokerSheet={scope:acct,day:thaiToday(),groups,returnScope:EX2.brokerSheet.scope};
+  const name=g.name==='FAM'?'Family':g.name;
+  ex2Sheet(`${ex2Head('Check broker · '+name)}
+    <form data-ex2-batch="${e(acct)}" onchange="ex2BcBatchUpdate(this)" onsubmit="event.preventDefault();ex2BcBatchSave(this)">
+      <div class="ex2-m">Select only holdings where you verified both SL and Qty. Orders and alerts stay separate.</div>
+      ${rows.map(r=>`<label class="ex2-batch-row">
+        <input type="checkbox" name="holding" value="${e(r.id)}">
+        <span><b>${e(r.sym)}</b> · ${e(r.ev.duration)} ${e(r.ev.expiry)}
+          <small>SL ${e(r.ev.stop)} · Qty ${e(r.ev.qty)}</small></span></label>`).join('')}
+      <div class="ex2-duration">
+        <select aria-label="Shared stop duration" required>
+          <option value="" disabled selected>Choose duration</option>
+          <option>GTC</option><option>GTD</option><option>Day</option><option>Unknown</option>
+        </select>
+        <input type="date" aria-label="Shared GTD expiry" hidden>
+      </div>
+      <button class="btn pri ex2-b ex2-wide" type="submit" disabled>Confirm selected</button>
+      <button class="ex2-lk" type="button" onclick="ex2BrokerRender(EX2.brokerSheet.returnScope)">Back</button>
+    </form>`, 'broker');
+}
+function ex2BcBatchUpdate(form){
+  const duration=form.querySelector('select').value, date=form.querySelector('[type=date]');
+  date.hidden=duration!=='GTD';
+  const count=form.querySelectorAll(':checked[type=checkbox]').length;
+  const button=form.querySelector('[type=submit]');
+  button.disabled=!count||!duration||(!date.hidden&&!validSessionDate(date.value));
+  button.textContent='Confirm '+count+' · '+(duration||'Choose duration')+(!date.hidden&&date.value?' '+date.value:'');
+}
+function ex2BcBatchSave(form){
+  const ids=new Set(Array.from(form.querySelectorAll('[type=checkbox]:checked'),box=>box.value));
+  const duration=form.querySelector('select').value, expiry=form.querySelector('[type=date]').value;
+  ex2BcWrite(form.dataset.ex2Batch,null,{duration,expiry},ids);
+}
+function ex2BcWrite(acct,id,actual=null,batch=null){
   if(ex2BcConflict())return ln4Toast('Resolve sync conflict first');
   const groups = ex2BcCurrent(); if(!groups) return;
+  if(batch){
+    // Validate the whole selection before writing any proof. Never fall back to All match.
+    const group=groups.find(g=>g.acct===acct);
+    if(!group||acct==null||!batch.size||!['GTC','GTD','Day','Unknown'].includes(actual?.duration)||
+       (actual.duration==='GTD'&&!validSessionDate(actual.expiry))||
+       [...batch].some(key=>!group.rows.some(r=>r.id===key&&ex2BcSelectable(r))))
+      return ln4Toast('Review the selected holdings and duration');
+    actual={duration:actual.duration,expiry:actual.expiry};
+  }
   const day = thaiToday(), at = new Date().toISOString();
   const ok = ln4Write(o=>{
     const b = o.brokerCheck ||= {};
@@ -16788,7 +16845,7 @@ function ex2BcWrite(acct,id,actual=null){
       const history = b[g.acct] ||= {};
       const old = history[day]?.marks||[], marks=[];
       for(const row of g.rows){
-        const ev=row.ev, on=g.ids.has(row.id), selected=acct!=null&&row.id===id;
+        const ev=row.ev, on=g.ids.has(row.id), selected=batch?batch.has(row.id):acct!=null&&row.id===id;
         if(selected&&on&&!actual){
           if(ev&&o.brokerEvidence?.[g.acct])delete o.brokerEvidence[g.acct][id];
           continue;
@@ -16814,7 +16871,7 @@ function ex2BcWrite(acct,id,actual=null){
     }
   });
   if(ok === false) ln4Toast('Check not saved · retry after sync');
-  ex2BrokerRender(EX2.brokerSheet?.scope);
+  ex2BrokerRender(batch?EX2.brokerSheet.returnScope:EX2.brokerSheet?.scope);
 }
 function ex2BcDraft(control){
   const row=control.closest('[data-ex2-row]');
@@ -16867,7 +16924,9 @@ function ex2BrokerRender(scope = null){
   const G = ex2BcRows(scope), e = td6bE; ex2BcLatch(G); EX2.brokerSheet = {scope,day:thaiToday(),groups:G}; let rest = 0; G.forEach(g=>g.rows.forEach(it=>{ if(!g.ids.has(it.id)&&ex2BcBulk(it)) rest++; }));
   const body = G.map(g=>{
     const remaining=g.rows.filter(it=>!g.ids.has(it.id)&&!it.review.defer).length, done=!remaining, weekly=g.rows.filter(it=>it.review.defer).length, ac = acctList.find(y=>y.id === g.acct);
-    return `<div class="ex2-g" data-ex2-acct="${e(g.acct)}" data-ex2-done="${done ? 1 : 0}"><span class="lab ex2-gh" data-ex2-gh>${ac && acctList.length > 1 ? lrAcctPill(ac) + ' ' : ''}${e(g.name)} · ${remaining+' pending'+(weekly?' · Weekend '+weekly:'')}</span>${g.rows.map(it=>{
+    return `<div class="ex2-g" data-ex2-acct="${e(g.acct)}" data-ex2-done="${done ? 1 : 0}"><span class="lab ex2-gh" data-ex2-gh>${ac && acctList.length > 1 ? lrAcctPill(ac) + ' ' : ''}${e(g.name)} · ${remaining+' pending'+(weekly?' · Weekend '+weekly:'')}</span>
+      ${g.rows.filter(ex2BcSelectable).length>=2?`<button type="button" class="ex2-lk" data-ex2-multi onclick="ex2BcBatchOpen('${td6cQ(g.acct)}')">Select multiple · ${e(g.name)} ›</button>`:''}
+      ${g.rows.map(it=>{
       const on = g.ids.has(it.id), q = td6cQ(it.id), ord = it.status === 'ord', v=it.ev;
       const info=!v?'':`<div class="l2">${e(v.label)} · ${e(v.duration)} ${e(v.expiry)}${v.changed?' · แผนเปลี่ยน':''}</div>
         ${v.note?`<div class="l2" style="color:#965000">${e(v.note)}</div>`:''}

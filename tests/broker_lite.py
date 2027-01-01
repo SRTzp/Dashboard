@@ -3,8 +3,14 @@ from plan_handoff import webkit_fixture, fixture, doc_c, no_overflow, sync_playw
 from re1c_common import cards
 
 def check(pw,width):
+    doc,holdings=doc_c(),cards()
+    for acct,sym in [('main','AMD'),('fam','META'),('fam','IBM')]:
+        key='extra'+sym
+        doc['books'][acct]['trades'].append(dict(doc['books']['main']['trades'][0],
+            id=key,sym=sym,posGroup=key,qty=10))
+        holdings[key]=dict(holdings['cA'],acct=acct,ticker=sym,trade_id=key)
     b,_,p,_,errors,_=fixture.launch(webkit_fixture(pw,width<760),width,844 if width<760 else 960,
-                                     doc=doc_c(),cards=cards(),clean=True)
+                                     doc=doc,cards=holdings,clean=True)
     try:
         p.set_default_timeout(4000)
         js=p.evaluate
@@ -64,6 +70,37 @@ def check(pw,width):
         js("()=>{ex2Close();td3SetMode('w')}")
         p.locator('[data-week-broker] button').click()
         assert 'Weekend Review' in row.inner_text() and no_overflow(p)
+        js("ex2BrokerOpen()")
+        main=p.locator('[data-ex2-acct="main"] [data-ex2-multi]')
+        fam=p.locator('[data-ex2-acct="fam"] [data-ex2-multi]')
+        assert main.is_visible() and fam.is_visible()
+        main.click()
+        batch=p.locator('[data-ex2-batch="main"]')
+        assert 'META' not in batch.inner_text() and 'NVDA' not in batch.inner_text()
+        assert 'SL 195 · Qty 6' in batch.inner_text()
+        for key in ['cA','extraAMD']:
+            batch.locator(f'input[value="{key}"]').check()
+        submit=batch.locator('[type=submit]')
+        assert submit.is_disabled()
+        batch.locator('select').select_option('GTD')
+        assert submit.is_disabled()
+        batch.locator('[type=date]').fill('2031-03-04')
+        assert submit.is_enabled() and 'Confirm 2' in submit.inner_text()
+        assert no_overflow(p) and batch.evaluate('r=>r.scrollWidth<=r.clientWidth+1')
+        submit.click()
+        assert js("ln4Cfg().brokerEvidence.main.extraAMD.proof.expiry")=='2031-03-04'
+        assert js("ln4Cfg().brokerEvidence.main.cA.proof.qty")==6
+        assert js("!ln4Cfg().brokerEvidence.fam")
+        fam.click()
+        family=p.locator('[data-ex2-batch="fam"]')
+        assert family.locator('input:checked').count()==0
+        assert family.locator('select').input_value()==''
+        family.locator('input[value="extraIBM"]').check()
+        family.locator('select').select_option('Day')
+        family.locator('[type=submit]').click()
+        assert js("ln4Cfg().brokerEvidence.fam.extraIBM.proof.duration")=='Day'
+        assert js("!ln4Cfg().brokerEvidence.fam.extraMETA")
+        assert js("ln4Cfg().brokerEvidence.main.cA.proof.expiry")=='2031-03-04'
         assert not errors, errors
         print(width, 'PASS')
     finally:
